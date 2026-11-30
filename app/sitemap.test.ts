@@ -35,6 +35,12 @@ describe('sitemap: marketing and blog (sitemap 0)', () => {
     expect(entries.map(e => e.url).some(u => u.endsWith('/blog/older'))).toBe(true)
   })
 
+  it('marks every marketing page and blog post changeFrequency monthly', async () => {
+    const entries = await sitemap(idOf(0))
+    expect(entries.length).toBeGreaterThan(0)
+    for (const e of entries) expect(e.changeFrequency).toBe('monthly')
+  })
+
   it('does not list signed-in app screens, auth, admin or api', async () => {
     const banned = ['/api', '/admin', '/profile', '/pantry', '/shopping-list', '/log', '/login', '/create-account', '/welcome', '/foods', '/recipes']
     for (const e of await sitemap(idOf(0))) {
@@ -61,6 +67,16 @@ describe('sitemap: recipes (sitemaps 1..N)', () => {
     ])
     const [entry] = await sitemap(idOf(1))
     expect(entry.lastModified).toEqual(new Date('2026-05-02'))
+  })
+
+  it('marks every recipe changeFrequency weekly', async () => {
+    getPublicRecipeSitemapRows.mockResolvedValue([
+      { shortId: 'aaaaaaaa', name: 'Soup', datePublished: null },
+      { shortId: 'bbbbbbbb', name: 'Stew', datePublished: new Date('2026-05-02') },
+    ])
+    const entries = await sitemap(idOf(1))
+    expect(entries).toHaveLength(2)
+    for (const e of entries) expect(e.changeFrequency).toBe('weekly')
   })
 
   it('reads page n at offset (n-1) * page size, one page of rows at a time', async () => {
