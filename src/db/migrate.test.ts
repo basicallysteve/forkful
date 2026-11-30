@@ -189,10 +189,22 @@ describe('runMigrateCli', () => {
       await runMigrateCli(d)
       expect(connect.mock.calls[0][1]).toEqual({ ca: 'CERT-PEM', rejectUnauthorized: true })
     })
-    it.each([['localhost'], ['127.0.0.1'], ['postgres']])('host %s gets no SSL', async (host) => {
+    it.each([['localhost'], ['127.0.0.1'], ['[::1]'], ['postgres']])('host %s gets no SSL with DRIZZLE_ENV=ci', async (host) => {
       const { d, connect } = deps({ env: { DRIZZLE_ENV: 'ci', DATABASE_URL: `postgres://u:p@${host}:5432/db` } })
       await runMigrateCli(d)
       expect(connect.mock.calls[0][1]).toBe(false)
+    })
+    it('a single-label host gets verified SSL outside CI', async () => {
+      const files: Record<string, string> = { '.env.local': 'DATABASE_URL=postgres://u:p@postgres:5432/db' }
+      const { d, connect } = deps({ env: {}, readFile: (n) => files[n] })
+      await runMigrateCli(d)
+      expect(connect.mock.calls[0][1]).toEqual({ ca: 'CERT-PEM', rejectUnauthorized: true })
+    })
+    it('production with a single-label host gets verified SSL', async () => {
+      const files: Record<string, string> = { '.env.production': 'DATABASE_URL=postgres://u:p@postgres:5432/db' }
+      const { d, connect } = deps({ env: { DRIZZLE_ENV: 'production' }, readFile: (n) => files[n] })
+      await runMigrateCli(d)
+      expect(connect.mock.calls[0][1]).toEqual({ ca: 'CERT-PEM', rejectUnauthorized: true })
     })
     it('sslFor never disables verification for a remote host', () => {
       expect(sslFor('postgres://u:p@db.example.com/x', 'PEM')).toEqual({ ca: 'PEM', rejectUnauthorized: true })
@@ -246,7 +258,7 @@ describe('TLS verification', () => {
     const supabaseCa = readFileSync(join(process.cwd(), 'certs/supabase-root-2021.crt'), 'utf8')
     const runner = createPostgresRunner(`postgres://u:pw@localhost:${port}/db`, sslFor('postgres://u:pw@db.example.com/db', supabaseCa))
     try {
-      await expect(runner.transaction(async (tx) => tx.lock())).rejects.toThrow()
+      await expect(runner.transaction(async (tx) => tx.lock())).rejects.toThrow(/certificate|self[- ]signed|unable to verify/i)
     } finally {
       await runner.close().catch(() => {})
       server.close()
