@@ -57,7 +57,7 @@ function fakeRunner(opts: { failOn?: string; history?: Array<{ hash: string; cre
 function deps(over: Partial<MigrateCliDeps> = {}, runner: MigrateRunner = fakeRunner().runner) {
   const out: string[] = []
   const err: string[] = []
-  const connect = vi.fn((_url: string, _ssl: unknown) => runner)
+  const connect = vi.fn<MigrateCliDeps['connect']>(() => runner)
   const d: MigrateCliDeps = {
     env: {},
     readFile: () => undefined,
