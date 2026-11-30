@@ -58,11 +58,11 @@ export default async function RecipePage({ params }: Props) {
 
   // Built from the same recipe object the viewer gets (the summary when gated), and only for
   // public, published recipes, so structured data never exceeds what is on screen.
-  const jsonLd = buildRecipeJsonLd(recipe, {
-    gated,
-    aggregate: await getReviewAggregate(recipe.id),
-    authorName: recipe.userId ? (await getUser(recipe.userId))?.username : null,
-  })
+  const [aggregate, author] = await Promise.all([
+    getReviewAggregate(recipe.id),
+    recipe.userId ? getUser(recipe.userId) : null,
+  ])
+  const jsonLd = buildRecipeJsonLd(recipe, { gated, aggregate, authorName: author?.username })
 
   return (
     <>
