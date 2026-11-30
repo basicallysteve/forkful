@@ -23,12 +23,14 @@ flowchart TD
     PValid -->|"Yes"| PCreate["createPreparedMeal: insert a recipe item<br/>(unit serving), then subtract each deduction<br/>from the ingredient items, floored at 0"]
     Create --> Store["Zustand addItem: status computed<br/>from expirationDate"]
     PCreate --> Store
-    TripIns --> Store
+    TripIns -.->|"server-side insert: the store updates on the next load"| Store
 
     Store --> Edit["PUT /api/pantry/id: expirationDate, sizes,<br/>frozenDate (freeze sets now, thaw sets null)"]
-    Edit --> Owned{"Row belongs to the user<br/>and is not soft-deleted?"}
+    Edit --> Upd["updatePantryItem: UPDATE scoped to id and user"]
+    Upd --> Reread["Re-read with getPantryItemById<br/>(hides soft-deleted rows and rows of deleted Foods or Products)"]
+    Reread --> Owned{"Row found?"}
     Owned -->|"No"| E404["404"]
-    Owned -->|"Yes"| Upd["updatePantryItem, store updateItem recomputes status"]
+    Owned -->|"Yes"| Upd2["Store updateItem recomputes status"]
 ```
 
 ```mermaid
@@ -59,13 +61,13 @@ flowchart TD
     Calc --> S3["0 to 7 days: expiring-soon"]
     Calc --> S4["More than 7 days: good"]
 
-    List["GET /api/pantry: search, status, sortBy, sortDir"] --> Filter["getPantryItems filters in SQL with the same<br/>7 day cutoff; hides dateDeleted rows and rows whose<br/>Food or Product is soft-deleted; null dates sort last"]
-    Home["Home page: getExpiringPantryItems<br/>(expiring within 7 days, soonest first, limit 5)"]
+    List["GET /api/pantry: search, status, sortBy, sortDir"] --> Filter["getPantryItems filters in SQL with a 7 day cutoff<br/>(expired is expirationDate at or before now, which can differ<br/>from the client day count by up to a day); hides dateDeleted rows and rows whose<br/>Food or Product is soft-deleted; null dates sort last"]
+    Home["Home page: getExpiringPantryItems<br/>(expired or expiring within 7 days, soonest first, limit 5)"]
 
     Pantry[("pantry_items, dateDeleted is null")] --> Gap["Pantry-Gap Fill (fillPantryGapFromRecipe):<br/>stock per Food or Product is credited against<br/>recipe ingredients before lines are added to the shopping list"]
     Pantry --> Match["GET /api/pantry/prepare: getIngredientPantryMatches<br/>lists matching items, soonest expiring first"]
     Pantry --> Daily["Cron daily 08:00 and weekly Mon 08:00:<br/>processPantryReminders emails users whose<br/>pantryExpirationFrequency matches, for Food items<br/>expiring within 1 or 7 days, 20 per user,<br/>skipped when the account has no access"]
-    Pantry --> Sugg["Cron weekly Sun 09:00 and monthly 1st 09:00:<br/>processRecipeSuggestions scores public recipes<br/>by +1 per Food ingredient the user has in the pantry"]
+    Pantry --> Sugg["Cron weekly Sun 09:00 and monthly 1st 09:00:<br/>processRecipeSuggestions: dietary restrictions are a hard filter,<br/>score +2 for a cuisine match and +1 per Food ingredient in the pantry,<br/>top 5 emailed; skipped when the account has no access"]
 ```
 
 ## Notes

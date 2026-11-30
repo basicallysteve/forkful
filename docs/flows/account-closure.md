@@ -20,7 +20,7 @@ flowchart TD
     FbEvt --> Which{"Which closure?"}
 
     Which -->|"Deactivate"| Deact["PATCH /api/users/id action deactivate"]
-    Leave(["Waitlist leave: leaveWaitlist"]) --> SetDate
+    Leave(["Waitlist leave: leaveWaitlist"]) -.->|"only when a Waitlisted account exists for the email"| SetDate
     Deact --> SetDate["deactivateAccount: users.dateDeleted = now<br/>(soft delete, data kept),<br/>then sends the goodbye email, action deactivated<br/>(always sent, errors swallowed)"]
     SetDate --> DeactEvt["account-deactivated admin event<br/>(Profile route only)"]
     DeactEvt --> SignOut
