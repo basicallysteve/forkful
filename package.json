@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "next build",
+    "vercel-build": "if [ \"$VERCEL_ENV\" = \"production\" ]; then bun scripts/migrate.ts; fi && next build",
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
