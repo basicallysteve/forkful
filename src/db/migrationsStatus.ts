@@ -13,6 +13,10 @@ export interface Catalog {
   /** `table.column` */
   columns: Set<string>
   types: Set<string>
+  indexes: Set<string>
+  constraints: Set<string>
+  /** `table.column` for columns that are NOT NULL */
+  notNull: Set<string>
 }
 
 export interface StatusTx {
@@ -40,7 +44,7 @@ export interface StatusCliDeps {
 }
 
 export interface Target {
-  kind: 'table' | 'column' | 'type'
+  kind: 'table' | 'column' | 'type' | 'index' | 'constraint' | 'notnull' | 'nullable'
   name: string
 }
 
@@ -55,7 +59,17 @@ export function parseTargets(sql: string[]): Target[] {
     const type = statement.match(new RegExp(`CREATE TYPE\\s+${QUALIFIED}`, 'i'))
     if (type) targets.push({ kind: 'type', name: type[1] })
     const alter = statement.match(new RegExp(`ALTER TABLE\\s+(?:ONLY\\s+)?${QUALIFIED}`, 'i'))
+    const index = statement.match(new RegExp(`CREATE (?:UNIQUE )?INDEX\\s+(?:IF NOT EXISTS\\s+)?${IDENT}`, 'i'))
+    if (index) targets.push({ kind: 'index', name: index[1] })
     if (alter) {
+      const rename = statement.match(new RegExp(`RENAME COLUMN\\s+${IDENT}\\s+TO\\s+${IDENT}`, 'i'))
+      if (rename) targets.push({ kind: 'column', name: `${alter[1]}.${rename[2]}` })
+      const constraint = statement.match(new RegExp(`ADD CONSTRAINT\\s+${IDENT}`, 'i'))
+      if (constraint) targets.push({ kind: 'constraint', name: constraint[1] })
+      const nullability = statement.match(new RegExp(`ALTER COLUMN\\s+${IDENT}\\s+(DROP|SET) NOT NULL`, 'i'))
+      if (nullability) {
+        targets.push({ kind: nullability[2].toUpperCase() === 'SET' ? 'notnull' : 'nullable', name: `${alter[1]}.${nullability[1]}` })
+      }
       for (const col of statement.matchAll(new RegExp(`ADD COLUMN\\s+(?:IF NOT EXISTS\\s+)?${IDENT}`, 'gi'))) {
         targets.push({ kind: 'column', name: `${alter[1]}.${col[1]}` })
       }
@@ -64,16 +78,55 @@ export function parseTargets(sql: string[]): Target[] {
   return targets
 }
 
-const has = (c: Catalog, t: Target) => (t.kind === 'table' ? c.tables : t.kind === 'column' ? c.columns : c.types).has(t.name)
+/** Objects a statement removes. A target that a LATER journal entry drops is superseded, not missing. */
+export function parseDrops(sql: string[]): Target[] {
+  const drops: Target[] = []
+  for (const statement of sql) {
+    const table = statement.match(new RegExp(`DROP TABLE\\s+(?:IF EXISTS\\s+)?${QUALIFIED}`, 'i'))
+    if (table) drops.push({ kind: 'table', name: table[1] })
+    const index = statement.match(new RegExp(`DROP INDEX\\s+(?:IF EXISTS\\s+)?${QUALIFIED}`, 'i'))
+    if (index) drops.push({ kind: 'index', name: index[1] })
+    const alter = statement.match(new RegExp(`ALTER TABLE\\s+(?:ONLY\\s+)?${QUALIFIED}`, 'i'))
+    if (alter) {
+      for (const c of statement.matchAll(new RegExp(`DROP CONSTRAINT\\s+(?:IF EXISTS\\s+)?${IDENT}`, 'gi'))) {
+        drops.push({ kind: 'constraint', name: c[1] })
+      }
+      for (const c of statement.matchAll(new RegExp(`DROP COLUMN\\s+(?:IF EXISTS\\s+)?${IDENT}`, 'gi'))) {
+        drops.push({ kind: 'column', name: `${alter[1]}.${c[1]}` })
+      }
+    }
+  }
+  return drops
+}
 
-export function hintFor(sql: string[], catalog: Catalog): string {
-  const targets = parseTargets(sql)
-  if (targets.length === 0) return 'no CREATE TABLE / ADD COLUMN / CREATE TYPE to check (inspect the SQL by hand)'
+function has(c: Catalog, t: Target): boolean {
+  switch (t.kind) {
+    case 'table':
+      return c.tables.has(t.name)
+    case 'column':
+      return c.columns.has(t.name)
+    case 'type':
+      return c.types.has(t.name)
+    case 'index':
+      return c.indexes.has(t.name)
+    case 'constraint':
+      return c.constraints.has(t.name)
+    case 'notnull':
+      return c.notNull.has(t.name)
+    case 'nullable':
+      return c.columns.has(t.name) && !c.notNull.has(t.name)
+  }
+}
+
+export function hintFor(sql: string[], catalog: Catalog, laterSql: string[] = []): string {
+  const dropped = new Set(parseDrops(laterSql).map((d) => `${d.kind}:${d.name}`))
+  const targets = parseTargets(sql).filter((t) => !dropped.has(`${t.kind}:${t.name}`))
+  if (targets.length === 0) return 'nothing checkable (no table, column, type, index, constraint or nullability change) (inspect the SQL by hand)'
   const present = targets.filter((t) => has(catalog, t)).map((t) => t.name)
   const missing = targets.filter((t) => !has(catalog, t)).map((t) => t.name)
   if (missing.length === 0) return `already applied (tables/columns exist: ${present.join(', ')})`
   if (present.length === 0) return `not applied (missing: ${missing.join(', ')})`
-  return `partially present (exist: ${present.join(', ')}; missing: ${missing.join(', ')})`
+  return `partially present (tables/columns exist: ${present.join(', ')}; missing: ${missing.join(', ')})`
 }
 
 export function createStatusRunner(url: string, ssl: SslOption): StatusRunner {
@@ -93,7 +146,13 @@ export function createStatusRunner(url: string, ssl: SslOption): StatusRunner {
             const tables = await tx`select table_name from information_schema.tables where table_schema = 'public'`
             const columns = await tx`select table_name, column_name from information_schema.columns where table_schema = 'public'`
             const types = await tx`select t.typname from pg_type t join pg_namespace n on n.oid = t.typnamespace where n.nspname = 'public'`
+            const indexes = await tx`select indexname from pg_indexes where schemaname = 'public'`
+            const constraints = await tx`select c.conname from pg_constraint c join pg_namespace n on n.oid = c.connamespace where n.nspname = 'public'`
+            const nulls = await tx`select table_name, column_name from information_schema.columns where table_schema = 'public' and is_nullable = 'NO'`
             return {
+              indexes: new Set(indexes.map((r) => String(r.indexname))),
+              constraints: new Set(constraints.map((r) => String(r.conname))),
+              notNull: new Set(nulls.map((r) => `${r.table_name}.${r.column_name}`)),
               tables: new Set(tables.map((r) => String(r.table_name))),
               columns: new Set(columns.map((r) => `${r.table_name}.${r.column_name}`)),
               types: new Set(types.map((r) => String(r.typname))),
@@ -125,16 +184,16 @@ export async function runStatusCli(deps: StatusCliDeps): Promise<number> {
       catalog: await tx.catalog(),
     }))
     const pending = deps.migrations
-      .map((m, i) => ({ m, tag: deps.tags[i] ?? `(entry ${i})` }))
+      .map((m, i) => ({ m, i, tag: deps.tags[i] ?? `(entry ${i})` }))
       .filter(({ m }) => newest === undefined || newest < m.folderMillis)
     deps.out(`Target: ${resolved.source}. Newest history row created_at: ${newest ?? '(none)'}`)
     deps.out(`Migrations: ${pending.length} pending`)
-    for (const { m, tag } of pending) {
+    for (const { m, i, tag } of pending) {
       deps.out('')
       deps.out(tag)
       deps.out(`  hash:       ${m.hash}`)
       deps.out(`  created_at: ${m.folderMillis}`)
-      deps.out(`  state:      ${hintFor(m.sql, catalog)}`)
+      deps.out(`  state:      ${hintFor(m.sql, catalog, deps.migrations.slice(i + 1).flatMap((later) => later.sql))}`)
       deps.out(`  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('${m.hash}', ${m.folderMillis});`)
     }
     return 0
