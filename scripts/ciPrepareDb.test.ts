@@ -5,7 +5,7 @@ import { join } from 'node:path'
 const script = join(process.cwd(), 'scripts/ci-prepare-db.ts')
 
 function run(env: Record<string, string>) {
-  const r = spawnSync('bun', [script, '/nonexistent'], { env: { PATH: process.env.PATH ?? '', ...env } as NodeJS.ProcessEnv, encoding: 'utf8' })
+  const r = spawnSync('bun', [script, '/nonexistent'], { env: { ...process.env, DRIZZLE_ENV: '', POSTGRES_URL: '', DATABASE_URL: '', ...env }, encoding: 'utf8' })
   return { code: r.status, err: r.stderr }
 }
 
