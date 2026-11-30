@@ -1,11 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import postgres from 'postgres'
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
 import { createPostgresRunner, runMigrateCli } from './migrate'
+import { baseUrl, isLocal, makeThrowawayDb } from '@/test/throwawayDb'
 
 /**
  * Runs against throwaway databases created on a LOCAL Postgres only (CI service or localhost).
@@ -17,8 +14,6 @@ import { createPostgresRunner, runMigrateCli } from './migrate'
  * then journal entries are recorded as applied, mirroring how dev and production get baselined. The tests cover
  * what the script does from there: pending detection, idempotence, locking and applying the newest entry.
  */
-const baseUrl = process.env.DATABASE_URL ?? process.env.POSTGRES_URL
-const isLocal = baseUrl !== undefined && ['localhost', '127.0.0.1'].includes(new URL(baseUrl).hostname)
 
 describe.skipIf(!isLocal)('migrate against a throwaway Postgres', () => {
   const prefix = `itest_migrate_${Date.now()}_${Math.floor(Math.random() * 1e6)}`
@@ -26,56 +21,7 @@ describe.skipIf(!isLocal)('migrate against a throwaway Postgres', () => {
   const created: string[] = []
   let admin: ReturnType<typeof postgres>
 
-  const urlFor = (dbName: string) => {
-    const u = new URL(baseUrl!)
-    u.pathname = `/${dbName}`
-    return u.toString()
-  }
-
-  /**
-   * Create a throwaway database, push the current schema into it and baseline `recorded` journal entries.
-   * Guards for `drizzle-kit push`: (1) the target must be a local host and an `itest_migrate_` database, checked
-   * here before anything runs; (2) it uses an explicit config file whose URL is this throwaway database, so
-   * drizzle.config.ts and resolveDrizzleEnv are not involved; (3) the child process gets a minimal env (no
-   * DATABASE_URL, no DRIZZLE_ENV) and runs in an empty temp directory, so drizzle-kit's own `.env` loading finds nothing.
-   */
-  const makeDb = async (name: string, recorded: number) => {
-    const url = urlFor(name)
-    const parsed = new URL(url)
-    if (!['localhost', '127.0.0.1'].includes(parsed.hostname) || !parsed.pathname.startsWith('/itest_migrate_')) {
-      throw new Error('Refusing to push: not a local throwaway database')
-    }
-    await admin.unsafe(`create database ${name}`)
-    created.push(name)
-    const dir = mkdtempSync(join(tmpdir(), 'migrate-push-'))
-    const config = join(dir, 'drizzle.config.mjs')
-    writeFileSync(
-      config,
-      `export default ${JSON.stringify({
-        schema: join(process.cwd(), 'src/db/schema.ts'),
-        dialect: 'postgresql',
-        dbCredentials: { url, ssl: false },
-      })}`,
-    )
-    const push = spawnSync(join(process.cwd(), 'node_modules/.bin/drizzle-kit'), ['push', '--config', config, '--force'], {
-      cwd: dir,
-      env: { PATH: process.env.PATH, HOME: dir } as unknown as NodeJS.ProcessEnv,
-      encoding: 'utf8',
-    })
-    if (push.status !== 0) throw new Error(`drizzle-kit push failed (exit ${push.status})`)
-
-    const sql = postgres(url, { prepare: false, ssl: false })
-    try {
-      await sql.unsafe('CREATE SCHEMA IF NOT EXISTS "drizzle"')
-      await sql.unsafe('CREATE TABLE IF NOT EXISTS "drizzle"."__drizzle_migrations" (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)')
-      for (const m of migrations.slice(0, recorded)) {
-        await sql.unsafe('insert into "drizzle"."__drizzle_migrations" ("hash", "created_at") values($1, $2)', [m.hash, m.folderMillis])
-      }
-    } finally {
-      await sql.end()
-    }
-    return url
-  }
+  const makeDb = (name: string, recorded: number) => makeThrowawayDb(admin, created, name, recorded)
 
   const run = async (url: string, migs = migrations) => {
     const out: string[] = []

@@ -111,7 +111,7 @@ export async function applyMigrations(runner: MigrateRunner, migrations: Migrati
   })
 }
 
-function redactor(url: string | undefined) {
+export function redactor(url: string | undefined) {
   const secrets = new Set<string>()
   if (url) {
     secrets.add(url)
