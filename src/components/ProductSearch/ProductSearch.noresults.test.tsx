@@ -100,12 +100,12 @@ describe('ProductSearch no-results message', () => {
     expect(screen.getByTestId('scanner')).toBeInTheDocument()
   })
 
-  it('offers no add-by-name action', async () => {
+  it('offers an add-by-name action to signed-in users (#368, replaces "offers no add-by-name action")', async () => {
     const user = userEvent.setup()
     render(<ProductSearch value="" onChange={vi.fn()} />)
     await user.type(screen.getByRole('combobox'), 'zzzz')
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(MESSAGE))
-    expect(screen.queryByText(/add .* as a new/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Add "zzzz" as a new product')).toBeInTheDocument()
   })
 
   it('hides the message when the input is emptied', async () => {

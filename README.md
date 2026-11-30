@@ -33,6 +33,7 @@ Required variables:
 | `DATABASE_URL` | PostgreSQL connection string |
 | `JWT_SECRET` | Secret used to sign session cookies |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob token (see setup below) |
+| `USDA_API_KEY` | USDA FoodData Central key (free: https://fdc.nal.usda.gov/api-key-signup.html). Set it in `.env.local` and in Vercel for **Production and Preview**. Without it, `GET /api/usda/search` returns 503 `{ "unavailable": true, "foods": [], "products": [] }` and logs one warning; the seed and import scripts still require it. |
 
 ### 3. Push the database schema
 
