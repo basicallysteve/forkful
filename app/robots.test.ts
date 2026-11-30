@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./sitemap', () => ({ generateSitemaps: async () => [{ id: 0 }, { id: 1 }, { id: 2 }] }))
 
-import robots from './robots'
+import robots, { revalidate } from './robots'
 
 describe('robots', () => {
   let result: Awaited<ReturnType<typeof robots>>
@@ -12,6 +12,10 @@ describe('robots', () => {
   const rule = () => (Array.isArray(result.rules) ? result.rules[0] : result.rules)
   const disallow = () => ([] as string[]).concat(rule().disallow ?? [])
   const allow = () => ([] as string[]).concat(rule().allow ?? [])
+
+  it('is revalidated, since its sitemap list comes from the database', () => {
+    expect(revalidate).toBeGreaterThan(0)
+  })
 
   it('applies to all crawlers and allows the site root', () => {
     expect(rule().userAgent).toBe('*')
