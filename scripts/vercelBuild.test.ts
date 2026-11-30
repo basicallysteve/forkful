@@ -18,7 +18,7 @@ function stub(name: string, exitCode = 0) {
 }
 
 function runBuild(vercelEnv: string | undefined) {
-  const env: Record<string, string> = { PATH: `${dir}:/usr/bin:/bin` }
+  const env: NodeJS.ProcessEnv = { PATH: `${dir}:/usr/bin:/bin` }
   if (vercelEnv !== undefined) env.VERCEL_ENV = vercelEnv
   const result = spawnSync('/bin/sh', ['-c', buildCommand], { env, encoding: 'utf8' })
   const calls = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : []
