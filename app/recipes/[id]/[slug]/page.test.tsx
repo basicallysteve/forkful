@@ -81,6 +81,16 @@ describe('recipe page JSON-LD', () => {
     expect(ld).not.toHaveProperty('recipeInstructions')
   })
 
+  it('ignores a forged gated header for a logged-in user and gives the full recipe', async () => {
+    mocks.gatedHeader.value = '1'
+    mocks.getSessionUser.mockResolvedValue({ userId: 9, username: 'viewer' })
+    const ld = await renderLd()
+    expect(mocks.getRecipeByShortId).toHaveBeenCalled()
+    expect(mocks.getRecipeSummaryByShortId).not.toHaveBeenCalled()
+    expect(ld.recipeIngredient).toEqual(['2 cup Flour'])
+    expect(ld.recipeInstructions).toHaveLength(1)
+  })
+
   it('omits JSON-LD for an unpublished or private recipe', async () => {
     mocks.getRecipeByShortId.mockResolvedValue({ ...full, date_published: null })
     expect(await renderLd()).toBeNull()
