@@ -25,6 +25,9 @@ type SuggestionGroup = {
   items: SuggestionItem[]
 }
 
+/** Label for the online group when the USDA route reports it has no API key. */
+export const ONLINE_UNAVAILABLE_LABEL = 'Online search is unavailable'
+
 type SuggestionItem =
   | { kind: 'local'; product: Product }
   | { kind: 'usda'; item: USDABrandedItem }
@@ -110,7 +113,15 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
         // Fetch local, USDA branded, and OFF in parallel — USDA shown before OFF
         const [localResult, usdaResult, offResult] = await Promise.allSettled([
           apiFetchProducts({ search: query }),
-          fetch(`/api/usda/search?q=${encodeURIComponent(query)}&type=branded`).then(r => r.ok ? r.json() : { products: [] }),
+          fetch(`/api/usda/search?q=${encodeURIComponent(query)}&type=branded`).then(async r => {
+            if (r.ok) return r.json()
+            // 503 + { unavailable: true } means no API key; any other failure stays silent
+            if (r.status === 503) {
+              const body = await r.json().catch(() => null)
+              if (body?.unavailable) return { products: [], unavailable: true }
+            }
+            return { products: [] }
+          }),
           apiSearchOpenFoodFacts(query),
         ])
 
@@ -120,6 +131,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
         const usdaItems: USDABrandedItem[] = usdaResult.status === 'fulfilled'
           ? ((usdaResult.value.products ?? []) as USDABrandedItem[]).slice(0, 8)
           : []
+        const usdaUnavailable = usdaResult.status === 'fulfilled' && usdaResult.value.unavailable === true
         const offItems: OFFProduct[] = offResult.status === 'fulfilled' ? offResult.value : []
 
         const localNames = new Set(localItems.map(p => p.name.toLowerCase()))
@@ -139,12 +151,12 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
         if (localItems.length > 0) {
           groups.push({ label: 'In your library', items: localItems.map(p => ({ kind: 'local' as const, product: p })) })
         }
-        if (onlineItems.length > 0) {
-          groups.push({ label: 'Online', items: onlineItems })
+        if (onlineItems.length > 0 || usdaUnavailable) {
+          groups.push({ label: usdaUnavailable ? ONLINE_UNAVAILABLE_LABEL : 'Online', items: onlineItems })
         }
 
         setSuggestions(groups)
-        setNoResults(groups.length === 0)
+        setNoResults(groups.every(g => g.items.length === 0))
         setSearching(false)
       } catch {
         if (latestQueryRef.current !== query) return
