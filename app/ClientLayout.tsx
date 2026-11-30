@@ -6,6 +6,7 @@ import MarketingFooter from '@/components/marketing/MarketingFooter'
 import { InviteOnlyProvider } from '@/components/InviteOnlyProvider'
 import { PrimeReactProvider } from 'primereact/api'
 import { SessionProvider } from 'next-auth/react'
+import type { Session } from 'next-auth'
 import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 
@@ -16,9 +17,11 @@ interface ClientLayoutProps {
   avatarUrl?: string | null
   /** The `invite-only-access` flag, decided server-side in the root layout. */
   inviteOnly: boolean
+  /** The server session (invite-checked), seeded into SessionProvider so the first load doesn't fetch /api/auth/session (#449). */
+  session: Session | null
 }
 
-export default function ClientLayout({ children, isLoggedIn, username, avatarUrl, inviteOnly }: ClientLayoutProps) {
+export default function ClientLayout({ children, isLoggedIn, username, avatarUrl, inviteOnly, session }: ClientLayoutProps) {
   const isMarketingShell = !isLoggedIn
 
   const menuOptions = [
@@ -53,7 +56,7 @@ export default function ClientLayout({ children, isLoggedIn, username, avatarUrl
   if (isMarketingShell) {
     return (
       <InviteOnlyProvider value={inviteOnly}>
-      <SessionProvider session={null}>
+      <SessionProvider session={session}>
         <div className="marketing-shell">
           <MarketingNav />
           <main>{children}</main>
@@ -68,7 +71,7 @@ export default function ClientLayout({ children, isLoggedIn, username, avatarUrl
 
   return (
      <InviteOnlyProvider value={inviteOnly}>
-     <SessionProvider>
+     <SessionProvider session={session}>
       <PrimeReactProvider>
         <div className="app-shell">
           <ToolBar menuOptions={menuOptions} />

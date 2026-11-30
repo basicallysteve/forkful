@@ -49,3 +49,21 @@ describe('root layout nav state (invite-only lock)', () => {
     expect(await renderedProps()).toMatchObject({ isLoggedIn: true, username: 'sam' })
   })
 })
+
+describe('root layout seeds the client session (#449)', () => {
+  it('passes null when there is no session user (signed out or waitlisted, ADR-0032)', async () => {
+    mockSessionUser.mockResolvedValue(null)
+    expect((await renderedProps()).session).toBeNull()
+  })
+
+  it('passes a session built from the invite-checked session user, not the raw JWT', async () => {
+    mockSessionUser.mockResolvedValue({
+      userId: 7, username: 'sam', avatarUrl: 'a.png', needsOnboarding: true, needsPasswordReset: false,
+    })
+    const session = (await renderedProps()).session as { user: Record<string, unknown>; expires: string }
+    expect(session.user).toEqual({
+      id: '7', name: 'sam', image: 'a.png', needsOnboarding: true, needsPasswordReset: false,
+    })
+    expect(Number.isNaN(Date.parse(session.expires))).toBe(false)
+  })
+})
