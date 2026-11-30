@@ -45,18 +45,22 @@ const SCHEMA = 'drizzle'
 const TABLE = '__drizzle_migrations'
 const LOCK_KEY = 'forkful:migrate'
 
-/** Local Postgres (localhost, loopback, or a single-label CI service host such as `postgres`) needs no TLS. */
-function isLocalHost(url: string): boolean {
+/**
+ * Local Postgres (localhost, loopback) needs no TLS. A single-label host (a CI service such as `postgres`)
+ * is treated as local only when `allowSingleLabel` is set, which the CLI does for DRIZZLE_ENV=ci alone.
+ */
+function isLocalHost(url: string, allowSingleLabel: boolean): boolean {
   try {
     const host = new URL(url).hostname
-    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || !host.includes('.')
+    if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return true
+    return allowSingleLabel && !host.includes('.')
   } catch {
     return false
   }
 }
 
-export function sslFor(url: string, ca: string): SslOption {
-  return isLocalHost(url) ? false : { ca, rejectUnauthorized: true }
+export function sslFor(url: string, ca: string, allowSingleLabel = false): SslOption {
+  return isLocalHost(url, allowSingleLabel) ? false : { ca, rejectUnauthorized: true }
 }
 
 export function createPostgresRunner(url: string, ssl: SslOption): MigrateRunner {
@@ -135,8 +139,9 @@ export async function runMigrateCli(deps: MigrateCliDeps): Promise<number> {
       deps.err(`Refusing to migrate: running on Vercel with VERCEL_ENV=${env.VERCEL_ENV ?? '(unset)'}. Only production builds migrate (ADR-0031).`)
       return 1
     }
+    const ci = env.DRIZZLE_ENV === 'ci'
     url = resolveDrizzleEnv({ env, readFile: deps.readFile }).url
-    runner = deps.connect(url, isLocalHost(url) ? false : sslFor(url, deps.readCert()))
+    runner = deps.connect(url, sslFor(url, deps.readCert(), ci))
     await applyMigrations(runner, deps.migrations, deps.out)
     return 0
   } catch (error) {
