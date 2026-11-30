@@ -16,7 +16,7 @@ Preview and Production deployments get the same database variables in Vercel (ch
 - A failed migration fails the production build; Vercel keeps the previous deployment live.
 - Previews run `next build` only. They use the production database and schema, so a branch that adds schema breaks on its preview until it merges (expand/contract for previews is #318).
 - `db:migrations:status` (read-only) lists pending migrations and prints the history INSERT for each, with a hint when the tables it creates already exist; it is used to baseline a database. `db:migrate:prod` is Steve's hand-run recovery command and reads `.env.production` explicitly. Neither runs inside a Vercel build.
-- Dev is migrated the same way (through `.claude/team/dev_drizzle.py`); `push` on dev is retired. CI builds its test database by replaying every migration from empty and fails if `schema.ts` changed with no migration file.
+- Dev is migrated the same way (through `.claude/team/dev_drizzle.py`); `push` on dev is retired. CI builds its test database from the base branch's schema (`db:push` at origin/main), records the base journal as applied, then runs the migrate script so only the PR's new migrations apply; it also fails if `schema.ts` changed with no migration file. The journal is not replayable from an empty database (0019 alters `food_source`, which no migration creates; it came from an earlier `db:push`), and history is not rewritten (decision A, 2026-11-30).
 - Migrations stay additive and backwards compatible (ADR-0031). Drops, renames and NOT NULL ship in their own later PR after the code using the old shape is deployed. Small data fixes may be `drizzle-kit generate --custom` migrations; long backfills stay as guarded scripts, because every pending migration runs in one build transaction.
 - The merge ask for a PR with a migration shows the migration's name and SQL first; merging applies it. The manager's daily check flags a failed production build (error line only, no secrets).
 
@@ -34,3 +34,4 @@ Preview and Production deployments get the same database variables in Vercel (ch
 - No `CREATE INDEX CONCURRENTLY` or other statements that can't run in a transaction.
 - The CA expires 2031-04-26 and must be replaced before then.
 - If previews need their own database, revisit together with #318.
+- The migration history is a record of changes since the `db:push` era, not a from-scratch build script; a fresh database is created with `db:push` plus baselined history rows (`db:migrations:status`).
