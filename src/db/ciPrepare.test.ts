@@ -71,3 +71,24 @@ describe('prepareCiDb', () => {
     expect(history().map((h) => h.hash)).toEqual(['hash-1', 'hash-2'])
   })
 })
+
+describe('prepareCiDb out-of-order guard', () => {
+  const tagged = (n: number, tag: string): MigrationMeta & { tag: string } => ({ ...mig(n, [tag]), tag })
+
+  it('fails naming the tag and the fix when a new migration is not newer than the base newest', async () => {
+    const { runner, executed } = fakeRunner()
+    const old = tagged(1.5, '0039_old_branch')
+    await expect(prepareCiDb(runner, base, [...base, old], () => {})).rejects.toThrow(/0039_old_branch.*regenerate/s)
+    expect(executed).toEqual([])
+  })
+
+  it('also rejects a new migration whose timestamp equals the base newest', async () => {
+    const { runner } = fakeRunner()
+    await expect(prepareCiDb(runner, base, [...base, tagged(2, '0039_same')], () => {})).rejects.toThrow('0039_same')
+  })
+
+  it('accepts a new migration newer than the base newest', async () => {
+    const { runner } = fakeRunner()
+    await expect(prepareCiDb(runner, base, [...base, tagged(3, '0039_ok')], () => {})).resolves.toBe(1)
+  })
+})
