@@ -59,7 +59,7 @@ describe.skipIf(!isLocal)('migrate against a throwaway Postgres', () => {
     )
     const push = spawnSync(join(process.cwd(), 'node_modules/.bin/drizzle-kit'), ['push', '--config', config, '--force'], {
       cwd: dir,
-      env: { PATH: process.env.PATH, HOME: dir },
+      env: { PATH: process.env.PATH, HOME: dir } as unknown as NodeJS.ProcessEnv,
       encoding: 'utf8',
     })
     if (push.status !== 0) throw new Error(`drizzle-kit push failed (exit ${push.status})`)
