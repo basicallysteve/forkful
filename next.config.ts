@@ -2,13 +2,13 @@ import type { NextConfig } from 'next'
 import { withSentryConfig } from '@sentry/nextjs'
 
 const nextConfig: NextConfig = {
-  // Lets the Sentry browser profiler (instrumentation-client.ts) run. Without this
-  // header browsers silently refuse to start the JS Self-Profiling API.
   // /sitemap.xml is the sitemap index. A route handler can't live at that path (it collides with
   // app/sitemap.ts's generateSitemaps routes), so it is served from /sitemap-index.xml.
   async rewrites() {
     return { beforeFiles: [{ source: '/sitemap.xml', destination: '/sitemap-index.xml' }] }
   },
+  // Lets the Sentry browser profiler (instrumentation-client.ts) run. Without this
+  // header browsers silently refuse to start the JS Self-Profiling API.
   async headers() {
     return [{ source: '/(.*)', headers: [{ key: 'Document-Policy', value: 'js-profiling' }] }]
   },
