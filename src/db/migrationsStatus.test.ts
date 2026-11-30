@@ -8,14 +8,27 @@ const migrations = readMigrationFiles({ migrationsFolder: './drizzle' })
 const tags: string[] = JSON.parse(readFileSync('./drizzle/meta/_journal.json', 'utf8')).entries.map((e: { tag: string }) => e.tag)
 const idx = (prefix: string) => tags.findIndex((t) => t.startsWith(prefix))
 
+const emptyCatalog = (): Catalog => ({
+  tables: new Set(),
+  columns: new Set(),
+  types: new Set(),
+  indexes: new Set(),
+  constraints: new Set(),
+  notNull: new Set(),
+})
+
 /** Every table/column/type the journal creates, i.e. a database where all entries are already applied. */
 function fullCatalog(): Catalog {
-  const c: Catalog = { tables: new Set(), columns: new Set(), types: new Set() }
+  const c = emptyCatalog()
   for (const m of migrations) {
     for (const t of parseTargets(m.sql)) {
       if (t.kind === 'table') c.tables.add(t.name)
       else if (t.kind === 'column') c.columns.add(t.name)
-      else c.types.add(t.name)
+      else if (t.kind === 'type') c.types.add(t.name)
+      else if (t.kind === 'index') c.indexes.add(t.name)
+      else if (t.kind === 'constraint') c.constraints.add(t.name)
+      else if (t.kind === 'notnull') c.notNull.add(t.name)
+      else c.columns.add(t.name) // nullable: the column exists and is not in notNull
     }
   }
   return c
@@ -65,6 +78,25 @@ describe('parseTargets', () => {
       { kind: 'table', name: 'invites' },
       { kind: 'column', name: 'users.waitlist_notice_sent_at' },
       { kind: 'type', name: 'food_source' },
+      { kind: 'index', name: 'x' },
+    ])
+  })
+
+  it('finds renamed columns, constraints and nullability changes', () => {
+    expect(
+      parseTargets([
+        'ALTER TABLE "login_attempts" RENAME COLUMN "timestamp" TO "date_added";',
+        'ALTER TABLE "users" ADD CONSTRAINT "users_username_unique" UNIQUE("username");',
+        'ALTER TABLE "login_attempts" ALTER COLUMN "user_id" DROP NOT NULL;',
+        'ALTER TABLE "account_feedback" ALTER COLUMN "user_id" SET NOT NULL;',
+        'CREATE UNIQUE INDEX "u_idx" ON "invites" USING btree (lower("email"));',
+      ]),
+    ).toEqual([
+      { kind: 'column', name: 'login_attempts.date_added' },
+      { kind: 'constraint', name: 'users_username_unique' },
+      { kind: 'nullable', name: 'login_attempts.user_id' },
+      { kind: 'notnull', name: 'account_feedback.user_id' },
+      { kind: 'index', name: 'u_idx' },
     ])
   })
 })
@@ -110,7 +142,7 @@ describe('runStatusCli', () => {
     })
 
     it('says "not applied" when none of the targets exist', async () => {
-      const { d, text } = setup(newest(), { tables: new Set(), columns: new Set(), types: new Set() })
+      const { d, text } = setup(newest(), emptyCatalog())
       await runStatusCli(d)
       expect(text()).toContain('not applied')
       expect(text()).not.toContain('already applied')
@@ -123,6 +155,26 @@ describe('runStatusCli', () => {
       await runStatusCli(d)
       expect(text()).toContain('partially present')
     })
+  })
+
+  it('every journal entry has at least one checkable target, so a baseline can be judged from the hints', async () => {
+    const { d, text } = setup(undefined)
+    await runStatusCli(d)
+    expect(text()).not.toContain('no CREATE TABLE')
+    expect(text()).not.toContain('not applied')
+    expect(text()).not.toContain('partially present')
+  })
+
+  it('reports a missing index or an unexpected nullable column as not applied', async () => {
+    const c = fullCatalog()
+    c.indexes.delete('review_likes_review_id_idx')
+    c.notNull.delete('account_feedback.user_id')
+    const { d, text } = setup(undefined, c)
+    await runStatusCli(d)
+    expect(text()).toContain('review_likes_review_id_idx')
+    expect(text()).toContain('account_feedback.user_id')
+    expect(text()).toMatch(/partially present[^\n]*review_likes_review_id_idx/)
+    expect(text()).toMatch(/not applied[^\n]*account_feedback\.user_id/)
   })
 
   it('refuses whenever VERCEL is set, before connecting', async () => {
