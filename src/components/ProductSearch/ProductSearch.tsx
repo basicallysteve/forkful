@@ -391,6 +391,8 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
           initialName={addName}
           onCreated={(product) => {
             setAddName(null)
+            setNoResults(false)
+            setInputValue(product.name)
             onChange(product)
           }}
           onHide={() => setAddName(null)}
