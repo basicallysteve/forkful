@@ -20,15 +20,14 @@ flowchart TD
     FbEvt --> Which{"Which closure?"}
 
     Which -->|"Deactivate"| Deact["PATCH /api/users/id action deactivate"]
-    Deact --> SetDate["deactivateAccount: users.dateDeleted = now<br/>(soft delete, data kept)"]
-    SetDate --> Bye1["Goodbye email, action deactivated<br/>(always sent, transactional)"]
-    Bye1 --> DeactEvt["account-deactivated admin event"]
+    Leave(["Waitlist leave: leaveWaitlist"]) -.->|"only when a Waitlisted account exists for the email"| SetDate
+    Deact --> SetDate["deactivateAccount: users.dateDeleted = now<br/>(soft delete, data kept),<br/>then sends the goodbye email, action deactivated<br/>(always sent, errors swallowed)"]
+    SetDate --> DeactEvt["account-deactivated admin event<br/>(Profile route only)"]
     DeactEvt --> SignOut
 
     Which -->|"Delete"| Del["PATCH /api/users/id action delete"]
-    Del --> DeleteAcc["deleteAccount (see below)"]
-    DeleteAcc --> Bye2["Goodbye email, action deleted"]
-    Bye2 --> DelEvt["account-deleted admin event (no user id)"]
+    Del --> DeleteAcc["deleteAccount (see below),<br/>which also sends the goodbye email, action deleted"]
+    DeleteAcc --> DelEvt["account-deleted admin event (no user id)<br/>(Profile route only)"]
     DelEvt --> SignOut(["signOut, back to /"])
 
     SetDate -.->|"user signs in again"| Login["Credentials login or OAuth sign-in"]
@@ -62,6 +61,7 @@ flowchart TD
     DeleteAcc["deleteAccount(userId)"] --> Tx["Transaction"]
     Tx --> Priv["Hard-delete the user's recipes that are private<br/>or were never published"]
     Priv --> UserRow["Hard-delete the users row"]
+    UserRow --> Bye["After the transaction: goodbye email, action deleted<br/>(sent here too, so the cron delete sends it)"]
     UserRow --> Cascade["FK cascade removes pantry_items, oauth_accounts,<br/>password_reset_tokens, login_attempts, and other child rows"]
     UserRow --> Anon["FK set null: published public recipes<br/>keep existing with userId null (anonymised)"]
     Cascade --> Kept["account_feedback rows stay<br/>(no FK, userId is just a number)"]
@@ -71,6 +71,7 @@ flowchart TD
 ## Notes
 
 - The Profile dialog saves feedback first, then closes the account; if feedback validation fails the account is not closed. The feedback route is authenticated, so the order matters: after deletion the session is gone.
-- `deactivateAccount` is also called by the waitlist "leave" flow (`leaveWaitlist`) and `deleteAccount` by the cron; only the Profile PATCH route records the `account-deactivated` and `account-deleted` admin events.
+- The goodbye email is sent inside `deactivateAccount` and `deleteAccount` themselves, after the database change, so every caller sends it: the Profile PATCH route, the waitlist leave path and the 12-month cron delete. Only the Profile PATCH route records the admin events.
+- `deactivateAccount` is also called by the waitlist "leave" flow (`leaveWaitlist`) and `deleteAccount` by the cron.
 - Goodbye emails are sent whatever the Marketing Email Opt-in is; failures are swallowed so they never fail the closure.
 - A deactivated User's recipes, pantry and log stay in the database but the account cannot sign in until reactivated. The access check (`hasAccess`) is separate and described in `invite-waitlist-signup.md`.
