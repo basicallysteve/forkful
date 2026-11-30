@@ -8,6 +8,7 @@ import postgres from 'postgres'
 import { redactor, sslFor, type MigrationMeta, type SslOption } from './migrate'
 import { resolveDrizzleEnv } from './resolveDrizzleEnv'
 
+/** Existence checks cover the `public` schema only (every Forkful table, type and index lives there). */
 export interface Catalog {
   tables: Set<string>
   /** `table.column` */
@@ -118,7 +119,36 @@ function has(c: Catalog, t: Target): boolean {
   }
 }
 
+const UNCHECKED: Array<[RegExp, string]> = [
+  [/^\s*UPDATE\b/i, 'UPDATE'],
+  [/^\s*INSERT\b/i, 'INSERT'],
+  [/^\s*DELETE\b/i, 'DELETE'],
+  [/\bDROP COLUMN\b/i, 'DROP COLUMN'],
+  [/\bDROP CONSTRAINT\b/i, 'DROP CONSTRAINT'],
+  [/^\s*DROP (TYPE|TABLE|INDEX)\b/i, 'DROP'],
+  [/\bSET DATA TYPE\b/i, 'SET DATA TYPE'],
+  [/\b(SET|DROP) DEFAULT\b/i, 'SET DEFAULT'],
+  [/\bALTER TYPE\b/i, 'ALTER TYPE'],
+]
+
+/** Kinds of statements the hint does not verify (data changes, drops, type and default changes, anything unrecognised). */
+export function uncheckedKinds(sql: string[]): string[] {
+  const kinds = new Set<string>()
+  for (const statement of sql) {
+    const matched = UNCHECKED.filter(([re]) => re.test(statement)).map(([, kind]) => kind)
+    matched.forEach((k) => kinds.add(k))
+    if (matched.length === 0 && parseTargets([statement]).length === 0) kinds.add('other')
+  }
+  return [...kinds]
+}
+
 export function hintFor(sql: string[], catalog: Catalog, laterSql: string[] = []): string {
+  const base = baseHint(sql, catalog, laterSql)
+  const unchecked = uncheckedKinds(sql)
+  return unchecked.length ? `${base}; unchecked statements: ${unchecked.join(', ')} — verify by hand before inserting` : base
+}
+
+function baseHint(sql: string[], catalog: Catalog, laterSql: string[]): string {
   const dropped = new Set(parseDrops(laterSql).map((d) => `${d.kind}:${d.name}`))
   const targets = parseTargets(sql).filter((t) => !dropped.has(`${t.kind}:${t.name}`))
   if (targets.length === 0) return 'nothing checkable (no table, column, type, index, constraint or nullability change) (inspect the SQL by hand)'
@@ -188,6 +218,9 @@ export async function runStatusCli(deps: StatusCliDeps): Promise<number> {
       .filter(({ m }) => newest === undefined || newest < m.folderMillis)
     deps.out(`Target: ${resolved.source}. Newest history row created_at: ${newest ?? '(none)'}`)
     deps.out(`Migrations: ${pending.length} pending`)
+    if (pending.length > 0) {
+      deps.out('Baseline history as a contiguous prefix: a row for a newer entry makes the migrator skip every older entry that has not been run.')
+    }
     for (const { m, i, tag } of pending) {
       deps.out('')
       deps.out(tag)
@@ -195,6 +228,11 @@ export async function runStatusCli(deps: StatusCliDeps): Promise<number> {
       deps.out(`  created_at: ${m.folderMillis}`)
       deps.out(`  state:      ${hintFor(m.sql, catalog, deps.migrations.slice(i + 1).flatMap((later) => later.sql))}`)
       deps.out(`  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('${m.hash}', ${m.folderMillis});`)
+    }
+    const firstUnapplied = pending.find(({ m, i }) => /^(not applied|partially present)/.test(hintFor(m.sql, catalog, deps.migrations.slice(i + 1).flatMap((l) => l.sql))))
+    if (firstUnapplied) {
+      deps.out('')
+      deps.out(`Stop at the first entry that is not applied: ${firstUnapplied.tag}. Do not insert it or any entry after it.`)
     }
     return 0
   } catch (error) {
