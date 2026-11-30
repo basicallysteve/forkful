@@ -149,11 +149,14 @@ async function buildRecipesBatch(rows: (typeof recipes.$inferSelect)[]): Promise
   return rows.map((row) => mapRecipeRow(row, [], [], countByRecipe.get(row.id) ?? 0))
 }
 
+/** What an Anonymous Visitor may see: public AND published. The one place this rule lives. */
+const publicPublishedFilter = and(eq(recipes.isPublic, 1), isNotNull(recipes.datePublished))
+
 export async function getRecipes(options: RecipeQueryOptions = {}): Promise<Recipe[]> {
   try {
     // Others' recipes are only visible when public AND published.
     // Own recipes are always visible regardless of published status.
-    const othersFilter = and(eq(recipes.isPublic, 1), isNotNull(recipes.datePublished))
+    const othersFilter = publicPublishedFilter
     const visibilityFilter = options.viewerId !== undefined
       ? or(othersFilter, eq(recipes.userId, options.viewerId))
       : othersFilter
@@ -200,6 +203,28 @@ export async function getRecipes(options: RecipeQueryOptions = {}): Promise<Reci
   } catch {
     return []
   }
+}
+
+const sitemapFilter = and(publicPublishedFilter, isNull(recipes.dateDeleted))
+
+/** How many recipes belong in the sitemap (public, published, not deleted). */
+export async function countPublicRecipes(): Promise<number> {
+  const [row] = await db.select({ value: count() }).from(recipes).where(sitemapFilter)
+  return Number(row?.value ?? 0)
+}
+
+/** One page of sitemap rows, in a stable order so pages never overlap. */
+export async function getPublicRecipeSitemapRows(
+  offset: number,
+  limit: number,
+): Promise<{ shortId: string; name: string; datePublished: Date | null }[]> {
+  return db
+    .select({ shortId: recipes.shortId, name: recipes.name, datePublished: recipes.datePublished })
+    .from(recipes)
+    .where(sitemapFilter)
+    .orderBy(asc(recipes.id))
+    .offset(offset)
+    .limit(limit)
 }
 
 export async function getRecipeByShortId(shortId: string, viewerId?: number): Promise<Recipe | null> {
