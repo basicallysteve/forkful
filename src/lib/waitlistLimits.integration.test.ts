@@ -77,7 +77,7 @@ describe('waitlistEmailCapReached', () => {
   const now = new Date('2099-06-01T12:00:00Z')
   async function addEntries(from: number, to: number) {
     for (let i = from; i < to; i++) {
-      await pool.query('INSERT INTO waitlist_entries (email, date_added) VALUES ($1, $2)', [EMAILS[i], new Date('2099-06-01T11:30:00Z')])
+      await pool.query('INSERT INTO waitlist_entries (email, date_added) VALUES ($1, $2)', [EMAILS[i], '2099-06-01T11:30:00'])
     }
   }
 
@@ -90,7 +90,7 @@ describe('waitlistEmailCapReached', () => {
 
   it('ignores entries older than the window', async () => {
     for (let i = 0; i < 8; i++) {
-      await pool.query('INSERT INTO waitlist_entries (email, date_added) VALUES ($1, $2)', [EMAILS[i], new Date('2099-06-01T09:00:00Z')])
+      await pool.query('INSERT INTO waitlist_entries (email, date_added) VALUES ($1, $2)', [EMAILS[i], '2099-06-01T09:00:00'])
     }
     expect(await waitlistEmailCapReached(now)).toBe(false)
   })
