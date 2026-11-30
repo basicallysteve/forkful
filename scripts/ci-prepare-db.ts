@@ -4,6 +4,7 @@
  * Records the base checkout's journal as applied, then applies this checkout's new migrations.
  * The logic lives in src/db/ciPrepare.ts so it can be tested.
  */
+import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
 import { createPostgresRunner, sslFor } from '../src/db/migrate'
@@ -29,7 +30,10 @@ if (sslFor(url, '', false) !== false) {
 const runner = createPostgresRunner(url, false)
 try {
   const base = readMigrationFiles({ migrationsFolder: join(resolve(baseDir), 'drizzle') })
-  const pr = readMigrationFiles({ migrationsFolder: join(process.cwd(), 'drizzle') })
+  const prFolder = join(process.cwd(), 'drizzle')
+  // readMigrationFiles returns entries in journal order; attach tags so errors name the file.
+  const tags = (JSON.parse(readFileSync(join(prFolder, 'meta/_journal.json'), 'utf8')) as { entries: { tag: string }[] }).entries
+  const pr = readMigrationFiles({ migrationsFolder: prFolder }).map((m, i) => ({ ...m, tag: tags[i]?.tag }))
   await prepareCiDb(runner, base, pr, (m) => console.log(m))
 } catch (error) {
   console.error(`CI migration failed: ${error instanceof Error ? error.message : String(error)}`)
