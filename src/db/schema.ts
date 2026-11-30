@@ -131,6 +131,7 @@ export const users = pgTable('users', {
   deactivationWarningEmailSentAt: timestamp('deactivation_warning_email_sent_at'),
   // When the one-time "you're on the waitlist" notice (#329) went to this User; null = not yet.
   waitlistNoticeSentAt: timestamp('waitlist_notice_sent_at'),
+  proofDriftCol: text('proof_drift_col'),
 });
 
 export const pantryItems = pgTable('pantry_items', {
