@@ -186,6 +186,65 @@ describe('runStatusCli', () => {
     expect(text()).not.toContain('not applied')
   })
 
+  describe('statements the hint cannot check', () => {
+    const catalogWithT = () => ({ ...emptyCatalog(), tables: new Set(['t']) })
+    const custom = (sql: string[]) => ({ sql, folderMillis: 1000, hash: 'custom-hash', bps: true })
+    const runCustom = async (sql: string[], catalog = catalogWithT()) => {
+      const s = setup(undefined, catalog, { migrations: [custom(sql)], tags: ['9999_custom'] })
+      await runStatusCli(s.d)
+      return s.text()
+    }
+
+    it('warns when an UPDATE sits next to a CREATE TABLE that exists', async () => {
+      const text = await runCustom(['CREATE TABLE "t" ("id" serial)', `UPDATE "t" SET "id" = 1 WHERE "id" = 2`])
+      expect(text).toContain('unchecked statements: UPDATE')
+      expect(text).toContain('verify by hand before inserting')
+    })
+
+    it.each([
+      ['ALTER TABLE "t" DROP COLUMN "x"', 'DROP COLUMN'],
+      ['ALTER TABLE "t" ALTER COLUMN "x" SET DATA TYPE text', 'SET DATA TYPE'],
+      [`ALTER TYPE "public"."e" ADD VALUE 'v'`, 'ALTER TYPE'],
+      [`ALTER TABLE "t" ALTER COLUMN "x" SET DEFAULT 'a'`, 'SET DEFAULT'],
+    ])('names %s as %s', async (statement, kind) => {
+      const text = await runCustom(['CREATE TABLE "t" ("id" serial)', statement])
+      expect(text).toContain(`unchecked statements: ${kind}`)
+    })
+
+    it('stays clean for entries 0036, 0037 and 0038', async () => {
+      const { d, text } = setup(migrations[idx('0035')].folderMillis)
+      await runStatusCli(d)
+      expect(text()).not.toContain('unchecked statements')
+    })
+
+    it('warns for 0001, 0008, 0019 and 0027', async () => {
+      const { d, text } = setup(undefined)
+      await runStatusCli(d)
+      for (const prefix of ['0001', '0008', '0019', '0027']) {
+        const block = text().split('\n\n').find((b) => b.startsWith(tags[idx(prefix)]))
+        expect(block, prefix).toContain('unchecked statements')
+      }
+    })
+  })
+
+  it('tells the reader to baseline a contiguous prefix when entries are pending', async () => {
+    const { d, text } = setup(migrations[idx('0035')].folderMillis)
+    await runStatusCli(d)
+    expect(text()).toMatch(/contiguous/i)
+  })
+
+  it('does not print the contiguous-prefix note when nothing is pending', async () => {
+    const { d, text } = setup(migrations[migrations.length - 1].folderMillis)
+    await runStatusCli(d)
+    expect(text()).not.toMatch(/contiguous/i)
+  })
+
+  it('says to stop at the first not-applied entry', async () => {
+    const { d, text } = setup(migrations[idx('0035')].folderMillis, emptyCatalog())
+    await runStatusCli(d)
+    expect(text()).toContain(`Stop at the first entry that is not applied: ${tags[idx('0036')]}`)
+  })
+
   it('refuses whenever VERCEL is set, before connecting', async () => {
     for (const vercelEnv of ['production', 'preview', undefined]) {
       const { d, err, connect } = setup(undefined, undefined, { env: { VERCEL: '1', VERCEL_ENV: vercelEnv, DATABASE_URL: DEV } })
