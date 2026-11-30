@@ -1,10 +1,21 @@
-// Test scaffold only: the real implementation lands in the next commit.
+/**
+ * Locked migration runner (ADR-0033). Applies drizzle journal entries in ONE transaction guarded by
+ * `pg_advisory_xact_lock`, recording each in `drizzle.__drizzle_migrations` exactly as drizzle-orm's
+ * own `migrate()` does (same table, same sha256 hash, same `created_at` = journal `when`).
+ *
+ * Unlike drizzle-kit it prints the real error and exits non-zero, verifies the server certificate
+ * (`ssl: { ca }`) and re-reads the newest history row only after taking the lock.
+ */
+import postgres from 'postgres'
+import { resolveDrizzleEnv } from './resolveDrizzleEnv'
+
 export interface MigrationMeta {
   sql: string[]
   folderMillis: number
   hash: string
   bps: boolean
 }
+
 export interface MigrateTx {
   lock(): Promise<void>
   ensureHistory(): Promise<void>
@@ -12,11 +23,14 @@ export interface MigrateTx {
   exec(statement: string): Promise<void>
   record(hash: string, createdAt: number): Promise<void>
 }
+
 export interface MigrateRunner {
   transaction<T>(fn: (tx: MigrateTx) => Promise<T>): Promise<T>
   close(): Promise<void>
 }
+
 export type SslOption = false | { ca: string; rejectUnauthorized: true }
+
 export interface MigrateCliDeps {
   env: Record<string, string | undefined>
   readFile: (name: string) => string | undefined
@@ -26,18 +40,109 @@ export interface MigrateCliDeps {
   out: (message: string) => void
   err: (message: string) => void
 }
-const notImplemented = (): never => {
-  throw new Error('not implemented')
+
+const SCHEMA = 'drizzle'
+const TABLE = '__drizzle_migrations'
+const LOCK_KEY = 'forkful:migrate'
+
+/** Local Postgres (localhost, loopback, or a single-label CI service host such as `postgres`) needs no TLS. */
+function isLocalHost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || !host.includes('.')
+  } catch {
+    return false
+  }
 }
-export function sslFor(_url: string, _ca: string): SslOption {
-  return notImplemented()
+
+export function sslFor(url: string, ca: string): SslOption {
+  return isLocalHost(url) ? false : { ca, rejectUnauthorized: true }
 }
-export function createPostgresRunner(_url: string, _ssl: SslOption): MigrateRunner {
-  return notImplemented()
+
+export function createPostgresRunner(url: string, ssl: SslOption): MigrateRunner {
+  const sql = postgres(url, { prepare: false, ssl, max: 1, onnotice: () => {} })
+  return {
+    transaction: (fn) =>
+      sql.begin((tx) =>
+        fn({
+          lock: async () => {
+            await tx`select pg_advisory_xact_lock(hashtext(${LOCK_KEY}))`
+          },
+          ensureHistory: async () => {
+            await tx.unsafe(`CREATE SCHEMA IF NOT EXISTS "${SCHEMA}"`)
+            await tx.unsafe(
+              `CREATE TABLE IF NOT EXISTS "${SCHEMA}"."${TABLE}" (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)`,
+            )
+          },
+          newestCreatedAt: async () => {
+            const rows = await tx.unsafe(`select created_at from "${SCHEMA}"."${TABLE}" order by created_at desc limit 1`)
+            return rows.length ? Number(rows[0].created_at) : undefined
+          },
+          exec: async (statement) => {
+            await tx.unsafe(statement)
+          },
+          record: async (hash, createdAt) => {
+            await tx.unsafe(`insert into "${SCHEMA}"."${TABLE}" ("hash", "created_at") values($1, $2)`, [hash, createdAt])
+          },
+        }),
+      ) as Promise<never>,
+    close: () => sql.end({ timeout: 5 }),
+  }
 }
-export async function applyMigrations(_runner: MigrateRunner, _migrations: MigrationMeta[], _out: (m: string) => void): Promise<number> {
-  return notImplemented()
+
+/** Applies pending journal entries under the advisory lock. Returns how many were applied. */
+export async function applyMigrations(runner: MigrateRunner, migrations: MigrationMeta[], out: (m: string) => void): Promise<number> {
+  return runner.transaction(async (tx) => {
+    await tx.lock()
+    await tx.ensureHistory()
+    // Same rule as drizzle's migrate(): compare against the newest row, read after the lock is held.
+    const newest = await tx.newestCreatedAt()
+    const pending = migrations.filter((m) => newest === undefined || newest < m.folderMillis)
+    out(`Migrations: ${pending.length} pending`)
+    for (const migration of pending) {
+      for (const statement of migration.sql) await tx.exec(statement)
+      await tx.record(migration.hash, migration.folderMillis)
+    }
+    return pending.length
+  })
 }
-export async function runMigrateCli(_deps: MigrateCliDeps): Promise<number> {
-  return notImplemented()
+
+function redactor(url: string | undefined) {
+  const secrets = new Set<string>()
+  if (url) {
+    secrets.add(url)
+    try {
+      const u = new URL(url)
+      if (u.password) {
+        secrets.add(u.password)
+        secrets.add(decodeURIComponent(u.password))
+      }
+    } catch {
+      // not a parseable URL; the whole string is still redacted
+    }
+  }
+  return (text: string) => [...secrets].reduce((t, s) => t.split(s).join('[redacted]'), text)
+}
+
+/** The CLI behind `db:migrate` / `db:migrate:prod`. Returns the process exit code. */
+export async function runMigrateCli(deps: MigrateCliDeps): Promise<number> {
+  const { env } = deps
+  let url: string | undefined
+  let runner: MigrateRunner | undefined
+  const redact = (text: string) => redactor(url)(text)
+  try {
+    if (env.VERCEL && env.VERCEL_ENV !== 'production') {
+      deps.err(`Refusing to migrate: running on Vercel with VERCEL_ENV=${env.VERCEL_ENV ?? '(unset)'}. Only production builds migrate (ADR-0031).`)
+      return 1
+    }
+    url = resolveDrizzleEnv({ env, readFile: deps.readFile }).url
+    runner = deps.connect(url, isLocalHost(url) ? false : sslFor(url, deps.readCert()))
+    await applyMigrations(runner, deps.migrations, deps.out)
+    return 0
+  } catch (error) {
+    deps.err(redact(`Migration failed: ${error instanceof Error ? error.message : String(error)}`))
+    return 1
+  } finally {
+    await runner?.close().catch(() => {})
+  }
 }
