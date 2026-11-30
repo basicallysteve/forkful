@@ -11,8 +11,8 @@ export const revalidate = 3600
 export const SITEMAP_PAGE_SIZE = 50000
 
 /** Crawl hints. Google ignores changefreq, but other crawlers may use it. */
-export const RECIPE_CHANGE_FREQUENCY = 'weekly'
-export const MARKETING_CHANGE_FREQUENCY = 'monthly'
+export const RECIPE_CHANGE_FREQUENCY = 'weekly' as const
+export const MARKETING_CHANGE_FREQUENCY = 'monthly' as const
 
 /** Marketing pages only. Signed-in app screens are deliberately not listed. */
 const MARKETING_PATHS = ['/', '/about', '/blog', '/privacy', '/terms']
