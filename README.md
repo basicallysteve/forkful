@@ -94,17 +94,15 @@ bun link:product-foods:prod  # Deliberately link in production (.env.production)
 
 ## Deploys and database migrations
 
-Vercel runs `bun run vercel-build`, which is just `next build`. **The build does NOT run migrations for now.** Migrations are applied manually, as before.
+Migration files in `drizzle/` are the only way the production schema changes ([ADR-0033](docs/adr/0033-migration-files-applied-by-locked-script-on-production-build.md)). Every change to `src/db/schema.ts` ships with its generated migration in the same PR. Never hand-run `db:push` on production.
 
-Why it is paused (#273, #276):
+**Production.** Vercel runs `bun run vercel-build`, which runs `bun scripts/migrate.ts` before `next build` only when `VERCEL_ENV=production`. The script applies every pending migration in one transaction guarded by an advisory lock, so overlapping builds can't apply the same migration twice. If a migration fails, the build fails and the previous deploy stays live. To recover, Steve runs `bun db:migrate:prod` by hand. The script connects with full TLS verification using the committed Supabase root CA (`certs/supabase-root-2021.crt`, expires 2031-04-26; replace it before then).
 
-- The `pg` driver used by `drizzle-kit migrate` rejects the Supabase pooler certificate with `ssl: true`, so the migrate step fails on Vercel.
-- The databases were built with `db:push`, so the migrations history (`drizzle.__drizzle_migrations`) is unbaselined. Replaying from `0000` fails (for example on `ALTER TABLE foods ADD COLUMN protein`).
+**Previews.** Preview builds run `next build` only (the migrate script also refuses to run on any non-production Vercel build). Previews use the production database, so a branch that adds schema won't work on its preview until it merges. Don't do destructive testing on a preview: it works against real data.
 
-The real fix is tracked in #276: a small drizzle-orm `migrate()` script using the `ssl: 'require'` approach from `src/db/index.ts`, after baselining production's `drizzle.__drizzle_migrations`. [ADR-0031](docs/adr/0031-no-preview-database-migrate-on-production-only.md)'s "migrate on production only" decision is on hold until then.
+**Writing migrations.** Keep them additive and backwards compatible. Drops, renames and NOT NULL go in a later PR, after the code using the old shape is deployed. Avoid statements that can't run in a transaction (such as `CREATE INDEX CONCURRENTLY`). Long backfills are guarded scripts, not migrations, because every pending migration runs in one build transaction. Never edit an applied migration file.
 
-- **Apply schema changes by hand** before or after merging a PR that changes `src/db/schema.ts`. Keep migrations additive and backwards compatible.
-- **Previews use whatever database their env vars point to.** There is no separate preview database, so don't do destructive testing on a preview: treat it as working against real data.
+**Checking a database.** `bun db:migrations:status` is read-only. It lists pending migrations and prints the history `INSERT` for each, with a hint when the tables a migration creates already exist; use it to baseline a database. `bun db:migrate` applies pending migrations to dev (`.env.local`).
 
 ## Project structure
 
