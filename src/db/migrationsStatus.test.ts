@@ -177,6 +177,15 @@ describe('runStatusCli', () => {
     expect(text()).toMatch(/not applied[^\n]*account_feedback\.user_id/)
   })
 
+  it('ignores a target that a later journal entry drops (0004 adds recipes_slug_unique, 0020 drops it)', async () => {
+    const c = fullCatalog()
+    c.constraints.delete('recipes_slug_unique')
+    const { d, text } = setup(undefined, c)
+    await runStatusCli(d)
+    expect(text()).not.toContain('partially present')
+    expect(text()).not.toContain('not applied')
+  })
+
   it('refuses whenever VERCEL is set, before connecting', async () => {
     for (const vercelEnv of ['production', 'preview', undefined]) {
       const { d, err, connect } = setup(undefined, undefined, { env: { VERCEL: '1', VERCEL_ENV: vercelEnv, DATABASE_URL: DEV } })
