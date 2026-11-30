@@ -1,11 +1,13 @@
 import type { MetadataRoute } from 'next'
 import { absoluteUrl } from '@/lib/seo'
+import { generateSitemaps } from './sitemap'
 
 /**
  * Public and marketing pages, and public Recipe pages (/recipes, /recipes/<id>/<slug>), stay crawlable
  * (ADR-0032, Crawler Exemption). Only the API, admin and signed-in or auth screens are blocked.
  */
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const sitemaps = await generateSitemaps()
   return {
     rules: {
       userAgent: '*',
@@ -28,6 +30,6 @@ export default function robots(): MetadataRoute.Robots {
         '/reset-password',
       ],
     },
-    sitemap: absoluteUrl('/sitemap.xml'),
+    sitemap: sitemaps.map(({ id }) => absoluteUrl(`/sitemap/${id}.xml`)),
   }
 }
