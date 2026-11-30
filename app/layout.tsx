@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import type { Metadata, Viewport } from 'next'
 import ClientLayout from './ClientLayout'
 import { getSessionUser } from '@/lib/auth'
+import { toSeedSession } from '@/lib/seedSession'
 import { isInviteOnly } from '@/lib/inviteOnly'
 import { getSiteUrl } from '@/lib/seo'
 import 'primereact/resources/themes/lara-dark-blue/theme.css'
@@ -48,7 +49,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(_){}` }} />
       </head>
       <body>
-        <ClientLayout isLoggedIn={isLoggedIn} username={username} avatarUrl={avatarUrl} inviteOnly={inviteOnly}>{children}</ClientLayout>
+        <ClientLayout isLoggedIn={isLoggedIn} username={username} avatarUrl={avatarUrl} inviteOnly={inviteOnly} session={toSeedSession(session)}>{children}</ClientLayout>
       </body>
     </html>
   )
