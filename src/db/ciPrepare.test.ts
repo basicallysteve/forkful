@@ -84,7 +84,8 @@ describe('prepareCiDb out-of-order guard', () => {
 
   it('also rejects a new migration whose timestamp equals the base newest', async () => {
     const { runner } = fakeRunner()
-    await expect(prepareCiDb(runner, base, [...base, tagged(2, '0039_same')], () => {})).rejects.toThrow('0039_same')
+    const same = { ...tagged(2, '0039_same'), hash: 'hash-same' }
+    await expect(prepareCiDb(runner, base, [...base, same], () => {})).rejects.toThrow('0039_same')
   })
 
   it('accepts a new migration newer than the base newest', async () => {
