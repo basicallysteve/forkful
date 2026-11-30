@@ -326,6 +326,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
             placeholder={importing ? 'Importing…' : placeholder}
             disabled={importing}
             delay={0}
+            scrollHeight="260px"
             inputClassName="text-input"
             aria-label={inputAriaLabel}
           />
