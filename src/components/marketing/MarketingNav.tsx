@@ -11,8 +11,8 @@ export default function MarketingNav() {
         <span>EatForkful</span>
       </Link>
       <nav className={styles.links} aria-label="Marketing navigation">
-        <Link href="/about" className={styles.link}>About</Link>
-        <Link href="/blog" className={styles.link}>Blog</Link>
+        <Link href="/about" prefetch={false} className={styles.link}>About</Link>
+        <Link href="/blog" prefetch={false} className={styles.link}>Blog</Link>
         <Link href="/login" className={styles.linkSecondary}>Log in</Link>
         <SignupCta className={styles.cta} openLabel="Get started free" />
       </nav>

@@ -110,7 +110,7 @@ export default function Welcome() {
             {error && <p className="welcome-error" role="alert">{error}</p>}
             <p className="welcome-terms">
               By continuing you agree to our{' '}
-              <Link href="/terms">Terms &amp; Conditions</Link>.
+              <Link href="/terms" prefetch={false}>Terms &amp; Conditions</Link>.
             </p>
             <button
               type="button"
