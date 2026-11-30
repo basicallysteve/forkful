@@ -10,6 +10,10 @@ export const revalidate = 3600
 /** Google's limit is 50,000 URLs per sitemap. */
 export const SITEMAP_PAGE_SIZE = 50000
 
+/** Crawl hints. Google ignores changefreq, but other crawlers may use it. */
+export const RECIPE_CHANGE_FREQUENCY = 'weekly'
+export const MARKETING_CHANGE_FREQUENCY = 'monthly'
+
 /** Marketing pages only. Signed-in app screens are deliberately not listed. */
 const MARKETING_PATHS = ['/', '/about', '/blog', '/privacy', '/terms']
 
@@ -29,14 +33,16 @@ export default async function sitemap(props: { id: Promise<string> }): Promise<M
   if (id === 0) {
     const posts = getAllPosts().map(post => ({
       url: absoluteUrl(`/blog/${post.slug}`),
+      changeFrequency: MARKETING_CHANGE_FREQUENCY,
       ...(post.date ? { lastModified: new Date(post.date) } : {}),
     }))
-    return [...MARKETING_PATHS.map(path => ({ url: absoluteUrl(path) })), ...posts]
+    return [...MARKETING_PATHS.map(path => ({ url: absoluteUrl(path), changeFrequency: MARKETING_CHANGE_FREQUENCY })), ...posts]
   }
 
   const rows = await getPublicRecipeSitemapRows((id - 1) * SITEMAP_PAGE_SIZE, SITEMAP_PAGE_SIZE)
   return rows.map(row => ({
     url: absoluteUrl(toRecipeUrl(row.shortId, row.name)),
+    changeFrequency: RECIPE_CHANGE_FREQUENCY,
     // Recipes have no date_updated column yet, so the publish date is the best signal we have.
     ...(row.datePublished ? { lastModified: row.datePublished } : {}),
   }))
