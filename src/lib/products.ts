@@ -1,43 +1,14 @@
 import { eq, isNull, and, ilike, asc, desc } from 'drizzle-orm'
 import { db } from '@/db'
 import { products, pantryItems } from '@/db/schema'
-import type { Product, ProductSource } from '@/types/Product'
-import type { Measurement } from '@/types/Food'
+import type { Product } from '@/types/Product'
 import { toSlug } from '@/utils/slug'
+import { mapProduct } from '@/lib/foodMappers'
 
 export type ProductQueryOptions = {
   search?: string
   sortBy?: 'name' | 'calories'
   sortDir?: 'asc' | 'desc'
-}
-
-function parseMeasurements(raw: unknown): Measurement[] {
-  if (!Array.isArray(raw)) return []
-  return raw.map((m) => (typeof m === 'string' ? { unit: m } : m as Measurement))
-}
-
-function mapProduct(row: typeof products.$inferSelect): Product {
-  return {
-    id: row.id,
-    slug: row.slug ?? undefined,
-    name: row.name,
-    barcode: row.barcode ?? undefined,
-    externalId: row.externalId ?? undefined,
-    parentFoodId: row.parentFoodId ?? undefined,
-    calories: row.calories,
-    protein: Number(row.protein ?? 0),
-    carbs: Number(row.carbs ?? 0),
-    fat: Number(row.fat ?? 0),
-    fiber: Number(row.fiber ?? 0),
-    saturatedFat: row.saturatedFat != null ? Number(row.saturatedFat) : undefined,
-    sugar: row.sugar != null ? Number(row.sugar) : undefined,
-    sodium: row.sodium != null ? Number(row.sodium) : undefined,
-    servingSize: Number(row.servingSize ?? 1),
-    servingUnit: row.servingUnit ?? 'g',
-    measurements: parseMeasurements(row.measurements),
-    density: row.density != null ? Number(row.density) : undefined,
-    source: (row.source as ProductSource) ?? 'manual',
-  }
 }
 
 export async function getProducts(options: ProductQueryOptions = {}): Promise<Product[]> {
