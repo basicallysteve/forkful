@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest'
 import { Pool } from 'pg'
 import { getRecipes, getRecipeByShortId, createRecipe, updateRecipe, deleteRecipe, saveRecipe, unsaveRecipe, getSavedRecipes, isSaved, getTopRecipes, incrementRecipeView } from './recipes'
-import { createFood, deleteFood } from './foods'
+import { createFood } from './foods'
 import { signUp } from './users'
 import type { Food } from '@/types/Food'
 import type { User } from '@/types/User'
@@ -50,7 +50,7 @@ describe('recipes data layer (integration)', () => {
   })
 
   afterAll(async () => {
-    if (testFood?.id) await deleteFood(testFood.id)
+    await pool.query(`DELETE FROM "foods" WHERE name LIKE 'ITest%'`)
     await cleanupUsers()
     await pool.end()
   })
@@ -124,7 +124,7 @@ describe('recipes data layer (integration)', () => {
       expect(fixed!.nutritionComplete).toBe(true)
     } finally {
       await cleanupRecipes()
-      await deleteFood(sliceFood.id!)
+      await pool.query(`DELETE FROM "foods" WHERE id = $1`, [sliceFood.id])
     }
   })
 

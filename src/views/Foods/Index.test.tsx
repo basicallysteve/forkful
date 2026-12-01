@@ -6,7 +6,8 @@ import { useFoodStore, resetFoodStore } from '@/stores/food'
 import { useRecipeStore, resetRecipeStore } from '@/stores/recipes'
 import type { Food } from '@/types/Food'
 import type { Recipe } from '@/types/Recipe'
-import { apiFetchFoods } from '@/lib/api/foods'
+import { apiFetchFoods, apiDeleteFood } from '@/lib/api/foods'
+import { ForbiddenError } from '@/lib/api/errors'
 
 vi.mock('@/lib/api/foods', () => ({
   apiDeleteFood: vi.fn(async () => {}),
@@ -234,6 +235,41 @@ describe('Foods List Page', () => {
   })
 
   describe('Delete functionality', () => {
+    it('keeps the food and shows the approved error toast for a single forbidden delete', async () => {
+      const user = userEvent.setup()
+      vi.mocked(apiDeleteFood).mockRejectedValueOnce(new ForbiddenError('Forbidden'))
+      const deleteFood = vi.fn().mockReturnValue(true)
+      const { container } = renderWithProviders(<Foods />, { deleteFood })
+
+      await user.click(screen.getByRole('checkbox', { name: /select chicken breast/i }))
+      await user.click(screen.getByRole('button', { name: /^delete$/i }))
+
+      expect(await screen.findByText('Delete failed')).toBeInTheDocument()
+      expect(screen.getByText('You do not have permission to delete this food.')).toBeInTheDocument()
+      expect(container.querySelector('.delete-error')).toBeNull()
+      expect(screen.queryByText('Forbidden')).toBeNull()
+      expect(deleteFood).not.toHaveBeenCalled()
+      expect(screen.getByRole('checkbox', { name: /select chicken breast/i })).toBeChecked()
+    })
+
+    it('uses the plural toast text when a bulk delete of two or more is forbidden', async () => {
+      const user = userEvent.setup()
+      vi.mocked(apiDeleteFood)
+        .mockRejectedValueOnce(new ForbiddenError('Forbidden'))
+        .mockRejectedValueOnce(new ForbiddenError('Forbidden'))
+      const deleteFood = vi.fn().mockReturnValue(true)
+      const { container } = renderWithProviders(<Foods />, { deleteFood })
+
+      await user.click(screen.getByRole('checkbox', { name: /select chicken breast/i }))
+      await user.click(screen.getByRole('checkbox', { name: /select brown rice/i }))
+      await user.click(screen.getByRole('button', { name: /^delete$/i }))
+
+      expect(await screen.findByText('Delete failed')).toBeInTheDocument()
+      expect(screen.getByText('You do not have permission to delete these foods.')).toBeInTheDocument()
+      expect(container.querySelector('.delete-error')).toBeNull()
+      expect(deleteFood).not.toHaveBeenCalled()
+    })
+
     it('deletes selected foods that are not in use', async () => {
       const user = userEvent.setup()
       const deleteFood = vi.fn().mockReturnValue(true)

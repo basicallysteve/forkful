@@ -103,7 +103,6 @@ export async function getPantryItems(userId: number, options: PantryQueryOptions
         and(
           eq(pantryItems.userId, userId),
           isNull(pantryItems.dateDeleted),
-          or(isNull(pantryItems.foodId), isNull(foods.dateDeleted)),
           or(isNull(pantryItems.productId), isNull(products.dateDeleted)),
           statusFilter,
           options.search
@@ -142,7 +141,6 @@ export async function getExpiringPantryItems(userId: number, limit = 5): Promise
         and(
           eq(pantryItems.userId, userId),
           isNull(pantryItems.dateDeleted),
-          or(isNull(pantryItems.foodId), isNull(foods.dateDeleted)),
           or(isNull(pantryItems.productId), isNull(products.dateDeleted)),
           lte(pantryItems.expirationDate, cutoff)
         )
@@ -176,7 +174,6 @@ export async function getPantryItemById(id: number, userId: number): Promise<Pan
           eq(pantryItems.id, id),
           eq(pantryItems.userId, userId),
           isNull(pantryItems.dateDeleted),
-          or(isNull(pantryItems.foodId), isNull(foods.dateDeleted)),
           or(isNull(pantryItems.productId), isNull(products.dateDeleted)),
         )
       )
@@ -303,7 +300,7 @@ export async function getIngredientPantryMatches(
     .select()
     .from(ingredients)
     .innerJoin(foods, eq(ingredients.foodId, foods.id))
-    .where(and(eq(ingredients.recipeId, recipe.id), isNull(ingredients.dateDeleted), isNull(foods.dateDeleted)))
+    .where(and(eq(ingredients.recipeId, recipe.id), isNull(ingredients.dateDeleted)))
 
   if (ingredientRows.length === 0) return []
 
@@ -320,7 +317,6 @@ export async function getIngredientPantryMatches(
     .where(and(
       eq(pantryItems.userId, userId),
       isNull(pantryItems.dateDeleted),
-      isNull(foods.dateDeleted),
       inArray(pantryItems.foodId, foodIds),
     ))
 
