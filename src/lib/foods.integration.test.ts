@@ -86,6 +86,11 @@ describe('foods data layer (integration)', () => {
 
     const fetched = await getFoodBySlug('itest-deleteme')
     expect(fetched).toBeNull()
+
+    // Soft delete: the row stays, marked deleted.
+    const { rows } = await pool.query(`SELECT date_deleted FROM foods WHERE id = $1`, [created.id])
+    expect(rows).toHaveLength(1)
+    expect(rows[0].date_deleted).not.toBeNull()
   })
 
   it('resets source to manual when nutritional fields change on an OFF food', async () => {

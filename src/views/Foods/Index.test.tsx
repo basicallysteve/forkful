@@ -6,7 +6,8 @@ import { useFoodStore, resetFoodStore } from '@/stores/food'
 import { useRecipeStore, resetRecipeStore } from '@/stores/recipes'
 import type { Food } from '@/types/Food'
 import type { Recipe } from '@/types/Recipe'
-import { apiFetchFoods } from '@/lib/api/foods'
+import { apiFetchFoods, apiDeleteFood } from '@/lib/api/foods'
+import { ForbiddenError } from '@/lib/api/errors'
 
 vi.mock('@/lib/api/foods', () => ({
   apiDeleteFood: vi.fn(async () => {}),
@@ -234,6 +235,19 @@ describe('Foods List Page', () => {
   })
 
   describe('Delete functionality', () => {
+    it('keeps the food and shows the server message when delete is forbidden', async () => {
+      const user = userEvent.setup()
+      vi.mocked(apiDeleteFood).mockRejectedValueOnce(new ForbiddenError('Forbidden'))
+      const deleteFood = vi.fn().mockReturnValue(true)
+      renderWithProviders(<Foods />, { deleteFood })
+
+      await user.click(screen.getByRole('checkbox', { name: /select chicken breast/i }))
+      await user.click(screen.getByRole('button', { name: /^delete$/i }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Forbidden')
+      expect(deleteFood).not.toHaveBeenCalled()
+    })
+
     it('deletes selected foods that are not in use', async () => {
       const user = userEvent.setup()
       const deleteFood = vi.fn().mockReturnValue(true)
