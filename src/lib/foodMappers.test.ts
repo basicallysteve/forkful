@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
 import type { foods, products } from '@/db/schema'
+import type { Food } from '@/types/Food'
 
 const foodRow = {
   id: 1,
@@ -52,6 +53,20 @@ describe('mapFood', () => {
     const food = mapFood({ ...foodRow, calories: null, protein: null } as unknown as typeof foods.$inferSelect)
     expect(food.calories).toBeNull()
     expect(food.protein).toBeNull()
+  })
+
+  it('returns null for every nutrition field of a Parent Food, with no cast', () => {
+    const row = { ...foodRow, calories: null, protein: null, carbs: null, fat: null, fiber: null, isParent: true, parentFoodId: null, defaultChildFoodId: 9 }
+    const food: Food = mapFood(row as unknown as typeof foods.$inferSelect)
+    expect([food.calories, food.protein, food.carbs, food.fat, food.fiber]).toEqual([null, null, null, null, null])
+    expect(food.isParent).toBe(true)
+    expect(food.defaultChildFoodId).toBe(9)
+  })
+
+  it('maps the hierarchy columns of a Child Food', () => {
+    const food = mapFood({ ...foodRow, isParent: false, parentFoodId: 4, defaultChildFoodId: null } as unknown as typeof foods.$inferSelect)
+    expect(food.parentFoodId).toBe(4)
+    expect(food.isParent).toBe(false)
   })
 })
 
