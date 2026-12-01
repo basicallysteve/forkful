@@ -3,9 +3,10 @@ import { Pool } from 'pg'
 import { POST } from '../../app/api/foods/route'
 import { PUT, DELETE } from '../../app/api/foods/[slug]/route'
 import { getSessionUser, isAdmin } from '@/lib/auth'
-import { createFood, getFoodBySlug } from '@/lib/foods'
-import { createRecipe } from '@/lib/recipes'
-import { createPantryItem } from '@/lib/pantry'
+import { createFood, getFoodBySlug, updateFood } from '@/lib/foods'
+import { createRecipe, getRecipeById, updateRecipe } from '@/lib/recipes'
+import { createPantryItem, getPantryItems } from '@/lib/pantry'
+import { createShoppingListFoodItem, getShoppingListItems } from '@/lib/shoppingList'
 import { createFoodLogEntry } from '@/lib/foodLog'
 import { signUp } from '@/lib/users'
 
@@ -49,6 +50,8 @@ describe('food write routes require sign-in (integration)', () => {
 
   afterEach(async () => {
     await pool.query(`DELETE FROM food_log_entries WHERE food_id IN (SELECT id FROM foods WHERE name LIKE 'ITest%')`)
+    await pool.query(`DELETE FROM shopping_list_items WHERE food_id IN (SELECT id FROM foods WHERE name LIKE 'ITest%')`)
+    await pool.query(`DELETE FROM shopping_lists WHERE user_id IN (SELECT id FROM users WHERE username LIKE 'itestfooddel%')`)
     await pool.query(`DELETE FROM pantry_items WHERE food_id IN (SELECT id FROM foods WHERE name LIKE 'ITest%')`)
     await pool.query(`DELETE FROM recipes WHERE name LIKE 'ITest%'`)
     await pool.query(`DELETE FROM "foods" WHERE name LIKE 'ITest%'`)
@@ -77,6 +80,24 @@ describe('food write routes require sign-in (integration)', () => {
   })
 
   describe('PUT /api/foods/[slug]', () => {
+    it('returns 404 and changes nothing for a soft-deleted food', async () => {
+      const food = await createFood(newFood)
+      await pool.query(`UPDATE foods SET date_deleted = now() WHERE id = $1`, [food.id])
+      vi.mocked(getSessionUser).mockResolvedValue(signedIn)
+      const res = await PUT(jsonRequest('PUT', { calories: 1 }), params('itest-route-apple'))
+      expect(res.status).toBe(404)
+      const { rows } = await pool.query(`SELECT calories FROM foods WHERE id = $1`, [food.id])
+      expect(Number(rows[0].calories)).toBe(95)
+    })
+
+    it('updateFood does not modify a food that is soft-deleted', async () => {
+      const food = await createFood(newFood)
+      await pool.query(`UPDATE foods SET date_deleted = now() WHERE id = $1`, [food.id])
+      expect(await updateFood(food.id, { calories: 1 })).toBeNull()
+      const { rows } = await pool.query(`SELECT calories FROM foods WHERE id = $1`, [food.id])
+      expect(Number(rows[0].calories)).toBe(95)
+    })
+
     it('returns 401 and changes nothing without a session', async () => {
       await createFood(newFood)
       vi.mocked(getSessionUser).mockResolvedValue(null)
@@ -155,6 +176,42 @@ describe('food write routes require sign-in (integration)', () => {
         const { rows } = await pool.query(`SELECT food_id FROM ${table} WHERE food_id = $1`, [food.id])
         expect(rows, table).toHaveLength(1)
       }
+    })
+
+    it("still shows other users' recipe ingredient, pantry item and shopping line after the food is deleted", async () => {
+      const other = await signUp({
+        username: 'itestfooddelreader',
+        email: 'itestfooddelreader@test.com',
+        password: 'password123',
+        cuisinePreferences: [],
+        dietaryRestrictions: [],
+      })
+      const ownerId = Number(other.id)
+      const food = await createFood(newFood)
+      const recipe = await createRecipe({
+        name: 'ITest Delete Reader Recipe',
+        meal: 'Breakfast',
+        description: '',
+        ingredients: [{ food, quantity: 1, calories: 0, servingUnit: 'medium' }],
+        date_published: null,
+        isPublic: false,
+        userId: ownerId,
+      })
+      await createPantryItem({ userId: ownerId, foodId: food.id, originalSizeAmount: 1, currentSizeAmount: 1 })
+      await createShoppingListFoodItem({ userId: ownerId, foodId: food.id, amount: 1, unit: 'medium' })
+
+      vi.mocked(getSessionUser).mockResolvedValue(signedIn)
+      vi.mocked(isAdmin).mockReturnValue(true)
+      expect((await DELETE(jsonRequest('DELETE'), params('itest-route-apple'))).status).toBe(204)
+
+      const read = await getRecipeById(recipe.id!)
+      expect(read?.ingredients.map((i) => i.food.id)).toEqual([food.id])
+      expect((await getPantryItems(ownerId)).map((i) => i.foodId)).toContain(food.id)
+      expect((await getShoppingListItems(ownerId)).map((i) => i.foodId)).toContain(food.id)
+
+      // Re-saving the recipe with its deleted-food ingredient keeps that ingredient.
+      await updateRecipe(recipe.id!, { name: 'ITest Delete Reader Recipe', ingredients: read!.ingredients })
+      expect((await getRecipeById(recipe.id!))?.ingredients.map((i) => i.food.id)).toEqual([food.id])
     })
   })
 })
