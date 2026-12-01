@@ -206,8 +206,8 @@ describe('food write routes require sign-in (integration)', () => {
 
       const read = await getRecipeById(recipe.id!)
       expect(read?.ingredients.map((i) => i.food.id)).toEqual([food.id])
-      expect((await getPantryItems(ownerId)).map((i) => i.foodId)).toContain(food.id)
-      expect((await getShoppingListItems(ownerId)).map((i) => i.foodId)).toContain(food.id)
+      expect((await getPantryItems(ownerId)).map((i) => i.food?.id)).toContain(food.id)
+      expect((await getShoppingListItems(ownerId)).map((i) => i.food?.id)).toContain(food.id)
 
       // Re-saving the recipe with its deleted-food ingredient keeps that ingredient.
       await updateRecipe(recipe.id!, { name: 'ITest Delete Reader Recipe', ingredients: read!.ingredients })
