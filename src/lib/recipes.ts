@@ -5,7 +5,6 @@ import { recipes, reviews, ingredients, foods, savedRecipes, recipeSteps } from 
 import type { Recipe } from '@/types/Recipe'
 import type { RecipeStep } from '@/types/RecipeStep'
 import type { Ingredient } from '@/types/Ingredient'
-import type { Food, Measurement } from '@/types/Food'
 import { toSlug } from '@/utils/slug'
 import { nanoid } from 'nanoid'
 import type { CreateRecipeInput } from '@/types/Recipe'
@@ -15,6 +14,7 @@ import { scrapeRecipe } from "recipe-scrapers"
 import { mapScrapedRecipe } from '@/lib/recipeScrapeMapper'
 import { assertFetchableUrl, FETCH_TIMEOUT_MS, MAX_RESPONSE_BYTES, MAX_REDIRECTS } from '@/lib/urlFetchGuard'
 import type { ParsedRecipe } from '@/utils/recipeMarkdownParser'
+import { mapFood } from '@/lib/foodMappers'
 
 export type RecipeQueryOptions = {
   user_id?: number
@@ -25,27 +25,6 @@ export type RecipeQueryOptions = {
   viewerId?: number
   cuisinePreferences?: string[]
   excludeForYouFeed?: boolean // internal flag to exclude from For You feed when ingredient filter is applied, since it doesn't support that filter
-}
-
-function parseMeasurements(raw: unknown): Measurement[] {
-  if (!Array.isArray(raw)) return []
-  return raw.map((m) => (typeof m === 'string' ? { unit: m } : m as Measurement))
-}
-
-function mapFood(row: typeof foods.$inferSelect): Food {
-  return {
-    id: row.id,
-    name: row.name,
-    calories: row.calories,
-    protein: Number(row.protein ?? 0),
-    carbs: Number(row.carbs ?? 0),
-    fat: Number(row.fat ?? 0),
-    fiber: Number(row.fiber ?? 0),
-    servingSize: Number(row.servingSize ?? 1),
-    servingUnit: row.servingUnit ?? 'g',
-    measurements: parseMeasurements(row.measurements),
-    density: row.density != null ? Number(row.density) : undefined,
-  }
 }
 
 // An ingredient keeps its (soft-deleted) Food: existing references survive a catalog delete (ADR-0034).

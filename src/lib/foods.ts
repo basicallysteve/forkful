@@ -1,39 +1,14 @@
 import { eq, isNull, and, or, ilike, asc, desc, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { foods } from '@/db/schema'
-import type { Food, FoodSource, Measurement } from '@/types/Food'
+import type { Food } from '@/types/Food'
 import { toSlug } from '@/utils/slug'
+import { mapFood } from '@/lib/foodMappers'
 
 export type FoodQueryOptions = {
   search?: string
   sortBy?: 'name' | 'calories' | 'protein'
   sortDir?: 'asc' | 'desc'
-}
-
-export function parseMeasurements(raw: unknown): Measurement[] {
-  if (!Array.isArray(raw)) return []
-  return raw.map((m) => (typeof m === 'string' ? { unit: m } : m as Measurement))
-}
-
-export function mapFood(row: typeof foods.$inferSelect): Food {
-  return {
-    id: row.id,
-    name: row.name,
-    calories: row.calories,
-    protein: Number(row.protein ?? 0),
-    carbs: Number(row.carbs ?? 0),
-    fat: Number(row.fat ?? 0),
-    fiber: Number(row.fiber ?? 0),
-    saturatedFat: row.saturatedFat != null ? Number(row.saturatedFat) : undefined,
-    sugar: row.sugar != null ? Number(row.sugar) : undefined,
-    sodium: row.sodium != null ? Number(row.sodium) : undefined,
-    servingSize: Number(row.servingSize ?? 1),
-    servingUnit: row.servingUnit ?? 'g',
-    measurements: parseMeasurements(row.measurements),
-    density: row.density != null ? Number(row.density) : undefined,
-    externalId: row.externalId ?? undefined,
-    source: (row.source as FoodSource) ?? 'manual',
-  }
 }
 
 // Builds a WHERE condition for a single search phrase: every word must appear (AND, order-independent)
