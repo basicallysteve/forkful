@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useFoodStore } from '@/stores/food'
 import { useRecipeStore } from '@/stores/recipes'
 import { apiDeleteFood } from '@/lib/api/foods'
-import { isUnauthorizedError, SIGN_IN_REQUIRED_MESSAGE } from '@/lib/api/errors'
+import { ForbiddenError, isUnauthorizedError, SIGN_IN_REQUIRED_MESSAGE } from '@/lib/api/errors'
 import type { Food } from '@/types/Food'
 import { toSlug } from '@/utils/slug'
 
@@ -32,6 +32,7 @@ export default function FoodIndex({ food }: FoodIndexProps) {
       router.push('/foods')
     } catch (err) {
       if (isUnauthorizedError(err)) setDeleteError(SIGN_IN_REQUIRED_MESSAGE)
+      else if (err instanceof ForbiddenError) setDeleteError(err.message)
       else console.error('Failed to delete food from server:', err)
     }
   }
