@@ -8,8 +8,9 @@ import { EACH_UNIT } from '@/utils/unitConversion'
 import { creditPantryGapShortfall, type PantryGapStock } from '@/utils/pantryGap'
 import { round2 } from '@/utils/number'
 import type { Food, Measurement } from '@/types/Food'
-import type { Product, ProductSource } from '@/types/Product'
+import type { Product } from '@/types/Product'
 import type { ArchivedShoppingList, ArchivedShoppingListSummary, ScanToBuyResult, ScanToBuyOutcome, ShoppingList, ShoppingListItem, ShoppingListItemSourceType, ShoppingTripCompletion } from '@/types/ShoppingList'
+import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
 
 const POSTGRES_UNIQUE_VIOLATION = '23505'
 
@@ -33,56 +34,6 @@ function assertAmountInRange(amount: number): void {
 function assertPriceInRange(price: number): void {
   if (!Number.isFinite(price) || price < 0) throw new Error('Price must be zero or greater')
   if (price > AMOUNT_MAX) throw new Error('Price is too large')
-}
-
-function parseMeasurements(raw: unknown): Measurement[] {
-  if (!Array.isArray(raw)) return []
-  return raw.map((m) => (typeof m === 'string' ? { unit: m } : m as Measurement))
-}
-
-function mapFoodRow(row: typeof foods.$inferSelect): Food {
-  return {
-    id: row.id,
-    name: row.name,
-    calories: row.calories,
-    protein: Number(row.protein ?? 0),
-    carbs: Number(row.carbs ?? 0),
-    fat: Number(row.fat ?? 0),
-    fiber: Number(row.fiber ?? 0),
-    saturatedFat: row.saturatedFat != null ? Number(row.saturatedFat) : undefined,
-    sugar: row.sugar != null ? Number(row.sugar) : undefined,
-    sodium: row.sodium != null ? Number(row.sodium) : undefined,
-    servingSize: Number(row.servingSize ?? 1),
-    servingUnit: row.servingUnit ?? 'g',
-    measurements: parseMeasurements(row.measurements),
-    density: row.density != null ? Number(row.density) : undefined,
-    externalId: row.externalId ?? undefined,
-    source: row.source ?? 'manual',
-  }
-}
-
-function mapProductRow(row: typeof products.$inferSelect): Product {
-  return {
-    id: row.id,
-    slug: row.slug ?? undefined,
-    name: row.name,
-    barcode: row.barcode ?? undefined,
-    externalId: row.externalId ?? undefined,
-    parentFoodId: row.parentFoodId ?? undefined,
-    calories: row.calories,
-    protein: Number(row.protein ?? 0),
-    carbs: Number(row.carbs ?? 0),
-    fat: Number(row.fat ?? 0),
-    fiber: Number(row.fiber ?? 0),
-    saturatedFat: row.saturatedFat != null ? Number(row.saturatedFat) : undefined,
-    sugar: row.sugar != null ? Number(row.sugar) : undefined,
-    sodium: row.sodium != null ? Number(row.sodium) : undefined,
-    servingSize: Number(row.servingSize ?? 1),
-    servingUnit: row.servingUnit ?? 'g',
-    measurements: parseMeasurements(row.measurements),
-    density: row.density != null ? Number(row.density) : undefined,
-    source: (row.source as ProductSource) ?? 'manual',
-  }
 }
 
 function mapShoppingList(row: typeof shoppingLists.$inferSelect): ShoppingList {
@@ -156,8 +107,8 @@ function mapJoinedRow(row: {
 }): ShoppingListItem {
   return mapShoppingListItem(
     row.shopping_list_items,
-    row.foods ? mapFoodRow(row.foods) : undefined,
-    row.products ? mapProductRow(row.products) : undefined,
+    row.foods ? mapFood(row.foods) : undefined,
+    row.products ? mapProduct(row.products) : undefined,
   )
 }
 
@@ -552,7 +503,7 @@ export async function scanToBuyShoppingListItem(userId: number, productId: numbe
       }
 
       // Nothing on the list matches: an off-list impulse buy — a new, already-bought Product line at
-      // quantity 1 in the Product's own serving unit (mapProductRow always resolves one, defaulting to
+      // quantity 1 in the Product's own serving unit (mapProduct always resolves one, defaulting to
       // 'g'), so the line uses the Product's canonical unit rather than whichever Measurement sorts first.
       const unit = product.servingUnit
       const [inserted] = await tx
