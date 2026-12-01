@@ -170,7 +170,7 @@ export async function updateFood(id: number, data: Partial<Omit<Food, 'id'>>): P
     if (nutritionChanged) updates.source = 'manual'
   }
 
-  const [row] = await db.update(foods).set(updates).where(eq(foods.id, id)).returning()
+  const [row] = await db.update(foods).set(updates).where(and(eq(foods.id, id), isNull(foods.dateDeleted))).returning()
   return row ? mapFood(row) : null
 }
 

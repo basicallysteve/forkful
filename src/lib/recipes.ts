@@ -48,6 +48,7 @@ function mapFood(row: typeof foods.$inferSelect): Food {
   }
 }
 
+// An ingredient keeps its (soft-deleted) Food: existing references survive a catalog delete (ADR-0034).
 async function buildIngredients(recipeId: number): Promise<Ingredient[]> {
   const rows = await db
     .select()
@@ -56,8 +57,7 @@ async function buildIngredients(recipeId: number): Promise<Ingredient[]> {
     .where(
       and(
         eq(ingredients.recipeId, recipeId),
-        isNull(ingredients.dateDeleted),
-        isNull(foods.dateDeleted)
+        isNull(ingredients.dateDeleted)
       )
     )
   return rows.map((row) => {
@@ -169,7 +169,6 @@ export async function getRecipes(options: RecipeQueryOptions = {}): Promise<Reci
             .where(and(
               eq(ingredients.recipeId, recipes.id),
               isNull(ingredients.dateDeleted),
-              isNull(foods.dateDeleted),
               ilike(foods.name, `%${options.ingredient}%`)
             ) /* exclude from For You feed which doesn't support ingredient filter */)
         )
@@ -295,7 +294,7 @@ type DbClient = Pick<typeof db, 'select'>
 async function computeNutritionComplete(client: DbClient, ingredientList: Ingredient[]): Promise<boolean> {
   if (ingredientList.length === 0) return true
   const foodIds = [...new Set(ingredientList.map((ing) => ing.food.id))]
-  const rows = await client.select().from(foods).where(and(inArray(foods.id, foodIds), isNull(foods.dateDeleted)))
+  const rows = await client.select().from(foods).where(inArray(foods.id, foodIds))
   const foodsById = new Map(rows.map((r) => [r.id, mapFood(r)]))
   return isNutritionComplete(
     ingredientList.map((ing) => ({ foodId: ing.food.id, quantity: ing.quantity, servingUnit: ing.servingUnit })),

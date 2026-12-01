@@ -143,9 +143,9 @@ async function getActiveShoppingList(userId: number): Promise<ShoppingList | nul
 }
 
 // A food/product line joins its source row, but a freeform line joins neither, so both joins are
-// LEFT and soft-deleted sources are excluded only when the line actually links to one.
+// LEFT and soft-deleted Products are excluded only when the line actually links to one. A line for a
+// soft-deleted Food stays visible: existing references keep working (ADR-0034).
 const notSoftDeletedSources = and(
-  or(isNull(shoppingListItems.foodId), isNull(foods.dateDeleted)),
   or(isNull(shoppingListItems.productId), isNull(products.dateDeleted)),
 )
 
@@ -893,7 +893,7 @@ export async function fillPantryGapFromRecipe(
     .select()
     .from(ingredients)
     .innerJoin(foods, eq(ingredients.foodId, foods.id))
-    .where(and(eq(ingredients.recipeId, recipe.id), isNull(ingredients.dateDeleted), isNull(foods.dateDeleted)))
+    .where(and(eq(ingredients.recipeId, recipe.id), isNull(ingredients.dateDeleted)))
 
   if (ingredientRows.length === 0) return { items: [], skippedFullyStocked: 0 }
 
@@ -907,7 +907,6 @@ export async function fillPantryGapFromRecipe(
     .where(and(
       eq(pantryItems.userId, userId),
       isNull(pantryItems.dateDeleted),
-      isNull(foods.dateDeleted),
       inArray(pantryItems.foodId, foodIds),
     ))
 
@@ -1043,12 +1042,12 @@ export async function completeShoppingTrip(
     await tx.update(shoppingLists).set({ status: 'archived' }).where(eq(shoppingLists.id, list.id))
 
     // Bought Food/Product lines with a live source each become one Pantry Item; bought freeform lines
-    // never transfer. A line whose Food/Product was soft-deleted since it was added is skipped too:
+    // never transfer. A line whose Product was soft-deleted since it was added is skipped too:
     // getShoppingListItems already hides such a line and getPantryItems would hide the resulting item,
     // so transferring it would only orphan invisible stock.
     const transferable = rows.filter(({ shopping_list_items: line, foods: food, products: product }) => {
       if (line.status !== 'bought') return false
-      if (line.sourceType === 'food') return food != null && food.dateDeleted == null
+      if (line.sourceType === 'food') return food != null
       if (line.sourceType === 'product') return product != null && product.dateDeleted == null
       return false
     })
