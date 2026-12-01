@@ -68,7 +68,7 @@ describe('foods data layer (integration)', () => {
     const sorted = await getFoods({ sortBy: 'calories', sortDir: 'asc' })
     const testSorted = sorted.filter(f => f.name.startsWith('ITest'))
     for (let i = 0; i < testSorted.length - 1; i++) {
-      expect(testSorted[i].calories).toBeLessThanOrEqual(testSorted[i + 1].calories)
+      expect(testSorted[i].calories!).toBeLessThanOrEqual(testSorted[i + 1].calories!)
     }
   })
 
