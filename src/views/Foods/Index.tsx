@@ -196,7 +196,7 @@ export default function Foods() {
 
   return (
     <div className="foods-list">
-      <Toast ref={deleteToast} position="top-right" />
+      <Toast ref={deleteToast} position="top-right" className="foods-delete-toast" />
       <div className="foods-content">
         <header className="foods-header">
           <div>

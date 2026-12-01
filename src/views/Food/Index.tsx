@@ -48,7 +48,7 @@ export default function FoodIndex({ food }: FoodIndexProps) {
 
   return (
     <div className="food-view">
-      <Toast ref={deleteToast} position="top-right" />
+      <Toast ref={deleteToast} position="top-right" className="foods-delete-toast" />
       <div className="food-content">
         <header className="food-header">
           <div className="food-header-container">
