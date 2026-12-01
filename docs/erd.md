@@ -8,7 +8,7 @@ Reading the diagram: types are the Postgres type; lengths and precision are in t
 
 A PR that changes `src/db/schema.ts` must update this file or say why not.
 
-Last verified: 2026-11-25, against main at `524861d`. All 21 tables in `src/db/schema.ts` were verified at column level (names, types, nullability, defaults, primary keys, foreign keys with ON DELETE, unique constraints). The delivery flow for `EVENTS` is in `docs/flows/admin-signals.md`. Other flows: `INVITES`, `WAITLIST_ENTRIES`, `OAUTH_ACCOUNTS` and `LOGIN_ATTEMPTS` in `docs/flows/invite-waitlist-signup.md`; `PASSWORD_RESET_TOKENS` in `docs/flows/password-reset.md`; `ACCOUNT_FEEDBACK` in `docs/flows/account-closure.md`; `REVIEWS`, `REVIEW_LIKES` and `REVIEW_REPORTS` in `docs/flows/review-moderation.md`; `FOOD_LOG_ENTRIES` in `docs/flows/food-log.md`.
+Last verified: 2026-11-25, against main at `524861d`. All 22 tables in `src/db/schema.ts` were verified at column level (names, types, nullability, defaults, primary keys, foreign keys with ON DELETE, unique constraints). The delivery flow for `EVENTS` is in `docs/flows/admin-signals.md`. Other flows: `INVITES`, `WAITLIST_ENTRIES`, `OAUTH_ACCOUNTS` and `LOGIN_ATTEMPTS` in `docs/flows/invite-waitlist-signup.md`; `PASSWORD_RESET_TOKENS` in `docs/flows/password-reset.md`; `ACCOUNT_FEEDBACK` in `docs/flows/account-closure.md`; `REVIEWS`, `REVIEW_LIKES` and `REVIEW_REPORTS` in `docs/flows/review-moderation.md`; `FOOD_LOG_ENTRIES` in `docs/flows/food-log.md`; the `FOODS` hierarchy and `FOOD_ALTERNATIVE_NAMES` in `docs/flows/food-hierarchy.md`.
 
 ```mermaid
 erDiagram
@@ -17,11 +17,11 @@ erDiagram
         serial id PK
         varchar name "(255)"
         varchar slug UK "(255), Nullable"
-        int calories
-        numeric protein "(10,2), default 0"
-        numeric carbs "(10,2), default 0"
-        numeric fat "(10,2), default 0"
-        numeric fiber "(10,2), default 0"
+        int calories "Nullable, only when is_parent"
+        numeric protein "(10,2), default 0, Nullable only when is_parent"
+        numeric carbs "(10,2), default 0, Nullable only when is_parent"
+        numeric fat "(10,2), default 0, Nullable only when is_parent"
+        numeric fiber "(10,2), default 0, Nullable only when is_parent"
         numeric serving_size "(10,2), default 1"
         varchar serving_unit "(50), Nullable"
         jsonb measurements "Measurement[], Nullable, default []"
@@ -30,10 +30,21 @@ erDiagram
         numeric sugar "(10,2), Nullable"
         numeric sodium "(10,1), Nullable"
         varchar external_id "(100), Nullable"
+        int parent_food_id FK "Nullable, ON DELETE SET NULL, self reference, must point at an is_parent row"
+        bool is_parent "default false, a parent row has no parent_food_id"
+        int default_child_food_id FK "Nullable, ON DELETE SET NULL, self reference, one of its own children"
         enum source "food_source: manual, open_food_facts, usda. Default manual"
         timestamp date_added "Nullable, default now"
         timestamp date_updated "Nullable"
         timestamp date_deleted "Nullable, soft delete"
+    }
+
+    FOOD_ALTERNATIVE_NAMES {
+        serial id PK
+        int food_id FK "ON DELETE CASCADE"
+        varchar name "(100), unique per food ignoring case"
+        enum source "food_alternative_name_source: sheet, rename, import"
+        timestamp date_added "Nullable, default now"
     }
 
     PRODUCTS {
@@ -308,6 +319,9 @@ erDiagram
 
     %% Relationships (label: what it is, ON DELETE behaviour)
     FOODS |o--o{ PRODUCTS : "parent food, SET NULL"
+    FOODS |o--o{ FOODS : "Parent Food of Child Foods, SET NULL"
+    FOODS |o--o{ FOODS : "Default Child of a Parent Food, SET NULL"
+    FOODS ||--o{ FOOD_ALTERNATIVE_NAMES : "is also found by, CASCADE"
     USERS |o--o{ RECIPES : "creates, SET NULL"
     RECIPES ||--o{ INGREDIENTS : "has many, CASCADE"
     FOODS ||--o{ INGREDIENTS : "types, CASCADE"
