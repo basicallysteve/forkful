@@ -54,7 +54,7 @@ export async function createProduct(data: Omit<Product, 'id'>): Promise<Product>
     barcode: data.barcode ?? null,
     externalId: data.externalId ?? null,
     parentFoodId: data.parentFoodId ?? null,
-    calories: data.calories,
+    calories: data.calories ?? 0,
     protein: String(data.protein ?? 0),
     carbs: String(data.carbs ?? 0),
     fat: String(data.fat ?? 0),
@@ -80,7 +80,7 @@ export async function updateProduct(id: number, data: Partial<Omit<Product, 'id'
   if (data.barcode !== undefined) updates.barcode = data.barcode ?? null
   if (data.externalId !== undefined) updates.externalId = data.externalId ?? null
   if (data.parentFoodId !== undefined) updates.parentFoodId = data.parentFoodId ?? null
-  if (data.calories !== undefined) updates.calories = data.calories
+  if (data.calories !== undefined) updates.calories = data.calories ?? 0
   if (data.protein !== undefined) updates.protein = String(data.protein)
   if (data.carbs !== undefined) updates.carbs = String(data.carbs)
   if (data.fat !== undefined) updates.fat = String(data.fat)

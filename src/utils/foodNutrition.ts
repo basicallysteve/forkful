@@ -31,12 +31,13 @@ function servingsFor(
 export function macrosFor(source: NutritionSource, amount: number, unit: string): Macros | null {
   const factor = servingsFor(source, amount, unit)
   if (factor === null) return null
+  // A Parent Food has null nutrition; it contributes zero until Default Child estimates land (ADR-0036).
   return {
-    calories: source.calories * factor,
-    protein: source.protein * factor,
-    carbs: source.carbs * factor,
-    fat: source.fat * factor,
-    fiber: source.fiber * factor,
+    calories: (source.calories ?? 0) * factor,
+    protein: (source.protein ?? 0) * factor,
+    carbs: (source.carbs ?? 0) * factor,
+    fat: (source.fat ?? 0) * factor,
+    fiber: (source.fiber ?? 0) * factor,
   }
 }
 

@@ -9,11 +9,11 @@ export type Measurement = {
 export type Food = {
   id: number
   name: string
-  calories: number
-  protein: number
-  carbs: number
-  fat: number
-  fiber: number
+  calories: number | null
+  protein: number | null
+  carbs: number | null
+  fat: number | null
+  fiber: number | null
   saturatedFat?: number
   sugar?: number
   sodium?: number   // mg per serving
@@ -23,4 +23,8 @@ export type Food = {
   density?: number  // g/ml — enables mass↔volume conversion
   externalId?: string
   source?: FoodSource
+  // Hierarchy (ADR-0036). A Parent Food has isParent and null nutrition; a Child Food has a parentFoodId.
+  isParent?: boolean
+  parentFoodId?: number | null
+  defaultChildFoodId?: number | null
 }
