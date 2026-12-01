@@ -32,6 +32,7 @@ export async function processPantryReminders(frequency: 'daily' | 'weekly'): Pro
     .where(and(
       inArray(pantryItems.userId, eligibleUsers.map(u => u.id)),
       isNull(pantryItems.dateDeleted),
+      isNull(foods.dateDeleted),
       lte(pantryItems.expirationDate, windowEnd),
       gte(pantryItems.expirationDate, now),
     ))
@@ -121,9 +122,11 @@ export async function processRecipeSuggestions(frequency: 'weekly' | 'monthly'):
   const ingredientLinks = await db
     .select({ recipeId: ingredients.recipeId, foodId: ingredients.foodId })
     .from(ingredients)
+    .innerJoin(foods, eq(foods.id, ingredients.foodId))
     .where(and(
       inArray(ingredients.recipeId, candidateIds),
       isNull(ingredients.dateDeleted),
+      isNull(foods.dateDeleted),
     ))
 
   const ingredientsByRecipe = new Map<number, number[]>()
@@ -137,9 +140,11 @@ export async function processRecipeSuggestions(frequency: 'weekly' | 'monthly'):
   const allPantryFoods = await db
     .select({ userId: pantryItems.userId, foodId: pantryItems.foodId })
     .from(pantryItems)
+    .innerJoin(foods, eq(foods.id, pantryItems.foodId))
     .where(and(
       inArray(pantryItems.userId, eligibleUsers.map(u => u.id)),
       isNull(pantryItems.dateDeleted),
+      isNull(foods.dateDeleted),
       isNotNull(pantryItems.foodId),
     ))
     .orderBy(pantryItems.expirationDate)

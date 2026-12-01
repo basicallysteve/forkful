@@ -141,7 +141,7 @@ export async function createFood(data: Omit<Food, 'id'>): Promise<Food> {
 const NUTRITIONAL_FIELDS = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'saturatedFat', 'sugar', 'sodium'] as const
 
 export async function updateFood(id: number, data: Partial<Omit<Food, 'id'>>): Promise<Food | null> {
-  const [existing] = await db.select().from(foods).where(eq(foods.id, id))
+  const [existing] = await db.select().from(foods).where(and(eq(foods.id, id), isNull(foods.dateDeleted)))
 
   const updates: Partial<typeof foods.$inferInsert> = {}
   if (data.name !== undefined) {
@@ -175,6 +175,12 @@ export async function updateFood(id: number, data: Partial<Omit<Food, 'id'>>): P
 }
 
 export async function deleteFood(id: number): Promise<boolean> {
-  const deleted = await db.delete(foods).where(eq(foods.id, id)).returning()
+  // Soft delete (ADR-0034): a hard delete would cascade into other users' recipes, pantry and
+  // shopping lists. Every Food read filters on `dateDeleted`.
+  const deleted = await db
+    .update(foods)
+    .set({ dateDeleted: new Date() })
+    .where(and(eq(foods.id, id), isNull(foods.dateDeleted)))
+    .returning({ id: foods.id })
   return deleted.length > 0
 }

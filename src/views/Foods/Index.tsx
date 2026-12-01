@@ -8,7 +8,7 @@ import { Skeleton } from 'primereact/skeleton'
 import { useFoodStore } from '@/stores/food'
 import { useRecipeStore } from '@/stores/recipes'
 import { apiDeleteFood, apiFetchFoods } from '@/lib/api/foods'
-import { isUnauthorizedError, SIGN_IN_REQUIRED_MESSAGE } from '@/lib/api/errors'
+import { ForbiddenError, isUnauthorizedError, SIGN_IN_REQUIRED_MESSAGE } from '@/lib/api/errors'
 import type { Food } from '@/types/Food'
 import { toSlug } from '@/utils/slug'
 import { InputText } from 'primereact/inputtext'
@@ -136,6 +136,11 @@ export default function Foods() {
       if (isUnauthorizedError(err)) {
         // Nothing was deleted server-side; keep the foods in the list.
         setDeleteError(SIGN_IN_REQUIRED_MESSAGE)
+        return
+      }
+      if (err instanceof ForbiddenError) {
+        // Delete is admin-only; nothing was deleted, so keep the foods and show the API's message.
+        setDeleteError(err.message)
         return
       }
       console.error('Failed to delete foods from server:', err)
