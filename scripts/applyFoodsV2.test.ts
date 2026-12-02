@@ -98,6 +98,13 @@ describe('parents', () => {
     expect(plan.parentInserts[0].slug).not.toBe('chicken')
   })
 
+  it('does not reuse the slug of a soft-deleted food (slugs are unique across all rows)', () => {
+    const snapshot: Snapshot = { foods: [food({ id: 1, name: 'Chicken, thigh' })], altNames: [], allSlugs: ['carrots', 'chicken'] }
+    const plan = planFoodsV2([chicken, child], snapshot, 'source')
+    expect(plan.parentInserts).toHaveLength(1)
+    expect(plan.parentInserts[0].slug).not.toBe('chicken')
+  })
+
   it('drops brand parents: the parent is not created and its children become Standalone', () => {
     expect(BRAND_PARENT_NAMES).toHaveLength(18)
     const mc = row({ id: 8501, name: "McDonald's", source: 'manual', externalId: null, calories: null })

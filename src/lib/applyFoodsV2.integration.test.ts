@@ -86,4 +86,44 @@ describe('apply:foods-v2 writer (integration, other-database mode)', () => {
     expect(p.changeCount).toBeGreaterThan(0)
     expect(await count()).toEqual(before)
   })
+
+  it('links children to a new parent whose ref differs only by case or spacing', async () => {
+    const child = await insertFood('ITest Case Child', 'usda', 'itest-ext-5', 'itest-case-child')
+    const p = await plan([sheet({ id: 5, name: 'ITest Case Child', externalId: 'itest-ext-5' })])
+    await writePlan({
+      ...p,
+      parentInserts: [{ name: 'ITest Case Parent', slug: 'itest-case-parent' }],
+      foodUpdates: [{ foodId: child, sheetId: 5, parent: { name: ' itest case PARENT ' } }],
+      defaultChildren: [],
+      altNames: [],
+    })
+    const { rows: [after] } = await pool.query(`SELECT p.name FROM foods c JOIN foods p ON p.id = c.parent_food_id WHERE c.id = $1`, [child])
+    expect(after.name).toBe('ITest Case Parent')
+  })
+
+  it('throws and writes nothing when a parent ref was never inserted', async () => {
+    const child = await insertFood('ITest Orphan Child', 'usda', 'itest-ext-6', 'itest-orphan-child')
+    const p = await plan([])
+    await expect(writePlan({
+      ...p, parentInserts: [{ name: 'ITest Some Parent', slug: 'itest-some-parent' }],
+      foodUpdates: [{ foodId: child, sheetId: 6, parent: { name: 'ITest Missing Parent' } }],
+      defaultChildren: [], altNames: [],
+    })).rejects.toThrow(/ITest Missing Parent/)
+    const { rows } = await pool.query(`SELECT 1 FROM foods WHERE name = 'ITest Some Parent'`)
+    expect(rows).toHaveLength(0)
+  })
+
+  it('skips a rename when the food was renamed since the snapshot, and reports how many', async () => {
+    const stale = await insertFood('ITest Renamed Elsewhere', 'usda', 'itest-ext-7', 'itest-renamed-elsewhere')
+    const fresh = await insertFood('ITest Old Name', 'usda', 'itest-ext-8', 'itest-old-name')
+    const p = await plan([
+      sheet({ id: 7, name: 'ITest Sheet Name A', externalId: 'itest-ext-7' }),
+      sheet({ id: 8, name: 'ITest Sheet Name B', externalId: 'itest-ext-8' }),
+    ])
+    await pool.query(`UPDATE foods SET name = 'ITest Changed In Prod' WHERE id = $1`, [stale])
+    const result = await writePlan(p)
+    expect(result.renamesSkipped).toBe(1)
+    const { rows } = await pool.query(`SELECT id, name FROM foods WHERE id IN ($1,$2)`, [stale, fresh])
+    expect(new Map(rows.map((r) => [r.id, r.name]))).toEqual(new Map([[stale, 'ITest Changed In Prod'], [fresh, 'ITest Sheet Name B']]))
+  })
 })
