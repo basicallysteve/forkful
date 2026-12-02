@@ -6,10 +6,9 @@ export const alt = 'EatForkful: recipes worth repeating'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
-// ImageResponse can't read CSS vars, so these hex values are copied from
-// src/assets/styles/theme.scss: --primary-color (#10b981) and --toggle-active-bg (#047857).
-const GREEN_LIGHT = '#10b981'
-const GREEN_DARK = '#047857'
+// ImageResponse can't read CSS vars, so this hex value is copied from
+// src/assets/styles/theme.scss: --vscode-bg in the dark theme (#061812).
+const BACKGROUND = '#061812'
 
 /** Real app icon, inverse variant (white bulb, dark fork), inlined as a data URL for Satori. */
 function iconDataUrl() {
@@ -18,7 +17,7 @@ function iconDataUrl() {
 }
 
 /**
- * Default Open Graph image: the real EatForkful icon on the brand green gradient.
+ * Default Open Graph image: the real EatForkful icon on the solid dark theme background.
  */
 export default function OpengraphImage() {
   return new ImageResponse(
@@ -31,7 +30,7 @@ export default function OpengraphImage() {
           alignItems: 'center',
           justifyContent: 'center',
           gap: 56,
-          background: `linear-gradient(135deg, ${GREEN_LIGHT}, ${GREEN_DARK})`,
+          background: BACKGROUND,
           color: '#ffffff',
         }}
       >
