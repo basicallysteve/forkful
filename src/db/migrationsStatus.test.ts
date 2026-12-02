@@ -102,11 +102,11 @@ describe('parseTargets', () => {
 })
 
 describe('runStatusCli', () => {
-  it('with newest row = 0035, lists 0036, 0037 and 0038 with hash, created_at and a ready INSERT', async () => {
+  it('with newest row = 0035, lists 0036 to 0039 with hash, created_at and a ready INSERT', async () => {
     const { d, text } = setup(migrations[idx('0035')].folderMillis)
     expect(await runStatusCli(d)).toBe(0)
-    expect(text()).toContain('3 pending')
-    for (const prefix of ['0036', '0037', '0038']) {
+    expect(text()).toContain('4 pending')
+    for (const prefix of ['0036', '0037', '0038', '0039']) {
       const m = migrations[idx(prefix)]
       expect(text()).toContain(tags[idx(prefix)])
       expect(text()).toContain(m.hash)
@@ -211,7 +211,7 @@ describe('runStatusCli', () => {
       expect(text).toContain(`unchecked statements: ${kind}`)
     })
 
-    it('stays clean for entries 0036, 0037 and 0038', async () => {
+    it('stays clean for entries 0036 to 0039', async () => {
       const { d, text } = setup(migrations[idx('0035')].folderMillis)
       await runStatusCli(d)
       expect(text()).not.toContain('unchecked statements')

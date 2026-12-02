@@ -172,11 +172,11 @@ _Avoid_: macro match, goal score, nutrition match, diet fit
 A default hard filter applied to the recipes list for logged-in Users with Dietary Restrictions set. Hides recipes whose Dietary Tags do not cover all of the user's restrictions (recipes with no Dietary Tags are always shown). The user can toggle this filter off for the current browsing session; the toggle does not persist.
 
 ## Food
-A generic, canonical nutritional item (e.g. "Chicken Breast"). Has a name, macro values (calories, protein, carbs, fat, fiber), a Serving Size, a Serving Unit, an optional Density, and a Measurements list. Can be created manually or imported from USDA FoodData Central (Foundation Foods or SR Legacy). Used exclusively as the basis for Recipe Ingredients. Not brand-specific and has no barcode. Distinct from a Product. _Exception_: a small number of legacy rows imported from Open Food Facts (before the Food/Product split) remain in the foods table with `source = 'open_food_facts'` and are grandfathered as Foods (see ADR-0008).
-_Avoid_: generic food, base food, parent food
+A generic, canonical nutritional item (e.g. "Chicken Breast"). Has a name, macro values (calories, protein, carbs, fat, fiber), a Serving Size, a Serving Unit, an optional Density, and a Measurements list. Can be created manually or imported from USDA FoodData Central (Foundation Foods or SR Legacy). Used exclusively as the basis for Recipe Ingredients. Not brand-specific and has no barcode. Distinct from a Product. Every Food is exactly one of a Parent Food, a Child Food or a Standalone Food (see those entries). _Exception_: a small number of legacy rows imported from Open Food Facts (before the Food/Product split) remain in the foods table with `source = 'open_food_facts'` and are grandfathered as Foods (see ADR-0008).
+_Avoid_: generic food, base food, group food. "Parent food" means only a Parent Food, never a Product's link (that is its Linked Food).
 
 ## Product
-A specific branded, purchasable food item (e.g. "Tyson Boneless Skinless Chicken Breast"). Has a barcode, an optional Density, and a Measurements list. Sourced from Open Food Facts or USDA Branded Foods, or created manually. Optionally linked to a parent Food — the link is not required at the schema level, but the Barcode Creation Modal requires it so the product participates in Meal Preparation Deduction matching. A Product is never used directly as a Recipe Ingredient; only its linked Food (if any) participates in recipes.
+A specific branded, purchasable food item (e.g. "Tyson Boneless Skinless Chicken Breast"). Has a barcode, an optional Density, and a Measurements list. Sourced from Open Food Facts or USDA Branded Foods, or created manually. Optionally linked to a Linked Food (a Child or Standalone Food, never a Parent Food) — the link is not required at the schema level, but the Barcode Creation Modal requires it so the product participates in Meal Preparation Deduction matching. A Product is never used directly as a Recipe Ingredient; only its Linked Food (if any) participates in recipes.
 _Avoid_: branded food, food product
 
 ## Barcode Creation Modal
@@ -206,7 +206,7 @@ A single-turn text-generation call to an LLM: one system prompt (static instruct
 _Avoid_: LLM call, Claude call, model call, inference
 
 ## USDA Name Normalization
-The process of converting a raw USDA food description into a human-readable Food name. Applied at import time for Foundation/SR Legacy Foods (`source = 'usda'`) only — not for Branded Products. The normalized form is title case with comma-separated USDA qualifiers collapsed into a parenthetical suffix (e.g. `"CHICKEN, BREAST, BONELESS, SKINLESS, RAW"` → `"Chicken Breast (boneless, skinless, raw)"`). Performed via a Claude LLM call. If the LLM call fails, the raw USDA description is used as the food name and the failure is logged. The original USDA description is not stored after normalization; `externalId` preserves the link to the source record. A one-time migration script normalizes all existing `source = 'usda'` rows; new imports are normalized inline in `importUSDAFood`.
+The process of converting a raw USDA food description into a human-readable Food name. Applied at import time for Foundation/SR Legacy Foods (`source = 'usda'`) only — not for Branded Products. The normalized form is the simple style of Steve's foods sheet (e.g. "Ground Beef 80/20"). New imports arrive as Standalone Foods. Performed via a Claude LLM call. If the LLM call fails, the raw USDA description is used as the food name and the failure is logged. The original USDA description is not stored after normalization; `externalId` preserves the link to the source record. A one-time migration script normalizes all existing `source = 'usda'` rows; new imports are normalized inline in `importUSDAFood`.
 _Avoid_: name cleaning, name formatting, name sanitization
 
 ## USDA Portion Data
@@ -230,28 +230,28 @@ A single, app-wide count unit — the literal value `each` — meaning "one item
 _Avoid_: item, count, bare unit, piece (a `piece` is a distinct, food-specific Custom Unit)
 
 ## Ingredient
-A Food used in a Recipe, expressed as a quantity in a chosen Measurement. Calories are computed at load time from the Food's current nutrition data and the ingredient's quantity and unit. If the chosen unit is an Uncalibrated Custom Unit, the computed calories are zero.
+A Food used in a Recipe, expressed as a quantity in a chosen Measurement. Calories are computed at load time from the Food's current nutrition data and the ingredient's quantity and unit. If the chosen unit is an Uncalibrated Custom Unit, the computed calories are zero. An Ingredient may use a Parent Food; its calories then come from the Parent Food's Default Child and are shown as estimated, and are zero (not Nutrition Complete) when there is no Default Child.
 
 ## Nutrition Complete
-A Recipe in which every Ingredient's calories can be fully calculated — i.e. no ingredient uses an Uncalibrated Custom Unit. Stored as a boolean on the Recipe and recomputed whenever the Recipe's ingredients are saved. Nutrition Complete status is used as a binary ranking signal: in public recipe discovery, Nutrition Complete recipes always rank above incomplete ones, regardless of the active sort order.
+A Recipe in which every Ingredient's calories can be fully calculated — i.e. no ingredient uses an Uncalibrated Custom Unit or a Parent Food with no Default Child. Stored as a boolean on the Recipe and recomputed whenever the Recipe's ingredients are saved. Nutrition Complete status is used as a binary ranking signal: in public recipe discovery, Nutrition Complete recipes always rank above incomplete ones, regardless of the active sort order.
 
 ## Pantry Item
-A unit of physical stock tracked in the user's pantry. Has an original size and a current size, each expressed as a quantity in a chosen Measurement. A Pantry Item has a `sourceType` discriminator that determines what it references: `'food'` (a generic Food, e.g. "Banana"), `'product'` (a branded Product, e.g. "Tyson Boneless Chicken Breast"), or `'recipe'` (a Prepared Meal). Exactly one of `foodId`, `productId`, or `recipeId` is set. For `'food'` and `'product'` items, units are constrained to the Measurements of the referenced Food or Product. For `'recipe'` items, the unit is always servings — see Prepared Meal.
+A unit of physical stock tracked in the user's pantry. Has an original size and a current size, each expressed as a quantity in a chosen Measurement. A Pantry Item has a `sourceType` discriminator that determines what it references: `'food'` (a generic Food, e.g. "Banana"), `'product'` (a branded Product, e.g. "Tyson Boneless Chicken Breast"), or `'recipe'` (a Prepared Meal). Exactly one of `foodId`, `productId`, or `recipeId` is set. `foodId` never references a Parent Food. For `'food'` and `'product'` items, units are constrained to the Measurements of the referenced Food or Product. For `'recipe'` items, the unit is always servings — see Prepared Meal.
 
 ## Prepared Meal
 A Pantry Item with `sourceType: 'recipe'` representing a cooked recipe stored in the pantry. Tracked in servings (the unit is always "serving"). Created from the recipe detail page or the pantry page when a user logs that they have prepared a recipe. Creating a Prepared Meal triggers Meal Preparation Deduction — the recipe's ingredients are deducted from matching pantry items. The serving count defaults to the recipe's Serves value but may be overridden by the user; if Serves is null, the user must supply a count. Expiration date is optional and defaults to today + 4 days. The recipe name is snapshotted at creation time so the Prepared Meal remains visible even if the source recipe is later soft-deleted (orphan behaviour). If the source recipe is soft-deleted, the Prepared Meal is retained with its snapshotted name and no live link back to the recipe.
 _Avoid_: cooked meal, meal prep, recipe pantry item
 
 ## Meal Preparation Deduction
-An optional step when creating a Prepared Meal that reduces raw Pantry Item quantities to reflect the ingredients used. The user opts in via a checkbox on the Prepare Meal flow (default: on); if they opt out, no deductions occur and the Prepared Meal is created immediately. When opted in, each recipe ingredient is matched to pantry items by Food: a `'food'` item matches if its `foodId` equals the ingredient's Food; a `'product'` item matches if its Product's `parentFoodId` equals the ingredient's Food. Product Pantry Items with no `parentFoodId` are not automatically matched but may be linked inline during the deduction flow (see Deduction-Time Product Link). When multiple pantry items match the same ingredient, the user selects which to deduct from via a picker that surfaces the soonest-expiring item prominently. If a pantry item's unit cannot be automatically converted to the ingredient's unit (e.g. an Uncalibrated Custom Unit), the recipe's required quantity and the pantry item's unit are shown side-by-side and the user enters the deduction amount manually. If the pantry does not have enough stock to cover an ingredient, the user is warned and may proceed anyway; available stock is deducted and the shortfall is not tracked. If no pantry items match any ingredient, the user is warned and may proceed (creating the Prepared Meal with no deductions) or cancel.
+An optional step when creating a Prepared Meal that reduces raw Pantry Item quantities to reflect the ingredients used. The user opts in via a checkbox on the Prepare Meal flow (default: on); if they opt out, no deductions occur and the Prepared Meal is created immediately. When opted in, each recipe ingredient is matched to Pantry Items by Hierarchy Match: an item matches if its Food (or its Product's Linked Food) is the ingredient's Food or, when the ingredient's Food is a Parent Food, one of its Child Foods. Product Pantry Items with no `parentFoodId` are not automatically matched but may be linked inline during the deduction flow (see Deduction-Time Product Link). When multiple pantry items match the same ingredient, the user selects which to deduct from via a picker that surfaces the soonest-expiring item prominently. If a pantry item's unit cannot be automatically converted to the ingredient's unit (e.g. an Uncalibrated Custom Unit), the recipe's required quantity and the pantry item's unit are shown side-by-side and the user enters the deduction amount manually. If the pantry does not have enough stock to cover an ingredient, the user is warned and may proceed anyway; available stock is deducted and the shortfall is not tracked. If no pantry items match any ingredient, the user is warned and may proceed (creating the Prepared Meal with no deductions) or cancel.
 _Avoid_: ingredient consumption, pantry deduction, stock reduction
 
 ## Deduction-Time Product Link
-An inline action available within the Meal Preparation Deduction flow that permanently sets a Product's `parentFoodId`, linking it to a Food for all future deduction matching. Triggered per ingredient: each ingredient row exposes a collapsible product picker (see Ingredient Substitution) where unlinked products show a "Link & use" action. Selecting it immediately saves the link via the product API and auto-selects the now-confirmed product as the active deduction choice for that ingredient. No separate confirmation step is shown — the selection itself is the confirmation.
+An inline action available within the Meal Preparation Deduction flow that permanently sets a Product's `parentFoodId` (its Linked Food), linking it to a Food for all future deduction matching. Triggered per ingredient: each ingredient row exposes a collapsible product picker (see Ingredient Substitution) where unlinked products show a "Link & use" action. Selecting it immediately saves the link via the product API and auto-selects the now-confirmed product as the active deduction choice for that ingredient. No separate confirmation step is shown — the selection itself is the confirmation.
 _Avoid_: product linking, food linking, manual match
 
 ## Ingredient Substitution
-A one-time, per-preparation use of a Product Pantry Item as a stand-in for an ingredient, without establishing any permanent relationship between the Product and the ingredient's Food. Available within the Meal Preparation Deduction flow. Each ingredient row exposes a collapsible product picker showing two groups of Product Pantry Items: unlinked products (those with no `parentFoodId`) and products linked to a different Food. Unlinked products show both "Link & use" (see Deduction-Time Product Link) and "Use once" actions; products linked to a different Food show only "Use once". Selecting "Use once" adds the product as a visually distinct "Substituting with" row beneath the ingredient's normal match options, separate from the radio-button match list. The deduction amount is always entered manually — no auto-calculation is attempted, as the system makes no assumption about substitution ratios. A remove action clears the substitution and returns the ingredient to its prior state. The substitution is submitted as a standard `{ pantryItemId, amount }` deduction — no schema change is required.
+A one-time, per-preparation use of a Product Pantry Item as a stand-in for an ingredient, without establishing any permanent relationship between the Product and the ingredient's Food. Available within the Meal Preparation Deduction flow. Each ingredient row exposes a collapsible product picker showing two groups of Product Pantry Items: unlinked products (those with no Linked Food) and products linked to a different Food. Unlinked products show both "Link & use" (see Deduction-Time Product Link) and "Use once" actions; products linked to a different Food show only "Use once". Selecting "Use once" adds the product as a visually distinct "Substituting with" row beneath the ingredient's normal match options, separate from the radio-button match list. The deduction amount is always entered manually — no auto-calculation is attempted, as the system makes no assumption about substitution ratios. A remove action clears the substitution and returns the ingredient to its prior state. The substitution is submitted as a standard `{ pantryItemId, amount }` deduction — no schema change is required.
 _Avoid_: ad-hoc deduction, one-time match, manual substitution
 
 ## Review
@@ -294,7 +294,7 @@ The intermediate state between a Recipe Import (Markdown or URL) and committing 
 _Avoid_: parse result, import confirmation
 
 ## Ingredient Resolution
-The process of matching a parsed ingredient string (from any Recipe Import source) to a Food in the database. First tries a case-insensitive substring match; if no match is found, returns up to 3 candidate Foods ranked by relevance for the user to choose from in the Recipe Import Preview. An ingredient that cannot be matched may be skipped, in which case it is omitted from the Recipe and the Recipe may not be Nutrition Complete.
+The process of matching a parsed ingredient string (from any Recipe Import source) to a Food in the database. First tries a case-insensitive substring match on Food names and Alternative Names; if no match is found, returns up to 3 candidate Foods ranked by relevance for the user to choose from in the Recipe Import Preview. An ingredient that cannot be matched may be skipped, in which case it is omitted from the Recipe and the Recipe may not be Nutrition Complete.
 _Avoid_: food lookup, ingredient matching
 
 ## Review Like
@@ -370,3 +370,30 @@ _Avoid_: calorie target, macro target, TDEE, daily budget
 ## Status Dot
 A small coloured circle standing in for a text status badge on a card when space is constrained (narrow viewports). Represents only categorical or binary statuses — Pantry expiration status, Frozen, Prepared, Unpublished, In Use — never a continuous value such as a calorie count or a free-form label such as a Meal type, which remain as text. Each dot carries an accessible label and reveals that label as a tooltip on tap or hover; the Status Legend provides the shared key. The dots on cards softly pulse to draw the eye (suppressed when the user prefers reduced motion); the reference dots in the legend stay still.
 _Avoid_: status pip, indicator, badge dot
+
+## Parent Food
+A Food that names a basic grouping of Child Foods (e.g. "Chicken" over Chicken Breast and Chicken Thigh). Carries no nutrition, Serving Definition or Measurements of its own. May be used as a Recipe Ingredient, meaning "any of its Child Foods"; never a Pantry Item, Food Log Entry or a Product's Linked Food. Never has a parent itself. Created and edited by Admins only.
+_Avoid_: group food, food group (a nutrition term), category
+
+## Child Food
+A Food that sits under exactly one Parent Food (e.g. Chicken Thigh under Chicken). Carries its own nutrition. Two Child Foods of the same Parent Food (siblings) never match each other.
+_Avoid_: sub-food, variant
+
+## Standalone Food
+A Food with no Parent Food that is not itself a Parent Food (e.g. Salt). New imports start as Standalone Foods until an Admin assigns a parent.
+
+## Default Child
+The one Child Food a Parent Food names as its stand-in for nutrition. A Recipe Ingredient on the Parent Food shows the Default Child's nutrition, labelled estimated. Optional; must be one of the Parent Food's own children.
+_Avoid_: representative food, default food
+
+## Hierarchy Match
+The rule for whether pantry stock meets a recipe Ingredient: an Ingredient on a Parent Food is met by any of its Child Foods; an Ingredient on a Child or Standalone Food is met only by that same Food. Stock counts through a Food Pantry Item's Food or a Product Pantry Item's Linked Food. Used by Recipe Suggestion Emails, Meal Preparation Deduction and Pantry-Gap Fill.
+_Avoid_: fuzzy match, family match
+
+## Linked Food
+The Food a Product is linked to (stored as the Product's `parent_food_id`). Always a Child or Standalone Food, never a Parent Food.
+_Avoid_: parent food (reserved for Parent Food)
+
+## Alternative Name
+Another name a Food is found by (e.g. "Hamburger Meat 80/20" for Ground Beef 80/20). Shared by all Users, edited by Admins. Matched case-insensitively and ranked below the Food's own name in search, Ingredient Resolution and product linking. Each records where it came from (the foods sheet, a rename, or later a Recipe Import link).
+_Avoid_: alias, synonym, nickname

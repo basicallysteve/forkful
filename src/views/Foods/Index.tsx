@@ -87,7 +87,7 @@ export default function Foods() {
           comparison = a.name.localeCompare(b.name)
           break
         case 'calories':
-          comparison = a.calories - b.calories
+          comparison = (a.calories ?? 0) - (b.calories ?? 0)
           break
         case 'protein':
           comparison = (a.protein || 0) - (b.protein || 0)

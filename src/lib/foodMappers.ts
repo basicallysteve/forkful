@@ -7,11 +7,10 @@ export function parseMeasurements(raw: unknown): Measurement[] {
   return raw.map((m) => (typeof m === 'string' ? { unit: m } : m as Measurement))
 }
 
-// Coerces a numeric column. A null stays null (not 0) so a Parent Food with no nutrition data is not
-// shown as 0 (#353). The exported Food type still says `number`; widening it to `number | null`
-// ripples into views, so that is left for the #353 schema slice. The columns are NOT NULL today.
-function nutrient(value: string | number | null | undefined): number {
-  return (value == null ? null : Number(value)) as number
+// Coerces a numeric column. A null stays null (not 0) so a Parent Food with no nutrition is not
+// shown as 0 (#353, ADR-0036).
+function nutrient(value: string | number | null | undefined): number | null {
+  return value == null ? null : Number(value)
 }
 
 function optionalNumber(value: string | null | undefined): number | undefined {
@@ -22,7 +21,7 @@ export function mapFood(row: typeof foods.$inferSelect): Food {
   return {
     id: row.id,
     name: row.name,
-    calories: row.calories,
+    calories: nutrient(row.calories),
     protein: nutrient(row.protein),
     carbs: nutrient(row.carbs),
     fat: nutrient(row.fat),
@@ -36,6 +35,9 @@ export function mapFood(row: typeof foods.$inferSelect): Food {
     density: optionalNumber(row.density),
     externalId: row.externalId ?? undefined,
     source: (row.source as FoodSource) ?? 'manual',
+    isParent: row.isParent,
+    parentFoodId: row.parentFoodId ?? undefined,
+    defaultChildFoodId: row.defaultChildFoodId ?? undefined,
   }
 }
 
@@ -47,7 +49,7 @@ export function mapProduct(row: typeof products.$inferSelect): Product {
     barcode: row.barcode ?? undefined,
     externalId: row.externalId ?? undefined,
     parentFoodId: row.parentFoodId ?? undefined,
-    calories: row.calories,
+    calories: nutrient(row.calories),
     protein: nutrient(row.protein),
     carbs: nutrient(row.carbs),
     fat: nutrient(row.fat),

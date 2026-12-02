@@ -9,11 +9,11 @@ export type Product = {
   barcode?: string
   externalId?: string
   parentFoodId?: number
-  calories: number
-  protein: number
-  carbs: number
-  fat: number
-  fiber: number
+  calories: number | null
+  protein: number | null
+  carbs: number | null
+  fat: number | null
+  fiber: number | null
   saturatedFat?: number
   sugar?: number
   sodium?: number   // mg per serving

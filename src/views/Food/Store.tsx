@@ -78,7 +78,7 @@ function Store({ existingFood }: FoodStoreProps) {
   const canSave = useMemo(() => {
     return !!(
       food.name?.trim() &&
-      food.calories !== undefined &&
+      food.calories != null &&
       food.calories >= 0 &&
       food.servingSize &&
       food.servingSize > 0 &&

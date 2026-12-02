@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm';
-import { pgTable, serial, varchar, text, integer, numeric, timestamp, date, jsonb, boolean, pgEnum, unique, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, serial, varchar, text, integer, numeric, timestamp, date, jsonb, boolean, pgEnum, unique, index, uniqueIndex, check, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Measurement } from '@/types/Food'
 
 export const foodSourceEnum = pgEnum('food_source', ['manual', 'open_food_facts', 'usda']);
+export const foodAlternativeNameSourceEnum = pgEnum('food_alternative_name_source', ['sheet', 'rename', 'import']);
 export const productSourceEnum = pgEnum('product_source', ['manual', 'open_food_facts', 'usda_branded']);
 export const recipeSuggestionFrequencyEnum = pgEnum('recipe_suggestion_frequency', ['never', 'weekly', 'monthly']);
 export const pantryExpirationFrequencyEnum = pgEnum('pantry_expiration_frequency', ['never', 'daily', 'weekly']);
@@ -18,11 +19,12 @@ export const foods = pgTable('foods', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 255 }).notNull(),
   slug: varchar('slug', { length: 255 }).unique(),
-  calories: integer('calories').notNull(),
-  protein: numeric('protein', { precision: 10, scale: 2 }).notNull().default('0'),
-  carbs: numeric('carbs', { precision: 10, scale: 2 }).notNull().default('0'),
-  fat: numeric('fat', { precision: 10, scale: 2 }).notNull().default('0'),
-  fiber: numeric('fiber', { precision: 10, scale: 2 }).notNull().default('0'),
+  // Nutrition is null only on a Parent Food (ADR-0036); a check constraint below enforces it.
+  calories: integer('calories'),
+  protein: numeric('protein', { precision: 10, scale: 2 }).default('0'),
+  carbs: numeric('carbs', { precision: 10, scale: 2 }).default('0'),
+  fat: numeric('fat', { precision: 10, scale: 2 }).default('0'),
+  fiber: numeric('fiber', { precision: 10, scale: 2 }).default('0'),
   servingSize: numeric('serving_size', { precision: 10, scale: 2 }).notNull().default('1'),
   servingUnit: varchar('serving_unit', { length: 50 }),
   measurements: jsonb('measurements').$type<Measurement[]>().default([]),
@@ -31,11 +33,32 @@ export const foods = pgTable('foods', {
   sugar: numeric('sugar', { precision: 10, scale: 2 }),
   sodium: numeric('sodium', { precision: 10, scale: 1 }),
   externalId: varchar('external_id', { length: 100 }),
+  // Two-level hierarchy (ADR-0036). A Parent Food has is_parent and no parent; a Child Food points at one.
+  parentFoodId: integer('parent_food_id').references((): AnyPgColumn => foods.id, { onDelete: 'set null' }),
+  isParent: boolean('is_parent').notNull().default(false),
+  defaultChildFoodId: integer('default_child_food_id').references((): AnyPgColumn => foods.id, { onDelete: 'set null' }),
   source: foodSourceEnum('source').notNull().default('manual'),
   dateAdded: timestamp('date_added').defaultNow(),
   dateUpdated: timestamp('date_updated'),
   dateDeleted: timestamp('date_deleted'),
-});
+}, (t) => ({
+  parentHasNoParent: check('foods_parent_has_no_parent', sql`NOT ${t.isParent} OR ${t.parentFoodId} IS NULL`),
+  nutritionNullOnlyForParent: check(
+    'foods_nutrition_null_only_for_parent',
+    sql`${t.isParent} OR (${t.calories} IS NOT NULL AND ${t.protein} IS NOT NULL AND ${t.carbs} IS NOT NULL AND ${t.fat} IS NOT NULL AND ${t.fiber} IS NOT NULL)`,
+  ),
+}));
+
+// Other names a Food is found by (ADR-0037). Shared by all users; edited by admins.
+export const foodAlternativeNames = pgTable('food_alternative_names', {
+  id: serial('id').primaryKey(),
+  foodId: integer('food_id').notNull().references(() => foods.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 100 }).notNull(),
+  source: foodAlternativeNameSourceEnum('source').notNull(),
+  dateAdded: timestamp('date_added').defaultNow(),
+}, (t) => ({
+  foodNameUnique: uniqueIndex('food_alternative_names_food_name_lower_unique').on(t.foodId, sql`lower(${t.name})`),
+}));
 
 export const products = pgTable('products', {
   id: serial('id').primaryKey(),
