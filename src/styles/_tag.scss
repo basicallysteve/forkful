@@ -10,8 +10,8 @@
   }
 
   .p-tag.p-tag-info {
-    background: rgba(6, 182, 212, 0.18);
-    border-color: rgba(6, 182, 212, 0.4);
+    background: var(--vscode-info-bg-strong);
+    border-color: var(--vscode-info-border);
   }
 
   .p-tag.tag-ghost {

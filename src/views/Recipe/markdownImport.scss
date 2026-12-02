@@ -31,11 +31,11 @@
     }
 
     .cm-activeLine {
-      background: rgba(52, 211, 153, 0.04);
+      background: var(--accent-hover);
     }
 
     .cm-selectionBackground {
-      background: rgba(52, 211, 153, 0.18) !important;
+      background: var(--accent-hover-strong) !important;
     }
   }
 
@@ -108,7 +108,7 @@
     padding: 10px 14px;
     border: 1px solid var(--vscode-danger);
     border-radius: 8px;
-    background: rgba(239, 68, 68, 0.08);
+    background: var(--vscode-danger-bg-subtle);
     color: var(--vscode-danger);
     font-size: 13px;
   }
@@ -118,14 +118,14 @@
     padding: 10px 14px;
     border: 1px solid var(--vscode-warning);
     border-radius: 8px;
-    background: rgba(245, 158, 11, 0.08);
+    background: var(--vscode-warning-bg-subtle);
     color: var(--vscode-warning);
     font-size: 13px;
   }
 
   .mi-resolving {
     margin: 0 0 10px;
-    color: var(--vscode-fg-muted, #94a3b8);
+    color: var(--vscode-muted);
     font-size: 13px;
   }
 
@@ -174,17 +174,17 @@
 
     &--matched {
       border-color: var(--vscode-success);
-      background: rgba(16, 185, 129, 0.04);
+      background: var(--vscode-success-bg-subtle);
     }
 
     &--candidates {
       border-color: var(--vscode-warning);
-      background: rgba(245, 158, 11, 0.04);
+      background: var(--vscode-warning-bg-subtle);
     }
 
     &--unresolved {
       border-color: var(--vscode-danger);
-      background: rgba(239, 68, 68, 0.04);
+      background: var(--vscode-danger-bg-subtle);
     }
 
     &--skipped {
@@ -248,19 +248,19 @@
   }
 
   .p-tag.p-tag-success {
-    background: rgba(16, 185, 129, 0.12);
+    background: var(--vscode-success-bg);
     border-color: var(--vscode-success);
     color: var(--vscode-success);
   }
 
   .p-tag.p-tag-warning {
-    background: rgba(245, 158, 11, 0.12);
+    background: var(--vscode-warning-bg);
     border-color: var(--vscode-warning);
     color: var(--vscode-warning);
   }
 
   .p-tag.p-tag-danger {
-    background: rgba(239, 68, 68, 0.12);
+    background: var(--vscode-danger-bg);
     border-color: var(--vscode-danger);
     color: var(--vscode-danger);
   }

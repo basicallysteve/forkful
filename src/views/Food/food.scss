@@ -64,8 +64,8 @@
   }
 
   .p-tag.p-tag-info {
-    background: rgba(6, 182, 212, 0.18);
-    border-color: rgba(6, 182, 212, 0.4);
+    background: var(--vscode-info-bg-strong);
+    border-color: var(--vscode-info-border);
   }
 
   .food-panel {
@@ -109,7 +109,7 @@
 
   .delete-error {
     padding: 12px;
-    background: rgba(239, 68, 68, 0.08);
+    background: var(--vscode-danger-bg-subtle);
     border-bottom: 1px solid var(--vscode-danger);
     color: var(--vscode-danger);
     font-size: 13px;
@@ -149,7 +149,7 @@
   }
 
   .danger-button {
-    background: rgba(239, 68, 68, 0.1);
+    background: var(--vscode-danger-bg);
     color: var(--vscode-danger);
     border-color: var(--vscode-danger);
 
@@ -204,7 +204,7 @@
     box-shadow: 0 2px 8px var(--shadow-container);
 
     &.nutrition-item-sub {
-      background: rgba(255, 255, 255, 0.02);
+      background: var(--surface-c);
       border-color: var(--vscode-border);
 
       .nutrition-label::before {

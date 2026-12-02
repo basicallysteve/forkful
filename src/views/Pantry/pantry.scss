@@ -240,7 +240,7 @@
   }
 
   .danger-button {
-    background: rgba(239, 68, 68, 0.1);
+    background: var(--vscode-danger-bg);
     color: var(--vscode-danger);
     border-color: var(--vscode-danger);
 
@@ -314,12 +314,12 @@
         }
 
         &.status-expired {
-          background: rgba(239, 68, 68, 0.05);
+          background: var(--vscode-danger-bg-subtle);
           border-left: 3px solid var(--vscode-danger);
         }
 
         &.status-expiring-soon {
-          background: rgba(245, 158, 11, 0.05);
+          background: var(--vscode-warning-bg-subtle);
           border-left: 3px solid var(--vscode-warning);
         }
       }
@@ -352,18 +352,18 @@
   // Status tags: app text colour on a translucent tint of the status colour.
   // (`info` is covered by the shared tag-theme mixin.)
   .p-tag.p-tag-success {
-    background: rgba(16, 185, 129, 0.18);
-    border-color: rgba(16, 185, 129, 0.45);
+    background: var(--vscode-success-bg-strong);
+    border-color: var(--vscode-success-border);
   }
 
   .p-tag.p-tag-warning {
-    background: rgba(245, 158, 11, 0.18);
-    border-color: rgba(245, 158, 11, 0.45);
+    background: var(--vscode-warning-bg-strong);
+    border-color: var(--vscode-warning-border);
   }
 
   .p-tag.p-tag-danger {
-    background: rgba(239, 68, 68, 0.18);
-    border-color: rgba(239, 68, 68, 0.45);
+    background: var(--vscode-danger-bg-strong);
+    border-color: var(--vscode-danger-border);
   }
 
   .p-tag.pantry-prepared-tag {
@@ -397,7 +397,7 @@
       }
 
       &.btn-danger {
-        background: rgba(239, 68, 68, 0.1);
+        background: var(--vscode-danger-bg);
         color: var(--vscode-danger);
         border-color: var(--vscode-danger);
 
@@ -408,12 +408,12 @@
       }
 
       &.btn-info {
-        background: rgba(6, 182, 212, 0.1);
+        background: var(--vscode-info-bg);
         color: var(--vscode-info);
         border-color: var(--vscode-info);
 
         &:hover {
-          background: rgba(6, 182, 212, 0.25);
+          background: var(--vscode-info-bg-strong);
         }
       }
     }
@@ -620,12 +620,12 @@
         flex: 0 0 auto;
         margin-left: auto;
         color: var(--vscode-danger);
-        border-color: rgba(239, 68, 68, 0.45);
-        background: rgba(239, 68, 68, 0.1);
+        border-color: var(--vscode-danger-border);
+        background: var(--vscode-danger-bg);
 
         &:hover {
           border-color: var(--vscode-danger);
-          background: rgba(239, 68, 68, 0.2);
+          background: var(--vscode-danger-bg-strong);
         }
 
         &:focus-visible {
@@ -775,7 +775,7 @@
 
   .p-menuitem:hover > .pantry-menu-danger,
   .p-menuitem.p-focus > .pantry-menu-danger {
-    background: rgba(239, 68, 68, 0.12);
+    background: var(--vscode-danger-bg);
   }
 }
 
@@ -1035,7 +1035,7 @@
   color: var(--vscode-text);
   border: 1px solid var(--vscode-border);
   border-radius: 8px;
-  box-shadow: 0 4px 16px var(--shadow-container);
+  box-shadow: 0 4px 16px var(--vscode-shadow-raised);
   backdrop-filter: none;
 
   .p-toast-message-content {
@@ -1062,7 +1062,7 @@
   padding: 0 12px;
   background: transparent;
   // Light theme: the brand green (#10b981) is only ~2.3:1 on the toast background, so use a darker green (5:1).
-  --undo-accent: #047857;
+  --undo-accent: var(--toggle-active-bg);
   color: var(--undo-accent);
   border: 1px solid var(--undo-accent);
   border-radius: 6px;

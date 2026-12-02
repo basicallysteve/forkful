@@ -160,7 +160,7 @@
 
     &:focus {
       border-color: var(--vscode-danger);
-      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
+      box-shadow: 0 0 0 1px var(--vscode-danger-border);
     }
   }
 
@@ -227,8 +227,8 @@
     color: var(--vscode-text);
 
     &.measurement-tag-warn {
-      border-color: var(--vscode-warning, #d4a017);
-      background: color-mix(in srgb, var(--vscode-warning, #d4a017) 10%, transparent);
+      border-color: var(--vscode-warning);
+      background: color-mix(in srgb, var(--vscode-warning) 10%, transparent);
     }
   }
 

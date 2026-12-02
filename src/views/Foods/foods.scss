@@ -181,7 +181,7 @@
   }
 
   .danger-button {
-    background: rgba(239, 68, 68, 0.1);
+    background: var(--vscode-danger-bg);
     color: var(--vscode-danger);
     border-color: var(--vscode-danger);
 
@@ -193,7 +193,7 @@
 
   .delete-error {
     padding: 12px;
-    background: rgba(239, 68, 68, 0.08);
+    background: var(--vscode-danger-bg-subtle);
     border-bottom: 1px solid var(--vscode-danger);
     color: var(--vscode-danger);
     font-size: 13px;

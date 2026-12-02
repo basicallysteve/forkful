@@ -180,13 +180,13 @@
       transition: background-color 120ms ease;
 
       &:hover {
-        background: var(--accent-hover, rgba(59, 130, 246, 0.1));
+        background: var(--accent-hover);
       }
     }
   }
 
   .daily-log-error {
-    color: #ef4444;
+    color: var(--vscode-danger-text);
     margin: 8px 0 0;
     font-size: 14px;
   }
@@ -304,9 +304,9 @@
     justify-content: space-between;
     gap: 8px;
     padding: 8px 12px;
-    border-left: 3px solid #ef4444;
+    border-left: 3px solid var(--vscode-danger);
     border-radius: 4px;
-    background: color-mix(in srgb, #ef4444 12%, transparent);
+    background: var(--vscode-danger-bg);
     color: var(--vscode-text);
     font-size: 14px;
   }
@@ -338,7 +338,7 @@
     transition: background-color 120ms ease;
 
     &:hover {
-      background: var(--accent-hover, rgba(59, 130, 246, 0.1));
+      background: var(--accent-hover);
     }
   }
 
@@ -362,7 +362,7 @@
   }
 
   .daily-log-error {
-    color: #ef4444;
+    color: var(--vscode-danger-text);
     margin: 0;
     font-size: 14px;
   }
