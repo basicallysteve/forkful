@@ -1,13 +1,15 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { Tag } from 'primereact/tag'
+import { Toast } from 'primereact/toast'
 import { useRouter } from 'next/navigation'
 import { useFoodStore } from '@/stores/food'
 import { useRecipeStore } from '@/stores/recipes'
 import { apiDeleteFood } from '@/lib/api/foods'
-import { isUnauthorizedError, SIGN_IN_REQUIRED_MESSAGE } from '@/lib/api/errors'
+import { errorMessageFor } from '@/lib/api/errors'
+import { DELETE_FAILURE_LIFE_MS, DELETE_FAILURE_TITLE } from '@/views/Foods/deleteFailure'
 import type { Food } from '@/types/Food'
 import { toSlug } from '@/utils/slug'
 
@@ -20,19 +22,18 @@ export default function FoodIndex({ food }: FoodIndexProps) {
   const isFoodUsedInRecipe = useFoodStore((state) => state.isFoodUsedInRecipe)
   const recipes = useRecipeStore((state) => state.recipes)
   const router = useRouter()
-  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const deleteToast = useRef<Toast>(null)
   const isUsedInRecipe = useMemo(() => isFoodUsedInRecipe(food.id, recipes), [food.id, recipes, isFoodUsedInRecipe])
 
   async function handleDelete() {
     if (isUsedInRecipe) return
-    setDeleteError(null)
     try {
       await apiDeleteFood(toSlug(food.name))
       deleteFood(food.id)
       router.push('/foods')
     } catch (err) {
-      if (isUnauthorizedError(err)) setDeleteError(SIGN_IN_REQUIRED_MESSAGE)
-      else console.error('Failed to delete food from server:', err)
+      deleteToast.current?.clear()
+      deleteToast.current?.show({ severity: 'error', summary: DELETE_FAILURE_TITLE, detail: errorMessageFor(err, 'delete this food'), life: DELETE_FAILURE_LIFE_MS })
     }
   }
 
@@ -47,6 +48,7 @@ export default function FoodIndex({ food }: FoodIndexProps) {
 
   return (
     <div className="food-view">
+      <Toast ref={deleteToast} position="top-right" className="foods-delete-toast" />
       <div className="food-content">
         <header className="food-header">
           <div className="food-header-container">
@@ -90,12 +92,6 @@ export default function FoodIndex({ food }: FoodIndexProps) {
               )}
             </div>
           </div>
-
-          {deleteError && (
-            <div className="delete-error" role="alert">
-              {deleteError}
-            </div>
-          )}
 
           <div className="panel-content">
             <div className="nutrition-section">

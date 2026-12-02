@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { apiFetchFoods, apiFetchFood, apiCreateFood, apiUpdateFood, apiDeleteFood } from './foods'
-import { UnauthorizedError, isUnauthorizedError } from './errors'
+import { UnauthorizedError, ForbiddenError, isUnauthorizedError } from './errors'
 import type { Food } from '@/types/Food'
 
 const mockFood: Food = {
@@ -121,6 +121,17 @@ describe('401 handling', () => {
 })
 
 describe('apiDeleteFood', () => {
+  it('throws ForbiddenError carrying the server message on 403', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ error: 'Forbidden' }),
+    } as Response)
+    const err = await apiDeleteFood('ham').catch((e) => e)
+    expect(err).toBeInstanceOf(ForbiddenError)
+    expect(err.message).toBe('Forbidden')
+  })
+
   it('sends DELETE request', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 204 } as Response)
     await expect(apiDeleteFood('ham')).resolves.toBeUndefined()

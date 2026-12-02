@@ -387,6 +387,33 @@ describe('Recipe View Page', () => {
       expect(screen.getByText('400 calories')).toBeInTheDocument()
     })
 
+    describe('ingredient calories match the server (#306)', () => {
+      const base = { protein: 0, carbs: 0, fat: 0, fiber: 0 }
+      const cases: { name: string; food: Food; unit: string; typed: string; expected: string }[] = [
+        { name: 'grams', food: { id: 20, name: 'Pasta', ...base, calories: 350, servingSize: 100, servingUnit: 'g', measurements: [{ unit: 'g' }] }, unit: 'g', typed: '200', expected: '700 calories' },
+        { name: 'ounces', food: { id: 21, name: 'Pasta', ...base, calories: 350, servingSize: 100, servingUnit: 'g', measurements: [{ unit: 'g' }] }, unit: 'oz', typed: '4', expected: '397 calories' },
+        { name: 'a gram-calibrated slice', food: { id: 22, name: 'Loaf', ...base, calories: 70, servingSize: 28, servingUnit: 'g', measurements: [{ unit: 'g' }, { unit: 'slice', gramsPerUnit: 28 }] }, unit: 'slice', typed: '3', expected: '210 calories' },
+        { name: 'an ml-calibrated scoop', food: { id: 23, name: 'Powder', ...base, calories: 400, servingSize: 100, servingUnit: 'g', density: 0.5, measurements: [{ unit: 'g' }, { unit: 'scoop', mlPerUnit: 60 }] }, unit: 'scoop', typed: '2', expected: '240 calories' },
+        { name: 'a density cross-category unit', food: { id: 24, name: 'Oil', ...base, calories: 200, servingSize: 100, servingUnit: 'g', density: 0.8, measurements: [{ unit: 'g' }] }, unit: 'ml', typed: '250', expected: '400 calories' },
+        { name: 'an uncalibrated unit (0, per the glossary)', food: { id: 25, name: 'Widget', ...base, calories: 50, servingSize: 1, servingUnit: 'piece', measurements: [{ unit: 'piece' }, { unit: 'box' }] }, unit: 'box', typed: '2', expected: '0 calories' },
+        { name: 'a food with a zero serving size (never Infinity or NaN)', food: { id: 26, name: 'Broken', ...base, calories: 50, servingSize: 0, servingUnit: 'g', measurements: [{ unit: 'g' }] }, unit: 'g', typed: '5', expected: '0 calories' },
+      ]
+
+      it.each(cases)('shows the server calories for $name after a quantity edit', async ({ food, unit, typed, expected }) => {
+        const user = userEvent.setup()
+        const recipe: RecipeType = { ...mockRecipe, ingredients: [{ food, quantity: 1, calories: 999, servingUnit: unit }] }
+        renderWithStores(<Recipe recipe={recipe} />, { recipes: [recipe], foods: [food] })
+        await user.click(screen.getByRole('button', { name: /edit/i }))
+
+        const qty = screen.getByRole('spinbutton', { name: /ingredient 1 quantity/i })
+        await user.clear(qty)
+        await user.type(qty, typed)
+
+        expect(screen.getByText(expected)).toBeInTheDocument()
+        expect(screen.queryByText(/Infinity|NaN/)).not.toBeInTheDocument()
+      })
+    })
+
     it('saves changes when Save button is clicked', async () => {
       const user = userEvent.setup()
       renderWithStores(<Recipe recipe={mockRecipe} />)
@@ -754,6 +781,45 @@ describe('Recipe View Page', () => {
     it('keeps the Log in link pointing back to the current recipe via callbackUrl', () => {
       renderWithStores(<Recipe recipe={gatedRecipe} gated isLoggedIn={false} />)
       expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', expect.stringContaining('callbackUrl='))
+    })
+  })
+
+  describe('Nutrition totals (#439)', () => {
+    const grams: Food = { id: 10, name: 'Test Grams', calories: 100, protein: 5, carbs: 10, fat: 3, fiber: 0, servingSize: 100, servingUnit: 'g', measurements: [] }
+    const sliced: Food = { id: 11, name: 'Test Sliced', calories: 100, protein: 5, carbs: 10, fat: 3, fiber: 0, servingSize: 100, servingUnit: 'g', measurements: [{ unit: 'slice', gramsPerUnit: 10 }] }
+
+    function nutritionValue(label: string) {
+      const row = screen.getByText(label, { selector: 'dt' }).closest('.nutrition-row')
+      return row?.querySelector('dd')?.textContent
+    }
+
+    it('scales macros by the ingredient unit, not the raw quantity (3 slice of 10 g is 30 g)', () => {
+      const recipe: RecipeType = {
+        ...mockRecipe,
+        serves: null,
+        ingredients: [
+          { food: grams, quantity: 200, calories: 200, servingUnit: 'g' },
+          { food: sliced, quantity: 3, calories: 30, servingUnit: 'slice' },
+        ],
+      }
+      renderWithStores(<Recipe recipe={recipe} />, { foods: [grams, sliced] })
+      // 200 g + 30 g of P5/C10/F3 per 100 g: protein 11.5, carbs 23, fat 6.9
+      expect(nutritionValue('Protein')).toBe('12g')
+      expect(nutritionValue('Carbs')).toBe('23g')
+      expect(nutritionValue('Fat')).toBe('7g')
+    })
+
+    it('does not show 0g when a small-unit ingredient still carries macros (per serving)', () => {
+      const recipe: RecipeType = {
+        ...mockRecipe,
+        serves: 2,
+        ingredients: [{ food: sliced, quantity: 4, calories: 40, servingUnit: 'slice' }],
+      }
+      renderWithStores(<Recipe recipe={recipe} />, { foods: [grams, sliced] })
+      // 40 g: protein 2, carbs 4, fat 1.2; per serving of 2: 1, 2, 0.6
+      expect(nutritionValue('Protein')).toBe('1g')
+      expect(nutritionValue('Carbs')).toBe('2g')
+      expect(nutritionValue('Fat')).toBe('1g')
     })
   })
 })

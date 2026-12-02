@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getFoods, createFood } from '@/lib/foods'
-import { getSessionUser } from '@/lib/auth'
+import { getSessionUser, isAdmin } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
+import { touchesHierarchy, hierarchyErrorResponse } from '@/lib/foodApiGuards'
 import type { Food } from '@/types/Food'
 import type { FoodQueryOptions } from '@/lib/foods'
 
@@ -22,6 +23,14 @@ export async function POST(request: Request) {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body: Omit<Food, 'id'> = await request.json()
-  const food = await taskRunner.run(() => createFood(body))
-  return NextResponse.json(food, { status: 201 })
+  // Parent Foods and null nutrition shape the shared catalog, so they are admin-only (ADR-0036).
+  if (touchesHierarchy(body) && !isAdmin(user.userId)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  try {
+    const food = await taskRunner.run(() => createFood(body))
+    return NextResponse.json(food, { status: 201 })
+  } catch (err) {
+    const invalid = hierarchyErrorResponse(err)
+    if (invalid) return invalid
+    throw err
+  }
 }

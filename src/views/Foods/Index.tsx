@@ -1,14 +1,16 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { Tag } from 'primereact/tag'
+import { Toast } from 'primereact/toast'
 import { Card } from 'primereact/card'
 import { Skeleton } from 'primereact/skeleton'
 import { useFoodStore } from '@/stores/food'
 import { useRecipeStore } from '@/stores/recipes'
 import { apiDeleteFood, apiFetchFoods } from '@/lib/api/foods'
-import { isUnauthorizedError, SIGN_IN_REQUIRED_MESSAGE } from '@/lib/api/errors'
+import { errorMessageFor } from '@/lib/api/errors'
+import { DELETE_FAILURE_LIFE_MS, DELETE_FAILURE_TITLE } from './deleteFailure'
 import type { Food } from '@/types/Food'
 import { toSlug } from '@/utils/slug'
 import { InputText } from 'primereact/inputtext'
@@ -36,6 +38,7 @@ export default function Foods() {
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
   const [searchTerm, setSearchTerm] = useState<string>('')
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const deleteToast = useRef<Toast>(null)
   const [showImportDialog, setShowImportDialog] = useState(false)
 
   useEffect(() => {
@@ -84,7 +87,7 @@ export default function Foods() {
           comparison = a.name.localeCompare(b.name)
           break
         case 'calories':
-          comparison = a.calories - b.calories
+          comparison = (a.calories ?? 0) - (b.calories ?? 0)
           break
         case 'protein':
           comparison = (a.protein || 0) - (b.protein || 0)
@@ -133,12 +136,15 @@ export default function Foods() {
     try {
       await Promise.all(foodsToDelete.map(food => apiDeleteFood(toSlug(food.name))))
     } catch (err) {
-      if (isUnauthorizedError(err)) {
-        // Nothing was deleted server-side; keep the foods in the list.
-        setDeleteError(SIGN_IN_REQUIRED_MESSAGE)
-        return
-      }
-      console.error('Failed to delete foods from server:', err)
+      // Nothing was deleted server-side; keep the foods and the selection.
+      deleteToast.current?.clear()
+      deleteToast.current?.show({
+        severity: 'error',
+        summary: DELETE_FAILURE_TITLE,
+        detail: errorMessageFor(err, foodsToDelete.length > 1 ? 'delete these foods' : 'delete this food'),
+        life: DELETE_FAILURE_LIFE_MS,
+      })
+      return
     }
     foodsToDelete.forEach(food => deleteFood(food.id))
 
@@ -190,6 +196,7 @@ export default function Foods() {
 
   return (
     <div className="foods-list">
+      <Toast ref={deleteToast} position="top-right" className="foods-delete-toast" />
       <div className="foods-content">
         <header className="foods-header">
           <div>

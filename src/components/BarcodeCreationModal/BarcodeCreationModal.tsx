@@ -15,7 +15,10 @@ import { parseNutritionLabel } from './parseNutritionLabel'
 import './barcode-creation-modal.scss'
 
 interface BarcodeCreationModalProps {
-  barcode: string
+  /** Omit to create a product without a barcode (e.g. from a failed name search). */
+  barcode?: string
+  /** Prefills the product name. */
+  initialName?: string
   onCreated: (product: Product) => void
   onHide: () => void
 }
@@ -35,11 +38,11 @@ const EMPTY_NUTRITION: NutritionFields = {
   servingGramWeight: '',
 }
 
-export default function BarcodeCreationModal({ barcode, onCreated, onHide }: BarcodeCreationModalProps) {
+export default function BarcodeCreationModal({ barcode, initialName, onCreated, onHide }: BarcodeCreationModalProps) {
   const foods = useFoodStore((state) => state.foods)
   const setFoods = useFoodStore((state) => state.setFoods)
 
-  const [name, setName] = useState('')
+  const [name, setName] = useState(initialName ?? '')
   const [foodName, setFoodName] = useState('')
   const [selectedFood, setSelectedFood] = useState<Food | null>(null)
   const [nutrition, setNutrition] = useState<NutritionFields>(EMPTY_NUTRITION)
@@ -149,10 +152,12 @@ export default function BarcodeCreationModal({ barcode, onCreated, onHide }: Bar
       style={{ width: '480px', maxWidth: '95vw' }}
     >
       <div className="bcm-form">
-        <div className="bcm-barcode-tag">
-          <i className="pi pi-barcode" />
-          {barcode}
-        </div>
+        {barcode && (
+          <div className="bcm-barcode-tag">
+            <i className="pi pi-barcode" />
+            {barcode}
+          </div>
+        )}
 
         <div className="form-field">
           <label htmlFor="bcm-name">

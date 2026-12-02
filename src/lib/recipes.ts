@@ -5,16 +5,16 @@ import { recipes, reviews, ingredients, foods, savedRecipes, recipeSteps } from 
 import type { Recipe } from '@/types/Recipe'
 import type { RecipeStep } from '@/types/RecipeStep'
 import type { Ingredient } from '@/types/Ingredient'
-import type { Food, Measurement } from '@/types/Food'
 import { toSlug } from '@/utils/slug'
 import { nanoid } from 'nanoid'
 import type { CreateRecipeInput } from '@/types/Recipe'
 import { sanitizeRichText } from '@/lib/sanitize'
-import { calculateCalories } from '@/utils/unitConversion'
+import { caloriesFor, isNutritionComplete } from '@/utils/foodNutrition'
 import { scrapeRecipe } from "recipe-scrapers"
 import { mapScrapedRecipe } from '@/lib/recipeScrapeMapper'
 import { assertFetchableUrl, FETCH_TIMEOUT_MS, MAX_RESPONSE_BYTES, MAX_REDIRECTS } from '@/lib/urlFetchGuard'
 import type { ParsedRecipe } from '@/utils/recipeMarkdownParser'
+import { mapFood } from '@/lib/foodMappers'
 
 export type RecipeQueryOptions = {
   user_id?: number
@@ -27,27 +27,7 @@ export type RecipeQueryOptions = {
   excludeForYouFeed?: boolean // internal flag to exclude from For You feed when ingredient filter is applied, since it doesn't support that filter
 }
 
-function parseMeasurements(raw: unknown): Measurement[] {
-  if (!Array.isArray(raw)) return []
-  return raw.map((m) => (typeof m === 'string' ? { unit: m } : m as Measurement))
-}
-
-function mapFood(row: typeof foods.$inferSelect): Food {
-  return {
-    id: row.id,
-    name: row.name,
-    calories: row.calories,
-    protein: Number(row.protein ?? 0),
-    carbs: Number(row.carbs ?? 0),
-    fat: Number(row.fat ?? 0),
-    fiber: Number(row.fiber ?? 0),
-    servingSize: Number(row.servingSize ?? 1),
-    servingUnit: row.servingUnit ?? 'g',
-    measurements: parseMeasurements(row.measurements),
-    density: row.density != null ? Number(row.density) : undefined,
-  }
-}
-
+// An ingredient keeps its (soft-deleted) Food: existing references survive a catalog delete (ADR-0034).
 async function buildIngredients(recipeId: number): Promise<Ingredient[]> {
   const rows = await db
     .select()
@@ -56,25 +36,14 @@ async function buildIngredients(recipeId: number): Promise<Ingredient[]> {
     .where(
       and(
         eq(ingredients.recipeId, recipeId),
-        isNull(ingredients.dateDeleted),
-        isNull(foods.dateDeleted)
+        isNull(ingredients.dateDeleted)
       )
     )
   return rows.map((row) => {
     const food = mapFood(row.foods)
     const servingUnit = row.ingredients.servingUnit ?? food.servingUnit
     const quantity = Number(row.ingredients.quantity)
-    const measurement = food.measurements.find((m) => m.unit === servingUnit)
-    const calories = calculateCalories({
-      baseCalories: food.calories,
-      baseServingSize: food.servingSize,
-      baseServingUnit: food.servingUnit,
-      targetAmount: quantity,
-      targetUnit: servingUnit,
-      gramsPerUnit: measurement?.gramsPerUnit,
-      mlPerUnit: measurement?.mlPerUnit,
-      density: food.density,
-    }) ?? 0
+    const calories = caloriesFor(food, quantity, servingUnit) ?? 0
     return { food, quantity, calories, servingUnit }
   })
 }
@@ -159,11 +128,14 @@ async function buildRecipesBatch(rows: (typeof recipes.$inferSelect)[]): Promise
   return rows.map((row) => mapRecipeRow(row, [], [], countByRecipe.get(row.id) ?? 0))
 }
 
+/** What an Anonymous Visitor may see: public AND published. The one place this rule lives. */
+const publicPublishedFilter = and(eq(recipes.isPublic, 1), isNotNull(recipes.datePublished))
+
 export async function getRecipes(options: RecipeQueryOptions = {}): Promise<Recipe[]> {
   try {
     // Others' recipes are only visible when public AND published.
     // Own recipes are always visible regardless of published status.
-    const othersFilter = and(eq(recipes.isPublic, 1), isNotNull(recipes.datePublished))
+    const othersFilter = publicPublishedFilter
     const visibilityFilter = options.viewerId !== undefined
       ? or(othersFilter, eq(recipes.userId, options.viewerId))
       : othersFilter
@@ -176,7 +148,6 @@ export async function getRecipes(options: RecipeQueryOptions = {}): Promise<Reci
             .where(and(
               eq(ingredients.recipeId, recipes.id),
               isNull(ingredients.dateDeleted),
-              isNull(foods.dateDeleted),
               ilike(foods.name, `%${options.ingredient}%`)
             ) /* exclude from For You feed which doesn't support ingredient filter */)
         )
@@ -210,6 +181,28 @@ export async function getRecipes(options: RecipeQueryOptions = {}): Promise<Reci
   } catch {
     return []
   }
+}
+
+const sitemapFilter = and(publicPublishedFilter, isNull(recipes.dateDeleted))
+
+/** How many recipes belong in the sitemap (public, published, not deleted). */
+export async function countPublicRecipes(): Promise<number> {
+  const [row] = await db.select({ value: count() }).from(recipes).where(sitemapFilter)
+  return Number(row?.value ?? 0)
+}
+
+/** One page of sitemap rows, in a stable order so pages never overlap. */
+export async function getPublicRecipeSitemapRows(
+  offset: number,
+  limit: number,
+): Promise<{ shortId: string; name: string; datePublished: Date | null }[]> {
+  return db
+    .select({ shortId: recipes.shortId, name: recipes.name, datePublished: recipes.datePublished })
+    .from(recipes)
+    .where(sitemapFilter)
+    .orderBy(asc(recipes.id))
+    .offset(offset)
+    .limit(limit)
 }
 
 export async function getRecipeByShortId(shortId: string, viewerId?: number): Promise<Recipe | null> {
@@ -274,14 +267,24 @@ export async function getRecipeById(id: number): Promise<Recipe | null> {
   return row ? buildRecipe(row) : null
 }
 
-function computeNutritionComplete(ingredientList: Ingredient[]): boolean {
-  return ingredientList.every((ing) => ing.calories > 0 || ing.quantity === 0)
+type DbClient = Pick<typeof db, 'select'>
+
+// Derives Nutrition Complete from the Food rows (one query), ignoring the calories the client sent.
+async function computeNutritionComplete(client: DbClient, ingredientList: Ingredient[]): Promise<boolean> {
+  if (ingredientList.length === 0) return true
+  const foodIds = [...new Set(ingredientList.map((ing) => ing.food.id))]
+  const rows = await client.select().from(foods).where(inArray(foods.id, foodIds))
+  const foodsById = new Map(rows.map((r) => [r.id, mapFood(r)]))
+  return isNutritionComplete(
+    ingredientList.map((ing) => ({ foodId: ing.food.id, quantity: ing.quantity, servingUnit: ing.servingUnit })),
+    foodsById,
+  )
 }
 
 export async function createRecipe(data: CreateRecipeInput): Promise<Recipe> {
-  const nutritionComplete = computeNutritionComplete(data.ingredients ?? [])
   // One transaction: if the ingredient insert fails (e.g. unknown food id) the recipe row rolls back too.
   const row = await db.transaction(async (tx) => {
+    const nutritionComplete = await computeNutritionComplete(tx, data.ingredients ?? [])
     const [created] = await tx.insert(recipes).values({
       name: data.name,
       shortId: nanoid(8),
@@ -346,8 +349,9 @@ export async function updateRecipe(id: number, data: Partial<Omit<Recipe, 'id'>>
         .where(and(eq(savedRecipes.recipeId, id), isNull(savedRecipes.dateDeleted)))
     }
 
+    let nutritionComplete: boolean | undefined
     if (data.ingredients !== undefined) {
-      const nutritionComplete = computeNutritionComplete(data.ingredients)
+      nutritionComplete = await computeNutritionComplete(tx, data.ingredients)
       await tx.update(recipes).set({ nutritionComplete }).where(eq(recipes.id, id))
       await tx.delete(ingredients).where(eq(ingredients.recipeId, id))
       if (data.ingredients.length > 0) {
@@ -361,7 +365,7 @@ export async function updateRecipe(id: number, data: Partial<Omit<Recipe, 'id'>>
         )
       }
     }
-    return updated
+    return nutritionComplete === undefined ? updated : { ...updated, nutritionComplete }
   })
   return row ? buildRecipe(row) : null
 }

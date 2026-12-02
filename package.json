@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "next build",
+    "vercel-build": "if [ \"$VERCEL_ENV\" = \"production\" ]; then bun scripts/migrate.ts; fi && next build",
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
@@ -15,6 +15,11 @@
     "email:preview:invite": "bun scripts/invite-email-preview.tsx",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
+    "db:migrate": "bun scripts/migrate.ts",
+    "db:migrate:prod": "DRIZZLE_ENV=production bun scripts/migrate.ts",
+    "db:migrations:status": "bun scripts/migrations-status.ts",
+    "db:migrations:status:prod": "DRIZZLE_ENV=production bun scripts/migrations-status.ts",
+    "db:push:prod": "NODE_EXTRA_CA_CERTS=prod-ca-2021.crt DRIZZLE_ENV=production bun db:push",
     "db:studio": "drizzle-kit studio",
     "seed:usda": "SEED_ALLOW_PRODUCTION=0 bun --env-file .env.local scripts/seed-usda.ts --dir ./data/usda",
     "seed:dev-invite": "bun --env-file .env.local scripts/seed-dev-invite.ts",
@@ -23,6 +28,8 @@
     "seed:usda-branded:prod": "SEED_ALLOW_PRODUCTION=1 bun --env-file .env.production scripts/seed-usda-branded.ts --dir ./data/usda",
     "link:product-foods": "SEED_ALLOW_PRODUCTION=0 bun --env-file .env.local scripts/link-product-foods.ts",
     "link:product-foods:prod": "SEED_ALLOW_PRODUCTION=1 bun --env-file .env.production scripts/link-product-foods.ts",
+    "apply:foods-v2": "SEED_ALLOW_PRODUCTION=0 bun --env-file .env.local scripts/apply-foods-v2.ts --mode other",
+    "apply:foods-v2:prod": "SEED_ALLOW_PRODUCTION=1 bun --env-file .env.production scripts/apply-foods-v2.ts --mode source",
     "normalize:usda-names": "bun --env-file .env.production scripts/normalize-usda-food-names.ts"
   },
   "dependencies": {

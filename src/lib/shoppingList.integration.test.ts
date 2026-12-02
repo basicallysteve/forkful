@@ -559,6 +559,23 @@ describe('shopping list data layer (integration)', () => {
     expect(pantry.rowCount).toBe(0)
   })
 
+  it('transfers a bought line for a soft-deleted food to the pantry on completion', async () => {
+    const user = await createTestUser('tripFoodSoftDel')
+    const food = await createTestFood('ITestShopping TripFoodSoftDeleted')
+
+    const line = await createShoppingListFoodItem({ userId: user.id, foodId: food.id, amount: 1, unit: 'oz' })
+    await updateShoppingListItemStatus(line.id, user.id, 'bought')
+
+    // A soft-deleted Food keeps existing references working (ADR-0034), so the bought line still transfers.
+    await pool.query(`UPDATE foods SET date_deleted = now() WHERE id = $1`, [food.id])
+
+    const result = await completeShoppingTrip(user.id, { keepUnbought: false })
+    expect(result?.pantryItemsCreated).toBe(1)
+
+    const pantry = await pool.query(`SELECT food_id FROM pantry_items WHERE user_id = $1`, [user.id])
+    expect(pantry.rows.map((r) => r.food_id)).toEqual([food.id])
+  })
+
   it('does not transfer bought freeform lines to the pantry on completion', async () => {
     const user = await createTestUser('tripB')
 

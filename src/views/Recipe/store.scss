@@ -331,6 +331,49 @@
     padding: 10px 14px;
   }
 
+  // Same look as the log dialog's search-failed row.
+  .foods-load-error {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-left: 3px solid #ef4444;
+    border-radius: 4px;
+    background: color-mix(in srgb, #ef4444 12%, transparent);
+    color: var(--vscode-text);
+    font-size: 14px;
+  }
+
+  .foods-load-retry {
+    border: 1px solid var(--vscode-danger-text);
+    border-radius: 6px;
+    background: var(--vscode-panel);
+    color: var(--vscode-text);
+    padding: 4px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--vscode-panel-strong);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--vscode-danger-text);
+      outline-offset: 2px;
+    }
+  }
+
+  .foods-loading-text {
+    display: block;
+    margin-top: 6px;
+    color: var(--vscode-muted);
+    font-size: 14px;
+  }
+
   .no-ingredients-text {
     grid-column: 1 / -1;
     margin: 0;
@@ -545,6 +588,24 @@
     opacity: 0.8;
   }
 
+  // Busy label ("Saving…") swaps in without resizing the button: a hidden copy of the
+  // longer label keeps the width constant. Scoped to buttons that render .label-sizer.
+  .primary-button:has(.label-sizer),
+  .ghost-button:has(.label-sizer) {
+    display: inline-grid;
+    justify-items: center;
+    align-items: center;
+
+    > span {
+      grid-area: 1 / 1;
+    }
+  }
+
+  // Outside the :has() rule so browsers without :has() still hide the sizer copy.
+  .label-sizer {
+    visibility: hidden;
+  }
+
   .primary-button {
     background: var(--vscode-accent);
     border-color: var(--vscode-accent);
@@ -643,6 +704,32 @@
       flex-direction: column;
       align-items: flex-start;
       text-align: left;
+    }
+  }
+}
+
+// Save-error toast, also used for Foods delete failures as .foods-delete-toast (#476) (PrimeReact Toast, rendered in a portal so it sits outside .recipe-store).
+// PrimeReact pins it 20px from the top and right (inline), so it clears the bottom-right "Report an issue" widget.
+// On narrow screens (720px and below) it spans the full container width, keeping that 20px inset on both sides.
+.p-toast.recipe-save-toast,
+.p-toast.foods-delete-toast {
+  @media (max-width: 720px) {
+    left: 20px;
+    width: auto;
+    max-width: none;
+  }
+
+  // Opaque so the text stays readable over the form in light and dark themes.
+  .p-toast-message {
+    background: var(--vscode-panel);
+    color: var(--vscode-text);
+    backdrop-filter: none;
+    border: 1px solid var(--vscode-border);
+    border-left: 4px solid var(--vscode-danger-text);
+
+    .p-toast-summary,
+    .p-toast-message-icon {
+      color: var(--vscode-danger-text);
     }
   }
 }

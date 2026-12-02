@@ -1,7 +1,8 @@
 import { NextResponse, after } from 'next/server'
 import { joinWaitlist, normalizeEmail } from '@/lib/waitlist'
 import { sendWaitlistNotificationEmail } from '@/lib/email'
-import { captureError } from '@/lib/logger'
+import { captureError, logWarn } from '@/lib/logger'
+import { waitlistEmailCapReached } from '@/lib/waitlistLimits'
 
 type WaitlistRequest = { email: string; name: string | null; marketingEmailOptIn: boolean }
 
@@ -19,7 +20,13 @@ export async function respondJoinWaitlist(entry: WaitlistRequest): Promise<NextR
         name: entry.name?.trim() || null,
         marketingEmailOptIn: entry.marketingEmailOptIn,
       }
-      after(() => sendWaitlistNotificationEmail(notification).catch((error) => captureError(error, { area: 'waitlist' })))
+      after(async () => {
+        if (await waitlistEmailCapReached()) {
+          logWarn('Waitlist admin notification skipped: hourly cap reached', { area: 'waitlist' })
+          return
+        }
+        await sendWaitlistNotificationEmail(notification).catch((error) => captureError(error, { area: 'waitlist' }))
+      })
     }
   } catch (error) {
     captureError(error, { area: 'waitlist' })

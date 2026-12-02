@@ -1,43 +1,14 @@
 import { eq, isNull, and, ilike, asc, desc } from 'drizzle-orm'
 import { db } from '@/db'
 import { products, pantryItems } from '@/db/schema'
-import type { Product, ProductSource } from '@/types/Product'
-import type { Measurement } from '@/types/Food'
+import type { Product } from '@/types/Product'
 import { toSlug } from '@/utils/slug'
+import { mapProduct } from '@/lib/foodMappers'
 
 export type ProductQueryOptions = {
   search?: string
   sortBy?: 'name' | 'calories'
   sortDir?: 'asc' | 'desc'
-}
-
-function parseMeasurements(raw: unknown): Measurement[] {
-  if (!Array.isArray(raw)) return []
-  return raw.map((m) => (typeof m === 'string' ? { unit: m } : m as Measurement))
-}
-
-function mapProduct(row: typeof products.$inferSelect): Product {
-  return {
-    id: row.id,
-    slug: row.slug ?? undefined,
-    name: row.name,
-    barcode: row.barcode ?? undefined,
-    externalId: row.externalId ?? undefined,
-    parentFoodId: row.parentFoodId ?? undefined,
-    calories: row.calories,
-    protein: Number(row.protein ?? 0),
-    carbs: Number(row.carbs ?? 0),
-    fat: Number(row.fat ?? 0),
-    fiber: Number(row.fiber ?? 0),
-    saturatedFat: row.saturatedFat != null ? Number(row.saturatedFat) : undefined,
-    sugar: row.sugar != null ? Number(row.sugar) : undefined,
-    sodium: row.sodium != null ? Number(row.sodium) : undefined,
-    servingSize: Number(row.servingSize ?? 1),
-    servingUnit: row.servingUnit ?? 'g',
-    measurements: parseMeasurements(row.measurements),
-    density: row.density != null ? Number(row.density) : undefined,
-    source: (row.source as ProductSource) ?? 'manual',
-  }
 }
 
 export async function getProducts(options: ProductQueryOptions = {}): Promise<Product[]> {
@@ -83,7 +54,7 @@ export async function createProduct(data: Omit<Product, 'id'>): Promise<Product>
     barcode: data.barcode ?? null,
     externalId: data.externalId ?? null,
     parentFoodId: data.parentFoodId ?? null,
-    calories: data.calories,
+    calories: data.calories ?? 0,
     protein: String(data.protein ?? 0),
     carbs: String(data.carbs ?? 0),
     fat: String(data.fat ?? 0),
@@ -109,11 +80,12 @@ export async function updateProduct(id: number, data: Partial<Omit<Product, 'id'
   if (data.barcode !== undefined) updates.barcode = data.barcode ?? null
   if (data.externalId !== undefined) updates.externalId = data.externalId ?? null
   if (data.parentFoodId !== undefined) updates.parentFoodId = data.parentFoodId ?? null
-  if (data.calories !== undefined) updates.calories = data.calories
-  if (data.protein !== undefined) updates.protein = String(data.protein)
-  if (data.carbs !== undefined) updates.carbs = String(data.carbs)
-  if (data.fat !== undefined) updates.fat = String(data.fat)
-  if (data.fiber !== undefined) updates.fiber = String(data.fiber)
+  // The products columns are NOT NULL, so a null nutrient is stored as 0 (as createProduct does).
+  if (data.calories !== undefined) updates.calories = data.calories ?? 0
+  if (data.protein !== undefined) updates.protein = String(data.protein ?? 0)
+  if (data.carbs !== undefined) updates.carbs = String(data.carbs ?? 0)
+  if (data.fat !== undefined) updates.fat = String(data.fat ?? 0)
+  if (data.fiber !== undefined) updates.fiber = String(data.fiber ?? 0)
   if (data.servingSize !== undefined) updates.servingSize = String(data.servingSize)
   if (data.servingUnit !== undefined) updates.servingUnit = data.servingUnit
   if (data.measurements !== undefined) updates.measurements = data.measurements

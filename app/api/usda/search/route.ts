@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { searchUSDAFoods, searchUSDABranded } from '@/lib/usda'
-import { captureError } from '@/lib/logger'
+import { searchUSDAFoods, searchUSDABranded, isUSDAConfigured } from '@/lib/usda'
+import { captureError, logWarn } from '@/lib/logger'
 
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams.get('q')
@@ -8,6 +8,13 @@ export async function GET(request: NextRequest) {
 
   if (!q || q.trim().length < 2) {
     return NextResponse.json({ foods: [], products: [] })
+  }
+
+  // No key configured: report "unavailable" (503, not an error) so the UI can say so.
+  // A warning log, not captureError: this is a config gap, not an exception.
+  if (!isUSDAConfigured()) {
+    logWarn('USDA search unavailable: API key not configured')
+    return NextResponse.json({ unavailable: true, foods: [], products: [] }, { status: 503 })
   }
 
   try {

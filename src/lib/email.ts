@@ -9,7 +9,14 @@ import { NewUserNotificationEmail } from '@/emails/NewUserNotificationEmail'
 import { ReviewReportSummaryEmail } from '@/emails/ReviewReportSummaryEmail'
 import { WaitlistNotificationEmail } from '@/emails/WaitlistNotificationEmail'
 import { InviteEmail } from '@/emails/InviteEmail'
+import { AdminSignalEmail } from '@/emails/AdminSignalEmail'
+import { AdminSignalSummaryEmail } from '@/emails/AdminSignalSummaryEmail'
+import { ADMIN_SIGNAL_PATH, adminSignalSubject, adminSignalText, earliestEventTime } from '@/emails/adminSignalCopy'
+import type { AdminSignalEvent } from '@/lib/adminEventKinds'
 import { buildInviteLink } from '@/lib/inviteLink'
+import { WaitlistNoticeEmail, waitlistNoticeText } from '@/emails/WaitlistNoticeEmail'
+import { absoluteUrl } from '@/lib/seo'
+import { signWaitlistLeaveToken } from '@/lib/waitlist'
 import { logInfo } from '@/lib/logger'
 
 type EmailPayload = Parameters<Resend['emails']['send']>[0]
@@ -159,6 +166,22 @@ export async function sendWaitlistNotificationEmail(entry: { email: string; name
   })
 }
 
+/** The leave link carries a signed token; the address and username stay out of logs. */
+export async function sendWaitlistNoticeEmail({ to, username }: { to: string; username: string }): Promise<void> {
+  const leaveUrl = absoluteUrl(`/waitlist/leave?${new URLSearchParams({ token: signWaitlistLeaveToken(to) })}`)
+  const result = await deliver('waitlist-notice', {
+    from: process.env.RESEND_FROM_EMAIL ?? 'EatForkful <noreply@eatforkful.com>',
+    to,
+    subject: "You're on the EatForkful waitlist",
+    react: WaitlistNoticeEmail({ username, leaveUrl }),
+    // Plain-text alternative: a text email can't carry a link label, so it shows the raw URL.
+    text: waitlistNoticeText(username, leaveUrl),
+  })
+  if (result?.error) {
+    throw new Error(`Waitlist notice send failed: ${result.error.name} (${result.error.statusCode ?? 'no status'})`)
+  }
+}
+
 /** The single-use code travels only in the link inside the email body; it is never logged. */
 export async function sendInviteEmail({ to, code }: { to: string; code: string }): Promise<void> {
   const result = await deliver('invite', {
@@ -170,5 +193,30 @@ export async function sendInviteEmail({ to, code }: { to: string; code: string }
   if (result?.error) {
     // Only the Resend error name and status: its message may echo the address or payload.
     throw new Error(`Invite email send failed: ${result.error.name} (${result.error.statusCode ?? 'no status'})`)
+  }
+}
+
+/**
+ * One email to the admin: a single event goes out as its own email, several as a summary with a
+ * count per kind. No user names, addresses or text are ever included (#416).
+ */
+export async function sendAdminSignalEmail({ to, events }: {
+  to: string
+  events: AdminSignalEvent[]
+}): Promise<void> {
+  const baseUrl = process.env.AUTH_URL ?? process.env.NEXTAUTH_URL ?? 'https://eatforkful.com'
+  const adminUrl = `${baseUrl}${ADMIN_SIGNAL_PATH}`
+  const react = events.length === 1
+    ? AdminSignalEmail({ event: events[0], adminUrl })
+    : AdminSignalSummaryEmail({ events, since: earliestEventTime(events), adminUrl })
+  const result = await deliver('admin-signal', {
+    from: process.env.RESEND_FROM_EMAIL ?? 'EatForkful <noreply@eatforkful.com>',
+    to,
+    subject: adminSignalSubject(events),
+    react,
+    text: adminSignalText(events, adminUrl),
+  })
+  if (result?.error) {
+    throw new Error(`Admin signal send failed: ${result.error.name} (${result.error.statusCode ?? 'no status'})`)
   }
 }

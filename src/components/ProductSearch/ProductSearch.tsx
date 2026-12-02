@@ -3,6 +3,7 @@
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { AutoComplete } from 'primereact/autocomplete'
 import type { AutoCompleteCompleteEvent, AutoCompleteSelectEvent } from 'primereact/autocomplete'
+import { useSession } from 'next-auth/react'
 import { SelectButton } from 'primereact/selectbutton'
 import { apiFetchProducts, apiFetchProductByBarcode, apiCreateProduct } from '@/lib/api/products'
 import { apiSearchOpenFoodFacts, mapOFFProductToProduct } from '@/lib/api/openFoodFacts'
@@ -25,18 +26,27 @@ type SuggestionGroup = {
   items: SuggestionItem[]
 }
 
+/** Label for the online group when the USDA route reports it has no API key. */
+export const ONLINE_UNAVAILABLE_LABEL = 'Online search is unavailable'
+
 type SuggestionItem =
   | { kind: 'local'; product: Product }
   | { kind: 'usda'; item: USDABrandedItem }
   | { kind: 'off'; product: OFFProduct }
+  | { kind: 'add'; name: string }
+  | { kind: 'scan' }
 
 function itemName(s: SuggestionItem): string {
+  if (s.kind === 'add') return `Add "${s.name}" as a new product`
+  if (s.kind === 'scan') return 'Scan a barcode instead'
   if (s.kind === 'local') return s.product.name
   if (s.kind === 'usda') return s.item.description
   return s.product.product_name
 }
 
 function itemMacros(s: SuggestionItem): string {
+  if (s.kind === 'add') return 'Fill in macros manually'
+  if (s.kind === 'scan') return 'Look the product up by its code'
   if (s.kind === 'local') {
     return `${s.product.calories} cal · P ${s.product.protein}g · C ${s.product.carbs}g · F ${s.product.fat}g`
   }
@@ -61,6 +71,8 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   const [suggestions, setSuggestions] = useState<SuggestionGroup[]>([])
   const [noResults, setNoResults] = useState(false)
   const [searching, setSearching] = useState(false)
+  const [addName, setAddName] = useState<string | null>(null)
+  const { status } = useSession()
   // Set when the list closes (Escape, blur, select) so the live region stops reporting it.
   const [dismissed, setDismissed] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -110,7 +122,15 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
         // Fetch local, USDA branded, and OFF in parallel — USDA shown before OFF
         const [localResult, usdaResult, offResult] = await Promise.allSettled([
           apiFetchProducts({ search: query }),
-          fetch(`/api/usda/search?q=${encodeURIComponent(query)}&type=branded`).then(r => r.ok ? r.json() : { products: [] }),
+          fetch(`/api/usda/search?q=${encodeURIComponent(query)}&type=branded`).then(async r => {
+            if (r.ok) return r.json()
+            // 503 + { unavailable: true } means no API key; any other failure stays silent
+            if (r.status === 503) {
+              const body = await r.json().catch(() => null)
+              if (body?.unavailable) return { products: [], unavailable: true }
+            }
+            return { products: [] }
+          }),
           apiSearchOpenFoodFacts(query),
         ])
 
@@ -120,6 +140,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
         const usdaItems: USDABrandedItem[] = usdaResult.status === 'fulfilled'
           ? ((usdaResult.value.products ?? []) as USDABrandedItem[]).slice(0, 8)
           : []
+        const usdaUnavailable = usdaResult.status === 'fulfilled' && usdaResult.value.unavailable === true
         const offItems: OFFProduct[] = offResult.status === 'fulfilled' ? offResult.value : []
 
         const localNames = new Set(localItems.map(p => p.name.toLowerCase()))
@@ -136,15 +157,24 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
         ]
 
         const groups: SuggestionGroup[] = []
+        const canAdd = status !== 'unauthenticated' && !localItems.some(p => p.name.trim().toLowerCase() === query.toLowerCase())
         if (localItems.length > 0) {
           groups.push({ label: 'In your library', items: localItems.map(p => ({ kind: 'local' as const, product: p })) })
         }
-        if (onlineItems.length > 0) {
-          groups.push({ label: 'Online', items: onlineItems })
+        // An item-less label is only shown next to the add row, never alone
+        if (onlineItems.length > 0 || (usdaUnavailable && canAdd)) {
+          groups.push({ label: usdaUnavailable ? ONLINE_UNAVAILABLE_LABEL : 'Online', items: onlineItems })
+        }
+        const empty = localItems.length === 0 && onlineItems.length === 0
+        if (canAdd) {
+          groups.push({
+            label: 'Not found?',
+            items: [{ kind: 'add', name: query }, ...(empty ? [{ kind: 'scan' as const }] : [])],
+          })
         }
 
         setSuggestions(groups)
-        setNoResults(groups.length === 0)
+        setNoResults(empty)
         setSearching(false)
       } catch {
         if (latestQueryRef.current !== query) return
@@ -159,6 +189,16 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
     const item = e.value as SuggestionItem
     setDismissed(true)
     list.markSelected()
+    if (item.kind === 'add') {
+      setAddName(item.name)
+      return
+    }
+    if (item.kind === 'scan') {
+      focusBarcodePanelRef.current = true
+      setActiveTab('barcode')
+      setNoResults(false)
+      return
+    }
     if (item.kind === 'local') {
       setInputValue(item.product.name)
       onChange(item.product)
@@ -209,7 +249,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
     acRef.current?.search(e, inputValue)
   }
 
-  const resultCount = suggestions.reduce((n, g) => n + g.items.length, 0)
+  const resultCount = suggestions.reduce((n, g) => n + g.items.filter(i => i.kind !== 'add' && i.kind !== 'scan').length, 0)
 
   const itemTemplate = (item: SuggestionItem) => (
     <div className="product-search-item">
@@ -286,6 +326,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
             placeholder={importing ? 'Importing…' : placeholder}
             disabled={importing}
             delay={0}
+            scrollHeight="260px"
             inputClassName="text-input"
             aria-label={inputAriaLabel}
           />
@@ -342,6 +383,19 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
             onChange(product)
           }}
           onHide={() => setUnlinkProduct(null)}
+        />
+      )}
+
+      {addName !== null && (
+        <BarcodeCreationModal
+          initialName={addName}
+          onCreated={(product) => {
+            setAddName(null)
+            setNoResults(false)
+            setInputValue(product.name)
+            onChange(product)
+          }}
+          onHide={() => setAddName(null)}
         />
       )}
 

@@ -1,6 +1,10 @@
 'use client'
 
 import { useState, useMemo, useRef } from "react"
+import { Toast } from 'primereact/toast'
+import { Skeleton } from 'primereact/skeleton'
+import { useFoodCatalog } from "@/hooks/useFoodCatalog"
+import { useSubmitGuard } from "@/hooks/useSubmitGuard"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -10,7 +14,8 @@ import type { Food } from "@/types/Food"
 import Autocomplete from "@/components/Autocomplete/Autocomplete"
 import QuickAddFoodModal from "@/components/QuickAddFoodModal/QuickAddFoodModal"
 import { toRecipeUrl } from "@/utils/slug"
-import { calculateCalories, getAllowedUnits } from "@/utils/unitConversion"
+import { getAllowedUnits } from "@/utils/unitConversion"
+import { caloriesFor } from "@/utils/foodNutrition"
 import { useRecipeStore } from "@/stores/recipes"
 import { useFoodStore } from "@/stores/food"
 import { apiCreateRecipe } from "@/lib/api/recipes"
@@ -27,6 +32,7 @@ import MarkdownImport from './MarkdownImport'
 import RecipeImporter from './RecipeImporter'
 import './markdownImport.scss'
 import { hasValidQuantities } from './ingredientQuantities'
+import { SAVE_FAILURE_LIFE_MS, SAVE_FAILURE_TITLE, recipeSaveFailureMessage } from './saveFailure'
 
 const mealOptions: Recipe["meal"][] = ["Breakfast", "Lunch", "Dinner", "Snack", "Dessert"]
 const DEFAULT_SERVING_UNIT = 'g'
@@ -124,40 +130,20 @@ function IngredientInput({ onAdd, onChange, onRemove, storedIngredient }: { onAd
       updateIngredient({ ...ingredient, quantity: 0, calories: 0 })
       return
     }
-    const caloriesPerUnit = calculateCalories({
-      baseCalories: ingredient.food?.calories || 0,
-      baseServingSize: ingredient.food?.servingSize || 1,
-      baseServingUnit: ingredient.food?.servingUnit || DEFAULT_SERVING_UNIT,
-      targetAmount: 1,
-      targetUnit: ingredient.servingUnit,
-      density: ingredient.food?.density,
-    }) || 0
-    updateIngredient({ ...ingredient, quantity, calories: caloriesPerUnit * quantity })
+    const food = ingredient.food
+    updateIngredient({
+      ...ingredient,
+      quantity,
+      calories: food ? caloriesFor(food, quantity, ingredient.servingUnit) ?? 0 : 0,
+    })
   }
 
   function handleUnitChange(newUnit: string) {
     if (!ingredient || !ingredient.food) return
     
-    const food = ingredient.food
-    const baseCalories = food.calories || 0
-    const baseServingSize = food.servingSize || 1
-    const baseServingUnit = food.servingUnit || DEFAULT_SERVING_UNIT
-    
-    // Calculate calories based on the new unit
-    const calculatedCalories = calculateCalories({
-      baseCalories,
-      baseServingSize,
-      baseServingUnit,
-      targetAmount: ingredient.quantity,
-      targetUnit: newUnit,
-      density: food.density,
-    })
-    
-    // If conversion is possible, use calculated calories; otherwise keep current calories
-    const newCalories = calculatedCalories !== null 
-      ? Math.round(calculatedCalories) 
-      : ingredient.calories
-    
+    // An unresolvable unit counts as 0 calories, the same as the server (ADR-0002, ADR-0028)
+    const newCalories = caloriesFor(ingredient.food, ingredient.quantity, newUnit) ?? 0
+
     updateIngredient({
       ...ingredient,
       servingUnit: newUnit,
@@ -302,7 +288,37 @@ function calculateJaccardSimilarity(ingredientsA: string[], ingredientsB: string
   return intersection.size / union.size
 }
 
+/**
+ * The blank add row, shown once the foods have loaded. It seeds its draft from the first food at mount,
+ * so it must not mount while the store is still empty. Loading and failed fetches get their own states
+ * (Skeleton as on the Foods list, message + Retry as in the log dialog) instead of "No foods available".
+ */
+function AddIngredientRow({ onAdd }: { onAdd: (ingredient: Ingredient) => void }) {
+  const { status, retry } = useFoodCatalog()
+  if (status === 'loading') {
+    return (
+      <div className="form-field-full" role="status" aria-label="Loading foods">
+        <Skeleton height="2.5rem" borderRadius="8px" />
+        {/* The Skeleton tint is faint on the light theme, so the words carry the state (as Pantry's "Loading pantry..."). */}
+        <span className="foods-loading-text">Loading foods…</span>
+      </div>
+    )
+  }
+  if (status === 'error') {
+    return (
+      <div className="foods-load-error" role="alert">
+        <span>Could not load foods.</span>
+        <button type="button" className="foods-load-retry" onClick={retry}>Retry</button>
+      </div>
+    )
+  }
+  return <IngredientInput onAdd={onAdd} />
+}
+
 function Store() {
+  // Which create request is in flight (blocks re-entry before React re-renders, e.g. a double-click).
+  const { busy: saving, tryStart, reset: resetSaving } = useSubmitGuard<'save' | 'publish'>()
+  const saveToast = useRef<Toast>(null)
   const router = useRouter()
   const recipes = useRecipeStore((state) => state.recipes)
   const addRecipeToStore = useRecipeStore((state) => state.addRecipe)
@@ -395,8 +411,14 @@ function Store() {
     }
   }
 
+  // A new failure replaces the previous save-error toast; this Toast only holds save errors, so other toasts are untouched.
+  function showSaveFailure(err: unknown) {
+    saveToast.current?.clear()
+    saveToast.current?.show({ severity: 'error', summary: SAVE_FAILURE_TITLE, detail: recipeSaveFailureMessage(err), life: SAVE_FAILURE_LIFE_MS })
+  }
+
   async function handleSaveRecipe() {
-    if (!canSave) return
+    if (!canSave || !tryStart('save')) return
     try {
       const newRecipe = createRecipe(false)
       const created = await apiCreateRecipe(newRecipe)
@@ -404,11 +426,14 @@ function Store() {
       router.push(toRecipeUrl(created.shortId, created.name))
     } catch (err) {
       console.error('Failed to persist new recipe:', err)
+      showSaveFailure(err)
+      resetSaving()
     }
+    // On success stay busy: the page is navigating away and a second click must not create again.
   }
 
   async function handlePublishRecipe() {
-    if (!canPublish) return
+    if (!canPublish || !tryStart('publish')) return
     try {
       const newRecipe = createRecipe(true)
       const created = await apiCreateRecipe(newRecipe)
@@ -416,6 +441,8 @@ function Store() {
       router.push(toRecipeUrl(created.shortId, created.name))
     } catch (err) {
       console.error('Failed to persist published recipe:', err)
+      showSaveFailure(err)
+      resetSaving()
     }
   }
 
@@ -485,11 +512,13 @@ function Store() {
 
               <div className="form-footer">
                 <div className="footer-actions">
-                  <button type="button" className="ghost-button" disabled={!canSave} onClick={handleSaveRecipe}>
-                    Save Recipe
+                  <button type="button" className="ghost-button" disabled={!canSave || saving !== null} aria-busy={saving === 'save'} onClick={handleSaveRecipe}>
+                    <span>{saving === 'save' ? 'Saving…' : 'Save Recipe'}</span>
+                    <span className="label-sizer" aria-hidden="true">{saving === 'save' ? 'Save Recipe' : 'Saving…'}</span>
                   </button>
-                  <button type="button" className="primary-button" disabled={!canPublish} onClick={handlePublishRecipe}>
-                    Publish
+                  <button type="button" className="primary-button" disabled={!canPublish || saving !== null} aria-busy={saving === 'publish'} onClick={handlePublishRecipe}>
+                    <span>{saving === 'publish' ? 'Publishing…' : 'Publish'}</span>
+                    <span className="label-sizer" aria-hidden="true">{saving === 'publish' ? 'Publish' : 'Publishing…'}</span>
                   </button>
                 </div>
               </div>
@@ -501,7 +530,7 @@ function Store() {
         <h3 className="ingredients-heading form-field-full">Ingredients</h3>
         {ingredientCount === 0 && <p className="no-ingredients-text">No ingredients added yet.</p>}
         
-        <IngredientInput onAdd={handleAddIngredient} />
+        <AddIngredientRow onAdd={handleAddIngredient} />
         {ingredientCount > 0 && recipe.ingredients?.map((ingredient, index) => (
           <IngredientInput storedIngredient={ingredient} key={ingredientRowIds[index] ?? index} onChange={(updated) => handleUpdateIngredient(index, updated)} onRemove={() => handleRemoveIngredient(index)} />
         ))}
@@ -528,6 +557,7 @@ function Store() {
   
   return (
     <div className="recipe-store">
+      <Toast ref={saveToast} position="top-right" className="recipe-save-toast" />
       <div className="store-content">
         <header className="store-header">
           <div>

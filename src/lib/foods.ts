@@ -1,39 +1,66 @@
 import { eq, isNull, and, or, ilike, asc, desc, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { foods } from '@/db/schema'
-import type { Food, FoodSource, Measurement } from '@/types/Food'
+import type { Food } from '@/types/Food'
 import { toSlug } from '@/utils/slug'
+import { mapFood } from '@/lib/foodMappers'
+
+/** A food hierarchy rule was broken (ADR-0036). `kind` matches the API's `invalid` error kind (a 400). */
+export class FoodHierarchyError extends Error {
+  readonly kind = 'invalid' as const
+  constructor(message: string) {
+    super(message)
+    this.name = 'FoodHierarchyError'
+  }
+}
+
+type HierarchyFields = { isParent: boolean; parentFoodId: number | null; defaultChildFoodId: number | null }
+
+// The rules Postgres checks can't see because they span rows: two levels only, and a Default Child
+// must be one of the Parent Food's own children. `selfId` is null when the Food is being created.
+async function assertHierarchy(selfId: number | null, next: HierarchyFields): Promise<void> {
+  if (next.isParent && next.parentFoodId != null) {
+    throw new FoodHierarchyError('A Parent Food cannot have a parent.')
+  }
+  if (next.parentFoodId != null) {
+    if (next.parentFoodId === selfId) throw new FoodHierarchyError('A food cannot be its own parent.')
+    const [parent] = await db.select({ isParent: foods.isParent }).from(foods)
+      .where(and(eq(foods.id, next.parentFoodId), isNull(foods.dateDeleted)))
+    if (!parent?.isParent) throw new FoodHierarchyError('A food\'s parent must be a Parent Food (two levels only).')
+  }
+  if (next.defaultChildFoodId != null) {
+    const [child] = selfId == null ? [] : await db.select({ id: foods.id }).from(foods)
+      .where(and(eq(foods.id, next.defaultChildFoodId), eq(foods.parentFoodId, selfId), isNull(foods.dateDeleted)))
+    if (!next.isParent || !child) {
+      throw new FoodHierarchyError('The default child must be one of the Parent Food\'s own children.')
+    }
+  }
+}
+
+// Rules about what an edit leaves behind on other rows: a Parent Food can't be demoted while it still
+// has live children, and a child can't leave a parent that names it as Default Child.
+async function assertNothingLeftDangling(
+  existing: typeof foods.$inferSelect,
+  next: HierarchyFields,
+): Promise<void> {
+  if (existing.isParent && !next.isParent) {
+    const [child] = await db.select({ id: foods.id }).from(foods)
+      .where(and(eq(foods.parentFoodId, existing.id), isNull(foods.dateDeleted))).limit(1)
+    if (child) throw new FoodHierarchyError('Move or remove this Parent Food\'s children before making it a regular food.')
+  }
+  if (existing.parentFoodId != null && next.parentFoodId !== existing.parentFoodId) {
+    const [parent] = await db.select({ defaultChildFoodId: foods.defaultChildFoodId }).from(foods)
+      .where(and(eq(foods.id, existing.parentFoodId), isNull(foods.dateDeleted)))
+    if (parent?.defaultChildFoodId === existing.id) {
+      throw new FoodHierarchyError('This food is its parent\'s Default Child. Clear or reassign the default first.')
+    }
+  }
+}
 
 export type FoodQueryOptions = {
   search?: string
   sortBy?: 'name' | 'calories' | 'protein'
   sortDir?: 'asc' | 'desc'
-}
-
-export function parseMeasurements(raw: unknown): Measurement[] {
-  if (!Array.isArray(raw)) return []
-  return raw.map((m) => (typeof m === 'string' ? { unit: m } : m as Measurement))
-}
-
-export function mapFood(row: typeof foods.$inferSelect): Food {
-  return {
-    id: row.id,
-    name: row.name,
-    calories: row.calories,
-    protein: Number(row.protein ?? 0),
-    carbs: Number(row.carbs ?? 0),
-    fat: Number(row.fat ?? 0),
-    fiber: Number(row.fiber ?? 0),
-    saturatedFat: row.saturatedFat != null ? Number(row.saturatedFat) : undefined,
-    sugar: row.sugar != null ? Number(row.sugar) : undefined,
-    sodium: row.sodium != null ? Number(row.sodium) : undefined,
-    servingSize: Number(row.servingSize ?? 1),
-    servingUnit: row.servingUnit ?? 'g',
-    measurements: parseMeasurements(row.measurements),
-    density: row.density != null ? Number(row.density) : undefined,
-    externalId: row.externalId ?? undefined,
-    source: (row.source as FoodSource) ?? 'manual',
-  }
 }
 
 // Builds a WHERE condition for a single search phrase: every word must appear (AND, order-independent)
@@ -116,15 +143,28 @@ export async function getFoodByExternalId(externalId: string): Promise<Food | nu
   return row ? mapFood(row) : null
 }
 
+// Nutrition is null only on a Parent Food. An absent value on any other food stays 0, as before.
+function macro(value: number | null | undefined): string | null {
+  return value === null ? null : String(value ?? 0)
+}
+
 export async function createFood(data: Omit<Food, 'id'>): Promise<Food> {
+  await assertHierarchy(null, {
+    isParent: data.isParent ?? false,
+    parentFoodId: data.parentFoodId ?? null,
+    defaultChildFoodId: data.defaultChildFoodId ?? null,
+  })
   const [row] = await db.insert(foods).values({
     name: data.name,
     slug: toSlug(data.name),
-    calories: data.calories,
-    protein: String(data.protein ?? 0),
-    carbs: String(data.carbs ?? 0),
-    fat: String(data.fat ?? 0),
-    fiber: String(data.fiber ?? 0),
+    calories: data.calories ?? null,
+    protein: macro(data.protein),
+    carbs: macro(data.carbs),
+    fat: macro(data.fat),
+    fiber: macro(data.fiber),
+    isParent: data.isParent ?? false,
+    parentFoodId: data.parentFoodId ?? null,
+    defaultChildFoodId: data.defaultChildFoodId ?? null,
     servingSize: String(data.servingSize ?? 1),
     servingUnit: data.servingUnit,
     measurements: data.measurements ?? [],
@@ -141,7 +181,7 @@ export async function createFood(data: Omit<Food, 'id'>): Promise<Food> {
 const NUTRITIONAL_FIELDS = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'saturatedFat', 'sugar', 'sodium'] as const
 
 export async function updateFood(id: number, data: Partial<Omit<Food, 'id'>>): Promise<Food | null> {
-  const [existing] = await db.select().from(foods).where(eq(foods.id, id))
+  const [existing] = await db.select().from(foods).where(and(eq(foods.id, id), isNull(foods.dateDeleted)))
 
   const updates: Partial<typeof foods.$inferInsert> = {}
   if (data.name !== undefined) {
@@ -149,10 +189,13 @@ export async function updateFood(id: number, data: Partial<Omit<Food, 'id'>>): P
     updates.slug = toSlug(data.name)
   }
   if (data.calories !== undefined) updates.calories = data.calories
-  if (data.protein !== undefined) updates.protein = String(data.protein)
-  if (data.carbs !== undefined) updates.carbs = String(data.carbs)
-  if (data.fat !== undefined) updates.fat = String(data.fat)
-  if (data.fiber !== undefined) updates.fiber = String(data.fiber)
+  if (data.protein !== undefined) updates.protein = macro(data.protein)
+  if (data.carbs !== undefined) updates.carbs = macro(data.carbs)
+  if (data.fat !== undefined) updates.fat = macro(data.fat)
+  if (data.fiber !== undefined) updates.fiber = macro(data.fiber)
+  if (data.isParent !== undefined) updates.isParent = data.isParent
+  if (data.parentFoodId !== undefined) updates.parentFoodId = data.parentFoodId
+  if (data.defaultChildFoodId !== undefined) updates.defaultChildFoodId = data.defaultChildFoodId
   if (data.servingSize !== undefined) updates.servingSize = String(data.servingSize)
   if (data.servingUnit !== undefined) updates.servingUnit = data.servingUnit
   if (data.measurements !== undefined) updates.measurements = data.measurements
@@ -162,6 +205,19 @@ export async function updateFood(id: number, data: Partial<Omit<Food, 'id'>>): P
   if (data.sodium !== undefined) updates.sodium = data.sodium != null ? String(data.sodium) : null
   if (data.externalId !== undefined) updates.externalId = data.externalId ?? null
 
+  if (existing && (data.isParent !== undefined || data.parentFoodId !== undefined || data.defaultChildFoodId !== undefined)) {
+    await assertHierarchy(id, {
+      isParent: updates.isParent ?? existing.isParent,
+      parentFoodId: updates.parentFoodId !== undefined ? updates.parentFoodId : existing.parentFoodId,
+      defaultChildFoodId: updates.defaultChildFoodId !== undefined ? updates.defaultChildFoodId : existing.defaultChildFoodId,
+    })
+    await assertNothingLeftDangling(existing, {
+      isParent: updates.isParent ?? existing.isParent,
+      parentFoodId: updates.parentFoodId !== undefined ? updates.parentFoodId : existing.parentFoodId,
+      defaultChildFoodId: updates.defaultChildFoodId !== undefined ? updates.defaultChildFoodId : existing.defaultChildFoodId,
+    })
+  }
+
   if (existing?.source === 'open_food_facts') {
     const current = mapFood(existing)
     const nutritionChanged = NUTRITIONAL_FIELDS.some(
@@ -170,11 +226,17 @@ export async function updateFood(id: number, data: Partial<Omit<Food, 'id'>>): P
     if (nutritionChanged) updates.source = 'manual'
   }
 
-  const [row] = await db.update(foods).set(updates).where(eq(foods.id, id)).returning()
+  const [row] = await db.update(foods).set(updates).where(and(eq(foods.id, id), isNull(foods.dateDeleted))).returning()
   return row ? mapFood(row) : null
 }
 
 export async function deleteFood(id: number): Promise<boolean> {
-  const deleted = await db.delete(foods).where(eq(foods.id, id)).returning()
+  // Soft delete (ADR-0034): a hard delete would cascade into other users' recipes, pantry and
+  // shopping lists. Every Food read filters on `dateDeleted`.
+  const deleted = await db
+    .update(foods)
+    .set({ dateDeleted: new Date() })
+    .where(and(eq(foods.id, id), isNull(foods.dateDeleted)))
+    .returning({ id: foods.id })
   return deleted.length > 0
 }

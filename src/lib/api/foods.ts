@@ -1,6 +1,6 @@
 import type { Food } from '@/types/Food'
 import { toSlug } from '@/utils/slug'
-import { assertWriteOk } from './errors'
+import { assertWriteOk, ensureOk } from './errors'
 
 export type FoodQueryOptions = {
   search?: string
@@ -51,5 +51,5 @@ export async function apiUpdateFood(food: Food): Promise<Food> {
 
 export async function apiDeleteFood(slug: string): Promise<void> {
   const res = await fetch(`/api/foods/${slug}`, { method: 'DELETE', credentials: 'same-origin' })
-  assertWriteOk(res, 'Failed to delete food', [204])
+  await ensureOk(res, 'Failed to delete food', [204])
 }

@@ -6,6 +6,7 @@ import type { Food, Measurement } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import { calculatePantryStatus } from '@/utils/pantryStatus'
 import { suggestPantryDeduction } from '@/utils/pantryDeduction'
+import { mapFood, mapProduct } from '@/lib/foodMappers'
 
 const EXPIRING_SOON_THRESHOLD_DAYS = 7
 
@@ -14,49 +15,6 @@ export type PantryQueryOptions = {
   status?: 'all' | PantryItemStatus
   sortBy?: 'name' | 'expirationDate' | 'addedDate' | 'status'
   sortDir?: 'asc' | 'desc'
-}
-
-function parseMeasurements(raw: unknown): Measurement[] {
-  if (!Array.isArray(raw)) return []
-  return raw.map((m) => (typeof m === 'string' ? { unit: m } : m as Measurement))
-}
-
-function mapFoodRow(row: typeof foods.$inferSelect): Food {
-  return {
-    id: row.id,
-    name: row.name,
-    calories: row.calories,
-    protein: Number(row.protein ?? 0),
-    carbs: Number(row.carbs ?? 0),
-    fat: Number(row.fat ?? 0),
-    fiber: Number(row.fiber ?? 0),
-    servingSize: Number(row.servingSize ?? 1),
-    servingUnit: row.servingUnit ?? 'g',
-    measurements: parseMeasurements(row.measurements),
-  }
-}
-
-function mapProductRow(row: typeof products.$inferSelect): Product {
-  return {
-    id: row.id,
-    name: row.name,
-    slug: row.slug ?? undefined,
-    barcode: row.barcode ?? undefined,
-    externalId: row.externalId ?? undefined,
-    parentFoodId: row.parentFoodId ?? undefined,
-    calories: row.calories,
-    protein: Number(row.protein ?? 0),
-    carbs: Number(row.carbs ?? 0),
-    fat: Number(row.fat ?? 0),
-    fiber: Number(row.fiber ?? 0),
-    saturatedFat: row.saturatedFat != null ? Number(row.saturatedFat) : undefined,
-    sugar: row.sugar != null ? Number(row.sugar) : undefined,
-    sodium: row.sodium != null ? Number(row.sodium) : undefined,
-    servingSize: Number(row.servingSize ?? 1),
-    servingUnit: row.servingUnit ?? 'g',
-    measurements: parseMeasurements(row.measurements),
-    source: (row.source as import('@/types/Product').ProductSource) ?? 'manual',
-  }
 }
 
 function mapPantryItem(
@@ -145,7 +103,6 @@ export async function getPantryItems(userId: number, options: PantryQueryOptions
         and(
           eq(pantryItems.userId, userId),
           isNull(pantryItems.dateDeleted),
-          or(isNull(pantryItems.foodId), isNull(foods.dateDeleted)),
           or(isNull(pantryItems.productId), isNull(products.dateDeleted)),
           statusFilter,
           options.search
@@ -157,8 +114,8 @@ export async function getPantryItems(userId: number, options: PantryQueryOptions
 
     return rows.map(row => mapPantryItem(
       row.pantry_items,
-      row.foods ? mapFoodRow(row.foods) : undefined,
-      row.products ? mapProductRow(row.products) : undefined,
+      row.foods ? mapFood(row.foods) : undefined,
+      row.products ? mapProduct(row.products) : undefined,
       row.recipes?.shortId ?? null,
       row.shopping_list_items?.linePrice ?? null
     ))
@@ -184,7 +141,6 @@ export async function getExpiringPantryItems(userId: number, limit = 5): Promise
         and(
           eq(pantryItems.userId, userId),
           isNull(pantryItems.dateDeleted),
-          or(isNull(pantryItems.foodId), isNull(foods.dateDeleted)),
           or(isNull(pantryItems.productId), isNull(products.dateDeleted)),
           lte(pantryItems.expirationDate, cutoff)
         )
@@ -193,8 +149,8 @@ export async function getExpiringPantryItems(userId: number, limit = 5): Promise
       .limit(limit)
     return rows.map(row => mapPantryItem(
       row.pantry_items,
-      row.foods ? mapFoodRow(row.foods) : undefined,
-      row.products ? mapProductRow(row.products) : undefined,
+      row.foods ? mapFood(row.foods) : undefined,
+      row.products ? mapProduct(row.products) : undefined,
       row.recipes?.shortId ?? null,
       row.shopping_list_items?.linePrice ?? null
     ))
@@ -218,15 +174,14 @@ export async function getPantryItemById(id: number, userId: number): Promise<Pan
           eq(pantryItems.id, id),
           eq(pantryItems.userId, userId),
           isNull(pantryItems.dateDeleted),
-          or(isNull(pantryItems.foodId), isNull(foods.dateDeleted)),
           or(isNull(pantryItems.productId), isNull(products.dateDeleted)),
         )
       )
     if (!row) return null
     return mapPantryItem(
       row.pantry_items,
-      row.foods ? mapFoodRow(row.foods) : undefined,
-      row.products ? mapProductRow(row.products) : undefined,
+      row.foods ? mapFood(row.foods) : undefined,
+      row.products ? mapProduct(row.products) : undefined,
       row.recipes?.shortId ?? null,
       row.shopping_list_items?.linePrice ?? null
     )
@@ -345,7 +300,7 @@ export async function getIngredientPantryMatches(
     .select()
     .from(ingredients)
     .innerJoin(foods, eq(ingredients.foodId, foods.id))
-    .where(and(eq(ingredients.recipeId, recipe.id), isNull(ingredients.dateDeleted), isNull(foods.dateDeleted)))
+    .where(and(eq(ingredients.recipeId, recipe.id), isNull(ingredients.dateDeleted)))
 
   if (ingredientRows.length === 0) return []
 
@@ -362,7 +317,6 @@ export async function getIngredientPantryMatches(
     .where(and(
       eq(pantryItems.userId, userId),
       isNull(pantryItems.dateDeleted),
-      isNull(foods.dateDeleted),
       inArray(pantryItems.foodId, foodIds),
     ))
 

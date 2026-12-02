@@ -2,6 +2,11 @@ import type { NextConfig } from 'next'
 import { withSentryConfig } from '@sentry/nextjs'
 
 const nextConfig: NextConfig = {
+  // /sitemap.xml is the sitemap index. A route handler can't live at that path (it collides with
+  // app/sitemap.ts's generateSitemaps routes), so it is served from /sitemap-index.xml.
+  async rewrites() {
+    return { beforeFiles: [{ source: '/sitemap.xml', destination: '/sitemap-index.xml' }] }
+  },
   // Lets the Sentry browser profiler (instrumentation-client.ts) run. Without this
   // header browsers silently refuse to start the JS Self-Profiling API.
   async headers() {
@@ -14,5 +19,7 @@ export default withSentryConfig(nextConfig, {
   project: process.env.SENTRY_PROJECT,
   silent: !process.env.CI,
   widenClientFileUpload: true,
-  disableLogger: true,
+  // Strips Sentry SDK debug logging from webpack bundles only. Turbopack (the default for
+  // `next dev` and `next build` in Next 16) ignores it, so no-op there. Sentry Logs are unaffected.
+  webpack: { treeshake: { removeDebugLogging: true } },
 })

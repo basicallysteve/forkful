@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest'
 import { Pool } from 'pg'
 import { getRecipes, getRecipeByShortId, createRecipe, updateRecipe, deleteRecipe, saveRecipe, unsaveRecipe, getSavedRecipes, isSaved, getTopRecipes, incrementRecipeView } from './recipes'
-import { createFood, deleteFood } from './foods'
+import { createFood } from './foods'
 import { signUp } from './users'
 import type { Food } from '@/types/Food'
 import type { User } from '@/types/User'
@@ -50,7 +50,7 @@ describe('recipes data layer (integration)', () => {
   })
 
   afterAll(async () => {
-    if (testFood?.id) await deleteFood(testFood.id)
+    await pool.query(`DELETE FROM "foods" WHERE name LIKE 'ITest%'`)
     await cleanupUsers()
     await pool.end()
   })
@@ -86,6 +86,46 @@ describe('recipes data layer (integration)', () => {
     const fetched = await getRecipeByShortId(created.shortId)
     expect(fetched).not.toBeNull()
     expect(fetched!.name).toBe('ITest Pasta')
+  })
+
+  it('derives nutritionComplete from the Food rows, not client calories (createRecipe and updateRecipe)', async () => {
+    const sliceFood = await createFood({
+      name: 'ITest Calibrated Slice Food',
+      calories: 100,
+      protein: 1,
+      carbs: 10,
+      fat: 1,
+      fiber: 0,
+      servingSize: 100,
+      servingUnit: 'g',
+      measurements: [{ unit: 'g' }, { unit: 'slice', gramsPerUnit: 30 }],
+    })
+    try {
+      const created = await createRecipe({
+        name: 'ITest Nutrition Complete',
+        meal: 'Dinner',
+        description: '',
+        ingredients: [{ food: sliceFood, quantity: 2, calories: 0, servingUnit: 'slice' }],
+        date_published: null,
+        isPublic: true,
+      })
+      expect(created.nutritionComplete).toBe(true)
+
+      const uncalibrated = await updateRecipe(created.id!, {
+        name: 'ITest Nutrition Complete',
+        ingredients: [{ food: sliceFood, quantity: 1, calories: 500, servingUnit: 'cup' }],
+      })
+      expect(uncalibrated!.nutritionComplete).toBe(false)
+
+      const fixed = await updateRecipe(created.id!, {
+        name: 'ITest Nutrition Complete',
+        ingredients: [{ food: sliceFood, quantity: 2, calories: 0, servingUnit: 'slice' }],
+      })
+      expect(fixed!.nutritionComplete).toBe(true)
+    } finally {
+      await cleanupRecipes()
+      await pool.query(`DELETE FROM "foods" WHERE id = $1`, [sliceFood.id])
+    }
   })
 
   it('lists public recipes without a viewer', async () => {

@@ -129,15 +129,32 @@ describe('Food View Page', () => {
       expect(deleteFood).toHaveBeenCalledWith(1)
     })
 
-    it('shows a sign-in message and keeps the food when the server answers 401', async () => {
+    it('shows a sign-in error toast and keeps the food when the server answers 401', async () => {
       const user = userEvent.setup()
       const deleteFood = vi.fn().mockReturnValue(true)
       vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 401 }))
-      renderWithProviders(<FoodIndex food={mockFood} />, { deleteFood })
+      const { container } = renderWithProviders(<FoodIndex food={mockFood} />, { deleteFood })
 
       await user.click(screen.getByRole('button', { name: /delete/i }))
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(/sign in/i)
+      expect(await screen.findByText('Delete failed')).toBeInTheDocument()
+      expect(screen.getByText('Please sign in to delete this food.')).toBeInTheDocument()
+      expect(container.querySelector('.delete-error')).toBeNull()
+      expect(deleteFood).not.toHaveBeenCalled()
+    })
+
+    it('shows the approved error toast and keeps the food when the server answers 403', async () => {
+      const user = userEvent.setup()
+      const deleteFood = vi.fn().mockReturnValue(true)
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 }))
+      const { container } = renderWithProviders(<FoodIndex food={mockFood} />, { deleteFood })
+
+      await user.click(screen.getByRole('button', { name: /delete/i }))
+
+      expect(await screen.findByText('Delete failed')).toBeInTheDocument()
+      expect(screen.getByText('You do not have permission to delete this food.')).toBeInTheDocument()
+      expect(container.querySelector('.delete-error')).toBeNull()
+      expect(screen.queryByText('Forbidden')).toBeNull()
       expect(deleteFood).not.toHaveBeenCalled()
     })
 

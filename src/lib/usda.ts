@@ -7,6 +7,11 @@ import convert from 'convert-units'
 
 const USDA_BASE = 'https://api.nal.usda.gov/fdc/v1'
 
+/** True when a USDA API key is configured (non-blank). The importer and seed scripts still use getApiKey, which throws. */
+export function isUSDAConfigured(): boolean {
+  return Boolean(process.env.USDA_API_KEY?.trim())
+}
+
 function getApiKey(): string {
   const key = process.env.USDA_API_KEY
   if (!key) throw new Error('USDA_API_KEY environment variable is not set. Get a free key at https://fdc.nal.usda.gov/api-key-signup.html')
