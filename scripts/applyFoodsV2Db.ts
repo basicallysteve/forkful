@@ -19,29 +19,41 @@ export async function loadSnapshot(): Promise<Snapshot> {
     calories: n(r.calories), protein: n(r.protein), carbs: n(r.carbs), fat: n(r.fat), fiber: n(r.fiber),
   }))
   const altNames = await db.select({ foodId: foodAlternativeNames.foodId, name: foodAlternativeNames.name }).from(foodAlternativeNames)
-  return { foods: foodRows, altNames }
+  // Slugs are unique across ALL rows, so soft-deleted foods count when choosing a new parent's slug.
+  const slugRows = (await db.execute(sql`select slug from foods where slug is not null`)) as unknown as Row[]
+  return { foods: foodRows, altNames, allSlugs: slugRows.map((r) => String(r.slug)) }
 }
 
 const chunks = <T>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size))
 
-export async function writePlan(plan: Plan) {
-  await db.transaction(async (tx) => {
+const normName = (s: string) => s.trim().toLowerCase()
+
+/** Writes the plan in one transaction. `renamesSkipped`: renames not applied because the food's name changed since the snapshot. */
+export async function writePlan(plan: Plan): Promise<{ renamesSkipped: number }> {
+  return db.transaction(async (tx) => {
     const newParentIds = new Map<string, number>()
     for (const p of plan.parentInserts) {
       const [row] = await tx.insert(foods).values({
         name: p.name, slug: p.slug, isParent: true, source: 'manual',
         calories: null, protein: null, carbs: null, fat: null, fiber: null, measurements: [],
       }).returning({ id: foods.id })
-      newParentIds.set(p.name, row.id)
+      newParentIds.set(normName(p.name), row.id)
     }
-    const resolveRef = (ref: ParentRef): number => ('id' in ref ? ref.id : newParentIds.get(ref.name)!)
+    const resolveRef = (ref: ParentRef): number => {
+      if ('id' in ref) return ref.id
+      const id = newParentIds.get(normName(ref.name))
+      if (id === undefined) throw new Error(`No Parent Food was created for "${ref.name}"`)
+      return id
+    }
 
     const renames = plan.foodUpdates.filter((u) => u.name !== undefined)
+    let renamed = 0
     for (const part of chunks(renames, 500)) {
-      await tx.execute(sql`update foods f set name = v.name, date_updated = now()
-        from (values ${sql.join(part.map((u) => sql`(${u.foodId}::int, ${u.name}::text)`), sql`, `)}) as v(id, name)
-        where f.id = v.id`)
+      const done = (await tx.execute(sql`update foods f set name = v.name, date_updated = now()
+        from (values ${sql.join(part.map((u) => sql`(${u.foodId}::int, ${u.name}::text, ${u.fromName ?? null}::text)`), sql`, `)}) as v(id, name, from_name)
+        where f.id = v.id and f.name = v.from_name returning f.id`)) as unknown as Row[]
+      renamed += done.length
     }
 
     const byParent = new Map<number | null, number[]>()
@@ -63,5 +75,6 @@ export async function writePlan(plan: Plan) {
     for (const part of chunks(plan.altNames, 500)) {
       await tx.insert(foodAlternativeNames).values(part).onConflictDoNothing()
     }
+    return { renamesSkipped: renames.length - renamed }
   })
 }

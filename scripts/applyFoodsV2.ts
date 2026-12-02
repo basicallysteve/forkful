@@ -40,7 +40,12 @@ export type DbFood = {
   fiber: number | null
 }
 
-export type Snapshot = { foods: DbFood[]; altNames: { foodId: number; name: string }[] }
+export type Snapshot = {
+  foods: DbFood[]
+  altNames: { foodId: number; name: string }[]
+  /** Slugs of every food, soft-deleted included: foods.slug is unique across all rows. Defaults to the live foods' slugs. */
+  allSlugs?: string[]
+}
 
 /** A parent that already exists (`id`) or one the load must create (`name`); never a sheet id. */
 export type ParentRef = { id: number } | { name: string }
@@ -113,6 +118,8 @@ export type FoodUpdate = {
   sheetId: number
   /** Present only when the name changes. The slug is never changed (ADR-0036). */
   name?: string
+  /** The name the food had in the snapshot; the rename only applies while the food still has it. */
+  fromName?: string
   /** Present only when the parent changes; null makes the food Standalone. */
   parent?: ParentRef | null
 }
@@ -247,6 +254,7 @@ export function planFoodsV2(rows: SheetRow[], snapshot: Snapshot, mode: Mode): P
 
     if (row.name !== db.name) {
       update.name = row.name
+      update.fromName = db.name
       report.renamed++
       addAlt(db, row, db.name, 'rename', row.name)
     }
@@ -274,7 +282,7 @@ export function planFoodsV2(rows: SheetRow[], snapshot: Snapshot, mode: Mode): P
   }
 
   // New parents (only those a matched child points at) with a slug that collides with nothing.
-  const takenSlugs = new Set(snapshot.foods.map((f) => (f.slug ?? '').toLowerCase()))
+  const takenSlugs = new Set([...snapshot.foods.map((f) => f.slug ?? ''), ...(snapshot.allSlugs ?? [])].map((s) => s.toLowerCase()))
   const parentInserts: Plan['parentInserts'] = []
   for (const p of neededNewParents.values()) {
     const base = p.slug || norm(p.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

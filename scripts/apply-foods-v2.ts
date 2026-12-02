@@ -85,7 +85,8 @@ const plan = planFoodsV2(rows, await loadSnapshot(), mode)
 printReport(plan, values['dry-run']!)
 if (values.report) writeFileSync(resolve(values.report), JSON.stringify(plan, null, 2))
 if (!values['dry-run'] && plan.changeCount > 0) {
-  await writePlan(plan)
+  const { renamesSkipped } = await writePlan(plan)
+  if (renamesSkipped) console.log(`\nRenames skipped (the food was renamed since the snapshot): ${renamesSkipped}`)
   console.log('\nDone.')
 }
 process.exit(0)
