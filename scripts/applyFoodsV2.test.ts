@@ -193,7 +193,7 @@ describe('apply:foods-v2 script guard', () => {
     writeFileSync(join(dir, '.env.production'), 'DATABASE_URL=postgres://prod-host.invalid/db\n')
     const res = spawnSync('bun', [resolve(__dirname, 'apply-foods-v2.ts'), '--dry-run'], {
       cwd: dir,
-      env: { PATH: process.env.PATH, DATABASE_URL: 'postgres://prod-host.invalid/db', SEED_ALLOW_PRODUCTION: '0' },
+      env: { PATH: process.env.PATH, DATABASE_URL: 'postgres://prod-host.invalid/db', SEED_ALLOW_PRODUCTION: '0', NODE_ENV: 'test' },
       encoding: 'utf-8',
     })
     expect(res.status).not.toBe(0)
