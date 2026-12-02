@@ -1,3 +1,4 @@
+import { alias } from 'drizzle-orm/pg-core'
 import { eq, isNull, isNotNull, and, or, inArray, lte, gt, asc, desc, sql, ilike } from 'drizzle-orm'
 import { db } from '@/db'
 import { pantryItems, foods, products, recipes, ingredients, shoppingListItems } from '@/db/schema'
@@ -293,7 +294,10 @@ export type StockEntry = PantryGapStock & {
 
 // The one lookup of Pantry stock by Food: food-sourced stock first, then product-sourced stock via
 // products.parentFoodId, for every given user. Soft-deleted pantry items and products are skipped.
-// This is the single seam where group/child Food matching (#353) will go.
+// Hierarchy Match (CONTEXT.md, #508) lives only here: a requested Parent Food is also met by stock of
+// its live Child Foods; a Child or Standalone Food matches only itself, so siblings never match.
+// Results stay keyed by the REQUESTED food id, and each entry keeps its own name and unit. A stock item
+// that meets several requested ids (e.g. "Chicken" and "Chicken Thigh" in one recipe) appears under each.
 export async function getPantryStockByFood(
   userIds: number[],
   foodIds: number[],
@@ -307,6 +311,27 @@ export async function getPantryStockByFood(
     else stockByFood.set(foodId, [entry])
   }
 
+  // stock Food id -> the requested ids it meets: itself, plus each requested Parent Food it is a Child of
+  const parent = alias(foods, 'parent_food')
+  const childRows = await db
+    .select({ id: foods.id, parentId: foods.parentFoodId })
+    .from(foods)
+    .innerJoin(parent, eq(foods.parentFoodId, parent.id))
+    .where(and(
+      inArray(foods.parentFoodId, foodIds),
+      isNull(foods.dateDeleted),
+      eq(parent.isParent, true),
+    ))
+  const requested = new Map<number, number[]>()
+  const meet = (stockFoodId: number, requestedId: number) => {
+    const list = requested.get(stockFoodId)
+    if (!list) requested.set(stockFoodId, [requestedId])
+    else if (!list.includes(requestedId)) list.push(requestedId)
+  }
+  for (const id of foodIds) meet(id, id)
+  for (const c of childRows) if (c.parentId != null) meet(c.id, c.parentId)
+  const stockFoodIds = [...requested.keys()]
+
   const foodRows = await db
     .select()
     .from(pantryItems)
@@ -315,7 +340,7 @@ export async function getPantryStockByFood(
       inArray(pantryItems.userId, userIds),
       isNull(pantryItems.dateDeleted),
       isNull(foods.dateDeleted),
-      inArray(pantryItems.foodId, foodIds),
+      inArray(pantryItems.foodId, stockFoodIds),
     ))
 
   const productRows = await db
@@ -326,11 +351,11 @@ export async function getPantryStockByFood(
       inArray(pantryItems.userId, userIds),
       isNull(pantryItems.dateDeleted),
       isNull(products.dateDeleted),
-      inArray(products.parentFoodId, foodIds),
+      inArray(products.parentFoodId, stockFoodIds),
     ))
 
   for (const r of foodRows) {
-    addStock(r.foods.id, {
+    const entry: StockEntry = {
       pantryItemId: r.pantry_items.id,
       userId: r.pantry_items.userId,
       name: r.foods.name,
@@ -339,12 +364,13 @@ export async function getPantryStockByFood(
       unit: r.pantry_items.currentSizeUnit ?? r.foods.servingUnit ?? 'g',
       density: r.foods.density != null ? Number(r.foods.density) : undefined,
       measurements: parseMeasurements(r.foods.measurements),
-    })
+    }
+    for (const id of requested.get(r.foods.id) ?? []) addStock(id, entry)
   }
   for (const r of productRows) {
-    // The query restricts parentFoodId to foodIds, so it is non-null here; guard for the type.
+    // The query restricts parentFoodId to stockFoodIds, so it is non-null here; guard for the type.
     if (r.products.parentFoodId == null) continue
-    addStock(r.products.parentFoodId, {
+    const entry: StockEntry = {
       pantryItemId: r.pantry_items.id,
       userId: r.pantry_items.userId,
       name: r.products.name,
@@ -353,7 +379,8 @@ export async function getPantryStockByFood(
       unit: r.pantry_items.currentSizeUnit ?? r.products.servingUnit ?? 'g',
       density: r.products.density != null ? Number(r.products.density) : undefined,
       measurements: parseMeasurements(r.products.measurements),
-    })
+    }
+    for (const id of requested.get(r.products.parentFoodId) ?? []) addStock(id, entry)
   }
 
   return stockByFood
