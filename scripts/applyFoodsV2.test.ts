@@ -220,3 +220,14 @@ describe('parseSheetCsv', () => {
     expect(rows[1]).toMatchObject({ id: 8425, calories: null, externalId: null, defaultChildSheetId: 1 })
   })
 })
+
+describe('the foods_v2.csv sheet', () => {
+  it('renames food 204 to "Reduced Sugar Jam", keeping the old name as a rename alt name and the slug', () => {
+    const rows = parseSheetCsv(readFileSync(resolve(__dirname, '../data/foods_v2.csv'), 'utf-8'))
+    const jam = rows.find((r) => r.id === 204)!
+    const plan = planFoodsV2([jam], snap([food({ id: 204, name: 'Jam', slug: 'jam-reduced-sugar', externalId: jam.externalId })]), 'source')
+    expect(plan.foodUpdates).toEqual([expect.objectContaining({ foodId: 204, name: 'Reduced Sugar Jam' })])
+    expect(plan.foodUpdates[0]).not.toHaveProperty('slug')
+    expect(plan.altNames).toContainEqual({ foodId: 204, name: 'Jam', source: 'rename' })
+  })
+})
