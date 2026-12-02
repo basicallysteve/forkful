@@ -51,7 +51,7 @@ const { loadSnapshot, writePlan } = await import('./applyFoodsV2Db')
 
 function printReport(plan: Plan, dryRun: boolean) {
   const r = plan.report
-  const list = (title: string, items: unknown[], show: (x: any) => string, max = 15) => {
+  const list = <T,>(title: string, items: T[], show: (x: T) => string, max = 15) => {
     if (!items.length) return
     console.log(`\n${title} (${items.length}${items.length > max ? `, first ${max}` : ''})`)
     for (const x of items.slice(0, max)) console.log(`  ${show(x)}`)
