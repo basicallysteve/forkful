@@ -71,6 +71,29 @@ describe('food hierarchy (integration)', () => {
     const ok = await updateFood(parent.id, { defaultChildFoodId: mine.id })
     expect(ok?.defaultChildFoodId).toBe(mine.id)
   })
+
+  it('refuses to demote a Parent Food that still has live children, but allows it once they are deleted', async () => {
+    const parent = await parentFood('ITest Demote')
+    const child = await createFood({ ...base, name: 'ITest Demote Child', parentFoodId: parent.id })
+    await expect(updateFood(parent.id, { isParent: false, calories: 1, protein: 1, carbs: 1, fat: 1, fiber: 1 }))
+      .rejects.toBeInstanceOf(FoodHierarchyError)
+    await pool.query(`UPDATE foods SET date_deleted = now() WHERE id = $1`, [child.id])
+    const ok = await updateFood(parent.id, { isParent: false, calories: 1, protein: 1, carbs: 1, fat: 1, fiber: 1 })
+    expect(ok?.isParent).toBe(false)
+  })
+
+  it('refuses to detach or reparent the Default Child until the default is cleared', async () => {
+    const parent = await parentFood('ITest Default Parent')
+    const other = await parentFood('ITest Other Parent')
+    const child = await createFood({ ...base, name: 'ITest Default Kid', parentFoodId: parent.id })
+    await updateFood(parent.id, { defaultChildFoodId: child.id })
+    await expect(updateFood(child.id, { parentFoodId: null })).rejects.toBeInstanceOf(FoodHierarchyError)
+    await expect(updateFood(child.id, { parentFoodId: other.id })).rejects.toBeInstanceOf(FoodHierarchyError)
+    expect((await getFoodById(child.id))?.parentFoodId).toBe(parent.id)
+    await updateFood(parent.id, { defaultChildFoodId: null })
+    const moved = await updateFood(child.id, { parentFoodId: other.id })
+    expect(moved?.parentFoodId).toBe(other.id)
+  })
 })
 
 describe('food_alternative_names (integration)', () => {
