@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getFoodBySlug, updateFood, deleteFood } from '@/lib/foods'
 import { getSessionUser, isAdmin } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
+import { touchesHierarchy, hierarchyErrorResponse } from '@/lib/foodApiGuards'
 import type { Food } from '@/types/Food'
 
 type Params = { params: Promise<{ slug: string }> }
@@ -20,8 +21,16 @@ export async function PUT(request: Request, { params }: Params) {
   const existing = await getFoodBySlug(slug)
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const body: Partial<Omit<Food, 'id'>> = await request.json()
-  const updated = await taskRunner.run(() => updateFood(existing.id, body))
-  return NextResponse.json(updated)
+  // Parent Foods and null nutrition shape the shared catalog, so they are admin-only (ADR-0036).
+  if (touchesHierarchy(body) && !isAdmin(user.userId)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  try {
+    const updated = await taskRunner.run(() => updateFood(existing.id, body))
+    return NextResponse.json(updated)
+  } catch (err) {
+    const invalid = hierarchyErrorResponse(err)
+    if (invalid) return invalid
+    throw err
+  }
 }
 
 export async function DELETE(_request: Request, { params }: Params) {

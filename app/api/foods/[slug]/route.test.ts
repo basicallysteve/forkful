@@ -28,7 +28,7 @@ const put = (body: unknown) =>
 
 beforeEach(() => {
   mockSession.mockReset().mockResolvedValue({ userId: 2 })
-  mockGet.mockReset().mockResolvedValue({ id: 5, name: 'Oats' })
+  mockGet.mockReset().mockResolvedValue({ id: 5, name: 'Oats', isParent: false, calories: 100, protein: 1, carbs: 2, fat: 3, fiber: 4 })
   mockUpdate.mockReset().mockImplementation(async (id, d) => ({ id, ...d }))
 })
 
@@ -38,10 +38,23 @@ describe('PUT /api/foods/[slug]', () => {
     expect(res.status).toBe(200)
   })
 
+  // apiUpdateFood PUTs the whole Food, so unchanged hierarchy fields must not count as a change.
+  it('lets a non-admin save a whole food whose hierarchy fields are unchanged', async () => {
+    mockGet.mockResolvedValue({ id: 5, name: 'Oats', isParent: false, parentFoodId: 3, calories: 100, protein: 1, carbs: 2, fat: 3, fiber: 4 })
+    const res = await put({ name: 'Oats', isParent: false, parentFoodId: 3, defaultChildFoodId: null, calories: 100 })
+    expect(res.status).toBe(200)
+  })
+
+  it('returns 403 when a non-admin detaches a food from its parent', async () => {
+    mockGet.mockResolvedValue({ id: 5, name: 'Oats', isParent: false, parentFoodId: 3 })
+    const res = await put({ parentFoodId: null })
+    expect(res.status).toBe(403)
+    expect(mockUpdate).not.toHaveBeenCalled()
+  })
+
   it.each([
-    ['isParent', { isParent: false }],
+    ['isParent', { isParent: true }],
     ['parentFoodId', { parentFoodId: 3 }],
-    ['parentFoodId null', { parentFoodId: null }],
     ['defaultChildFoodId', { defaultChildFoodId: 3 }],
     ['null calories', { calories: null }],
     ['null protein', { protein: null }],
