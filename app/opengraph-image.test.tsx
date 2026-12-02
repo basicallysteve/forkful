@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
+import { inflateSync } from 'node:zlib'
 import { describe, it, expect, vi } from 'vitest'
 
 const captured: { element: unknown } = { element: null }
@@ -11,7 +12,7 @@ vi.mock('next/og', () => ({
   },
 }))
 
-type Node = { type?: unknown; props?: { src?: string; children?: unknown } }
+type Node = { type?: unknown; props?: { src?: string; children?: unknown; style?: Record<string, unknown> } }
 
 function findImgSrcs(node: unknown, out: string[] = []): string[] {
   if (!node || typeof node !== 'object') return out
@@ -35,6 +36,13 @@ describe('opengraph-image', () => {
     expect(decoded).toBe(inverse)
   })
 
+  it('uses the solid dark theme background #061812, no gradient', async () => {
+    const mod = await import('./opengraph-image')
+    mod.default()
+    const root = captured.element as Node
+    expect(root.props?.style?.background).toBe('#061812')
+  })
+
   it('keeps the 1200x630 size and alt text', async () => {
     const mod = await import('./opengraph-image')
     expect(mod.size).toEqual({ width: 1200, height: 630 })
@@ -50,5 +58,18 @@ describe('apple-icon', () => {
     expect(buf.subarray(1, 4).toString('ascii')).toBe('PNG')
     expect(buf.readUInt32BE(16)).toBe(180)
     expect(buf.readUInt32BE(20)).toBe(180)
+  })
+
+  it('has the solid #061812 background (top-left pixel)', () => {
+    const buf = readFileSync(path.join(process.cwd(), 'app/apple-icon.png'))
+    const idat: Buffer[] = []
+    for (let o = 8; o < buf.length; ) {
+      const len = buf.readUInt32BE(o)
+      if (buf.subarray(o + 4, o + 8).toString('ascii') === 'IDAT') idat.push(buf.subarray(o + 8, o + 8 + len))
+      o += 12 + len
+    }
+    const raw = inflateSync(Buffer.concat(idat))
+    // first scanline: 1 filter byte, then RGBA; the first pixel is stored raw whatever the filter
+    expect([raw[1], raw[2], raw[3], raw[4]]).toEqual([0x06, 0x18, 0x12, 255])
   })
 })
