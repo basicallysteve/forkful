@@ -22,7 +22,7 @@ export async function PUT(request: Request, { params }: Params) {
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const body: Partial<Omit<Food, 'id'>> = await request.json()
   // Parent Foods and null nutrition shape the shared catalog, so they are admin-only (ADR-0036).
-  if (touchesHierarchy(body) && !isAdmin(user.userId)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (touchesHierarchy(body, existing) && !isAdmin(user.userId)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const updated = await taskRunner.run(() => updateFood(existing.id, body))
     return NextResponse.json(updated)

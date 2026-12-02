@@ -37,6 +37,26 @@ async function assertHierarchy(selfId: number | null, next: HierarchyFields): Pr
   }
 }
 
+// Rules about what an edit leaves behind on other rows: a Parent Food can't be demoted while it still
+// has live children, and a child can't leave a parent that names it as Default Child.
+async function assertNothingLeftDangling(
+  existing: typeof foods.$inferSelect,
+  next: HierarchyFields,
+): Promise<void> {
+  if (existing.isParent && !next.isParent) {
+    const [child] = await db.select({ id: foods.id }).from(foods)
+      .where(and(eq(foods.parentFoodId, existing.id), isNull(foods.dateDeleted))).limit(1)
+    if (child) throw new FoodHierarchyError('Move or remove this Parent Food\'s children before making it a regular food.')
+  }
+  if (existing.parentFoodId != null && next.parentFoodId !== existing.parentFoodId) {
+    const [parent] = await db.select({ defaultChildFoodId: foods.defaultChildFoodId }).from(foods)
+      .where(and(eq(foods.id, existing.parentFoodId), isNull(foods.dateDeleted)))
+    if (parent?.defaultChildFoodId === existing.id) {
+      throw new FoodHierarchyError('This food is its parent\'s Default Child. Clear or reassign the default first.')
+    }
+  }
+}
+
 export type FoodQueryOptions = {
   search?: string
   sortBy?: 'name' | 'calories' | 'protein'
@@ -187,6 +207,11 @@ export async function updateFood(id: number, data: Partial<Omit<Food, 'id'>>): P
 
   if (existing && (data.isParent !== undefined || data.parentFoodId !== undefined || data.defaultChildFoodId !== undefined)) {
     await assertHierarchy(id, {
+      isParent: updates.isParent ?? existing.isParent,
+      parentFoodId: updates.parentFoodId !== undefined ? updates.parentFoodId : existing.parentFoodId,
+      defaultChildFoodId: updates.defaultChildFoodId !== undefined ? updates.defaultChildFoodId : existing.defaultChildFoodId,
+    })
+    await assertNothingLeftDangling(existing, {
       isParent: updates.isParent ?? existing.isParent,
       parentFoodId: updates.parentFoodId !== undefined ? updates.parentFoodId : existing.parentFoodId,
       defaultChildFoodId: updates.defaultChildFoodId !== undefined ? updates.defaultChildFoodId : existing.defaultChildFoodId,

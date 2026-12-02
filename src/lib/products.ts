@@ -80,11 +80,12 @@ export async function updateProduct(id: number, data: Partial<Omit<Product, 'id'
   if (data.barcode !== undefined) updates.barcode = data.barcode ?? null
   if (data.externalId !== undefined) updates.externalId = data.externalId ?? null
   if (data.parentFoodId !== undefined) updates.parentFoodId = data.parentFoodId ?? null
+  // The products columns are NOT NULL, so a null nutrient is stored as 0 (as createProduct does).
   if (data.calories !== undefined) updates.calories = data.calories ?? 0
-  if (data.protein !== undefined) updates.protein = String(data.protein)
-  if (data.carbs !== undefined) updates.carbs = String(data.carbs)
-  if (data.fat !== undefined) updates.fat = String(data.fat)
-  if (data.fiber !== undefined) updates.fiber = String(data.fiber)
+  if (data.protein !== undefined) updates.protein = String(data.protein ?? 0)
+  if (data.carbs !== undefined) updates.carbs = String(data.carbs ?? 0)
+  if (data.fat !== undefined) updates.fat = String(data.fat ?? 0)
+  if (data.fiber !== undefined) updates.fiber = String(data.fiber ?? 0)
   if (data.servingSize !== undefined) updates.servingSize = String(data.servingSize)
   if (data.servingUnit !== undefined) updates.servingUnit = data.servingUnit
   if (data.measurements !== undefined) updates.measurements = data.measurements
