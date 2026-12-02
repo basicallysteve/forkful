@@ -111,6 +111,16 @@ describe('Hierarchy Match in getPantryStockByFood (integration, #508)', () => {
     expect((await getPantryStockByFood([u.id], [chicken.id])).get(chicken.id) ?? []).toHaveLength(0)
   })
 
+  it('a soft-deleted Parent Food is not met by stock of its live Child Food', async () => {
+    const u = await user('j')
+    const chicken = await parentFood('ITestHier Chicken')
+    const thigh = await childFood('ITestHier Chicken Thigh', chicken.id)
+    await stock(u.id, thigh.id, 1)
+    await pool.query(`UPDATE foods SET date_deleted = now() WHERE id = $1`, [chicken.id])
+
+    expect((await getPantryStockByFood([u.id], [chicken.id])).get(chicken.id) ?? []).toHaveLength(0)
+  })
+
   it('a stock item counts under each requested id that it meets (Parent and Child)', async () => {
     const u = await user('f')
     const chicken = await parentFood('ITestHier Chicken')
