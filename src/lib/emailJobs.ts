@@ -1,6 +1,7 @@
-import { eq, and, isNull, lte, gte, inArray, isNotNull, desc } from 'drizzle-orm'
+import { eq, and, or, isNull, lte, gte, inArray, isNotNull, desc, sql } from 'drizzle-orm'
 import { db } from '@/db'
-import { users, pantryItems, foods, recipes, ingredients } from '@/db/schema'
+import { users, pantryItems, foods, products, recipes, ingredients } from '@/db/schema'
+import { getPantryStockByFood } from '@/lib/pantry'
 import { sendPantryReminderEmail, sendRecipeSuggestionEmail } from '@/lib/email'
 import { hasAccess } from '@/lib/access'
 import { toSlug } from '@/utils/slug'
@@ -20,21 +21,27 @@ export async function processPantryReminders(frequency: 'daily' | 'weekly'): Pro
 
   if (eligibleUsers.length === 0) return { sent: 0 }
 
-  // Batch: fetch expiring items for all eligible users in one query
+  // Batch: fetch expiring items for all eligible users in one query. Food-sourced items,
+  // Product-sourced items (by product name) and Prepared Meals (by recipe name snapshot) all count.
   const allExpiring = await db
     .select({
       userId: pantryItems.userId,
-      name: foods.name,
+      name: sql<string>`coalesce(${foods.name}, ${products.name}, ${pantryItems.recipeNameSnapshot})`,
       expirationDate: pantryItems.expirationDate,
     })
     .from(pantryItems)
-    .innerJoin(foods, eq(foods.id, pantryItems.foodId))
+    .leftJoin(foods, eq(foods.id, pantryItems.foodId))
+    .leftJoin(products, eq(products.id, pantryItems.productId))
     .where(and(
       inArray(pantryItems.userId, eligibleUsers.map(u => u.id)),
       isNull(pantryItems.dateDeleted),
-      isNull(foods.dateDeleted),
       lte(pantryItems.expirationDate, windowEnd),
       gte(pantryItems.expirationDate, now),
+      or(
+        and(isNotNull(pantryItems.foodId), isNull(foods.dateDeleted)),
+        and(isNotNull(pantryItems.productId), isNull(products.dateDeleted)),
+        and(isNull(pantryItems.foodId), isNull(pantryItems.productId), isNotNull(pantryItems.recipeNameSnapshot)),
+      ),
     ))
     .orderBy(pantryItems.userId, pantryItems.expirationDate)
 
@@ -136,24 +143,19 @@ export async function processRecipeSuggestions(frequency: 'weekly' | 'monthly'):
     ingredientsByRecipe.set(row.recipeId, list)
   }
 
-  // Batch: fetch pantry foods for all eligible users in one query, soonest-expiring first
-  const allPantryFoods = await db
-    .select({ userId: pantryItems.userId, foodId: pantryItems.foodId })
-    .from(pantryItems)
-    .innerJoin(foods, eq(foods.id, pantryItems.foodId))
-    .where(and(
-      inArray(pantryItems.userId, eligibleUsers.map(u => u.id)),
-      isNull(pantryItems.dateDeleted),
-      isNull(foods.dateDeleted),
-      isNotNull(pantryItems.foodId),
-    ))
-    .orderBy(pantryItems.expirationDate)
+  // Batch: the shared stock lookup (Food and Product-sourced stock) for all users and recipe foods.
+  const stockByFood = await getPantryStockByFood(
+    eligibleUsers.map(u => u.id),
+    [...new Set(ingredientLinks.map(l => l.foodId))],
+  )
 
   const pantryFoodsByUser = new Map<number, Set<number>>()
-  for (const row of allPantryFoods) {
-    const set = pantryFoodsByUser.get(row.userId) ?? new Set<number>()
-    set.add(row.foodId!)
-    pantryFoodsByUser.set(row.userId, set)
+  for (const [foodId, entries] of stockByFood) {
+    for (const entry of entries) {
+      const set = pantryFoodsByUser.get(entry.userId) ?? new Set<number>()
+      set.add(foodId)
+      pantryFoodsByUser.set(entry.userId, set)
+    }
   }
 
   let sent = 0

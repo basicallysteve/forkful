@@ -137,4 +137,15 @@ describe('getPantryStockByFood (integration)', () => {
 
     expect(stock.size).toBe(0)
   })
+
+  it('skips food-sourced stock of a soft-deleted food', async () => {
+    const user = await createTestUser('delfood')
+    const food = await createTestFood('ITestPStock Lard')
+    await createPantryItem({ userId: user.id, foodId: food.id, originalSizeAmount: 100, currentSizeAmount: 100, currentSizeUnit: 'g' })
+    await pool.query(`UPDATE foods SET date_deleted = now() WHERE id = $1`, [food.id])
+
+    const stock = await getPantryStockByFood([user.id], [food.id])
+
+    expect(stock.size).toBe(0)
+  })
 })
