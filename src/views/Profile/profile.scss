@@ -310,7 +310,7 @@
       }
 
       &:focus-visible {
-        outline: 2px solid var(--fork-accent);
+        outline: 2px solid var(--fork-focus-ring);
         outline-offset: 1px;
       }
     }
@@ -645,7 +645,10 @@
     outline: none;
     transition: border-color 120ms ease;
 
-    &:focus { border-color: var(--fork-accent); }
+    &:focus {
+      border-color: var(--fork-accent);
+      box-shadow:   var(--focus-ring);
+    }
   }
 
   .field-error {

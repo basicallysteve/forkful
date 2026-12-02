@@ -51,7 +51,8 @@ const ALLOWED_IN_FILE: Record<string, Record<string, string>> = {
 }
 
 const NAMED = 'white|black|red|green|blue|gray|grey|orange|yellow|purple|pink|silver|navy|teal|maroon|cyan|magenta'
-const COLOR_PROP = /(color|background|border|outline|fill|stroke|shadow|gradient)[a-z-]*$/i
+/** A statement that starts with a color-bearing property or a custom property. */
+const PROP_START = /^\s*(--[\w-]+|[a-z-]*(?:color|background|border|outline|fill|stroke|shadow|gradient)[a-z-]*)\s*:/i
 
 export function isExemptFile(path: string): boolean {
   const p = path.replace(/\\/g, '/')
@@ -67,26 +68,31 @@ export function findRawColors(source: string, path: string): RawColor[] {
   const p = path.replace(/\\/g, '/')
   if (isExemptFile(p)) return []
   const fileAllow = ALLOWED_IN_FILE[p] ?? {}
+  const text = stripComments(source)
   const found: RawColor[] = []
-  stripComments(source).split('\n').forEach((text, i) => {
-    const colon = text.indexOf(':')
-    // Selectors and at-rules have no value to check.
-    if (colon === -1 || /[{,]\s*$/.test(text)) return
-    const value = text.slice(colon + 1)
-    const patterns: RegExp[] = [
-      /(?<![\w&-])#[0-9a-fA-F]{3,8}(?![\w-])/g,
-      /\b(?:rgba?|hsla?)\([^)]*\)/gi,
-    ]
-    if (COLOR_PROP.test(text.slice(0, colon))) patterns.push(new RegExp(`(?<![\\w$#.-])(?:${NAMED})(?![\\w-])`, 'gi'))
-    for (const re of patterns) {
-      for (const m of value.matchAll(re)) {
-        const key = m[0].toLowerCase().replace(/\s+/g, '')
-        if (key in ALLOWED_EVERYWHERE || key in fileAllow) continue
-        found.push({ line: i + 1, match: m[0] })
-      }
+
+  // The statement a match sits in: text since the last ; { or }. Handles multi-line values,
+  // @include arguments and one-line nested rules without parsing SCSS.
+  const statementBefore = (index: number) => {
+    const start = Math.max(text.lastIndexOf(';', index), text.lastIndexOf('{', index), text.lastIndexOf('}', index))
+    return text.slice(start + 1, index)
+  }
+  const report = (re: RegExp, inValue: (before: string) => boolean) => {
+    for (const m of text.matchAll(re)) {
+      const key = m[0].toLowerCase().replace(/\s+/g, '')
+      if (key in ALLOWED_EVERYWHERE || key in fileAllow) continue
+      if (!inValue(statementBefore(m.index))) continue
+      found.push({ line: text.slice(0, m.index).split('\n').length, match: m[0] })
     }
-  })
-  return found
+  }
+
+  // Hex and functions: a value, unless the statement is a selector (no ':' or '(' before it).
+  const isValue = (before: string) => /[:(]/.test(before)
+  report(/(?<![\w&-])#[0-9a-fA-F]{3,8}(?![\w-])/g, isValue)
+  report(/\b(?:rgba?|hsla?)\([^)]*\)/gi, isValue)
+  // Named colors: only after a color-bearing property or a custom property.
+  report(new RegExp(`(?<![\\w$#.-])(?:${NAMED})(?![\\w-])`, 'gi'), (before) => PROP_START.test(before))
+  return found.sort((x, y) => x.line - y.line)
 }
 
 function walk(dir: string, out: string[]): void {

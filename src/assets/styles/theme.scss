@@ -33,6 +33,7 @@ $status-tints: (
   --fork-border:       #e2e8f0;
   --fork-accent:       #10b981;
   --fork-accent-deep:  #059669;
+  --fork-focus-ring:   #047857; // focus outline; 5.5:1 on white, 4.7:1 on panel-strong (--fork-accent is only 2.5:1 on white)
   --fork-text:         #0f172a;
   --fork-muted:        #5a6a80; // >= 4.5:1 on panel-strong (#f1f5f9), where modal labels sit
   --fork-danger-text:  #b91c1c; // error text; >= 4.5:1 on panel-strong (--fork-danger is only ~3:1)
@@ -81,7 +82,7 @@ $status-tints: (
   --text-color:           #0f172a;
   --text-color-secondary: #64748b;
 
-  --focus-ring:           0 0 0 1px rgba(16, 185, 129, 0.4);
+  --focus-ring:           0 0 0 2px var(--fork-focus-ring);
   --highlight-bg:         rgba(16, 185, 129, 0.12);
   --highlight-text-color: #065f46;
 
@@ -97,6 +98,7 @@ $status-tints: (
   --fork-border:       #1c4d38;
   --fork-accent:       #34d399;
   --fork-accent-deep:  #10b981;
+  --fork-focus-ring:   #34d399; // focus outline; >= 3:1 on every dark surface
   --fork-text:         #ecfdf5;
   --fork-muted:        #5ab88d;
   --fork-danger-text:  #fca5a5; // error text; >= 4.5:1 on panel-strong
@@ -145,7 +147,7 @@ $status-tints: (
   --text-color:           #ecfdf5;
   --text-color-secondary: #5ab88d;
 
-  --focus-ring:           0 0 0 1px rgba(52, 211, 153, 0.5);
+  --focus-ring:           0 0 0 2px var(--fork-focus-ring);
   --highlight-bg:         rgba(52, 211, 153, 0.18);
   --highlight-text-color: #ffffff;
 
@@ -278,7 +280,7 @@ html[data-theme='light'] {
 
     // Same ring as the recipe tabs; visible on both unselected and selected states
     &:focus-visible {
-      outline:        2px solid var(--fork-text);
+      outline:        2px solid var(--fork-focus-ring);
       outline-offset: 2px;
       box-shadow:     none;
     }
@@ -359,7 +361,7 @@ html[data-theme='light'] {
 
   &:has(.p-checkbox-input:focus-visible) .p-checkbox-box,
   .p-checkbox-box.p-focus {
-    outline:        2px solid var(--fork-accent);
+    outline:        2px solid var(--fork-focus-ring);
     outline-offset: 2px;
     box-shadow:     none;
   }
@@ -513,4 +515,74 @@ html[data-theme='light'] {
     width:      1.75rem;
     background: var(--fork-accent-deep);
   }
+}
+
+// ── Keyboard focus ────────────────────────────────────────────────────────────
+// One accent-based ring for everything focusable (replaces the browser default blue).
+// :focus-visible keeps it off mouse clicks. Components with their own ring override it.
+:focus-visible {
+  outline:        2px solid var(--fork-focus-ring);
+  outline-offset: 2px;
+}
+
+// Placeholders: one muted token that reads in both themes (PrimeReact lara-dark sets white at 60%,
+// invisible on light inputs and plain textareas).
+::placeholder {
+  color:   var(--fork-muted);
+  opacity: 1;
+}
+
+// List items sit flush inside an overflow:auto panel, so an outset ring is clipped; draw it inside.
+// The custom scrolling result lists (log food search, OFF import, nav drawer) get the same treatment.
+.p-dropdown-item:focus-visible,
+.p-autocomplete-item:focus-visible,
+.p-listbox-item:focus-visible,
+.p-multiselect-item:focus-visible,
+.log-food-results :focus-visible,
+.off-results :focus-visible,
+.drawer__body :focus-visible {
+  outline-offset: -2px;
+}
+
+// Native date input: Chromium draws its own blue (white in dark) ring on the calendar icon, and the
+// input itself isn't :focus when the icon is. Hide the icon's ring and ring the whole input instead.
+input[type='date'] {
+  &::-webkit-calendar-picker-indicator {
+    border-radius: 4px;
+    outline:       none;
+  }
+
+  // Segments: :focus-visible. Icon: the host is not :focus but is :focus-within.
+  &:focus-visible,
+  &:not(:focus):focus-within {
+    outline:        2px solid var(--fork-focus-ring);
+    outline-offset: 2px;
+    box-shadow:     none;
+  }
+
+  &:focus-within::-webkit-calendar-picker-indicator {
+    outline:    0 none;
+    box-shadow: none;
+  }
+}
+
+// Lara's blue focus glow on PrimeReact inputs; the ring above is the only indicator we want.
+.p-link:focus,
+.p-inputtext:enabled:focus,
+.p-inputtext:enabled:focus-visible,
+.p-inputnumber-input:enabled:focus,
+.p-multiselect:not(.p-disabled).p-focus,
+.p-calendar:not(.p-disabled).p-focus,
+.p-password-input:enabled:focus {
+  box-shadow: none;
+}
+
+// The actions menu list takes focus as a container; the focused item already shows an inset ring.
+.p-menu .p-menu-list:focus-visible {
+  outline: none;
+}
+
+// Lara adds a faint blue shadow on focus; the ring above is the only indicator we want.
+.p-dialog-header-icon:focus-visible {
+  box-shadow: none;
 }

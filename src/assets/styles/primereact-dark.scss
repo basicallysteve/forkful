@@ -166,7 +166,7 @@ html[data-theme='light'] { @include quill-light; }
 .p-inputtext::placeholder,
 .p-inputnumber-input::placeholder,
 .p-password .p-inputtext::placeholder {
-  color: var(--text-color-secondary);
+  color: var(--fork-muted);
   opacity: 1;
 }
 
