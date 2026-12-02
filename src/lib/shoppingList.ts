@@ -4,8 +4,9 @@ import { foods, ingredients, pantryItems, products, shoppingListItems, shoppingL
 import { getFoodById } from '@/lib/foods'
 import { getProductById } from '@/lib/products'
 import { getRecipeByShortId } from '@/lib/recipes'
+import { getPantryStockByFood } from '@/lib/pantry'
 import { EACH_UNIT } from '@/utils/unitConversion'
-import { creditPantryGapShortfall, type PantryGapStock } from '@/utils/pantryGap'
+import { creditPantryGapShortfall } from '@/utils/pantryGap'
 import { round2 } from '@/utils/number'
 import type { Food, Measurement } from '@/types/Food'
 import type { Product } from '@/types/Product'
@@ -850,55 +851,9 @@ export async function fillPantryGapFromRecipe(
 
   const foodIds = ingredientRows.map((r) => r.foods.id)
 
-  // Food-sourced Pantry stock matching any ingredient Food (foodId), mirroring Meal Prep Deduction.
-  const foodPantryRows = await db
-    .select()
-    .from(pantryItems)
-    .innerJoin(foods, eq(pantryItems.foodId, foods.id))
-    .where(and(
-      eq(pantryItems.userId, userId),
-      isNull(pantryItems.dateDeleted),
-      inArray(pantryItems.foodId, foodIds),
-    ))
-
-  // Product-sourced Pantry stock whose Product's parentFoodId matches any ingredient Food.
-  const productPantryRows = await db
-    .select()
-    .from(pantryItems)
-    .innerJoin(products, eq(pantryItems.productId, products.id))
-    .where(and(
-      eq(pantryItems.userId, userId),
-      isNull(pantryItems.dateDeleted),
-      isNull(products.dateDeleted),
-      inArray(products.parentFoodId, foodIds),
-    ))
-
-  // Group both stock sources by the ingredient Food they cover once, so each ingredient is an O(1)
-  // lookup below rather than a full scan of every pantry row (the loop was O(ingredients × pantryRows)).
-  const stockByFoodId = new Map<number, PantryGapStock[]>()
-  const addStock = (foodId: number, entry: PantryGapStock) => {
-    const existing = stockByFoodId.get(foodId)
-    if (existing) existing.push(entry)
-    else stockByFoodId.set(foodId, [entry])
-  }
-  for (const r of foodPantryRows) {
-    addStock(r.foods.id, {
-      amount: Number(r.pantry_items.currentSizeAmount),
-      unit: r.pantry_items.currentSizeUnit ?? r.foods.servingUnit ?? 'g',
-      density: r.foods.density != null ? Number(r.foods.density) : undefined,
-      measurements: parseMeasurements(r.foods.measurements),
-    })
-  }
-  for (const r of productPantryRows) {
-    // The query already restricts parentFoodId to foodIds, so it is non-null here; guard for the type.
-    if (r.products.parentFoodId == null) continue
-    addStock(r.products.parentFoodId, {
-      amount: Number(r.pantry_items.currentSizeAmount),
-      unit: r.pantry_items.currentSizeUnit ?? r.products.servingUnit ?? 'g',
-      density: r.products.density != null ? Number(r.products.density) : undefined,
-      measurements: parseMeasurements(r.products.measurements),
-    })
-  }
+  // Pantry stock covering any ingredient Food (food-sourced, and product-sourced via parentFoodId), already
+  // grouped by Food so each ingredient is an O(1) lookup below.
+  const stockByFoodId = await getPantryStockByFood([userId], foodIds)
 
   // Several ingredient rows can resolve to the same Food (a recipe that legitimately lists eggs twice, say).
   // Combine their required quantities per (Food, unit) first, so a single line covers each unit rather than

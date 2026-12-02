@@ -6,7 +6,8 @@ import type { Food, Measurement } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import { calculatePantryStatus } from '@/utils/pantryStatus'
 import { suggestPantryDeduction } from '@/utils/pantryDeduction'
-import { mapFood, mapProduct } from '@/lib/foodMappers'
+import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
+import type { PantryGapStock } from '@/utils/pantryGap'
 
 const EXPIRING_SOON_THRESHOLD_DAYS = 7
 
@@ -281,6 +282,82 @@ export type IngredientMatch = {
   pantryMatches: PantryMatchOption[]
 }
 
+// One Pantry Item's stock that covers a Food: either the Food itself or a Product whose parentFoodId
+// is that Food (ADR-0027). Extends PantryGapStock so the shopping-list gap-fill can consume it directly.
+export type StockEntry = PantryGapStock & {
+  pantryItemId: number
+  userId: number
+  name: string
+  expirationDate: Date | null
+}
+
+// The one lookup of Pantry stock by Food: food-sourced stock first, then product-sourced stock via
+// products.parentFoodId, for every given user. Soft-deleted pantry items and products are skipped.
+// This is the single seam where group/child Food matching (#353) will go.
+export async function getPantryStockByFood(
+  userIds: number[],
+  foodIds: number[],
+): Promise<Map<number, StockEntry[]>> {
+  const stockByFood = new Map<number, StockEntry[]>()
+  if (userIds.length === 0 || foodIds.length === 0) return stockByFood
+
+  const addStock = (foodId: number, entry: StockEntry) => {
+    const existing = stockByFood.get(foodId)
+    if (existing) existing.push(entry)
+    else stockByFood.set(foodId, [entry])
+  }
+
+  const foodRows = await db
+    .select()
+    .from(pantryItems)
+    .innerJoin(foods, eq(pantryItems.foodId, foods.id))
+    .where(and(
+      inArray(pantryItems.userId, userIds),
+      isNull(pantryItems.dateDeleted),
+      inArray(pantryItems.foodId, foodIds),
+    ))
+
+  const productRows = await db
+    .select()
+    .from(pantryItems)
+    .innerJoin(products, eq(pantryItems.productId, products.id))
+    .where(and(
+      inArray(pantryItems.userId, userIds),
+      isNull(pantryItems.dateDeleted),
+      isNull(products.dateDeleted),
+      inArray(products.parentFoodId, foodIds),
+    ))
+
+  for (const r of foodRows) {
+    addStock(r.foods.id, {
+      pantryItemId: r.pantry_items.id,
+      userId: r.pantry_items.userId,
+      name: r.foods.name,
+      expirationDate: r.pantry_items.expirationDate ? new Date(r.pantry_items.expirationDate) : null,
+      amount: Number(r.pantry_items.currentSizeAmount),
+      unit: r.pantry_items.currentSizeUnit ?? r.foods.servingUnit ?? 'g',
+      density: r.foods.density != null ? Number(r.foods.density) : undefined,
+      measurements: parseMeasurements(r.foods.measurements),
+    })
+  }
+  for (const r of productRows) {
+    // The query restricts parentFoodId to foodIds, so it is non-null here; guard for the type.
+    if (r.products.parentFoodId == null) continue
+    addStock(r.products.parentFoodId, {
+      pantryItemId: r.pantry_items.id,
+      userId: r.pantry_items.userId,
+      name: r.products.name,
+      expirationDate: r.pantry_items.expirationDate ? new Date(r.pantry_items.expirationDate) : null,
+      amount: Number(r.pantry_items.currentSizeAmount),
+      unit: r.pantry_items.currentSizeUnit ?? r.products.servingUnit ?? 'g',
+      density: r.products.density != null ? Number(r.products.density) : undefined,
+      measurements: parseMeasurements(r.products.measurements),
+    })
+  }
+
+  return stockByFood
+}
+
 export async function getIngredientPantryMatches(
   recipeShortId: string,
   userId: number
@@ -309,28 +386,7 @@ export async function getIngredientPantryMatches(
   const soonCutoff = new Date(now)
   soonCutoff.setDate(soonCutoff.getDate() + EXPIRING_SOON_THRESHOLD_DAYS)
 
-  // Fetch food-sourced pantry items matching any ingredient food
-  const foodPantryRows = await db
-    .select()
-    .from(pantryItems)
-    .innerJoin(foods, eq(pantryItems.foodId, foods.id))
-    .where(and(
-      eq(pantryItems.userId, userId),
-      isNull(pantryItems.dateDeleted),
-      inArray(pantryItems.foodId, foodIds),
-    ))
-
-  // Fetch product-sourced pantry items where parentFoodId matches any ingredient food
-  const productPantryRows = await db
-    .select()
-    .from(pantryItems)
-    .innerJoin(products, eq(pantryItems.productId, products.id))
-    .where(and(
-      eq(pantryItems.userId, userId),
-      isNull(pantryItems.dateDeleted),
-      isNull(products.dateDeleted),
-      inArray(products.parentFoodId, foodIds),
-    ))
+  const stockByFood = await getPantryStockByFood([userId], foodIds)
 
   const ingredientMatches = ingredientRows.map(({ ingredients: ing, foods: food }) => {
     const ingredientUnit = ing.servingUnit ?? food.servingUnit ?? 'g'
@@ -339,18 +395,9 @@ export async function getIngredientPantryMatches(
       ? food.measurements.map((m) => (typeof m === 'string' ? { unit: m } : m as Measurement))
       : []
 
-    const matchingFood = foodPantryRows.filter(r => r.foods.id === food.id)
-    const matchingProduct = productPantryRows.filter(r => r.products.parentFoodId === food.id)
-
-    const buildMatch = (
-      row: typeof pantryItems.$inferSelect,
-      itemName: string,
-      pantryUnit: string,
-      density?: number,
-      measurements?: Measurement[]
-    ): PantryMatchOption => {
-      const currentSizeAmount = Number(row.currentSizeAmount)
-      const exp = row.expirationDate ? new Date(row.expirationDate) : null
+    const buildMatch = (entry: StockEntry): PantryMatchOption => {
+      const currentSizeAmount = entry.amount
+      const exp = entry.expirationDate
       const isExpiringSoon = exp ? exp > now && exp <= soonCutoff : false
 
       const { canAutoConvert, suggestedDeductAmount } = suggestPantryDeduction({
@@ -358,15 +405,15 @@ export async function getIngredientPantryMatches(
         ingredientUnit,
         ingredientMeasurements: foodMeasurements,
         pantryAmount: currentSizeAmount,
-        pantryUnit,
-        pantryMeasurements: measurements ?? [],
-        density: density ?? (food.density ? Number(food.density) : undefined),
+        pantryUnit: entry.unit,
+        pantryMeasurements: entry.measurements,
+        density: entry.density ?? (food.density ? Number(food.density) : undefined),
       })
 
       return {
-        pantryItemId: row.id,
-        itemName,
-        currentSize: { size: currentSizeAmount, unit: pantryUnit },
+        pantryItemId: entry.pantryItemId,
+        itemName: entry.name,
+        currentSize: { size: currentSizeAmount, unit: entry.unit },
         expirationDate: exp,
         isExpiringSoon,
         canAutoConvert,
@@ -374,30 +421,7 @@ export async function getIngredientPantryMatches(
       }
     }
 
-    const pantryMatches: PantryMatchOption[] = [
-      ...matchingFood.map(r =>
-        buildMatch(
-          r.pantry_items,
-          r.foods.name,
-          r.pantry_items.currentSizeUnit ?? r.foods.servingUnit ?? 'g',
-          r.foods.density ? Number(r.foods.density) : undefined,
-          Array.isArray(r.foods.measurements)
-            ? (r.foods.measurements as Measurement[])
-            : []
-        )
-      ),
-      ...matchingProduct.map(r =>
-        buildMatch(
-          r.pantry_items,
-          r.products.name,
-          r.pantry_items.currentSizeUnit ?? r.products.servingUnit ?? 'g',
-          r.products.density ? Number(r.products.density) : undefined,
-          Array.isArray(r.products.measurements)
-            ? (r.products.measurements as Measurement[])
-            : []
-        )
-      ),
-    ]
+    const pantryMatches: PantryMatchOption[] = (stockByFood.get(food.id) ?? []).map(buildMatch)
 
     // Surface soonest-expiring first; items with no expiry go last
     pantryMatches.sort((a, b) => {
