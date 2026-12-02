@@ -2,7 +2,7 @@ import { eq, isNull, isNotNull, and, or, inArray, lte, gt, asc, desc, sql, ilike
 import { db } from '@/db'
 import { pantryItems, foods, products, recipes, ingredients, shoppingListItems } from '@/db/schema'
 import type { PantryItem, PantryItemStatus } from '@/types/PantryItem'
-import type { Food, Measurement } from '@/types/Food'
+import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import { calculatePantryStatus } from '@/utils/pantryStatus'
 import { suggestPantryDeduction } from '@/utils/pantryDeduction'
@@ -391,9 +391,7 @@ export async function getIngredientPantryMatches(
   const ingredientMatches = ingredientRows.map(({ ingredients: ing, foods: food }) => {
     const ingredientUnit = ing.servingUnit ?? food.servingUnit ?? 'g'
     const ingredientQty = Number(ing.quantity)
-    const foodMeasurements: Measurement[] = Array.isArray(food.measurements)
-      ? food.measurements.map((m) => (typeof m === 'string' ? { unit: m } : m as Measurement))
-      : []
+    const foodMeasurements = parseMeasurements(food.measurements)
 
     const buildMatch = (entry: StockEntry): PantryMatchOption => {
       const currentSizeAmount = entry.amount
