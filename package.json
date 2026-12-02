@@ -8,7 +8,7 @@
     "build": "next build",
     "vercel-build": "if [ \"$VERCEL_ENV\" = \"production\" ]; then bun scripts/migrate.ts; fi && next build",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint . && bun scripts/rawColors.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "vitest --config vitest.integration.config.ts",
