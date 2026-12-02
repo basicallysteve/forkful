@@ -280,7 +280,7 @@ html[data-theme='light'] {
 
     // Same ring as the recipe tabs; visible on both unselected and selected states
     &:focus-visible {
-      outline:        2px solid var(--fork-text);
+      outline:        2px solid var(--fork-focus-ring);
       outline-offset: 2px;
       box-shadow:     none;
     }
@@ -533,11 +533,53 @@ html[data-theme='light'] {
 }
 
 // List items sit flush inside an overflow:auto panel, so an outset ring is clipped; draw it inside.
+// The custom scrolling result lists (log food search, OFF import, nav drawer) get the same treatment.
 .p-dropdown-item:focus-visible,
 .p-autocomplete-item:focus-visible,
 .p-listbox-item:focus-visible,
-.p-multiselect-item:focus-visible {
+.p-multiselect-item:focus-visible,
+.log-food-results :focus-visible,
+.off-results :focus-visible,
+.drawer__body :focus-visible {
   outline-offset: -2px;
+}
+
+// Native date input: Chromium draws its own blue (white in dark) ring on the calendar icon, and the
+// input itself isn't :focus when the icon is. Hide the icon's ring and ring the whole input instead.
+input[type='date'] {
+  &::-webkit-calendar-picker-indicator {
+    border-radius: 4px;
+    outline:       none;
+  }
+
+  // Segments: :focus-visible. Icon: the host is not :focus but is :focus-within.
+  &:focus-visible,
+  &:not(:focus):focus-within {
+    outline:        2px solid var(--fork-focus-ring);
+    outline-offset: 2px;
+    box-shadow:     none;
+  }
+
+  &:focus-within::-webkit-calendar-picker-indicator {
+    outline:    0 none;
+    box-shadow: none;
+  }
+}
+
+// Lara's blue focus glow on PrimeReact inputs; the ring above is the only indicator we want.
+.p-link:focus,
+.p-inputtext:enabled:focus,
+.p-inputtext:enabled:focus-visible,
+.p-inputnumber-input:enabled:focus,
+.p-multiselect:not(.p-disabled).p-focus,
+.p-calendar:not(.p-disabled).p-focus,
+.p-password-input:enabled:focus {
+  box-shadow: none;
+}
+
+// The actions menu list takes focus as a container; the focused item already shows an inset ring.
+.p-menu .p-menu-list:focus-visible {
+  outline: none;
 }
 
 // Lara adds a faint blue shadow on focus; the ring above is the only indicator we want.
