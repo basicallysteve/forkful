@@ -201,7 +201,7 @@ id,name,slug,calories,protein,carbs,fat,fiber,serving_size,serving_unit,measurem
 201,"Low-Fat Cottage Cheese, 1% Milkfat, Lactose Reduced",lowfat-cottage-cheese-1-milkfat-lactose-reduced,74,12.40,3.20,1.00,0.60,100.00,g,[],0.64,2.60,220.0,167703,usda,2026-06-13 19:13:59.426862,2026-06-24 03:32:03.488,,0.9595,[],8443,
 202,Bacon and Tomato Salad Dressing,bacon-and-tomato-salad-dressing,326,1.80,2.00,35.00,0.20,100.00,g,[],5.44,2.00,905.0,167704,usda,2026-06-13 19:13:59.426862,2026-06-24 00:15:50.777,,1.0144,[],,
 203,"Parmesan Cheese, Low Sodium",parmesan-cheese-low-sodium,451,41.60,3.70,29.99,0.00,100.00,g,[],19.05,0.85,63.0,167705,usda,2026-06-13 19:13:59.426862,2026-06-24 03:36:25.954,,0.3381,[],8443,
-204,Jam,jam-reduced-sugar,151,0.00,37.60,0.10,1.50,100.00,g,[],0.01,29.41,,167706,usda,2026-06-13 19:13:59.426862,2026-06-24 03:34:58.755,,1.1497,[],8479,
+204,Reduced Sugar Jam,jam-reduced-sugar,151,0.00,37.60,0.10,1.50,100.00,g,[],0.01,29.41,,167706,usda,2026-06-13 19:13:59.426862,2026-06-24 03:34:58.755,,1.1497,[],8479,
 205,Fruit-Flavored Drink Powder,fruit-flavored-drink-powder-high-vitamin-c-other-added-vitamins-low-calorie,227,0.25,91.00,0.16,2.20,100.00,g,[],0.01,,14.0,167707,usda,2026-06-13 19:13:59.426862,2026-06-24 03:30:29.234,,0.4058,[],,
 206,Tomato and Vegetable Juice,tomato-and-vegetable-juice-low-sodium,22,0.60,4.59,0.10,0.80,100.00,g,[],0.01,3.28,58.0,167708,usda,2026-06-13 19:13:59.426862,2026-06-24 03:20:21.882,,1.0229,[],8480,
 207,"Smoked Turkey Wing, Cooked",smoked-turkey-wing-cooked-with-skin-bone-removed,221,27.40,0.00,12.41,0.00,100.00,g,[],3.38,,996.0,167709,usda,2026-06-13 19:13:59.426862,2026-06-23 18:51:41.812,,,[],8561,
