@@ -1,14 +1,14 @@
 @use '../../styles/tag';
 
 .pantry-list {
-  color: var(--vscode-text);
+  color: var(--fork-text);
   width: 100%;
   box-sizing: border-box;
   @include tag.tag-theme;
 
   .pantry-content {
     padding: 22px 22px 18px;
-    background: linear-gradient(180deg, var(--vscode-panel), var(--vscode-panel-strong));
+    background: linear-gradient(180deg, var(--fork-panel), var(--fork-panel-strong));
   }
 
   .pantry-header {
@@ -17,12 +17,12 @@
     justify-content: space-between;
     gap: 12px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--vscode-border);
+    border-bottom: 1px solid var(--fork-border);
   }
 
   .pantry-label {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
@@ -31,7 +31,7 @@
   .pantry-name {
     margin: 4px 0 0;
     font-size: 24px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .pantry-meta {
@@ -51,7 +51,7 @@
     border-radius: 999px;
 
     &:focus-visible {
-      outline: 2px solid var(--vscode-accent);
+      outline: 2px solid var(--fork-accent);
       outline-offset: 2px;
     }
 
@@ -71,10 +71,10 @@
   }
 
   .stat-card {
-    background: var(--vscode-panel);
+    background: var(--fork-panel);
     padding: 16px;
     border-radius: 10px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     box-shadow: 0 2px 8px var(--shadow-container);
     display: flex;
     flex-direction: column;
@@ -82,7 +82,7 @@
 
     .stat-label {
       font-size: 11px;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
@@ -90,26 +90,26 @@
     .stat-value {
       font-size: 28px;
       font-weight: 600;
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
 
     &.stat-good {
-      border-left: 3px solid var(--vscode-success);
+      border-left: 3px solid var(--fork-success);
     }
 
     &.stat-warning {
-      border-left: 3px solid var(--vscode-warning);
+      border-left: 3px solid var(--fork-warning);
     }
 
     &.stat-danger {
-      border-left: 3px solid var(--vscode-danger);
+      border-left: 3px solid var(--fork-danger);
     }
   }
 
   .pantry-panel {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 12px;
-    background: var(--vscode-panel-deep);
+    background: var(--fork-panel-deep);
     margin-top: 18px;
   }
 
@@ -119,8 +119,8 @@
     justify-content: space-between;
     gap: 12px;
     padding: 10px 12px;
-    border-bottom: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
+    border-bottom: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
     flex-wrap: wrap;
   }
 
@@ -138,44 +138,44 @@
   }
 
   .filter-label {
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.4px;
   }
 
   .filter-select {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     font-size: 13px;
     cursor: pointer;
     transition: border-color 120ms ease, box-shadow 120ms ease;
 
     &:focus {
       outline: none;
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       box-shadow: var(--focus-ring);
     }
   }
 
   .filter-input {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
     padding: 8px 12px;
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     font-size: 13px;
     transition: border-color 120ms ease, box-shadow 120ms ease;
 
     &::placeholder {
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
     }
 
     &:focus {
       outline: none;
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       box-shadow: var(--focus-ring);
     }
   }
@@ -183,15 +183,15 @@
   .sort-direction-button {
     padding: 8px 12px;
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     cursor: pointer;
     font-size: 14px;
     transition: border-color 120ms ease, background-color 120ms ease;
 
     &:hover {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
     }
   }
@@ -206,7 +206,7 @@
   .ghost-button,
   .danger-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     padding: 8px 12px;
     font-size: 13px;
     font-family: inherit;
@@ -218,34 +218,34 @@
   }
 
   .primary-button {
-    background: var(--vscode-accent);
-    border-color: var(--vscode-accent);
+    background: var(--fork-accent);
+    border-color: var(--fork-accent);
     color: #ffffff;
     box-shadow: 0 4px 12px var(--accent-glow);
 
     &:hover {
-      background: var(--vscode-accent-deep);
-      border-color: var(--vscode-accent-deep);
+      background: var(--fork-accent-deep);
+      border-color: var(--fork-accent-deep);
     }
   }
 
   .ghost-button {
-    color: var(--vscode-text);
+    color: var(--fork-text);
     background: transparent;
 
     &:hover {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
     }
   }
 
   .danger-button {
-    background: var(--vscode-danger-bg);
-    color: var(--vscode-danger);
-    border-color: var(--vscode-danger);
+    background: var(--fork-danger-bg);
+    color: var(--fork-danger);
+    border-color: var(--fork-danger);
 
     &:hover {
-      background: var(--vscode-danger);
+      background: var(--fork-danger);
       color: #ffffff;
     }
   }
@@ -253,8 +253,8 @@
   .bulk-actions-bar {
     padding: 12px;
     background: var(--accent-hover-strong);
-    border-bottom: 1px solid var(--vscode-accent);
-    color: var(--vscode-text);
+    border-bottom: 1px solid var(--fork-accent);
+    color: var(--fork-text);
     font-size: 13px;
     display: flex;
     justify-content: space-between;
@@ -272,10 +272,10 @@
   .empty-state {
     margin: 0;
     padding: 24px;
-    border: 1px dashed var(--vscode-border);
+    border: 1px dashed var(--fork-border);
     border-radius: 10px;
     // Muted text on this tinted panel measured 4.43:1 in light; mix toward the body text colour to reach 4.5:1.
-    color: color-mix(in srgb, var(--vscode-muted) 80%, var(--vscode-text));
+    color: color-mix(in srgb, var(--fork-muted) 80%, var(--fork-text));
     background: var(--accent-hover);
     text-align: center;
 
@@ -290,14 +290,14 @@
     border-collapse: collapse;
 
     thead {
-      background: var(--vscode-panel-strong);
-      border-bottom: 1px solid var(--vscode-border);
+      background: var(--fork-panel-strong);
+      border-bottom: 1px solid var(--fork-border);
 
       th {
         padding: 10px 12px;
         text-align: left;
         font-weight: 600;
-        color: var(--vscode-muted);
+        color: var(--fork-muted);
         font-size: 11px;
         text-transform: uppercase;
         letter-spacing: 0.6px;
@@ -306,7 +306,7 @@
 
     tbody {
       tr {
-        border-bottom: 1px solid var(--vscode-border);
+        border-bottom: 1px solid var(--fork-border);
         transition: background-color 140ms ease;
 
         &:hover {
@@ -314,23 +314,23 @@
         }
 
         &.status-expired {
-          background: var(--vscode-danger-bg-subtle);
-          border-left: 3px solid var(--vscode-danger);
+          background: var(--fork-danger-bg-subtle);
+          border-left: 3px solid var(--fork-danger);
         }
 
         &.status-expiring-soon {
-          background: var(--vscode-warning-bg-subtle);
-          border-left: 3px solid var(--vscode-warning);
+          background: var(--fork-warning-bg-subtle);
+          border-left: 3px solid var(--fork-warning);
         }
       }
 
       td {
         padding: 12px;
-        color: var(--vscode-text);
+        color: var(--fork-text);
         font-size: 13px;
 
         a {
-          color: var(--vscode-accent);
+          color: var(--fork-accent);
           text-decoration: none;
           font-weight: 500;
 
@@ -343,7 +343,7 @@
       input[type="checkbox"] {
         width: 16px;
         height: 16px;
-        accent-color: var(--vscode-accent);
+        accent-color: var(--fork-accent);
         cursor: pointer;
       }
     }
@@ -352,22 +352,22 @@
   // Status tags: app text colour on a translucent tint of the status colour.
   // (`info` is covered by the shared tag-theme mixin.)
   .p-tag.p-tag-success {
-    background: var(--vscode-success-bg-strong);
-    border-color: var(--vscode-success-border);
+    background: var(--fork-success-bg-strong);
+    border-color: var(--fork-success-border);
   }
 
   .p-tag.p-tag-warning {
-    background: var(--vscode-warning-bg-strong);
-    border-color: var(--vscode-warning-border);
+    background: var(--fork-warning-bg-strong);
+    border-color: var(--fork-warning-border);
   }
 
   .p-tag.p-tag-danger {
-    background: var(--vscode-danger-bg-strong);
-    border-color: var(--vscode-danger-border);
+    background: var(--fork-danger-bg-strong);
+    border-color: var(--fork-danger-border);
   }
 
   .p-tag.pantry-prepared-tag {
-    border-color: var(--vscode-muted);
+    border-color: var(--fork-muted);
     margin-left: 0.5rem;
     font-size: 0.7rem;
   }
@@ -380,40 +380,40 @@
       padding: 6px 10px;
       font-size: 12px;
       border-radius: 6px;
-      border: 1px solid var(--vscode-border);
+      border: 1px solid var(--fork-border);
       cursor: pointer;
       transition: all 120ms ease;
       text-decoration: none;
       display: inline-block;
 
       &.btn-secondary {
-        background: var(--vscode-panel);
-        color: var(--vscode-text);
+        background: var(--fork-panel);
+        color: var(--fork-text);
 
         &:hover {
-          border-color: var(--vscode-accent);
+          border-color: var(--fork-accent);
           background: var(--accent-hover);
         }
       }
 
       &.btn-danger {
-        background: var(--vscode-danger-bg);
-        color: var(--vscode-danger);
-        border-color: var(--vscode-danger);
+        background: var(--fork-danger-bg);
+        color: var(--fork-danger);
+        border-color: var(--fork-danger);
 
         &:hover {
-          background: var(--vscode-danger);
+          background: var(--fork-danger);
           color: #ffffff;
         }
       }
 
       &.btn-info {
-        background: var(--vscode-info-bg);
-        color: var(--vscode-info);
-        border-color: var(--vscode-info);
+        background: var(--fork-info-bg);
+        color: var(--fork-info);
+        border-color: var(--fork-info);
 
         &:hover {
-          background: var(--vscode-info-bg-strong);
+          background: var(--fork-info-bg-strong);
         }
       }
     }
@@ -422,15 +422,15 @@
   .select-all-row {
     display: none;
     padding: 12px;
-    background: var(--vscode-panel-strong);
-    border-bottom: 1px solid var(--vscode-border);
+    background: var(--fork-panel-strong);
+    border-bottom: 1px solid var(--fork-border);
 
     .select-all-label {
       display: flex;
       align-items: center;
       gap: 8px;
       cursor: pointer;
-      color: var(--vscode-text);
+      color: var(--fork-text);
       font-size: 13px;
 
       .select-all-checkbox {
@@ -452,8 +452,8 @@
   }
 
   .pantry-card {
-    background: var(--vscode-panel);
-    border: 1px solid var(--vscode-border);
+    background: var(--fork-panel);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
     overflow: hidden;
     transition: all 140ms ease;
@@ -476,16 +476,16 @@
     }
 
     &.is-selected {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
     }
 
     &.status-expired {
-      border-left: 3px solid var(--vscode-danger);
+      border-left: 3px solid var(--fork-danger);
     }
 
     &.status-expiring-soon {
-      border-left: 3px solid var(--vscode-warning);
+      border-left: 3px solid var(--fork-warning);
     }
 
     .card-checkbox {
@@ -517,7 +517,7 @@
       .card-title {
         font-size: 16px;
         font-weight: 600;
-        color: var(--vscode-accent);
+        color: var(--fork-accent);
         text-decoration: none;
         margin: 0;
         flex: 1;
@@ -555,12 +555,12 @@
         font-size: 13px;
 
         .detail-label {
-          color: var(--vscode-muted);
+          color: var(--fork-muted);
           font-weight: 500;
         }
 
         .detail-value {
-          color: var(--vscode-text);
+          color: var(--fork-text);
           text-align: right;
         }
       }
@@ -573,7 +573,7 @@
       align-items: center;
       gap: 8px 16px;
       padding-top: 12px;
-      border-top: 1px solid var(--vscode-border);
+      border-top: 1px solid var(--fork-border);
 
       // Freeze/Thaw and Edit sit together at the start; Delete is pushed to the far end.
       .card-actions-group {
@@ -595,19 +595,19 @@
         font-weight: 600;
         text-decoration: none;
         border-radius: 8px;
-        border: 1px solid var(--vscode-border);
-        background: var(--vscode-panel-strong);
-        color: var(--vscode-text);
+        border: 1px solid var(--fork-border);
+        background: var(--fork-panel-strong);
+        color: var(--fork-text);
         cursor: pointer;
         transition: background 120ms ease, border-color 120ms ease;
 
         &:hover {
-          border-color: var(--vscode-accent);
+          border-color: var(--fork-accent);
           background: var(--accent-hover-strong);
         }
 
         &:focus-visible {
-          outline: 2px solid var(--vscode-accent);
+          outline: 2px solid var(--fork-accent);
           outline-offset: 2px;
         }
       }
@@ -619,17 +619,17 @@
       .card-action-delete {
         flex: 0 0 auto;
         margin-left: auto;
-        color: var(--vscode-danger);
-        border-color: var(--vscode-danger-border);
-        background: var(--vscode-danger-bg);
+        color: var(--fork-danger);
+        border-color: var(--fork-danger-border);
+        background: var(--fork-danger-bg);
 
         &:hover {
-          border-color: var(--vscode-danger);
-          background: var(--vscode-danger-bg-strong);
+          border-color: var(--fork-danger);
+          background: var(--fork-danger-bg-strong);
         }
 
         &:focus-visible {
-          outline-color: var(--vscode-danger);
+          outline-color: var(--fork-danger);
         }
       }
     }
@@ -718,15 +718,15 @@
 .pantry-row-actions-trigger.p-button {
   width: 2.5rem;
   height: 2.5rem;
-  color: var(--vscode-text);
+  color: var(--fork-text);
 
   &:hover {
     background: var(--accent-hover);
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--vscode-accent);
+    outline: 2px solid var(--fork-accent);
     outline-offset: 2px;
     box-shadow: none;
   }
@@ -734,8 +734,8 @@
 
 .pantry-row-menu.p-menu {
   min-width: 10rem;
-  background: var(--vscode-panel);
-  border: 1px solid var(--vscode-border);
+  background: var(--fork-panel);
+  border: 1px solid var(--fork-border);
   box-shadow: 0 6px 18px var(--shadow-container);
 
   .p-menuitem-link {
@@ -748,7 +748,7 @@
     border: 0;
     font: inherit;
     font-size: 14px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     text-decoration: none;
     cursor: pointer;
     box-sizing: border-box;
@@ -760,47 +760,47 @@
   }
 
   .p-menuitem.p-focus > .p-menuitem-link {
-    outline: 2px solid var(--vscode-accent);
+    outline: 2px solid var(--fork-accent);
     outline-offset: -2px;
   }
 
   .p-menu-separator {
     margin: 0.25rem 0;
-    border-top: 1px solid var(--vscode-border);
+    border-top: 1px solid var(--fork-border);
   }
 
   .pantry-menu-danger {
-    color: var(--vscode-danger);
+    color: var(--fork-danger);
   }
 
   .p-menuitem:hover > .pantry-menu-danger,
   .p-menuitem.p-focus > .pantry-menu-danger {
-    background: var(--vscode-danger-bg);
+    background: var(--fork-danger-bg);
   }
 }
 
 // Pantry Store Page
 .pantry-store-page {
-  color: var(--vscode-text);
+  color: var(--fork-text);
   width: 100%;
   box-sizing: border-box;
 
   .pantry-content {
     padding: 22px;
-    background: linear-gradient(180deg, var(--vscode-panel), var(--vscode-panel-strong));
+    background: linear-gradient(180deg, var(--fork-panel), var(--fork-panel-strong));
   }
 
   h1 {
     margin: 0 0 20px;
     font-size: 24px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .form-container {
-    background: var(--vscode-panel-deep);
+    background: var(--fork-panel-deep);
     padding: 20px;
     border-radius: 10px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
   }
 
   .form-section {
@@ -812,12 +812,12 @@
       display: block;
       margin-bottom: 8px;
       font-size: 12px;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
       text-transform: uppercase;
       letter-spacing: 0.4px;
 
       .required {
-        color: var(--vscode-danger);
+        color: var(--fork-danger);
       }
     }
 
@@ -826,27 +826,27 @@
       width: 100%;
       height: var(--control-height);
       padding: 0 12px;
-      border: 1px solid var(--vscode-border);
+      border: 1px solid var(--fork-border);
       border-radius: 8px;
-      background: var(--vscode-panel);
-      color: var(--vscode-text);
+      background: var(--fork-panel);
+      color: var(--fork-text);
       font-size: 13px;
       font-family: inherit;
       box-sizing: border-box;
       transition: border-color 120ms ease, box-shadow 120ms ease;
 
       &::placeholder {
-        color: var(--vscode-muted);
+        color: var(--fork-muted);
       }
 
       &:focus {
         outline: none;
-        border-color: var(--vscode-accent);
+        border-color: var(--fork-accent);
         box-shadow: var(--focus-ring);
       }
 
       &:disabled {
-        background: var(--vscode-panel-strong);
+        background: var(--fork-panel-strong);
         cursor: not-allowed;
         opacity: 0.5;
       }
@@ -893,10 +893,10 @@
         display: flex;
         align-items: center;
         height: var(--control-height);
-        border: 1px solid var(--vscode-border);
+        border: 1px solid var(--fork-border);
         border-radius: 8px;
-        background: var(--vscode-panel);
-        color: var(--vscode-text);
+        background: var(--fork-panel);
+        color: var(--fork-text);
         font-size: 13px;
         cursor: pointer;
         box-sizing: border-box;
@@ -916,11 +916,11 @@
         .p-dropdown-trigger {
           width: auto;
           padding-right: 12px;
-          color: var(--vscode-muted);
+          color: var(--fork-muted);
         }
 
         &:not(.p-disabled).p-focus {
-          border-color: var(--vscode-accent);
+          border-color: var(--fork-accent);
           box-shadow: var(--focus-ring);
         }
       }
@@ -930,7 +930,7 @@
       display: block;
       margin-top: 6px;
       font-size: 11px;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
     }
   }
 
@@ -940,12 +940,12 @@
     background: var(--accent-hover);
     border-radius: 6px;
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     border: 1px solid var(--accent-border);
 
     strong {
       text-transform: capitalize;
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
   }
 
@@ -957,7 +957,7 @@
 
   .btn {
     padding: 10px 16px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
     font-size: 13px;
     font-family: inherit;
@@ -973,23 +973,23 @@
     }
 
     &.btn-primary {
-      background: var(--vscode-accent);
-      border-color: var(--vscode-accent);
+      background: var(--fork-accent);
+      border-color: var(--fork-accent);
       color: #ffffff;
       box-shadow: 0 4px 12px var(--accent-glow);
 
       &:hover:not(:disabled) {
-        background: var(--vscode-accent-deep);
-        border-color: var(--vscode-accent-deep);
+        background: var(--fork-accent-deep);
+        border-color: var(--fork-accent-deep);
       }
     }
 
     &.btn-secondary {
-      background: var(--vscode-panel);
-      color: var(--vscode-text);
+      background: var(--fork-panel);
+      color: var(--fork-text);
 
       &:hover:not(:disabled) {
-        border-color: var(--vscode-accent);
+        border-color: var(--fork-accent);
         background: var(--accent-hover);
       }
     }
@@ -1031,11 +1031,11 @@
 
 .p-toast .p-toast-message.undo-toast {
   margin: 0 0 8px;
-  background: var(--vscode-panel-strong);
-  color: var(--vscode-text);
-  border: 1px solid var(--vscode-border);
+  background: var(--fork-panel-strong);
+  color: var(--fork-text);
+  border: 1px solid var(--fork-border);
   border-radius: 8px;
-  box-shadow: 0 4px 16px var(--vscode-shadow-raised);
+  box-shadow: 0 4px 16px var(--fork-shadow-raised);
   backdrop-filter: none;
 
   .p-toast-message-content {
@@ -1071,12 +1071,12 @@
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme='light']) & {
-      --undo-accent: var(--vscode-accent);
+      --undo-accent: var(--fork-accent);
     }
   }
 
   html[data-theme='dark'] & {
-    --undo-accent: var(--vscode-accent);
+    --undo-accent: var(--fork-accent);
   }
 
   &:hover {
@@ -1084,7 +1084,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--vscode-accent);
+    outline: 2px solid var(--fork-accent);
     outline-offset: 2px;
   }
 }

@@ -6,9 +6,9 @@
 
 .app-modal {
   .p-dialog-header {
-    background: var(--vscode-titlebar-bg);
-    border-bottom: 1px solid var(--vscode-border);
-    color: var(--vscode-text);
+    background: var(--fork-titlebar-bg);
+    border-bottom: 1px solid var(--fork-border);
+    color: var(--fork-text);
     font-size: 15px;
     font-weight: 600;
     padding: 14px 18px;
@@ -22,9 +22,9 @@
       width: 28px;
       height: 28px;
       border-radius: 6px;
-      border: 1px solid var(--vscode-border);
+      border: 1px solid var(--fork-border);
       background: transparent;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -32,8 +32,8 @@
       transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
 
       &:hover {
-        color: var(--vscode-text);
-        border-color: var(--vscode-accent);
+        color: var(--fork-text);
+        border-color: var(--fork-accent);
         background: var(--accent-hover);
       }
 
@@ -45,17 +45,17 @@
   }
 
   .p-dialog-content {
-    background: var(--vscode-panel-strong);
+    background: var(--fork-panel-strong);
     padding: 20px;
     display: flex;
     flex-direction: column;
     gap: 16px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .p-dialog-footer {
-    background: var(--vscode-panel);
-    border-top: 1px solid var(--vscode-border);
+    background: var(--fork-panel);
+    border-top: 1px solid var(--fork-border);
     padding: 12px 18px;
     border-radius: 0 0 12px 12px;
   }

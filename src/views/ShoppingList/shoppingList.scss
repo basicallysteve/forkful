@@ -1,11 +1,11 @@
 .shopping-list {
-  color: var(--vscode-text);
+  color: var(--fork-text);
   width: 100%;
   box-sizing: border-box;
 
   .shopping-list-content {
     padding: 22px 22px 18px;
-    background: linear-gradient(180deg, var(--vscode-panel), var(--vscode-panel-strong));
+    background: linear-gradient(180deg, var(--fork-panel), var(--fork-panel-strong));
   }
 
   .shopping-list-header {
@@ -14,12 +14,12 @@
     justify-content: space-between;
     gap: 12px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--vscode-border);
+    border-bottom: 1px solid var(--fork-border);
 
     h1 {
       margin: 0;
       font-size: 24px;
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
   }
 
@@ -29,7 +29,7 @@
     justify-content: flex-end;
     gap: 12px;
     padding-top: 12px;
-    border-top: 1px solid var(--vscode-border);
+    border-top: 1px solid var(--fork-border);
   }
   // Groups the title-row actions (History / Scan / Share / Done shopping) on a single, non-wrapping row.
   // On mobile the buttons collapse to icon-only (see .btn-label below), which keeps them narrow and
@@ -65,8 +65,8 @@
     font-size: 0.8rem;
     font-weight: 600;
     color: #ffffff;
-    background: var(--vscode-accent);
-    border: 1px solid var(--vscode-accent);
+    background: var(--fork-accent);
+    border: 1px solid var(--fork-accent);
     box-shadow: 0 4px 12px var(--accent-glow);
     cursor: pointer;
 
@@ -95,9 +95,9 @@
     padding: 0.4rem 0.9rem;
     font-size: 0.8rem;
     font-weight: 600;
-    color: var(--vscode-text);
-    background: var(--vscode-panel-strong);
-    border: 1px solid var(--vscode-border);
+    color: var(--fork-text);
+    background: var(--fork-panel-strong);
+    border: 1px solid var(--fork-border);
     cursor: pointer;
 
     .pi {
@@ -128,8 +128,8 @@
     gap: 2px;
     padding: 2px;
     border-radius: 999px;
-    border: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
   }
 
   .variant-tab {
@@ -137,17 +137,17 @@
     background: none;
     padding: 6px 16px;
     border-radius: 999px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
     &.is-active {
-      background: var(--vscode-accent);
+      background: var(--fork-accent);
       color: #ffffff;
     }
 
     &:not(.is-active):hover {
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
   }
 
@@ -165,7 +165,7 @@
 
     label {
       font-size: 12px;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
       text-transform: uppercase;
       letter-spacing: 0.4px;
     }
@@ -228,8 +228,8 @@
     font-size: 0.85rem;
     font-weight: 600;
     color: #ffffff;
-    border: 1px solid var(--vscode-accent);
-    background: var(--vscode-accent);
+    border: 1px solid var(--fork-accent);
+    background: var(--fork-accent);
     box-shadow: 0 4px 12px var(--accent-glow);
     cursor: pointer;
 
@@ -248,22 +248,22 @@
     padding: 0;
     background: none;
     border: none;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 13px;
     cursor: pointer;
     text-decoration: underline;
 
     &:hover {
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
   }
 
   .add-item-error {
     padding: 10px 12px;
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     background: var(--accent-hover);
-    color: var(--vscode-text);
+    color: var(--fork-text);
     font-size: 13px;
   }
 
@@ -271,9 +271,9 @@
   .trip-summary {
     padding: 10px 12px;
     border-radius: 8px;
-    border: 1px solid var(--vscode-accent);
+    border: 1px solid var(--fork-accent);
     background: var(--accent-hover);
-    color: var(--vscode-text);
+    color: var(--fork-text);
     font-size: 13px;
     font-weight: 600;
   }
@@ -282,14 +282,14 @@
     margin: 0;
     padding: 28px 0;
     text-align: center;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   // Shown above the list when the user has turned price/expiration collection off.
   .collection-off-hint {
     margin: 0;
     font-size: 13px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   // Inline "click here to enable" affordance inside the hint — reads as a link, not a button.
@@ -298,12 +298,12 @@
     border: none;
     background: none;
     font: inherit;
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
     cursor: pointer;
     text-decoration: underline;
 
     &:hover {
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
   }
 
@@ -322,7 +322,7 @@
   .shopping-list-items .p-listbox-item {
     padding: 0;
     border-radius: 0;
-    color: var(--vscode-text);
+    color: var(--fork-text);
 
     // Neutralise the theme's default selection fill — a bought line is conveyed by the checkbox and
     // the strikethrough, not a highlighted row.
@@ -336,7 +336,7 @@
     }
 
     &:focus {
-      box-shadow: inset 0 0 0 2px var(--vscode-accent);
+      box-shadow: inset 0 0 0 2px var(--fork-accent);
     }
   }
 
@@ -346,7 +346,7 @@
     align-items: center;
     gap: 12px;
     padding: 12px 4px;
-    border-bottom: 1px solid var(--vscode-border);
+    border-bottom: 1px solid var(--fork-border);
   }
 
   .p-listbox-item:last-child .shopping-list-item {
@@ -370,12 +370,12 @@
 
   .item-name {
     flex: 1;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     font-weight: 500;
   }
 
   .item-qty {
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 14px;
     font-variant-numeric: tabular-nums;
   }
@@ -383,7 +383,7 @@
   // The captured Line Price total, right-aligned alongside the quantity.
   .item-price {
     flex: 0 0 auto;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     font-size: 14px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -398,9 +398,9 @@
     font-weight: 600;
     letter-spacing: 0.3px;
     white-space: nowrap;
-    color: var(--vscode-muted);
-    background: var(--vscode-panel-strong);
-    border: 1px solid var(--vscode-border);
+    color: var(--fork-muted);
+    background: var(--fork-panel-strong);
+    border: 1px solid var(--fork-border);
   }
 
   // 'unavailable' is carried by an inline amber pill; 'bought' uses the strikethrough below and
@@ -414,9 +414,9 @@
     text-transform: uppercase;
     letter-spacing: 0.4px;
     white-space: nowrap;
-    color: var(--vscode-warning);
-    background: color-mix(in srgb, var(--vscode-warning) 16%, transparent);
-    border: 1px solid color-mix(in srgb, var(--vscode-warning) 40%, transparent);
+    color: var(--fork-warning);
+    background: color-mix(in srgb, var(--fork-warning) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--fork-warning) 40%, transparent);
   }
 
   // Always-visible kebab that opens the per-line status menu (Mark unavailable / Mark to buy).
@@ -430,7 +430,7 @@
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     cursor: pointer;
 
     .pi {
@@ -438,7 +438,7 @@
     }
 
     &:hover {
-      color: var(--vscode-text);
+      color: var(--fork-text);
       background: var(--accent-hover);
     }
   }
@@ -453,13 +453,13 @@
       right: 4px;
       top: 50%;
       height: 2px;
-      background: var(--vscode-muted);
+      background: var(--fork-muted);
       pointer-events: none;
     }
 
     .item-name,
     .item-qty {
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
     }
   }
 
@@ -485,7 +485,7 @@
     justify-content: center;
     border: none;
     color: #ffffff;
-    background: var(--vscode-danger);
+    background: var(--fork-danger);
     cursor: pointer;
     transition: width 0.2s ease;
 
@@ -547,7 +547,7 @@
 .menu-item-danger .p-menuitem-link {
   .p-menuitem-text,
   .p-menuitem-icon {
-    color: var(--vscode-danger);
+    color: var(--fork-danger);
   }
 }
 
@@ -566,9 +566,9 @@
     margin: 0;
     padding: 10px 12px;
     border-radius: 8px;
-    border: 1px solid var(--vscode-accent);
+    border: 1px solid var(--fork-accent);
     background: var(--accent-hover);
-    color: var(--vscode-text);
+    color: var(--fork-text);
     font-size: 13px;
     font-weight: 600;
   }
@@ -586,7 +586,7 @@
 
     .field-label {
       font-size: 12px;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
       text-transform: uppercase;
       letter-spacing: 0.4px;
     }
@@ -607,7 +607,7 @@
     }
 
     small {
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
       font-size: 12px;
     }
   }
@@ -620,8 +620,8 @@
     gap: 2px;
     padding: 2px;
     border-radius: 999px;
-    border: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
   }
 
   // Per-item date editor: a stack of quantity + date rows with an add control and a running tally.
@@ -656,11 +656,11 @@
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     cursor: pointer;
 
     &:hover {
-      color: var(--vscode-danger);
+      color: var(--fork-danger);
       background: var(--accent-hover);
     }
   }
@@ -676,7 +676,7 @@
     padding: 0;
     background: none;
     border: none;
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -691,7 +691,7 @@
 
     // Amber when the portions don't yet add up to the line — Save stays disabled until they do.
     &.is-off {
-      color: var(--vscode-warning);
+      color: var(--fork-warning);
     }
   }
 
@@ -700,23 +700,23 @@
     background: none;
     padding: 5px 14px;
     border-radius: 999px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
 
     &.is-active {
-      background: var(--vscode-accent);
+      background: var(--fork-accent);
       color: #ffffff;
     }
 
     &:not(.is-active):hover {
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
   }
 
   .price-hint {
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
@@ -725,9 +725,9 @@
     margin: 0;
     padding: 10px 12px;
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     background: var(--accent-hover);
-    color: var(--vscode-text);
+    color: var(--fork-text);
     font-size: 13px;
   }
 
@@ -737,7 +737,7 @@
     align-items: center;
     gap: 8px;
     font-size: 13px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     cursor: pointer;
   }
 
@@ -757,8 +757,8 @@
     font-size: 0.85rem;
     font-weight: 600;
     color: #ffffff;
-    border: 1px solid var(--vscode-accent);
-    background: var(--vscode-accent);
+    border: 1px solid var(--fork-accent);
+    background: var(--fork-accent);
     box-shadow: 0 4px 12px var(--accent-glow);
     cursor: pointer;
 
@@ -773,13 +773,13 @@
     padding: 0.5rem 1rem;
     background: none;
     border: none;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 0.85rem;
     font-weight: 600;
     cursor: pointer;
 
     &:hover {
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
 
     &:disabled {
@@ -792,26 +792,26 @@
   .complete-trip-message {
     margin: 0 0 6px;
     font-size: 15px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .complete-trip-note {
     margin: 0;
     font-size: 13px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 }
 
 // Shopping History (archived lists) — the price-history browse pages. Mirrors the Foods/Recipes browse
 // layout: a header with label + title + pill counts, a bordered panel, and a responsive Card grid.
 .archive-list {
-  color: var(--vscode-text);
+  color: var(--fork-text);
   width: 100%;
   box-sizing: border-box;
 
   .archive-content {
     padding: 22px 22px 18px;
-    background: linear-gradient(180deg, var(--vscode-panel), var(--vscode-panel-strong));
+    background: linear-gradient(180deg, var(--fork-panel), var(--fork-panel-strong));
   }
 
   .archive-header {
@@ -820,12 +820,12 @@
     justify-content: space-between;
     gap: 12px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--vscode-border);
+    border-bottom: 1px solid var(--fork-border);
   }
 
   .archive-label {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
@@ -834,7 +834,7 @@
   .archive-name {
     margin: 4px 0 0;
     font-size: 24px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .archive-meta {
@@ -849,22 +849,22 @@
     border-radius: 999px;
     padding: clamp(0.3rem, 1vw, 0.5rem) clamp(0.4rem, 1.5vw, 0.65rem);
     font-size: clamp(0.6rem, 2vw, 0.75rem);
-    border: 1px solid var(--vscode-border);
-    background: var(--vscode-panel);
-    color: var(--vscode-muted);
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel);
+    color: var(--fork-muted);
     text-decoration: none;
     white-space: nowrap;
   }
 
   a.pill:hover {
-    color: var(--vscode-text);
-    border-color: var(--vscode-accent);
+    color: var(--fork-text);
+    border-color: var(--fork-accent);
   }
 
   .pill-primary {
     color: #ffffff;
-    border-color: var(--vscode-accent);
-    background: var(--vscode-accent);
+    border-color: var(--fork-accent);
+    background: var(--fork-accent);
     box-shadow: 0 4px 12px var(--accent-glow);
     font-variant-numeric: tabular-nums;
   }
@@ -875,9 +875,9 @@
   }
 
   .archive-panel {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 12px;
-    background: var(--vscode-panel-deep);
+    background: var(--fork-panel-deep);
     margin-top: 18px;
   }
 
@@ -892,9 +892,9 @@
   .archive-empty-text {
     margin: 0;
     padding: 24px;
-    border: 1px dashed var(--vscode-border);
+    border: 1px dashed var(--fork-border);
     border-radius: 10px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     background: var(--accent-hover);
     text-align: center;
   }
@@ -914,13 +914,13 @@
       padding: 0;
     }
     border-radius: 10px;
-    border: 1px solid var(--vscode-border);
-    background: var(--vscode-panel);
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel);
     box-shadow: none;
     transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 
     &:not(.is-static):hover {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
       box-shadow: 0 4px 12px var(--shadow-container);
     }
@@ -945,7 +945,7 @@
     margin: 0;
     font-size: clamp(0.8rem, 2.5vw, 1rem);
     font-weight: 600;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -968,7 +968,7 @@
 
   .card-meta {
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-variant-numeric: tabular-nums;
   }
 
@@ -976,11 +976,11 @@
     flex: 1;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .card-chevron {
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     flex-shrink: 0;
   }

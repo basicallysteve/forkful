@@ -3,11 +3,11 @@
   align-items: center;
   justify-content: space-between;
   padding: 1rem 2rem;
-  border-bottom: 1px solid var(--vscode-border);
+  border-bottom: 1px solid var(--fork-border);
   position: sticky;
   top: 0;
   z-index: 100;
-  background: var(--vscode-bg);
+  background: var(--fork-bg);
 }
 
 .logo {
@@ -60,7 +60,7 @@
   font-weight: 600;
   padding: 0.5rem 1.25rem;
   border-radius: var(--border-radius, 6px);
-  background: var(--vscode-accent);
+  background: var(--fork-accent);
   color: #fff;
   text-decoration: none;
   transition: opacity 0.15s;
