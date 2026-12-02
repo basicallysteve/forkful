@@ -52,6 +52,13 @@ describe('PUT /api/foods/[slug]', () => {
     expect(mockUpdate).not.toHaveBeenCalled()
   })
 
+  it('returns 403 when a non-admin sends isParent false for a stored Parent Food', async () => {
+    mockGet.mockResolvedValue({ id: 5, name: 'Chicken', isParent: true, calories: null })
+    const res = await put({ isParent: false })
+    expect(res.status).toBe(403)
+    expect(mockUpdate).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['isParent', { isParent: true }],
     ['parentFoodId', { parentFoodId: 3 }],

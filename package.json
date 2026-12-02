@@ -28,6 +28,8 @@
     "seed:usda-branded:prod": "SEED_ALLOW_PRODUCTION=1 bun --env-file .env.production scripts/seed-usda-branded.ts --dir ./data/usda",
     "link:product-foods": "SEED_ALLOW_PRODUCTION=0 bun --env-file .env.local scripts/link-product-foods.ts",
     "link:product-foods:prod": "SEED_ALLOW_PRODUCTION=1 bun --env-file .env.production scripts/link-product-foods.ts",
+    "apply:foods-v2": "SEED_ALLOW_PRODUCTION=0 bun --env-file .env.local scripts/apply-foods-v2.ts --mode other",
+    "apply:foods-v2:prod": "SEED_ALLOW_PRODUCTION=1 bun --env-file .env.production scripts/apply-foods-v2.ts --mode source",
     "normalize:usda-names": "bun --env-file .env.production scripts/normalize-usda-food-names.ts"
   },
   "dependencies": {
