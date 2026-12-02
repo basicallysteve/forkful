@@ -83,8 +83,8 @@ button {
   cursor: pointer;
   transition: border-color 0.25s;
   &:hover { border-color: var(--fork-accent); }
-  &:focus,
-  &:focus-visible { outline: 4px auto -webkit-focus-ring-color; }
+  // Keyboard focus only (the global :focus-visible ring in theme.scss applies); a bare :focus
+  // showed the browser-default ring on mouse clicks.
 }
 
 .p-toast-icon-close {

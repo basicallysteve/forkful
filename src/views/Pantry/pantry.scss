@@ -51,7 +51,7 @@
     border-radius: 999px;
 
     &:focus-visible {
-      outline: 2px solid var(--fork-accent);
+      outline: 2px solid var(--fork-focus-ring);
       outline-offset: 2px;
     }
 
@@ -607,7 +607,7 @@
         }
 
         &:focus-visible {
-          outline: 2px solid var(--fork-accent);
+          outline: 2px solid var(--fork-focus-ring);
           outline-offset: 2px;
         }
       }
@@ -726,7 +726,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--fork-accent);
+    outline: 2px solid var(--fork-focus-ring);
     outline-offset: 2px;
     box-shadow: none;
   }
@@ -760,7 +760,7 @@
   }
 
   .p-menuitem.p-focus > .p-menuitem-link {
-    outline: 2px solid var(--fork-accent);
+    outline: 2px solid var(--fork-focus-ring);
     outline-offset: -2px;
   }
 
@@ -1084,7 +1084,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--fork-accent);
+    outline: 2px solid var(--fork-focus-ring);
     outline-offset: 2px;
   }
 }
