@@ -314,6 +314,7 @@ export async function getPantryStockByFood(
     .where(and(
       inArray(pantryItems.userId, userIds),
       isNull(pantryItems.dateDeleted),
+      isNull(foods.dateDeleted),
       inArray(pantryItems.foodId, foodIds),
     ))
 
