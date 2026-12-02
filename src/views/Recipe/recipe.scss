@@ -110,7 +110,7 @@
   font-size: 13px;
 
   .recipe-source-link {
-    color: var(--vscode-accent, #4ea1ff);
+    color: var(--vscode-accent);
     text-decoration: none;
 
     &:hover {
@@ -471,7 +471,7 @@
 }
 
 .danger-button {
-  background: rgba(239, 68, 68, 0.1);
+  background: var(--vscode-danger-bg);
   color: var(--vscode-danger);
   border-color: var(--vscode-danger);
 
@@ -1040,11 +1040,11 @@
   margin-top: -4px;
 
   &--warn {
-    color: var(--vscode-warning, #d4a017);
+    color: var(--vscode-warning);
   }
 
   &--over {
-    color: var(--vscode-error, #e05252);
+    color: var(--vscode-danger-text);
     font-weight: 600;
   }
 }

@@ -5,6 +5,25 @@
 //   2. html[data-theme="dark"]              — explicit user toggle (takes precedence)
 // html[data-theme="light"] locks light even when the OS is set to dark.
 
+// Status tints (danger, warning, success, info): subtle/normal/strong backgrounds and a border, all the
+// semantic base color at a fixed alpha so they follow the same hue in both modes. Dark mode uses a little
+// more alpha because a tint is harder to see on the dark green surfaces.
+$status-tints: (
+  (danger 239 68 68),
+  (warning 245 158 11),
+  (success 16 185 129),
+  (info 6 182 212),
+);
+
+@mixin status-tint-vars($subtle, $normal, $strong, $border) {
+  @each $name, $r, $g, $b in $status-tints {
+    --vscode-#{$name}-bg-subtle: rgba(#{$r}, #{$g}, #{$b}, #{$subtle});
+    --vscode-#{$name}-bg:        rgba(#{$r}, #{$g}, #{$b}, #{$normal});
+    --vscode-#{$name}-bg-strong: rgba(#{$r}, #{$g}, #{$b}, #{$strong});
+    --vscode-#{$name}-border:    rgba(#{$r}, #{$g}, #{$b}, #{$border});
+  }
+}
+
 @mixin light-color-vars {
   --vscode-bg:           #f8fafc;
   --vscode-panel:        #ffffff;
@@ -17,6 +36,10 @@
   --vscode-text:         #0f172a;
   --vscode-muted:        #5a6a80; // >= 4.5:1 on panel-strong (#f1f5f9), where modal labels sit
   --vscode-danger-text:  #b91c1c; // error text; >= 4.5:1 on panel-strong (--vscode-danger is only ~3:1)
+  --vscode-warning-text: #92400e; // >= 4.5:1 on panel, panel-strong and the warning tints (~6:1)
+  --vscode-info-text:    #0e7490; // >= 4.5:1 on panel, panel-strong and the info tints (~4.8:1)
+  --vscode-success-text: #047857; // >= 4.5:1 on panel, panel-strong and the success tints (~5:1)
+  @include status-tint-vars(0.06, 0.1, 0.2, 0.45);
 
   --accent-hover:        rgba(16, 185, 129, 0.07);
   --accent-hover-strong: rgba(16, 185, 129, 0.12);
@@ -75,6 +98,10 @@
   --vscode-text:         #ecfdf5;
   --vscode-muted:        #5ab88d;
   --vscode-danger-text:  #fca5a5; // error text; >= 4.5:1 on panel-strong
+  --vscode-warning-text: #fbbf24; // >= 4.5:1 on panel, panel-strong and the warning tints (~8:1)
+  --vscode-info-text:    #22d3ee; // >= 4.5:1 on panel, panel-strong and the info tints (~8:1)
+  --vscode-success-text: #34d399; // >= 4.5:1 on panel, panel-strong and the success tints (~7:1)
+  @include status-tint-vars(0.1, 0.16, 0.26, 0.5);
 
   --accent-hover:        rgba(52, 211, 153, 0.12);
   --accent-hover-strong: rgba(52, 211, 153, 0.20);

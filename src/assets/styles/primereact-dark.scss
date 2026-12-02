@@ -22,7 +22,7 @@ $white:         #ffffff;
 @mixin quill-dark {
   [data-pc-name="editor"] {
     .ql-toolbar.ql-snow {
-      background: rgba(255, 255, 255, 0.02);
+      background: var(--surface-c);
       border-color: $border-dark;
       border-radius: 8px 8px 0 0;
 
@@ -64,7 +64,7 @@ $white:         #ffffff;
           background: $bg-dark;
           border-color: $border-dark;
           border-radius: 6px;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+          box-shadow: 0 4px 12px var(--shadow-container);
 
           .ql-picker-item {
             color: $text-main;
@@ -81,7 +81,7 @@ $white:         #ffffff;
     }
 
     .ql-container.ql-snow {
-      background: rgba(255, 255, 255, 0.04);
+      background: var(--surface-c);
       border-color: $border-dark;
       border-radius: 0 0 8px 8px;
       border-top: none;

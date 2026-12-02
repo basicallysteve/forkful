@@ -25,7 +25,7 @@
 }
 
 .danger-button {
-  background: rgba(239, 68, 68, 0.1);
+  background: var(--vscode-danger-bg);
   color: var(--vscode-danger);
   border-color: var(--vscode-danger);
 
@@ -103,7 +103,7 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  background: rgba(239, 68, 68, 0.12);
+  background: var(--vscode-danger-bg);
   color: var(--vscode-danger);
   border: 1px solid var(--vscode-danger);
 }

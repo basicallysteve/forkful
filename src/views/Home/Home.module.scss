@@ -257,11 +257,11 @@
 }
 
 .expired {
-  color: var(--red-500, #ef4444);
+  color: var(--vscode-danger-text);
 }
 
 .expiringSoon {
-  color: var(--yellow-600, #ca8a04);
+  color: var(--vscode-warning-text);
 }
 
 // Meal slots

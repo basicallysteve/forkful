@@ -339,9 +339,9 @@
     justify-content: space-between;
     gap: 8px;
     padding: 8px 12px;
-    border-left: 3px solid #ef4444;
+    border-left: 3px solid var(--vscode-danger);
     border-radius: 4px;
-    background: color-mix(in srgb, #ef4444 12%, transparent);
+    background: var(--vscode-danger-bg);
     color: var(--vscode-text);
     font-size: 14px;
   }
@@ -429,7 +429,7 @@
 
     &:focus {
       border-color: var(--vscode-danger);
-      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
+      box-shadow: 0 0 0 1px var(--vscode-danger-border);
     }
   }
 
@@ -626,7 +626,7 @@
   }
 
   .danger-button {
-    background: rgba(239, 68, 68, 0.1);
+    background: var(--vscode-danger-bg);
     color: var(--vscode-danger);
     border-color: var(--vscode-danger);
     box-shadow: none;

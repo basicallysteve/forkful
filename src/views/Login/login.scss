@@ -267,7 +267,7 @@
       color: #ffffff;
       border: 1px solid #3a3a3a;
 
-      &:hover { filter: brightness(1.15); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5); }
+      &:hover { filter: brightness(1.15); box-shadow: 0 2px 12px var(--shadow-container); }
       &:active { filter: brightness(0.9); }
     }
   }
@@ -309,12 +309,12 @@
   }
 
   .form-error {
-    color: var(--vscode-error, #f87171);
+    color: var(--vscode-danger-text);
     font-size: 13px;
     padding: 8px 12px;
     border-radius: 8px;
-    background: var(--error-bg, rgba(248, 113, 113, 0.1));
-    border: 1px solid var(--vscode-error, #f87171);
+    background: var(--vscode-danger-bg);
+    border: 1px solid var(--vscode-danger-text);
   }
 
   .form-links {

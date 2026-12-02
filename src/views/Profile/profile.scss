@@ -54,7 +54,7 @@
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      background: rgba(0, 0, 0, 0.5);
+      background: var(--maskbg);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -281,7 +281,7 @@
     &.is-dragging {
       z-index: 1;
       border-color: var(--vscode-accent);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 6px 18px var(--shadow-container);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -361,8 +361,8 @@
     }
 
     &--danger:hover:not(:disabled) {
-      border-color: var(--vscode-danger, #ef4444);
-      color: var(--vscode-danger, #ef4444);
+      border-color: var(--vscode-danger);
+      color: var(--vscode-danger);
     }
   }
 
@@ -386,18 +386,18 @@
 
     &.has-error .p-inputtext,
     &.has-error .p-password input {
-      border-color: var(--vscode-error, #f44);
+      border-color: var(--vscode-danger-text);
     }
   }
 
   .field-error {
     font-size: 12px;
-    color: var(--vscode-error, #f44747);
+    color: var(--vscode-danger-text);
   }
 
   .success-text {
     font-size: 12px;
-    color: var(--vscode-success, #4caf50);
+    color: var(--vscode-success);
   }
 
   .panel-footer {
@@ -429,7 +429,7 @@
     margin: 4px 0 0;
     padding-left: 18px;
     font-size: 12px;
-    color: var(--vscode-error, #f44747);
+    color: var(--vscode-danger-text);
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -518,17 +518,17 @@
 
   .danger-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-danger, #ef4444);
+    border: 1px solid var(--vscode-danger);
     padding: 9px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: var(--vscode-danger, #ef4444);
-    background: rgba(239, 68, 68, 0.1);
+    color: var(--vscode-danger);
+    background: var(--vscode-danger-bg);
     cursor: pointer;
     transition: background-color 120ms ease, color 120ms ease;
 
     &:hover {
-      background: var(--vscode-danger, #ef4444);
+      background: var(--vscode-danger);
       color: #ffffff;
     }
 
@@ -650,7 +650,7 @@
 
   .field-error {
     font-size: 12px;
-    color: var(--vscode-error, #f44747);
+    color: var(--vscode-danger-text);
     margin: 0;
   }
 }
@@ -694,16 +694,16 @@
 
   .danger-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-danger, #ef4444);
+    border: 1px solid var(--vscode-danger);
     padding: 9px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: var(--vscode-danger, #ef4444);
-    background: rgba(239, 68, 68, 0.1);
+    color: var(--vscode-danger);
+    background: var(--vscode-danger-bg);
     cursor: pointer;
     transition: background-color 120ms ease, color 120ms ease;
 
-    &:hover { background: var(--vscode-danger, #ef4444); color: #ffffff; }
+    &:hover { background: var(--vscode-danger); color: #ffffff; }
     &:disabled { cursor: not-allowed; opacity: 0.5; }
   }
 }

@@ -6,8 +6,8 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 
   &--detected {
-    border-color: var(--success, #16a34a) !important;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--success, #16a34a) 30%, transparent);
+    border-color: var(--vscode-success) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--vscode-success) 30%, transparent);
   }
 }
 

@@ -22,8 +22,8 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--text-muted, #888);
-  border-top: 1px solid var(--border-color, #eee);
+  color: var(--vscode-muted);
+  border-top: 1px solid var(--vscode-border);
 
   &:first-child {
     border-top: none;
@@ -43,7 +43,7 @@
 
   &-meta {
     font-size: 0.75rem;
-    color: var(--text-muted, #888);
+    color: var(--vscode-muted);
   }
 }
 

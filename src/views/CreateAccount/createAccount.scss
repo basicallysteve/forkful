@@ -160,7 +160,7 @@
 
     &:focus {
       border-color: var(--vscode-danger);
-      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
+      box-shadow: 0 0 0 1px var(--vscode-danger-border);
     }
   }
 

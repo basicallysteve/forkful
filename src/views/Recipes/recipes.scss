@@ -172,7 +172,7 @@
   }
 
   .danger-button {
-    background: rgba(239, 68, 68, 0.1);
+    background: var(--vscode-danger-bg);
     color: var(--vscode-danger);
     border-color: var(--vscode-danger);
 

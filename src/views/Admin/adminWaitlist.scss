@@ -40,7 +40,7 @@
   padding: 12px 16px;
   border: 1px solid var(--vscode-danger);
   border-radius: 10px;
-  background: rgba(239, 68, 68, 0.1);
+  background: var(--vscode-danger-bg);
   color: var(--vscode-danger);
   font-size: 14px;
 }
