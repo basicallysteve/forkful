@@ -531,3 +531,16 @@ html[data-theme='light'] {
   color:   var(--fork-muted);
   opacity: 1;
 }
+
+// List items sit flush inside an overflow:auto panel, so an outset ring is clipped; draw it inside.
+.p-dropdown-item:focus-visible,
+.p-autocomplete-item:focus-visible,
+.p-listbox-item:focus-visible,
+.p-multiselect-item:focus-visible {
+  outline-offset: -2px;
+}
+
+// Lara adds a faint blue shadow on focus; the ring above is the only indicator we want.
+.p-dialog-header-icon:focus-visible {
+  box-shadow: none;
+}
