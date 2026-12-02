@@ -64,7 +64,7 @@ $white:         #ffffff;
           background: $bg-dark;
           border-color: $border-dark;
           border-radius: 6px;
-          box-shadow: 0 4px 12px var(--shadow-container);
+          box-shadow: 0 4px 12px var(--vscode-shadow-raised);
 
           .ql-picker-item {
             color: $text-main;

@@ -36,9 +36,11 @@ $status-tints: (
   --vscode-text:         #0f172a;
   --vscode-muted:        #5a6a80; // >= 4.5:1 on panel-strong (#f1f5f9), where modal labels sit
   --vscode-danger-text:  #b91c1c; // error text; >= 4.5:1 on panel-strong (--vscode-danger is only ~3:1)
-  --vscode-warning-text: #92400e; // >= 4.5:1 on panel, panel-strong and the warning tints (~6:1)
-  --vscode-info-text:    #0e7490; // >= 4.5:1 on panel, panel-strong and the info tints (~4.8:1)
-  --vscode-success-text: #047857; // >= 4.5:1 on panel, panel-strong and the success tints (~5:1)
+  --vscode-warning-text: #92400e; // 5.64:1 worst case, over panel, panel-strong, page bg and all three warning tints
+  --vscode-info-text:    #0e6c85; // 4.60:1 worst case, over panel, panel-strong, page bg and all three info tints
+  --vscode-success-text: #046c4e; // 4.94:1 worst case, over panel, panel-strong, page bg and all three success tints
+  --vscode-neutral-dot:  #64748b; // neutral status dot (not green); >= 4.3:1 on panel and panel-strong
+  --vscode-shadow-raised: rgba(0, 0, 0, 0.25); // floating/raised elements (toasts, menus, hover glow)
   @include status-tint-vars(0.06, 0.1, 0.2, 0.45);
 
   --accent-hover:        rgba(16, 185, 129, 0.07);
@@ -98,9 +100,11 @@ $status-tints: (
   --vscode-text:         #ecfdf5;
   --vscode-muted:        #5ab88d;
   --vscode-danger-text:  #fca5a5; // error text; >= 4.5:1 on panel-strong
-  --vscode-warning-text: #fbbf24; // >= 4.5:1 on panel, panel-strong and the warning tints (~8:1)
-  --vscode-info-text:    #22d3ee; // >= 4.5:1 on panel, panel-strong and the info tints (~8:1)
-  --vscode-success-text: #34d399; // >= 4.5:1 on panel, panel-strong and the success tints (~7:1)
+  --vscode-warning-text: #fbbf24; // 5.00:1 worst case, over panel, panel-strong, page bg and all three warning tints
+  --vscode-info-text:    #22d3ee; // 4.62:1 worst case, over panel, panel-strong, page bg and all three info tints
+  --vscode-success-text: #3ddba5; // 4.76:1 worst case, over panel, panel-strong, page bg and all three success tints
+  --vscode-neutral-dot:  #94a3b8; // neutral status dot (not green); >= 5.1:1 on panel and panel-strong
+  --vscode-shadow-raised: rgba(0, 0, 0, 0.6); // floating/raised elements (toasts, menus, hover glow)
   @include status-tint-vars(0.1, 0.16, 0.26, 0.5);
 
   --accent-hover:        rgba(52, 211, 153, 0.12);

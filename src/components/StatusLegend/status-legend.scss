@@ -39,9 +39,9 @@ $mobile-breakpoint: 720px;
 }
 
 .status-dot--prepared {
-  // A fixed neutral slate, deliberately not green: the theme's `--vscode-muted`
+  // A neutral slate token, deliberately not green: the theme's `--vscode-muted`
   // reads as green in dark mode and would be indistinguishable from the "good" dot.
-  --dot-color: var(--surface-400);
+  --dot-color: var(--vscode-neutral-dot);
   --dot-bg: var(--vscode-panel-strong);
   --dot-fg: var(--vscode-muted);
   --dot-border: var(--vscode-border);

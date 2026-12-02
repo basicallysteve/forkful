@@ -1035,7 +1035,7 @@
   color: var(--vscode-text);
   border: 1px solid var(--vscode-border);
   border-radius: 8px;
-  box-shadow: 0 4px 16px var(--shadow-container);
+  box-shadow: 0 4px 16px var(--vscode-shadow-raised);
   backdrop-filter: none;
 
   .p-toast-message-content {

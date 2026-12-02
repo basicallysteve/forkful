@@ -281,7 +281,7 @@
     &.is-dragging {
       z-index: 1;
       border-color: var(--vscode-accent);
-      box-shadow: 0 6px 18px var(--shadow-container);
+      box-shadow: 0 6px 18px var(--vscode-shadow-raised);
     }
 
     @media (prefers-reduced-motion: reduce) {

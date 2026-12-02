@@ -267,7 +267,7 @@
       color: #ffffff;
       border: 1px solid #3a3a3a;
 
-      &:hover { filter: brightness(1.15); box-shadow: 0 2px 12px var(--shadow-container); }
+      &:hover { filter: brightness(1.15); box-shadow: 0 2px 12px var(--vscode-shadow-raised); }
       &:active { filter: brightness(0.9); }
     }
   }
