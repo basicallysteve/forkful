@@ -321,6 +321,7 @@ export async function getPantryStockByFood(
       inArray(foods.parentFoodId, foodIds),
       isNull(foods.dateDeleted),
       eq(parent.isParent, true),
+      isNull(parent.dateDeleted),
     ))
   const requested = new Map<number, number[]>()
   const meet = (stockFoodId: number, requestedId: number) => {
