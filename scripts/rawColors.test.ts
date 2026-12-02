@@ -37,6 +37,30 @@ describe('findRawColors', () => {
   })
 })
 
+describe('findRawColors: shapes the line scanner missed', () => {
+  it('flags a color on a continuation line of a multi-line value', () => {
+    const src = '.a {\n  box-shadow:\n    0 0 0 1px var(--fork-border),\n    0 2px 4px rgba(0, 0, 0, 0.2);\n}'
+    const hits = findRawColors(src, f)
+    expect(hits.map((v) => v.match)).toEqual(['rgba(0, 0, 0, 0.2)'])
+    expect(hits[0].line).toBe(4)
+  })
+  it('flags a color passed to a mixin', () => {
+    expect(findRawColors('.a { @include foo(#abc123); }', f).map((v) => v.match)).toEqual(['#abc123'])
+  })
+  it('flags a color in a custom property declaration', () => {
+    expect(findRawColors('.a { --x: red; }', f).map((v) => v.match)).toEqual(['red'])
+  })
+  it('flags a color in a one-line nested rule', () => {
+    expect(findRawColors('.a { &:hover { color: red; } }', f).map((v) => v.match)).toEqual(['red'])
+  })
+  it('flags a Sass variable default holding a color', () => {
+    expect(findRawColors('$brand: #123456;', f).map((v) => v.match)).toEqual(['#123456'])
+  })
+  it('still ignores selectors with hex-like ids and class names', () => {
+    expect(findRawColors('#add, .red:hover, .blue { margin: 0; }', f)).toEqual([])
+  })
+})
+
 describe('isExemptFile', () => {
   it('exempts theme.scss and emails', () => {
     expect(isExemptFile('src/assets/styles/theme.scss')).toBe(true)
