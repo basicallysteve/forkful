@@ -1,16 +1,24 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { ImageResponse } from 'next/og'
 
 export const alt = 'EatForkful: recipes worth repeating'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
-// Brand colours from public/forkful-logo.svg
+// ImageResponse can't read CSS vars, so these hex values are copied from
+// src/assets/styles/theme.scss: --primary-color (#10b981) and --toggle-active-bg (#047857).
 const GREEN_LIGHT = '#10b981'
-const GREEN_DARK = '#064e3b'
+const GREEN_DARK = '#047857'
+
+/** Real app icon, inverse variant (white bulb, dark fork), inlined as a data URL for Satori. */
+function iconDataUrl() {
+  const svg = readFileSync(path.join(process.cwd(), 'public', 'forkful-icon-inverse.svg'))
+  return `data:image/svg+xml;base64,${svg.toString('base64')}`
+}
 
 /**
- * Default Open Graph image. Drawn in JSX (no binary asset to keep in sync), using the
- * logo's fork-with-glasses mark and gradient.
+ * Default Open Graph image: the real EatForkful icon on the brand green gradient.
  */
 export default function OpengraphImage() {
   return new ImageResponse(
@@ -27,19 +35,7 @@ export default function OpengraphImage() {
           color: '#ffffff',
         }}
       >
-        <svg width="260" height="260" viewBox="0 0 64 64">
-          <g stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none">
-            <path d="M24 10v13M32 10v13M40 10v13" />
-            <path d="M24 19h16" />
-            <path d="M32 23v23" />
-          </g>
-          <g fill="none" stroke="#a7f3d0" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="24" cy="34" r="7" />
-            <circle cx="40" cy="34" r="7" />
-            <path d="M31 34h9" />
-          </g>
-          <path d="M17 34h7M47 34h-7" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" />
-        </svg>
+        <img src={iconDataUrl()} width={300} height={300} alt="" />
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ fontSize: 120, fontWeight: 700, lineHeight: 1 }}>EatForkful</div>
           <div style={{ fontSize: 48, marginTop: 20, color: '#d1fae5' }}>Recipes worth repeating</div>
