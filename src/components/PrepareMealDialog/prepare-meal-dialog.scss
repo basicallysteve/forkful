@@ -15,26 +15,26 @@
   .prepare-label {
     font-size: 13px;
     font-weight: 600;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .prepare-optional {
     font-weight: 400;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .prepare-required {
     font-weight: 400;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
   }
 
   .prepare-input {
     padding: 8px 10px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     font-size: 13px;
     font-family: inherit;
     width: 100%;
@@ -43,13 +43,13 @@
 
     &:focus {
       outline: none;
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
     }
   }
 
   .prepare-field-error {
     font-size: 12px;
-    color: var(--vscode-danger);
+    color: var(--fork-danger);
   }
 
   .prepare-field-checkbox {
@@ -57,22 +57,22 @@
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
-    background: var(--vscode-panel);
+    background: var(--fork-panel);
     cursor: pointer;
   }
 
   .prepare-checkbox-label {
     font-size: 13px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     cursor: pointer;
   }
 
   .prepare-loading,
   .prepare-hint {
     font-size: 13px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     margin: 0;
   }
 
@@ -81,21 +81,21 @@
     flex-direction: column;
     gap: 4px;
     padding: 12px 14px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
-    background: var(--vscode-panel);
+    background: var(--fork-panel);
 
-    p { margin: 0; font-size: 13px; color: var(--vscode-text); }
+    p { margin: 0; font-size: 13px; color: var(--fork-text); }
   }
 
   .prepare-error {
     font-size: 13px;
-    color: var(--vscode-danger);
+    color: var(--fork-danger);
     margin: 0;
     padding: 10px 12px;
-    border: 1px solid var(--vscode-danger);
+    border: 1px solid var(--fork-danger);
     border-radius: 8px;
-    background: var(--vscode-danger-bg-subtle);
+    background: var(--fork-danger-bg-subtle);
   }
 
   // Deduction step
@@ -104,9 +104,9 @@
     flex-direction: column;
     gap: 8px;
     padding: 12px 14px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel);
+    background: var(--fork-panel);
   }
 
   .deduction-ingredient {
@@ -119,17 +119,17 @@
   .deduction-food-name {
     font-size: 13px;
     font-weight: 600;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .deduction-recipe-qty {
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .deduction-no-stock {
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-style: italic;
     margin: 0;
   }
@@ -145,16 +145,16 @@
     align-items: flex-start;
     gap: 10px;
     padding: 8px 10px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
-    background: var(--vscode-panel-strong);
+    background: var(--fork-panel-strong);
     cursor: pointer;
     transition: border-color 120ms ease;
 
-    input[type="radio"] { margin-top: 2px; flex-shrink: 0; accent-color: var(--vscode-accent); }
+    input[type="radio"] { margin-top: 2px; flex-shrink: 0; accent-color: var(--fork-accent); }
 
     &.is-selected {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
     }
   }
@@ -168,7 +168,7 @@
 
   .deduction-option-name {
     font-size: 13px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     display: flex;
     align-items: center;
     gap: 6px;
@@ -179,15 +179,15 @@
     font-size: 11px;
     padding: 2px 7px;
     border-radius: 999px;
-    background: var(--vscode-warning-bg);
-    border: 1px solid var(--vscode-warning-border);
-    color: var(--vscode-warning-text);
+    background: var(--fork-warning-bg);
+    border: 1px solid var(--fork-warning-border);
+    color: var(--fork-warning-text);
     white-space: nowrap;
   }
 
   .deduction-option-stock {
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .deduction-amount {
@@ -196,25 +196,25 @@
     gap: 6px;
     margin-top: 4px;
     padding-top: 8px;
-    border-top: 1px solid var(--vscode-border);
+    border-top: 1px solid var(--fork-border);
   }
 
   .deduction-amount-label {
     font-size: 12px;
     font-weight: 600;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .deduction-hint {
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     margin: 0;
   }
 
   // Substitute trigger + picker
   .deduction-substitute-trigger {
     padding-top: 6px;
-    border-top: 1px solid var(--vscode-border);
+    border-top: 1px solid var(--fork-border);
   }
 
   .deduction-link-toggle {
@@ -222,7 +222,7 @@
     border: none;
     padding: 0;
     font-size: 12px;
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
     cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -242,14 +242,14 @@
     flex-direction: column;
     gap: 8px;
     padding: 10px 12px;
-    border: 1px dashed var(--vscode-accent);
+    border: 1px dashed var(--fork-accent);
     border-radius: 8px;
     background: var(--accent-hover);
 
     &--prompt {
       border-style: solid;
-      border-color: var(--vscode-border);
-      background: var(--vscode-panel);
+      border-color: var(--fork-border);
+      background: var(--fork-panel);
     }
   }
 
@@ -261,14 +261,14 @@
 
   .deduction-substitute-label {
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     flex-shrink: 0;
   }
 
   .deduction-substitute-name {
     font-size: 13px;
     font-weight: 600;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -281,17 +281,17 @@
     border: none;
     font-size: 16px;
     line-height: 1;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     cursor: pointer;
     padding: 0 2px;
     flex-shrink: 0;
 
-    &:hover { color: var(--vscode-text); }
+    &:hover { color: var(--fork-text); }
   }
 
   .deduction-substitute-prompt-text {
     font-size: 13px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     margin: 0;
   }
 

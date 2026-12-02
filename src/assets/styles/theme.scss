@@ -17,30 +17,30 @@ $status-tints: (
 
 @mixin status-tint-vars($subtle, $normal, $strong, $border) {
   @each $name, $r, $g, $b in $status-tints {
-    --vscode-#{$name}-bg-subtle: rgba(#{$r}, #{$g}, #{$b}, #{$subtle});
-    --vscode-#{$name}-bg:        rgba(#{$r}, #{$g}, #{$b}, #{$normal});
-    --vscode-#{$name}-bg-strong: rgba(#{$r}, #{$g}, #{$b}, #{$strong});
-    --vscode-#{$name}-border:    rgba(#{$r}, #{$g}, #{$b}, #{$border});
+    --fork-#{$name}-bg-subtle: rgba(#{$r}, #{$g}, #{$b}, #{$subtle});
+    --fork-#{$name}-bg:        rgba(#{$r}, #{$g}, #{$b}, #{$normal});
+    --fork-#{$name}-bg-strong: rgba(#{$r}, #{$g}, #{$b}, #{$strong});
+    --fork-#{$name}-border:    rgba(#{$r}, #{$g}, #{$b}, #{$border});
   }
 }
 
 @mixin light-color-vars {
-  --vscode-bg:           #f8fafc;
-  --vscode-panel:        #ffffff;
-  --vscode-panel-strong: #f1f5f9;
-  --vscode-panel-deep:   #e8edf4;
-  --vscode-titlebar-bg:  #eef8f4;
-  --vscode-border:       #e2e8f0;
-  --vscode-accent:       #10b981;
-  --vscode-accent-deep:  #059669;
-  --vscode-text:         #0f172a;
-  --vscode-muted:        #5a6a80; // >= 4.5:1 on panel-strong (#f1f5f9), where modal labels sit
-  --vscode-danger-text:  #b91c1c; // error text; >= 4.5:1 on panel-strong (--vscode-danger is only ~3:1)
-  --vscode-warning-text: #92400e; // 5.64:1 worst case, over panel, panel-strong, page bg and all three warning tints
-  --vscode-info-text:    #0e6c85; // 4.60:1 worst case, over panel, panel-strong, page bg and all three info tints
-  --vscode-success-text: #046c4e; // 4.94:1 worst case, over panel, panel-strong, page bg and all three success tints
-  --vscode-neutral-dot:  #64748b; // neutral status dot (not green); >= 4.3:1 on panel and panel-strong
-  --vscode-shadow-raised: rgba(0, 0, 0, 0.25); // floating/raised elements (toasts, menus, hover glow)
+  --fork-bg:           #f8fafc;
+  --fork-panel:        #ffffff;
+  --fork-panel-strong: #f1f5f9;
+  --fork-panel-deep:   #e8edf4;
+  --fork-titlebar-bg:  #eef8f4;
+  --fork-border:       #e2e8f0;
+  --fork-accent:       #10b981;
+  --fork-accent-deep:  #059669;
+  --fork-text:         #0f172a;
+  --fork-muted:        #5a6a80; // >= 4.5:1 on panel-strong (#f1f5f9), where modal labels sit
+  --fork-danger-text:  #b91c1c; // error text; >= 4.5:1 on panel-strong (--fork-danger is only ~3:1)
+  --fork-warning-text: #92400e; // 5.64:1 worst case, over panel, panel-strong, page bg and all three warning tints
+  --fork-info-text:    #0e6c85; // 4.60:1 worst case, over panel, panel-strong, page bg and all three info tints
+  --fork-success-text: #046c4e; // 4.94:1 worst case, over panel, panel-strong, page bg and all three success tints
+  --fork-neutral-dot:  #64748b; // neutral status dot (not green); >= 4.3:1 on panel and panel-strong
+  --fork-shadow-raised: rgba(0, 0, 0, 0.25); // floating/raised elements (toasts, menus, hover glow)
   @include status-tint-vars(0.06, 0.1, 0.2, 0.45);
 
   --accent-hover:        rgba(16, 185, 129, 0.07);
@@ -89,22 +89,22 @@ $status-tints: (
 }
 
 @mixin dark-color-vars {
-  --vscode-bg:           #061812;
-  --vscode-panel:        #0c2b20;
-  --vscode-panel-strong: #123629;
-  --vscode-panel-deep:   #030e08;
-  --vscode-titlebar-bg:  #092318;
-  --vscode-border:       #1c4d38;
-  --vscode-accent:       #34d399;
-  --vscode-accent-deep:  #10b981;
-  --vscode-text:         #ecfdf5;
-  --vscode-muted:        #5ab88d;
-  --vscode-danger-text:  #fca5a5; // error text; >= 4.5:1 on panel-strong
-  --vscode-warning-text: #fbbf24; // 5.00:1 worst case, over panel, panel-strong, page bg and all three warning tints
-  --vscode-info-text:    #22d3ee; // 4.62:1 worst case, over panel, panel-strong, page bg and all three info tints
-  --vscode-success-text: #3ddba5; // 4.76:1 worst case, over panel, panel-strong, page bg and all three success tints
-  --vscode-neutral-dot:  #94a3b8; // neutral status dot (not green); >= 5.1:1 on panel and panel-strong
-  --vscode-shadow-raised: rgba(0, 0, 0, 0.6); // floating/raised elements (toasts, menus, hover glow)
+  --fork-bg:           #061812;
+  --fork-panel:        #0c2b20;
+  --fork-panel-strong: #123629;
+  --fork-panel-deep:   #030e08;
+  --fork-titlebar-bg:  #092318;
+  --fork-border:       #1c4d38;
+  --fork-accent:       #34d399;
+  --fork-accent-deep:  #10b981;
+  --fork-text:         #ecfdf5;
+  --fork-muted:        #5ab88d;
+  --fork-danger-text:  #fca5a5; // error text; >= 4.5:1 on panel-strong
+  --fork-warning-text: #fbbf24; // 5.00:1 worst case, over panel, panel-strong, page bg and all three warning tints
+  --fork-info-text:    #22d3ee; // 4.62:1 worst case, over panel, panel-strong, page bg and all three info tints
+  --fork-success-text: #3ddba5; // 4.76:1 worst case, over panel, panel-strong, page bg and all three success tints
+  --fork-neutral-dot:  #94a3b8; // neutral status dot (not green); >= 5.1:1 on panel and panel-strong
+  --fork-shadow-raised: rgba(0, 0, 0, 0.6); // floating/raised elements (toasts, menus, hover glow)
   @include status-tint-vars(0.1, 0.16, 0.26, 0.5);
 
   --accent-hover:        rgba(52, 211, 153, 0.12);
@@ -157,10 +157,10 @@ $status-tints: (
   @include light-color-vars;
 
   // Shared semantic tokens (same in both modes)
-  --vscode-info:    #06b6d4;
-  --vscode-warning: #f59e0b;
-  --vscode-danger:  #ef4444;
-  --vscode-success: #10b981;
+  --fork-info:    #06b6d4;
+  --fork-warning: #f59e0b;
+  --fork-danger:  #ef4444;
+  --fork-success: #10b981;
 
   // ── PrimeReact overrides ─────────────────────────────────────────────────
   --primary-color:      #10b981;
@@ -196,7 +196,7 @@ html[data-theme='light'] {
 
 .p-dialog {
   .p-dialog-header {
-    background: var(--vscode-titlebar-bg);
+    background: var(--fork-titlebar-bg);
     color:       var(--text-color);
     border-bottom: 1px solid var(--surface-border);
   }
@@ -249,13 +249,13 @@ html[data-theme='light'] {
 
   .p-button {
     background:    transparent;
-    // Unselected: --vscode-muted border (>= 3:1 non-text) and --vscode-text label (>= 4.5:1) (#228)
-    border:        1px solid var(--vscode-muted);
+    // Unselected: --fork-muted border (>= 3:1 non-text) and --fork-text label (>= 4.5:1) (#228)
+    border:        1px solid var(--fork-muted);
     border-radius: 8px !important; // override PrimeReact's square-corner buttonset default
     padding:       8px 16px;
     font-size:     13px;
     font-family:   inherit;
-    color:         var(--vscode-text);
+    color:         var(--fork-text);
     box-shadow:    none;
     transition:    border-color 120ms ease, background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 
@@ -264,21 +264,21 @@ html[data-theme='light'] {
     &:last-child,
     &:not(:first-child):not(:last-child) {
       border-radius: 8px !important;
-      border:        1px solid var(--vscode-muted);
+      border:        1px solid var(--fork-muted);
       margin:        0;
     }
 
     &:hover:not(.p-highlight):not(:disabled) {
       background:    var(--accent-hover-strong);
-      border-color:  var(--vscode-text);
-      color:         var(--vscode-text);
+      border-color:  var(--fork-text);
+      color:         var(--fork-text);
     }
 
     &:focus { outline: none; }
 
     // Same ring as the recipe tabs; visible on both unselected and selected states
     &:focus-visible {
-      outline:        2px solid var(--vscode-text);
+      outline:        2px solid var(--fork-text);
       outline-offset: 2px;
       box-shadow:     none;
     }
@@ -338,28 +338,28 @@ html[data-theme='light'] {
 // p-highlight can land on the root or the box across PrimeReact builds, so match both.
 .p-checkbox {
   .p-checkbox-box {
-    background:   var(--vscode-panel);
-    border:       2px solid var(--vscode-muted);
+    background:   var(--fork-panel);
+    border:       2px solid var(--fork-muted);
     transition:   background-color 0.15s, border-color 0.15s;
 
     .p-checkbox-icon {
-      color: var(--vscode-bg);
+      color: var(--fork-bg);
     }
   }
 
   &:not(.p-checkbox-disabled):hover .p-checkbox-box {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
   }
 
   &.p-highlight .p-checkbox-box,
   .p-checkbox-box.p-highlight {
-    background:   var(--vscode-accent);
-    border-color: var(--vscode-accent);
+    background:   var(--fork-accent);
+    border-color: var(--fork-accent);
   }
 
   &:has(.p-checkbox-input:focus-visible) .p-checkbox-box,
   .p-checkbox-box.p-focus {
-    outline:        2px solid var(--vscode-accent);
+    outline:        2px solid var(--fork-accent);
     outline-offset: 2px;
     box-shadow:     none;
   }
@@ -444,11 +444,11 @@ html[data-theme='light'] {
   }
 
   &:not(.p-disabled):hover {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
   }
 
   &:not(.p-disabled).p-focus {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     box-shadow:   var(--focus-ring);
   }
 }
@@ -500,7 +500,7 @@ html[data-theme='light'] {
     border:        0;
     width:         0.75rem;
     height:        0.75rem;
-    background:    var(--vscode-muted);
+    background:    var(--fork-muted);
     border-radius: 999px;
     transition:    width 120ms ease, background-color 120ms ease;
   }
@@ -511,6 +511,6 @@ html[data-theme='light'] {
 
   &.p-highlight button {
     width:      1.75rem;
-    background: var(--vscode-accent-deep);
+    background: var(--fork-accent-deep);
   }
 }

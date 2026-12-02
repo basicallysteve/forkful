@@ -14,19 +14,19 @@
     text-transform: uppercase;
     letter-spacing: 0.08em;
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     margin: 0;
   }
 
   .daily-log-title {
     margin: 4px 0;
     font-size: 28px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .daily-log-date {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 14px;
   }
 
@@ -55,14 +55,14 @@
     box-sizing: border-box;
     padding: 14px 8px;
     border-radius: 10px;
-    border: 1px solid var(--vscode-border);
-    background: var(--vscode-panel);
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel);
   }
 
   .macro-stat-value {
     font-size: 22px;
     font-weight: 600;
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
   }
 
   .macro-stat-label {
@@ -70,7 +70,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .daily-log-meals {
@@ -85,8 +85,8 @@
       gap: 12px;
       padding: 16px;
       border-radius: 12px;
-      border: 1px solid var(--vscode-border);
-      background: var(--vscode-panel);
+      border: 1px solid var(--fork-border);
+      background: var(--fork-panel);
     }
 
     .daily-log-meal-toggle {
@@ -98,7 +98,7 @@
       padding: 0;
       border: none;
       background: transparent;
-      color: var(--vscode-text);
+      color: var(--fork-text);
       font-family: inherit;
       cursor: pointer;
     }
@@ -106,12 +106,12 @@
     .daily-log-meal-title {
       margin: 0;
       font-size: 16px;
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
 
     .daily-log-meal-chevron {
       font-size: 12px;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
     }
 
     .daily-log-meal-body {
@@ -128,9 +128,9 @@
 
     .daily-log-row {
       padding: 8px 0;
-      border-bottom: 1px solid var(--vscode-border);
+      border-bottom: 1px solid var(--fork-border);
       font-size: 14px;
-      color: var(--vscode-text);
+      color: var(--fork-text);
 
       &:last-child {
         border-bottom: none;
@@ -164,15 +164,15 @@
     .daily-log-row-macros {
       margin-top: 2px;
       font-size: 12px;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
     }
 
     .daily-log-meal-add {
       align-self: flex-start;
       border-radius: 8px;
-      border: 1px dashed var(--vscode-accent);
+      border: 1px dashed var(--fork-accent);
       background: transparent;
-      color: var(--vscode-accent);
+      color: var(--fork-accent);
       padding: 8px 14px;
       font-size: 14px;
       font-family: inherit;
@@ -186,16 +186,16 @@
   }
 
   .daily-log-error {
-    color: var(--vscode-danger-text);
+    color: var(--fork-danger-text);
     margin: 8px 0 0;
     font-size: 14px;
   }
 
   .daily-log-empty {
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     padding: 24px;
     text-align: center;
-    border: 1px dashed var(--vscode-border);
+    border: 1px dashed var(--fork-border);
     border-radius: 12px;
   }
 
@@ -262,7 +262,7 @@
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
   }
 
@@ -281,11 +281,11 @@
     margin: 0;
     padding: 10px 12px;
     font-size: 13px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .log-food-hint {
-    border-top: 1px solid var(--vscode-border);
+    border-top: 1px solid var(--fork-border);
   }
 
   // No panel of its own: the strip sits on the dialog surface.
@@ -294,7 +294,7 @@
     text-align: center;
 
     a {
-      color: var(--vscode-accent);
+      color: var(--fork-accent);
     }
   }
 
@@ -304,18 +304,18 @@
     justify-content: space-between;
     gap: 8px;
     padding: 8px 12px;
-    border-left: 3px solid var(--vscode-danger);
+    border-left: 3px solid var(--fork-danger);
     border-radius: 4px;
-    background: var(--vscode-danger-bg);
-    color: var(--vscode-text);
+    background: var(--fork-danger-bg);
+    color: var(--fork-text);
     font-size: 14px;
   }
 
   .log-food-retry {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 6px;
     background: transparent;
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
     padding: 4px 10px;
     font-family: inherit;
     font-size: 13px;
@@ -330,9 +330,9 @@
     text-align: left;
     padding: 12px;
     border: none;
-    border-bottom: 1px solid var(--vscode-border);
+    border-bottom: 1px solid var(--fork-border);
     background: transparent;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     font-family: inherit;
     cursor: pointer;
     transition: background-color 120ms ease;
@@ -348,7 +348,7 @@
 
   .log-food-item-macros {
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   // Scrolls on its own if the amount step is taller than the space the dialog has.
@@ -362,7 +362,7 @@
   }
 
   .daily-log-error {
-    color: var(--vscode-danger-text);
+    color: var(--fork-danger-text);
     margin: 0;
     font-size: 14px;
   }
@@ -370,10 +370,10 @@
   .log-food-warning {
     margin: 0;
     padding: 8px 12px;
-    border-left: 3px solid var(--vscode-warning);
+    border-left: 3px solid var(--fork-warning);
     border-radius: 4px;
-    background: color-mix(in srgb, var(--vscode-warning) 12%, transparent);
-    color: var(--vscode-text);
+    background: color-mix(in srgb, var(--fork-warning) 12%, transparent);
+    color: var(--fork-text);
     font-size: 14px;
   }
 
@@ -381,7 +381,7 @@
     align-self: flex-start;
     border: none;
     background: transparent;
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
     font-size: 13px;
     font-family: inherit;
     cursor: pointer;
@@ -392,7 +392,7 @@
     margin: 0;
     font-size: 18px;
     font-weight: 600;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     overflow-wrap: anywhere;
   }
 
@@ -421,7 +421,7 @@
 
       span {
         font-size: 12px;
-        color: var(--vscode-muted);
+        color: var(--fork-muted);
       }
 
       // Match Amount (InputNumber) and Unit (Dropdown) heights — same pattern as shoppingList.scss.
@@ -533,14 +533,14 @@
   }
 
   .log-food-cancel {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     background: transparent;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .log-food-submit {
-    border: 1px solid var(--vscode-accent);
-    background: var(--vscode-accent);
+    border: 1px solid var(--fork-accent);
+    background: var(--fork-accent);
     color: #fff;
   }
 }

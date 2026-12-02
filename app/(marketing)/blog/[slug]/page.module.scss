@@ -59,7 +59,7 @@
   }
 
   a {
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
     text-decoration: underline;
     text-underline-offset: 2px;
 
@@ -71,15 +71,15 @@
   code {
     font-family: monospace;
     font-size: 0.9em;
-    background: var(--vscode-panel);
-    border: 1px solid var(--vscode-border);
+    background: var(--fork-panel);
+    border: 1px solid var(--fork-border);
     padding: 0.1em 0.35em;
     border-radius: 3px;
   }
 
   hr {
     border: none;
-    border-top: 1px solid var(--vscode-border);
+    border-top: 1px solid var(--fork-border);
     margin: 2rem 0;
   }
 
@@ -93,7 +93,7 @@
     max-width: 100%;
     height: auto;
     border-radius: 6px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
   }
 
   figcaption {

@@ -64,7 +64,7 @@ $white:         #ffffff;
           background: $bg-dark;
           border-color: $border-dark;
           border-radius: 6px;
-          box-shadow: 0 4px 12px var(--vscode-shadow-raised);
+          box-shadow: 0 4px 12px var(--fork-shadow-raised);
 
           .ql-picker-item {
             color: $text-main;
@@ -210,7 +210,7 @@ html[data-theme='light'] { @include quill-light; }
     color: var(--text-color);
 
     &:enabled:hover {
-      color: var(--vscode-accent);
+      color: var(--fork-accent);
     }
   }
 
@@ -219,7 +219,7 @@ html[data-theme='light'] { @include quill-light; }
     color: var(--text-color-secondary);
 
     &:enabled:hover {
-      color: var(--vscode-accent);
+      color: var(--fork-accent);
       background: var(--surface-hover);
     }
   }
@@ -239,7 +239,7 @@ html[data-theme='light'] { @include quill-light; }
     }
 
     &.p-highlight {
-      background: var(--vscode-accent);
+      background: var(--fork-accent);
       color: #ffffff;
     }
 
@@ -251,14 +251,14 @@ html[data-theme='light'] { @include quill-light; }
   // Today marker (when not the selected day): a subtle accent ring instead of lara's fill.
   .p-datepicker-calendar td.p-datepicker-today > span:not(.p-highlight) {
     background: transparent;
-    border: 1px solid var(--vscode-accent);
+    border: 1px solid var(--fork-accent);
     color: var(--text-color);
   }
 
   // Month / year quick-pickers share the selected-day highlight.
   .p-monthpicker .p-monthpicker-month.p-highlight,
   .p-yearpicker .p-yearpicker-year.p-highlight {
-    background: var(--vscode-accent);
+    background: var(--fork-accent);
     color: #ffffff;
   }
 
@@ -267,7 +267,7 @@ html[data-theme='light'] { @include quill-light; }
     border-top: 1px solid var(--surface-border);
 
     .p-button.p-button-text {
-      color: var(--vscode-accent);
+      color: var(--fork-accent);
 
       &:enabled:hover {
         background: var(--surface-hover);

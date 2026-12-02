@@ -14,8 +14,8 @@
   gap: 12px;
   padding: clamp(.8rem, 1.5vw, 1rem);
   border-radius: 10px;
-  border: 1px solid var(--vscode-border);
-  background: var(--vscode-panel);
+  border: 1px solid var(--fork-border);
+  background: var(--fork-panel);
   transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 
   // Fill the grid cell / wrapper so every card in a row matches the tallest,
@@ -26,15 +26,15 @@
   .p-card-content { height: 100%; }
 
   &:hover {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     background: var(--accent-hover);
     box-shadow: 0 4px 12px var(--shadow-container);
   }
 
   &.is-selected {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     background: var(--accent-hover-strong);
-    box-shadow: 0 0 0 1px var(--vscode-accent);
+    box-shadow: 0 0 0 1px var(--fork-accent);
   }
 }
 
@@ -75,7 +75,7 @@
   margin: 0;
   font-size: clamp(.75rem, 2.5vw, 1rem);
   font-weight: 600;
-  color: var(--vscode-text);
+  color: var(--fork-text);
   flex: 1;
   min-width: 0;
   display: -webkit-box;
@@ -96,7 +96,7 @@
 .card-description {
   margin: 0;
   font-size: clamp(.6rem, 2vw, .875rem);
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
   line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -114,5 +114,5 @@
 
 .card-meta {
   font-size: 12px;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
 }

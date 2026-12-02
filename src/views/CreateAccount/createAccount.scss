@@ -1,11 +1,11 @@
 .create-account {
-  color: var(--vscode-text);
+  color: var(--fork-text);
   width: 100%;
   box-sizing: border-box;
 
   .account-content {
     padding: 22px 22px 18px;
-    background: linear-gradient(180deg, var(--vscode-panel), var(--vscode-panel-strong));
+    background: linear-gradient(180deg, var(--fork-panel), var(--fork-panel-strong));
   }
 
   .account-header {
@@ -14,12 +14,12 @@
     justify-content: space-between;
     gap: 12px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--vscode-border);
+    border-bottom: 1px solid var(--fork-border);
   }
 
   .account-label {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
@@ -28,21 +28,21 @@
   .account-name {
     margin: 4px 0 0;
     font-size: 24px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .account-helper {
     margin: 8px 0 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     line-height: 1.5;
     font-size: 14px;
     max-width: 640px;
   }
 
   .account-panel {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 12px;
-    background: var(--vscode-panel-deep);
+    background: var(--fork-panel-deep);
     margin-top: 18px;
   }
 
@@ -52,8 +52,8 @@
     justify-content: space-between;
     gap: 12px;
     padding: 10px 12px;
-    border-bottom: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
+    border-bottom: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
   }
 
   .toolbar-tabs {
@@ -67,14 +67,14 @@
     padding: 8px 12px;
     border-radius: 8px;
     font-size: 13px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     background: transparent;
     border: 1px solid transparent;
 
     &.is-active {
-      border-color: var(--vscode-accent);
-      background: var(--vscode-panel);
-      color: var(--vscode-text);
+      border-color: var(--fork-accent);
+      background: var(--fork-panel);
+      color: var(--fork-text);
       box-shadow: 0 2px 8px var(--accent-glow);
     }
   }
@@ -90,9 +90,9 @@
   .invite-banner {
     margin: 0;
     padding: 10px 12px;
-    border: 1px solid var(--vscode-danger);
+    border: 1px solid var(--fork-danger);
     border-radius: 6px;
-    color: var(--vscode-danger);
+    color: var(--fork-danger);
     font-size: 13px;
     line-height: 1.5;
 
@@ -120,9 +120,9 @@
     flex-direction: column;
     gap: 8px;
     padding: 12px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel);
+    background: var(--fork-panel);
   }
 
   .form-field-full {
@@ -131,7 +131,7 @@
 
   .field-label {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
@@ -139,56 +139,56 @@
 
   .field-hint {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     line-height: 1.5;
   }
 
   .field-error {
     margin: 0;
-    color: var(--vscode-danger);
+    color: var(--fork-danger);
     font-size: 12px;
     line-height: 1.5;
   }
 
   .has-error {
-    border-color: var(--vscode-danger);
+    border-color: var(--fork-danger);
   }
 
   .input-error {
-    border-color: var(--vscode-danger);
+    border-color: var(--fork-danger);
 
     &:focus {
-      border-color: var(--vscode-danger);
-      box-shadow: 0 0 0 1px var(--vscode-danger-border);
+      border-color: var(--fork-danger);
+      box-shadow: 0 0 0 1px var(--fork-danger-border);
     }
   }
 
   .password-input {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     font-size: 14px;
     transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
   }
 
   .text-input {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
     padding: 10px 12px;
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     font-size: 14px;
     transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
 
     &::placeholder {
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
     }
 
     &:focus {
       outline: none;
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
       box-shadow: var(--focus-ring);
     }
@@ -203,11 +203,11 @@
 
   .requirement {
     font-size: 11px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     opacity: 0.6;
 
     &.valid {
-      color: var(--vscode-success);
+      color: var(--fork-success);
       opacity: 1;
     }
   }
@@ -236,32 +236,32 @@
     gap: 8px;
     padding: 10px 12px;
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     background: transparent;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     cursor: pointer;
     transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease, color 120ms ease;
 
     &:hover {
-      border-color: var(--vscode-accent);
-      color: var(--vscode-text);
+      border-color: var(--fork-accent);
+      color: var(--fork-text);
       background: var(--accent-hover);
     }
 
     &.is-active {
-      border-color: var(--vscode-accent);
-      color: var(--vscode-text);
+      border-color: var(--fork-accent);
+      color: var(--fork-text);
       background: var(--accent-hover-strong);
       box-shadow: 0 6px 18px var(--accent-glow);
 
       .checkbox-indicator {
-        border-color: var(--vscode-accent);
-        background: var(--vscode-accent);
+        border-color: var(--fork-accent);
+        background: var(--fork-accent);
       }
 
       .radio-dot {
-        border-color: var(--vscode-accent);
-        background: var(--vscode-accent);
+        border-color: var(--fork-accent);
+        background: var(--fork-accent);
       }
     }
   }
@@ -276,7 +276,7 @@
     width: 8px;
     height: 8px;
     border-radius: 3px;
-    border: 2px solid var(--vscode-muted);
+    border: 2px solid var(--fork-muted);
     transition: border-color 120ms ease, background-color 120ms ease;
   }
 
@@ -284,7 +284,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    border: 2px solid var(--vscode-muted);
+    border: 2px solid var(--fork-muted);
     transition: border-color 120ms ease, background-color 120ms ease;
   }
 
@@ -294,10 +294,10 @@
     gap: 8px;
     padding: 12px;
     margin-top: 6px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel-strong);
-    color: var(--vscode-text);
+    background: var(--fork-panel-strong);
+    color: var(--fork-text);
     font-size: 12px;
   }
 
@@ -311,11 +311,11 @@
   .primary-button,
   .ghost-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     padding: 10px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     background: transparent;
     cursor: pointer;
     text-decoration: none;
@@ -323,8 +323,8 @@
   }
 
   .primary-button {
-    background: var(--vscode-accent);
-    border-color: var(--vscode-accent);
+    background: var(--fork-accent);
+    border-color: var(--fork-accent);
     color: #ffffff;
     box-shadow: 0 4px 12px var(--accent-glow);
 
@@ -335,7 +335,7 @@
   }
 
   .ghost-button:hover {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     background: var(--accent-hover);
   }
 
@@ -344,12 +344,12 @@
     padding: 40px 20px;
 
     h2 {
-      color: var(--vscode-text);
+      color: var(--fork-text);
       margin-bottom: 12px;
     }
 
     p {
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
       margin-bottom: 24px;
     }
   }
@@ -357,11 +357,11 @@
   .form-links {
     margin-top: 12px;
     text-align: center;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 13px;
 
     a {
-      color: var(--vscode-accent);
+      color: var(--fork-accent);
       text-decoration: none;
 
       &:hover {

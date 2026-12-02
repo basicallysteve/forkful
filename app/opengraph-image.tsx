@@ -7,7 +7,7 @@ export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
 // ImageResponse can't read CSS vars, so this hex value is copied from
-// src/assets/styles/theme.scss: --vscode-bg in the dark theme (#061812).
+// src/assets/styles/theme.scss: --fork-bg in the dark theme (#061812).
 const BACKGROUND = '#061812'
 
 /** Real app icon, inverse variant (white bulb, dark fork), inlined as a data URL for Satori. */

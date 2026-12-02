@@ -25,7 +25,7 @@
   font-weight: 400;
   color-scheme: light dark;
   color: var(--text-color);
-  background-color: var(--vscode-bg);
+  background-color: var(--fork-bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -37,7 +37,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   padding: 0;
-  background-color: var(--vscode-bg);
+  background-color: var(--fork-bg);
 }
 
 .app-shell {
@@ -67,9 +67,9 @@ body {
 
 a {
   font-weight: 500;
-  color: var(--vscode-accent);
+  color: var(--fork-accent);
   text-decoration: inherit;
-  &:hover { color: var(--vscode-accent-deep); }
+  &:hover { color: var(--fork-accent-deep); }
 }
 
 button {
@@ -79,10 +79,10 @@ button {
   font-size: 1em;
   font-weight: 500;
   font-family: inherit;
-  background-color: var(--vscode-panel);
+  background-color: var(--fork-panel);
   cursor: pointer;
   transition: border-color 0.25s;
-  &:hover { border-color: var(--vscode-accent); }
+  &:hover { border-color: var(--fork-accent); }
   &:focus,
   &:focus-visible { outline: 4px auto -webkit-focus-ring-color; }
 }

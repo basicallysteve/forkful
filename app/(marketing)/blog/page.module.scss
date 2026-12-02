@@ -18,10 +18,10 @@
 }
 
 .item {
-  border-bottom: 1px solid var(--vscode-border);
+  border-bottom: 1px solid var(--fork-border);
 
   &:first-child {
-    border-top: 1px solid var(--vscode-border);
+    border-top: 1px solid var(--fork-border);
   }
 }
 
@@ -34,7 +34,7 @@
   color: inherit;
 
   &:hover .postTitle {
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
   }
 }
 

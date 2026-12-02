@@ -10,9 +10,9 @@ label:has(> .quantity-input-hint) {
   top: 100%;
   left: 0;
   margin-top: 1px !important;
-  // The border keeps the brighter --vscode-danger; text needs --vscode-danger-text for 4.5:1 contrast.
+  // The border keeps the brighter --fork-danger; text needs --fork-danger-text for 4.5:1 contrast.
   // !important on colour and margin: screens style their own `small` helper text more specifically.
-  color: var(--vscode-danger-text) !important;
+  color: var(--fork-danger-text) !important;
   font-size: 11px;
   line-height: 1.2;
   white-space: nowrap;
@@ -32,5 +32,5 @@ label:has(> .quantity-input-hint) {
 input.text-input.p-invalid[role='spinbutton'],
 input.text-input.p-invalid[role='spinbutton']:focus {
   // !important: the screens' own :focus rules (green accent) are more specific than this shared file.
-  border-color: var(--vscode-danger) !important;
+  border-color: var(--fork-danger) !important;
 }

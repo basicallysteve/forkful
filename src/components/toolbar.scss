@@ -6,8 +6,8 @@
   align-items: center;
   padding: 0 40px;
   height: 60px;
-  background: var(--vscode-panel);
-  border-bottom: 1px solid var(--vscode-border);
+  background: var(--fork-panel);
+  border-bottom: 1px solid var(--fork-border);
   gap: 0;
 }
 
@@ -30,7 +30,7 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  color: var(--vscode-text);
+  color: var(--fork-text);
 }
 
 .toolbar-name {
@@ -43,7 +43,7 @@
 .toolbar-tagline {
   font-size: 11px;
   letter-spacing: 0.1px;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
 }
 
 // Desktop menu (PrimeReact MegaMenu) — hidden on mobile. Overrides are scoped to .toolbar.
@@ -54,7 +54,7 @@
   border: none;
   border-radius: 0;
   background: transparent;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
 
   .p-megamenu-root-list {
     flex: 1;
@@ -86,13 +86,13 @@
   .p-menuitem.p-focus > .p-menuitem-content {
     .menu-option__trigger,
     .submenu-option {
-      color: var(--vscode-text);
+      color: var(--fork-text);
       background: var(--accent-hover);
       box-shadow: var(--focus-ring);
     }
 
     .submenu-option {
-      box-shadow: inset 0 0 0 2px var(--vscode-accent);
+      box-shadow: inset 0 0 0 2px var(--fork-accent);
     }
 
     .menu-option__trigger::after {
@@ -121,10 +121,10 @@
     min-width: 210px;
     padding: 6px 0;
     overflow: hidden;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-top: none;
     border-radius: 0 0 12px 12px;
-    background: var(--vscode-panel);
+    background: var(--fork-panel);
     box-shadow: 0 12px 28px var(--shadow-container);
   }
 
@@ -152,7 +152,7 @@
 
     &:hover,
     &:focus-visible {
-      color: var(--vscode-text);
+      color: var(--fork-text);
       background: var(--accent-hover);
     }
   }
@@ -166,7 +166,7 @@
   border: none;
   border-radius: 0;
   background: transparent;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
@@ -182,7 +182,7 @@
     left: 10px;
     right: 10px;
     height: 2px;
-    background: var(--vscode-accent);
+    background: var(--fork-accent);
     border-radius: 2px 2px 0 0;
     transform: scaleX(0);
     transition: transform 140ms ease;
@@ -191,7 +191,7 @@
   &:hover,
   &:focus-visible {
     outline: none;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     background: var(--accent-hover);
 
     &::after {
@@ -211,7 +211,7 @@
   border-radius: 0;
   border: none;
   background: transparent;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
   font-size: 13px;
   text-align: left;
   cursor: pointer;
@@ -222,7 +222,7 @@
   &:focus-visible {
     outline: none;
     background: var(--accent-hover);
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 }
 
@@ -235,15 +235,15 @@
   flex-shrink: 0;
   margin-left: 4px;
   border-radius: 8px;
-  border: 1px solid var(--vscode-border);
+  border: 1px solid var(--fork-border);
   background: transparent;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
   cursor: pointer;
   transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
 
   &:hover {
-    border-color: var(--vscode-accent);
-    color: var(--vscode-text);
+    border-color: var(--fork-accent);
+    color: var(--fork-text);
     background: var(--accent-hover);
   }
 }
@@ -263,18 +263,18 @@
   width: 36px;
   height: 36px;
   padding: 6px;
-  border: 1px solid var(--vscode-border);
+  border: 1px solid var(--fork-border);
   border-radius: 8px;
   background: transparent;
   cursor: pointer;
   flex-shrink: 0;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
   font-size: 18px;
 
   &:hover {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     background: var(--accent-hover);
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 }
 
@@ -300,8 +300,8 @@
   bottom: 0;
   z-index: 201;
   width: min(320px, 85vw);
-  background: var(--vscode-panel);
-  border-left: 1px solid var(--vscode-border);
+  background: var(--fork-panel);
+  border-left: 1px solid var(--fork-border);
   display: flex;
   flex-direction: column;
   transform: translateX(100%);
@@ -319,14 +319,14 @@
   justify-content: space-between;
   padding: 0 16px;
   height: 60px;
-  border-bottom: 1px solid var(--vscode-border);
+  border-bottom: 1px solid var(--fork-border);
   flex-shrink: 0;
 }
 
 .drawer__title {
   font-size: 15px;
   font-weight: 600;
-  color: var(--vscode-text);
+  color: var(--fork-text);
 }
 
 .drawer__close {
@@ -335,17 +335,17 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--vscode-border);
+  border: 1px solid var(--fork-border);
   border-radius: 8px;
   background: transparent;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
   cursor: pointer;
   font-size: 14px;
   transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
 
   &:hover {
-    border-color: var(--vscode-accent);
-    color: var(--vscode-text);
+    border-color: var(--fork-accent);
+    color: var(--fork-text);
     background: var(--accent-hover);
   }
 }
@@ -369,7 +369,7 @@
   font-weight: 600;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
   padding: 12px 12px 4px;
 }
 
@@ -377,7 +377,7 @@
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid transparent;
-  color: var(--vscode-text);
+  color: var(--fork-text);
   font-size: 14px;
   text-decoration: none;
   transition: background-color 120ms ease, border-color 120ms ease;
@@ -389,11 +389,11 @@
 
   &--child {
     font-size: 13px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     padding-left: 24px;
 
     &:hover {
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
   }
 }
@@ -428,7 +428,7 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: var(--vscode-accent);
+  background: var(--fork-accent);
   color: #fff;
   overflow: hidden;
   flex-shrink: 0;

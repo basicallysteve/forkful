@@ -2,7 +2,7 @@
 // `.tag-ghost` is the subdued variant (neutral border, muted text).
 @mixin tag-theme {
   .p-tag {
-    color: var(--vscode-text);
+    color: var(--fork-text);
     background: var(--accent-hover-strong);
     border: 1px solid var(--accent-border);
     font-weight: 500;
@@ -10,13 +10,13 @@
   }
 
   .p-tag.p-tag-info {
-    background: var(--vscode-info-bg-strong);
-    border-color: var(--vscode-info-border);
+    background: var(--fork-info-bg-strong);
+    border-color: var(--fork-info-border);
   }
 
   .p-tag.tag-ghost {
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     background: transparent;
-    border-color: var(--vscode-border);
+    border-color: var(--fork-border);
   }
 }

@@ -1,7 +1,7 @@
 @use '../../styles/tag';
 
 .recipe-store {
-  color: var(--vscode-text);
+  color: var(--fork-text);
   width: 100%;
   box-sizing: border-box;
 
@@ -10,20 +10,20 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .titlebar-actions .action,
   .toolbar-actions .action {
     padding: 4px 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 6px;
     background: transparent;
   }
 
   .store-content {
     padding: 22px 22px 18px;
-    background: linear-gradient(180deg, var(--vscode-panel), var(--vscode-panel-strong));
+    background: linear-gradient(180deg, var(--fork-panel), var(--fork-panel-strong));
   }
 
   .store-header {
@@ -32,12 +32,12 @@
     justify-content: space-between;
     gap: 12px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--vscode-border);
+    border-bottom: 1px solid var(--fork-border);
   }
 
   .store-label {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
@@ -46,12 +46,12 @@
   .store-name {
     margin: 4px 0 0;
     font-size: 24px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .store-helper {
     margin: 8px 0 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     line-height: 1.5;
     font-size: 14px;
     max-width: 640px;
@@ -68,9 +68,9 @@
   @include tag.tag-theme;
 
   .store-panel {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 12px;
-    background: var(--vscode-panel-deep);
+    background: var(--fork-panel-deep);
     margin-top: 18px;
   }
 
@@ -80,8 +80,8 @@
     justify-content: space-between;
     gap: 12px;
     padding: 10px 12px;
-    border-bottom: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
+    border-bottom: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
   }
 
   .toolbar-tabs {
@@ -96,9 +96,9 @@
     gap: 4px;
     margin-left: auto;
     padding: 3px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel-deep);
+    background: var(--fork-panel-deep);
   }
 
   .tab {
@@ -106,15 +106,15 @@
     padding: 8px 12px;
     border-radius: 8px;
     font-size: 13px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     background: transparent;
     border: 1px solid transparent;
     transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 
     &.is-active {
-      border-color: var(--vscode-accent);
-      background: var(--vscode-panel);
-      color: var(--vscode-text);
+      border-color: var(--fork-accent);
+      background: var(--fork-panel);
+      color: var(--fork-text);
       box-shadow: 0 2px 8px var(--accent-glow);
     }
   }
@@ -146,9 +146,9 @@
     gap: 10px;
     align-items: flex-end;
     padding: 12px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel);
+    background: var(--fork-panel);
 
     // Room for QuantityInput's out-of-flow invalid hint: under the box (row gap) and inside the card.
     &:has(.quantity-input-hint) {
@@ -173,8 +173,8 @@
     .p-autocomplete-input {
       width: 100%;
       background: var(--surface-a);
-      color: var(--vscode-text);
-      border: 1px solid var(--vscode-border);
+      color: var(--fork-text);
+      border: 1px solid var(--fork-border);
       border-radius: 8px;
       box-shadow: none;
     }
@@ -211,7 +211,7 @@
 
     .p-inputtext:enabled:focus,
     .p-dropdown:not(.p-disabled).p-focus {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       box-shadow: var(--focus-ring);
     }
 
@@ -229,22 +229,22 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .ingredient-input {
     // Visible chevron in both themes
     .p-dropdown .p-dropdown-trigger,
     .p-dropdown .p-dropdown-trigger-icon {
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
     }
 
     // Enabled Add: filled accent with dark text/icon (PrimeReact's default text colour is
     // near-black and its dark-mode background is dark green, which made it unreadable)
     .ingredient-action-button.p-button:enabled:not(.p-button-outlined) {
       --on-accent: #04281c;
-      background: var(--vscode-accent);
-      border: 1px solid var(--vscode-accent);
+      background: var(--fork-accent);
+      border: 1px solid var(--fork-accent);
       color: var(--on-accent);
 
       .p-button-icon,
@@ -253,15 +253,15 @@
       }
 
       &:hover {
-        background: var(--vscode-accent);
-        border-color: var(--vscode-accent);
+        background: var(--fork-accent);
+        border-color: var(--fork-accent);
         color: var(--on-accent);
         filter: brightness(1.1);
       }
 
       &:active {
-        background: var(--vscode-accent);
-        border-color: var(--vscode-accent);
+        background: var(--fork-accent);
+        border-color: var(--fork-accent);
         filter: brightness(0.92);
       }
 
@@ -274,8 +274,8 @@
     .ingredient-action-button.p-button:disabled {
       opacity: 1;
       background: transparent;
-      border: 1px solid var(--vscode-muted);
-      color: var(--vscode-muted);
+      border: 1px solid var(--fork-muted);
+      color: var(--fork-muted);
       cursor: not-allowed;
       box-shadow: none;
     }
@@ -284,7 +284,7 @@
   // The blank row reads as "add new"; added rows read as a compact summary
   .ingredient-input--new {
     border-style: dashed;
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     background: var(--accent-hover);
 
     .ingredient-input-title {
@@ -293,13 +293,13 @@
       font-weight: 600;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: var(--vscode-accent);
+      color: var(--fork-accent);
     }
   }
 
   .ingredient-input--stored {
-    border-left: 3px solid var(--vscode-accent);
-    background: var(--vscode-panel);
+    border-left: 3px solid var(--fork-accent);
+    background: var(--fork-panel);
     padding: 8px 12px;
   }
 
@@ -308,17 +308,17 @@
   }
 
   .number-input {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
     padding: 10px 12px;
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     font-size: 14px;
     transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
 
     &:focus {
       outline: none;
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
       box-shadow: var(--focus-ring);
     }
@@ -339,18 +339,18 @@
     justify-content: space-between;
     gap: 8px;
     padding: 8px 12px;
-    border-left: 3px solid var(--vscode-danger);
+    border-left: 3px solid var(--fork-danger);
     border-radius: 4px;
-    background: var(--vscode-danger-bg);
-    color: var(--vscode-text);
+    background: var(--fork-danger-bg);
+    color: var(--fork-text);
     font-size: 14px;
   }
 
   .foods-load-retry {
-    border: 1px solid var(--vscode-danger-text);
+    border: 1px solid var(--fork-danger-text);
     border-radius: 6px;
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     padding: 4px 12px;
     font-family: inherit;
     font-size: 13px;
@@ -358,11 +358,11 @@
     cursor: pointer;
 
     &:hover {
-      background: var(--vscode-panel-strong);
+      background: var(--fork-panel-strong);
     }
 
     &:focus-visible {
-      outline: 2px solid var(--vscode-danger-text);
+      outline: 2px solid var(--fork-danger-text);
       outline-offset: 2px;
     }
   }
@@ -370,7 +370,7 @@
   .foods-loading-text {
     display: block;
     margin-top: 6px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 14px;
   }
 
@@ -378,9 +378,9 @@
     grid-column: 1 / -1;
     margin: 0;
     padding: 12px;
-    border: 1px dashed var(--vscode-border);
+    border: 1px dashed var(--fork-border);
     border-radius: 10px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     background: var(--accent-hover);
   }
 
@@ -389,9 +389,9 @@
     flex-direction: column;
     gap: 8px;
     padding: 12px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel);
+    background: var(--fork-panel);
   }
 
   .form-field-full {
@@ -400,7 +400,7 @@
 
   .field-label {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
@@ -408,28 +408,28 @@
 
   .field-hint {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     line-height: 1.5;
   }
 
   .field-error {
     margin: 0;
-    color: var(--vscode-danger);
+    color: var(--fork-danger);
     font-size: 12px;
     line-height: 1.5;
   }
 
   .has-error {
-    border-color: var(--vscode-danger);
+    border-color: var(--fork-danger);
   }
 
   .input-error {
-    border-color: var(--vscode-danger);
+    border-color: var(--fork-danger);
 
     &:focus {
-      border-color: var(--vscode-danger);
-      box-shadow: 0 0 0 1px var(--vscode-danger-border);
+      border-color: var(--fork-danger);
+      box-shadow: 0 0 0 1px var(--fork-danger-border);
     }
   }
 
@@ -439,10 +439,10 @@
     align-items: center;
     gap: 10px;
     padding: 12px;
-    border: 1px solid var(--vscode-accent);
+    border: 1px solid var(--fork-accent);
     border-radius: 10px;
     background: var(--accent-hover);
-    color: var(--vscode-text);
+    color: var(--fork-text);
     font-size: 13px;
   }
 
@@ -451,34 +451,34 @@
   }
 
   .suggestion-link {
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
     text-decoration: underline;
 
     &:hover {
-      color: var(--vscode-accent-deep);
+      color: var(--fork-accent-deep);
     }
   }
 
   .text-input,
   .text-area {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
     padding: 10px 12px;
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     font-size: 14px;
     transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
   }
 
   .text-input::placeholder,
   .text-area::placeholder {
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .text-input:focus,
   .text-area:focus {
     outline: none;
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     background: var(--accent-hover);
     box-shadow: var(--focus-ring);
   }
@@ -502,28 +502,28 @@
     gap: 8px;
     padding: 10px 12px;
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     background: transparent;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     cursor: pointer;
     transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease,
       color 120ms ease;
 
     &:hover {
-      border-color: var(--vscode-accent);
-      color: var(--vscode-text);
+      border-color: var(--fork-accent);
+      color: var(--fork-text);
       background: var(--accent-hover);
     }
 
     &.is-active {
-      border-color: var(--vscode-accent);
-      color: var(--vscode-text);
+      border-color: var(--fork-accent);
+      color: var(--fork-text);
       background: var(--accent-hover-strong);
       box-shadow: 0 6px 18px var(--accent-glow);
 
       .radio-dot {
-        border-color: var(--vscode-accent);
-        background: var(--vscode-accent);
+        border-color: var(--fork-accent);
+        background: var(--fork-accent);
       }
     }
   }
@@ -538,7 +538,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    border: 2px solid var(--vscode-muted);
+    border: 2px solid var(--fork-muted);
     transition: border-color 120ms ease, background-color 120ms ease;
   }
 
@@ -549,10 +549,10 @@
     gap: 12px;
     padding: 12px;
     margin-top: 6px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel-strong);
-    color: var(--vscode-text);
+    background: var(--fork-panel-strong);
+    color: var(--fork-text);
     font-size: 12px;
   }
 
@@ -566,7 +566,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--vscode-success);
+    background: var(--fork-success);
     box-shadow: 0 0 0 4px var(--accent-hover);
   }
 
@@ -579,11 +579,11 @@
   .primary-button,
   .ghost-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     padding: 10px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     background: transparent;
     opacity: 0.8;
   }
@@ -607,32 +607,32 @@
   }
 
   .primary-button {
-    background: var(--vscode-accent);
-    border-color: var(--vscode-accent);
+    background: var(--fork-accent);
+    border-color: var(--fork-accent);
     color: #ffffff;
     box-shadow: 0 4px 12px var(--accent-glow);
     opacity: 1;
 
     &:hover:not(:disabled) {
-      background: var(--vscode-accent-deep);
-      border-color: var(--vscode-accent-deep);
+      background: var(--fork-accent-deep);
+      border-color: var(--fork-accent-deep);
     }
   }
 
   .ghost-button:hover:not(:disabled) {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     background: var(--accent-hover);
     opacity: 1;
   }
 
   .danger-button {
-    background: var(--vscode-danger-bg);
-    color: var(--vscode-danger);
-    border-color: var(--vscode-danger);
+    background: var(--fork-danger-bg);
+    color: var(--fork-danger);
+    border-color: var(--fork-danger);
     box-shadow: none;
 
     &:hover:not(:disabled) {
-      background: var(--vscode-danger);
+      background: var(--fork-danger);
       color: #ffffff;
     }
   }
@@ -721,15 +721,15 @@
 
   // Opaque so the text stays readable over the form in light and dark themes.
   .p-toast-message {
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     backdrop-filter: none;
-    border: 1px solid var(--vscode-border);
-    border-left: 4px solid var(--vscode-danger-text);
+    border: 1px solid var(--fork-border);
+    border-left: 4px solid var(--fork-danger-text);
 
     .p-toast-summary,
     .p-toast-message-icon {
-      color: var(--vscode-danger-text);
+      color: var(--fork-danger-text);
     }
   }
 }

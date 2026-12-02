@@ -40,7 +40,7 @@
   color: var(--text-color-secondary);
 
   &:hover {
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
   }
 }
 
@@ -57,8 +57,8 @@
 }
 
 .featureCard {
-  background: var(--vscode-panel);
-  border: 1px solid var(--vscode-border);
+  background: var(--fork-panel);
+  border: 1px solid var(--fork-border);
   border-radius: var(--border-radius);
   padding: 1.5rem;
   text-align: center;
@@ -66,7 +66,7 @@
 
 .featureIcon {
   font-size: 1.75rem;
-  color: var(--vscode-accent);
+  color: var(--fork-accent);
   margin-bottom: 0.75rem;
   display: block;
 }
@@ -114,7 +114,7 @@
   top: -10px;
   left: 12px;
   z-index: 1;
-  background: var(--vscode-accent);
+  background: var(--fork-accent);
   color: #fff;
   font-size: 0.7rem;
   font-weight: 600;
@@ -167,8 +167,8 @@
 }
 
 .widget {
-  background: var(--vscode-panel);
-  border: 1px solid var(--vscode-border);
+  background: var(--fork-panel);
+  border: 1px solid var(--fork-border);
   border-radius: var(--border-radius);
   padding: 1.25rem;
   display: flex;
@@ -196,11 +196,11 @@
 
 .widgetLink {
   font-size: 0.875rem;
-  color: var(--vscode-accent);
+  color: var(--fork-accent);
   margin-top: auto;
 
   &:hover {
-    color: var(--vscode-accent-deep);
+    color: var(--fork-accent-deep);
   }
 }
 
@@ -215,7 +215,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  background: var(--vscode-accent);
+  background: var(--fork-accent);
   color: #fff;
   border-radius: 4px;
   padding: 2px 6px;
@@ -257,11 +257,11 @@
 }
 
 .expired {
-  color: var(--vscode-danger-text);
+  color: var(--fork-danger-text);
 }
 
 .expiringSoon {
-  color: var(--vscode-warning-text);
+  color: var(--fork-warning-text);
 }
 
 // Meal slots
@@ -279,7 +279,7 @@
   justify-content: space-between;
   font-size: 0.875rem;
   padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--vscode-border);
+  border-bottom: 1px solid var(--fork-border);
 
   &:last-child {
     border-bottom: none;
@@ -299,7 +299,7 @@
 .valueSavedAmount {
   font-size: 2.5rem;
   font-weight: 700;
-  color: var(--vscode-accent);
+  color: var(--fork-accent);
   line-height: 1;
 }
 

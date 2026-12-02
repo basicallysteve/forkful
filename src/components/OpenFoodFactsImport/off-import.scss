@@ -10,8 +10,8 @@
 
 .off-tabs {
   display: flex;
-  border-bottom: 1px solid var(--vscode-border);
-  background: var(--vscode-panel);
+  border-bottom: 1px solid var(--fork-border);
+  background: var(--fork-panel);
 }
 
 .off-tab {
@@ -19,7 +19,7 @@
   border: none;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
   font-size: 13px;
   font-family: inherit;
   cursor: pointer;
@@ -27,13 +27,13 @@
   border-radius: 0;
 
   &:hover {
-    color: var(--vscode-text);
+    color: var(--fork-text);
     border-color: transparent;
   }
 
   &.is-active {
-    color: var(--vscode-accent);
-    border-bottom-color: var(--vscode-accent);
+    color: var(--fork-accent);
+    border-bottom-color: var(--fork-accent);
     background: var(--accent-hover);
   }
 }
@@ -48,22 +48,22 @@
 
 .off-search-input {
   width: 100%;
-  border: 1px solid var(--vscode-border);
+  border: 1px solid var(--fork-border);
   border-radius: 8px;
-  background: var(--vscode-panel);
-  color: var(--vscode-text);
+  background: var(--fork-panel);
+  color: var(--fork-text);
   font-size: 13px;
   font-family: inherit;
 
   &:focus {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     box-shadow: 0 0 0 1px var(--accent-border);
   }
 }
 
 .off-status {
   margin: 0;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
   font-size: 13px;
 }
 
@@ -71,9 +71,9 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--vscode-danger-bg);
-  border: 1px solid var(--vscode-danger-border);
-  color: var(--vscode-danger-text);
+  background: var(--fork-danger-bg);
+  border: 1px solid var(--fork-danger-border);
+  color: var(--fork-danger-text);
   font-size: 13px;
 }
 
@@ -91,7 +91,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--vscode-border);
+  border: 1px solid var(--fork-border);
   border-radius: 8px;
   background: var(--surface-c);
   transition: border-color 120ms ease, background-color 120ms ease;
@@ -106,15 +106,15 @@
     padding: 6px 12px;
     font-size: 12px;
     border-radius: 6px;
-    border: 1px solid var(--vscode-accent);
-    background: var(--vscode-accent);
+    border: 1px solid var(--fork-accent);
+    background: var(--fork-accent);
     color: #fff;
     font-family: inherit;
     cursor: pointer;
     transition: background-color 120ms ease;
 
     &:hover:not(:disabled) {
-      background: var(--vscode-accent-deep);
+      background: var(--fork-accent-deep);
     }
 
     &:disabled {
@@ -133,7 +133,7 @@
 
 .off-result-name {
   font-size: 13px;
-  color: var(--vscode-text);
+  color: var(--fork-text);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -142,7 +142,7 @@
 
 .off-result-meta {
   font-size: 11px;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
 }
 
 .off-result-serving {
@@ -150,15 +150,15 @@
 }
 
 .off-result-local {
-  border-color: var(--vscode-success);
-  background: var(--vscode-success-bg-subtle);
+  border-color: var(--fork-success);
+  background: var(--fork-success-bg-subtle);
 }
 
 .off-in-library {
   flex-shrink: 0;
   font-size: 11px;
-  color: var(--vscode-success);
-  border: 1px solid var(--vscode-success);
+  color: var(--fork-success);
+  border: 1px solid var(--fork-success);
   border-radius: 6px;
   padding: 4px 8px;
   white-space: nowrap;
@@ -170,13 +170,13 @@
   padding: 6px 10px;
   font-family: inherit;
   border-radius: 6px;
-  border: 1px solid var(--vscode-border);
+  border: 1px solid var(--fork-border);
   background: var(--surface-c);
-  color: var(--vscode-text);
+  color: var(--fork-text);
   cursor: pointer;
 
   &:hover {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     color: #fff;
   }
 }
@@ -193,7 +193,7 @@
   position: relative;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid var(--vscode-border);
+  border: 1px solid var(--fork-border);
   background: #000;
   aspect-ratio: 4 / 3;
 }
@@ -217,7 +217,7 @@
 .barcode-scan-target {
   width: 60%;
   height: 30%;
-  border: 2px solid var(--vscode-accent);
+  border: 2px solid var(--fork-accent);
   border-radius: 8px;
   box-shadow: 0 0 0 9999px var(--maskbg);
 }
@@ -237,8 +237,8 @@
   margin: 0;
   padding: 14px;
   border-radius: 8px;
-  border: 1px dashed var(--vscode-border);
-  color: var(--vscode-muted);
+  border: 1px dashed var(--fork-border);
+  color: var(--fork-muted);
   font-size: 13px;
   text-align: center;
 }
@@ -251,7 +251,7 @@
 
 .barcode-manual-label {
   font-size: 12px;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
@@ -265,13 +265,13 @@
     padding: 8px 14px;
     font-size: 13px;
     border-radius: 8px;
-    border: 1px solid var(--vscode-accent);
-    background: var(--vscode-accent);
+    border: 1px solid var(--fork-accent);
+    background: var(--fork-accent);
     color: #fff;
     font-family: inherit;
     cursor: pointer;
 
-    &:hover:not(:disabled) { background: var(--vscode-accent-deep); }
+    &:hover:not(:disabled) { background: var(--fork-accent-deep); }
     &:disabled { opacity: 0.5; cursor: not-allowed; }
   }
 }

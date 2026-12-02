@@ -22,8 +22,8 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--vscode-muted);
-  border-top: 1px solid var(--vscode-border);
+  color: var(--fork-muted);
+  border-top: 1px solid var(--fork-border);
 
   &:first-child {
     border-top: none;
@@ -43,7 +43,7 @@
 
   &-meta {
     font-size: 0.75rem;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 }
 
@@ -60,5 +60,5 @@
 .food-search .add-food-error {
   margin: 4px 0 0;
   font-size: 0.8rem;
-  color: var(--vscode-danger-text);
+  color: var(--fork-danger-text);
 }
