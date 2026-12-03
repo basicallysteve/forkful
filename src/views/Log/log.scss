@@ -127,11 +127,6 @@
           outline: 2px solid var(--fork-accent);
           outline-offset: -2px;
         }
-
-        svg {
-          width: 16px;
-          height: 16px;
-        }
       }
 
       // The theme's 8px cell padding makes the 7-column grid 392px, wider than the panel (Saturday was clipped).
