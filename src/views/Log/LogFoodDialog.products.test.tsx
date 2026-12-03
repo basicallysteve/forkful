@@ -4,14 +4,11 @@ import LogFoodDialog from './LogFoodDialog'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 
-const { apiCreateFoodLogEntry, apiFetchFoods, apiFetchProducts } = vi.hoisted(() => ({
+const { apiCreateFoodLogEntry, apiSearchLoggables } = vi.hoisted(() => ({
   apiCreateFoodLogEntry: vi.fn(),
-  apiFetchFoods: vi.fn(),
-  apiFetchProducts: vi.fn(),
+  apiSearchLoggables: vi.fn(),
 }))
-vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry }))
-vi.mock('@/lib/api/foods', () => ({ apiFetchFoods }))
-vi.mock('@/lib/api/products', () => ({ apiFetchProducts }))
+vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
 
 const yogurtFood: Food = {
   id: 1,
@@ -47,27 +44,51 @@ function search(q: string) {
   fireEvent.change(screen.getByLabelText('Search foods'), { target: { value: q } })
 }
 
+function results(foods: Array<Food & { inPantry?: boolean }> = [], products: Array<Product & { inPantry?: boolean }> = []) {
+  return {
+    foods: foods.map((f) => ({ inPantry: false, ...f })),
+    products: products.map((p) => ({ inPantry: false, ...p })),
+  }
+}
+
 beforeEach(() => {
   apiCreateFoodLogEntry.mockReset()
-  apiFetchFoods.mockReset().mockResolvedValue([])
-  apiFetchProducts.mockReset().mockResolvedValue([])
+  apiSearchLoggables.mockReset().mockResolvedValue(results())
 })
 
 describe('LogFoodDialog Products group', () => {
   it('shows a Products header below Foods when both match', async () => {
-    apiFetchFoods.mockResolvedValue([yogurtFood])
-    apiFetchProducts.mockResolvedValue([yogurtProduct])
+    apiSearchLoggables.mockResolvedValue(results([yogurtFood], [yogurtProduct]))
     open()
     search('greek yogurt')
     const productsHeader = await screen.findByText('Products', {}, { timeout: 2000 })
     const foodsHeader = screen.getByText('Foods')
     expect(foodsHeader.compareDocumentPosition(productsHeader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(apiFetchProducts).toHaveBeenCalledWith({ search: 'greek yogurt' })
     expect(screen.getByText('Greek yogurt, Fage 0%')).toBeTruthy()
   })
 
+  it('makes one search request per query, for foods and products together', async () => {
+    apiSearchLoggables.mockResolvedValue(results([yogurtFood], [yogurtProduct]))
+    open()
+    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith(''))
+    apiSearchLoggables.mockClear()
+    search('greek yogurt')
+    await screen.findByText('Products', {}, { timeout: 2000 })
+    expect(apiSearchLoggables).toHaveBeenCalledTimes(1)
+    expect(apiSearchLoggables).toHaveBeenCalledWith('greek yogurt')
+  })
+
+  it('groups each list with an accessible name from its header', async () => {
+    apiSearchLoggables.mockResolvedValue(results([yogurtFood], [yogurtProduct]))
+    open()
+    search('greek yogurt')
+    await screen.findByText('Products', {}, { timeout: 2000 })
+    expect(within(screen.getByRole('group', { name: 'Foods' })).getByText('Greek yogurt')).toBeTruthy()
+    expect(within(screen.getByRole('group', { name: 'Products' })).getByText('Greek yogurt, Fage 0%')).toBeTruthy()
+  })
+
   it('shows only the Products group, with no Foods header, when only products match', async () => {
-    apiFetchProducts.mockResolvedValue([yogurtProduct])
+    apiSearchLoggables.mockResolvedValue(results([], [yogurtProduct]))
     open()
     search('fage')
     await screen.findByText('Products', {}, { timeout: 2000 })
@@ -76,7 +97,7 @@ describe('LogFoodDialog Products group', () => {
   })
 
   it('offers only the product measurements and logs it as a product', async () => {
-    apiFetchProducts.mockResolvedValue([yogurtProduct])
+    apiSearchLoggables.mockResolvedValue(results([], [yogurtProduct]))
     apiCreateFoodLogEntry.mockResolvedValue({ id: 5, product: yogurtProduct })
     open()
     search('fage')
@@ -94,25 +115,63 @@ describe('LogFoodDialog Products group', () => {
     expect(apiCreateFoodLogEntry.mock.calls[0][0].foodId).toBeUndefined()
   })
 
-  it('keeps Foods and shows a Products error with Retry when only the product search fails', async () => {
-    apiFetchFoods.mockResolvedValue([yogurtFood])
-    apiFetchProducts.mockRejectedValueOnce(new Error('boom'))
+  it('shows one error with one Retry when the search fails, then recovers both groups', async () => {
+    apiSearchLoggables.mockResolvedValueOnce(results())
     open()
+    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledTimes(1))
+    apiSearchLoggables.mockRejectedValueOnce(new Error('boom'))
     search('greek yogurt')
     const alert = await screen.findByRole('alert', {}, { timeout: 2000 })
-    expect(alert.textContent).toMatch(/could not search products/i)
-    expect(screen.getByText('Greek yogurt')).toBeTruthy()
+    expect(alert.textContent).toMatch(/could not search/i)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /retry/i })).toHaveLength(1)
 
-    apiFetchProducts.mockResolvedValueOnce([yogurtProduct])
+    apiSearchLoggables.mockResolvedValueOnce(results([yogurtFood], [yogurtProduct]))
     fireEvent.click(within(alert).getByRole('button', { name: /retry/i }))
     expect(await screen.findByText('Greek yogurt, Fage 0%')).toBeTruthy()
+    expect(screen.getByText('Greek yogurt')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('does not search products for an empty query', async () => {
-    open([yogurtFood])
-    await screen.findByText('Greek yogurt')
-    expect(apiFetchProducts).not.toHaveBeenCalled()
-    expect(screen.queryByText('Products')).toBeNull()
+  it('ignores a slow response for an earlier query', async () => {
+    let resolveSlow: (v: ReturnType<typeof results>) => void = () => {}
+    apiSearchLoggables.mockImplementation((q: string) =>
+      q === 'gre' ? new Promise((r) => { resolveSlow = r }) : Promise.resolve(results([yogurtFood], [])),
+    )
+    open()
+    search('gre')
+    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('gre'), { timeout: 2000 })
+    search('greek')
+    await screen.findByText('Greek yogurt', {}, { timeout: 2000 })
+    resolveSlow(results([], [yogurtProduct]))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByText('Greek yogurt, Fage 0%')).toBeNull()
+  })
+
+  it('lists pantry items first in each group and tags them "In pantry"', async () => {
+    const oats: Food = { ...yogurtFood, id: 2, name: 'Oats' }
+    const bran: Food = { ...yogurtFood, id: 3, name: 'Bran' }
+    const granola: Product = { ...yogurtProduct, id: 91, name: 'Granola' }
+    apiSearchLoggables.mockResolvedValue(
+      results([{ ...oats, inPantry: true }, bran], [granola, { ...yogurtProduct, id: 92, name: 'Muesli', inPantry: true }]),
+    )
+    open()
+    search('o')
+    await screen.findByText('Products', {}, { timeout: 2000 })
+    const foodNames = within(screen.getByRole('group', { name: 'Foods' })).getAllByRole('button').map((b) => b.textContent)
+    expect(foodNames[0]).toContain('Oats')
+    expect(foodNames[0]).toContain('In pantry')
+    expect(foodNames[1]).not.toContain('In pantry')
+    const productItems = within(screen.getByRole('group', { name: 'Products' })).getAllByRole('button')
+    // The server decides the order; the dialog keeps it, tagging only the in-pantry rows.
+    expect(productItems.map((b) => b.textContent?.includes('In pantry'))).toEqual([false, true])
+    expect(screen.getAllByText('In pantry')).toHaveLength(2)
+  })
+
+  it('also lists in-pantry foods for an empty query', async () => {
+    apiSearchLoggables.mockResolvedValue(results([{ ...yogurtFood, inPantry: true }], []))
+    open()
+    expect(await screen.findByText('In pantry')).toBeTruthy()
+    expect(apiSearchLoggables).toHaveBeenCalledWith('')
   })
 })
