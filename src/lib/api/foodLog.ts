@@ -9,7 +9,10 @@ function parseEntry(raw: RawFoodLogEntry): FoodLogEntry {
 }
 
 export type CreateFoodLogEntryData = {
-  foodId: number
+  // Exactly one source: a Food (default) or a Product (sourceType 'product' with its productId).
+  sourceType?: 'food' | 'product'
+  foodId?: number
+  productId?: number
   amount: number
   unit: string
   logDate: string
