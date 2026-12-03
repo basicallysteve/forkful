@@ -550,7 +550,7 @@ function Store() {
               <div className="form-footer">
                 {renderHint('quantities')}
                 <div className="footer-actions">
-                  <button type="button" className="ghost-button" disabled={!canSave || saving !== null} aria-busy={saving === 'save'} onClick={handleSaveRecipe}>
+                  <button type="button" className="ghost-button" disabled={!canSave || saving !== null} aria-describedby={hintIdFor('quantities')} aria-busy={saving === 'save'} onClick={handleSaveRecipe}>
                     <span>{saving === 'save' ? 'Saving…' : 'Save Recipe'}</span>
                     <span className="label-sizer" aria-hidden="true">{saving === 'save' ? 'Save Recipe' : 'Saving…'}</span>
                   </button>

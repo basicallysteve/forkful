@@ -23,7 +23,7 @@ import { Editor } from 'primereact/editor'
 import FoodSearch from '@/components/FoodSearch/FoodSearch'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
 import { MAX_QUANTITY } from '@/utils/quantity'
-import { hasValidQuantities } from '@/views/Recipe/ingredientQuantities'
+import { getQuantitiesBlocker } from '@/views/Recipe/saveRequirements'
 import { getAllowedUnits } from "@/utils/unitConversion"
 import { caloriesFor, macrosFor } from "@/utils/foodNutrition"
 import { sanitizeRichText } from '@/lib/sanitize'
@@ -115,6 +115,7 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
     publishedText = daysSincePublished > 1 ? `Published ${daysSincePublished} days ago` : "Published today"
   }
 
+  const quantitiesBlocker = getQuantitiesBlocker(editedRecipe.ingredients)
   const displayRecipe = editMode ? editedRecipe : currentRecipe
 
   const totalCalories = Math.round(displayRecipe.ingredients.reduce((total, ingredient) => {
@@ -692,7 +693,8 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
                   <button type="button" className="ghost-button" onClick={handleCancel}>
                     Cancel
                   </button>
-                  <button type="button" className="primary-button" onClick={handleSave} disabled={!hasValidQuantities(editedRecipe.ingredients)}>
+                  {quantitiesBlocker && <span id="recipe-save-hint" className="save-hint">{quantitiesBlocker.hint}</span>}
+                  <button type="button" className="primary-button" onClick={handleSave} disabled={!!quantitiesBlocker} aria-describedby={quantitiesBlocker ? 'recipe-save-hint' : undefined}>
                     Save
                   </button>
                 </>

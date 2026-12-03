@@ -420,14 +420,6 @@
     line-height: 1.5;
   }
 
-  // Inline "why is Save disabled" hint; text uses --fork-danger-text for 4.5:1 contrast.
-  .save-hint {
-    margin: 0 auto 0 0;
-    color: var(--fork-danger-text);
-    font-size: 12px;
-    line-height: 1.5;
-  }
-
   .required-mark {
     color: var(--fork-danger-text);
   }
