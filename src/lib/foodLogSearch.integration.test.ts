@@ -139,7 +139,7 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     expect(products).toHaveLength(20)
   })
 
-  it('an empty or whitespace query lists the user\'s pantry items first', async () => {
+  it('an empty or whitespace query lists only the user\'s pantry items', async () => {
     const userId = await makeUser('g')
     const food = await makeFood('ITestLogSrch Zzz stocked food')
     const product = await makeProduct('ITestLogSrch Zzz stocked product')
@@ -149,13 +149,31 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
 
     for (const q of ['', '   ']) {
       const { foods, products } = await searchLoggables(userId, q)
-      expect(foods[0].name).toBe('ITestLogSrch Zzz stocked food')
-      expect(foods[0].inPantry).toBe(true)
+      expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Zzz stocked food'])
+      expect(foods.every((f) => f.inPantry)).toBe(true)
       // With no query only the products the user has on hand are offered, never the whole catalogue.
       expect(products.every((p) => p.inPantry)).toBe(true)
-      expect(products.map((p) => p.name)).toContain('ITestLogSrch Zzz stocked product')
-      expect(products.map((p) => p.name)).not.toContain('ITestLogSrch Aaa unstocked product')
+      expect(products.map((p) => p.name)).toEqual(['ITestLogSrch Zzz stocked product'])
     }
+  })
+
+  it('an empty query returns empty lists when the user has nothing in the pantry', async () => {
+    const userId = await makeUser('i')
+    await makeFood('ITestLogSrch Unstocked food')
+    await makeProduct('ITestLogSrch Unstocked product')
+    for (const q of ['', '   ']) {
+      expect(await searchLoggables(userId, q)).toEqual({ foods: [], products: [] })
+    }
+  })
+
+  it('an empty query orders the pantry items by name', async () => {
+    const userId = await makeUser('j')
+    const b = await makeFood('ITestLogSrch Bravo')
+    const a = await makeFood('ITestLogSrch Alpha')
+    await stock(userId, { foodId: b.id })
+    await stock(userId, { foodId: a.id })
+    const { foods } = await searchLoggables(userId, '')
+    expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Alpha', 'ITestLogSrch Bravo'])
   })
 
   it('GET returns 401 when signed out', async () => {

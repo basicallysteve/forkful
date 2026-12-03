@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import LogFoodDialog from './LogFoodDialog'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
@@ -36,8 +36,8 @@ const yogurtProduct: Product = {
   measurements: [{ unit: 'tub' }],
 }
 
-function open(seedFoods: Food[] = []) {
-  render(<LogFoodDialog visible mealSlot="Lunch" mealSlots={['Lunch']} seedFoods={seedFoods} onHide={() => {}} onLogged={() => {}} />)
+function open() {
+  render(<LogFoodDialog visible mealSlot="Lunch" mealSlots={['Lunch']} {...{ seedFoods: [] }} onHide={() => {}} onLogged={() => {}} />)
 }
 
 function search(q: string) {
@@ -167,6 +167,25 @@ describe('LogFoodDialog Products group', () => {
     const productItems = within(screen.getByRole('group', { name: 'Products' })).getAllByRole('button')
     // The server decides the order; the dialog keeps it, tagging only the in-pantry rows.
     expect(productItems.map((b) => b.textContent?.includes('In pantry'))).toEqual([false, true])
+    expect(screen.getAllByText('In pantry')).toHaveLength(2)
+  })
+
+  it('shows nothing on open, with no message, when the pantry is empty', async () => {
+    open()
+    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith(''))
+    await act(async () => {})
+    expect(screen.queryByText(/No foods found/i)).toBeNull()
+    expect(screen.queryByText('Foods')).toBeNull()
+    expect(screen.queryByText('Products')).toBeNull()
+  })
+
+  it('shows the pantry foods and products with group headers on open', async () => {
+    apiSearchLoggables.mockResolvedValue(
+      results([{ ...yogurtFood, inPantry: true }], [{ ...yogurtProduct, inPantry: true }]),
+    )
+    open()
+    expect(await screen.findByText('Products')).toBeTruthy()
+    expect(screen.getByText('Foods')).toBeTruthy()
     expect(screen.getAllByText('In pantry')).toHaveLength(2)
   })
 

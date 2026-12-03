@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import RealLogFoodDialog from './LogFoodDialog'
 import type { Food } from '@/types/Food'
 import { useFoodStore } from '@/stores/food'
@@ -9,12 +9,14 @@ import { UnauthorizedError } from '@/lib/api/errors'
 const { apiCreateFoodLogEntry, apiSearchLoggables } = vi.hoisted(() => ({ apiCreateFoodLogEntry: vi.fn(), apiSearchLoggables: vi.fn() }))
 vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
 
-// The dialog's empty-query list now comes from the server (#538). These tests pass the foods they want
-// listed as seedFoods, so the fake server answers an empty query with whatever the dialog was seeded with.
+// The dialog's empty-query list comes from the server (#538): only the user's pantry foods. These tests
+// pass the pantry foods they want listed as seedFoods (a test-only prop; the dialog has none), and the
+// fake server answers an empty query with them, in the pantry.
 const seeded = { foods: [] as Food[] }
-function LogFoodDialog(props: React.ComponentProps<typeof RealLogFoodDialog>) {
-  useState(() => { seeded.foods = props.seedFoods })
-  return <RealLogFoodDialog {...props} />
+type DialogProps = Omit<React.ComponentProps<typeof RealLogFoodDialog>, 'seedFoods'> & { seedFoods: Food[] }
+function LogFoodDialog({ seedFoods, ...props }: DialogProps) {
+  useState(() => { seeded.foods = seedFoods })
+  return <RealLogFoodDialog {...props} {...{ seedFoods: [] }} />
 }
 
 const bread: Food = {
@@ -58,7 +60,7 @@ async function pickUnit(label: string) {
 beforeEach(() => {
   apiSearchLoggables.mockReset()
   apiSearchLoggables.mockImplementation(async (q: string) => ({
-    foods: q ? [] : seeded.foods.map((f) => ({ ...f, inPantry: false })),
+    foods: q ? [] : seeded.foods.map((f) => ({ ...f, inPantry: true })),
     products: [],
   }))
 })
@@ -172,9 +174,33 @@ describe('LogFoodDialog results list', () => {
 
   it('points to the Foods page when nothing matches', async () => {
     openWith([])
-    expect(await screen.findByText(/No foods found/i)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Search foods'), { target: { value: 'zzz' } })
+    expect(await screen.findByText(/No foods found/i, {}, { timeout: 2000 })).toBeTruthy()
     const link = screen.getByRole('link', { name: /Foods page/i })
     expect(link.getAttribute('href')).toBe('/foods')
+  })
+
+  it('shows nothing, and no "No foods found", on open when the pantry has no foods', async () => {
+    openWith([])
+    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith(''))
+    await act(async () => {})
+    expect(screen.queryByText(/No foods found/i)).toBeNull()
+    expect(screen.queryByText('Foods')).toBeNull()
+    expect(document.body.querySelector('.log-food-item')).toBeNull()
+  })
+
+  it('shows no message for a whitespace-only query with nothing in the pantry', async () => {
+    openWith([])
+    fireEvent.change(screen.getByLabelText('Search foods'), { target: { value: '   ' } })
+    await act(async () => {})
+    expect(screen.queryByText(/No foods found/i)).toBeNull()
+    expect(document.body.querySelector('.log-food-item')).toBeNull()
+  })
+
+  it('shows the pantry foods with the In pantry tag on open', async () => {
+    openWith([bread])
+    expect(await screen.findByText('Bread')).toBeTruthy()
+    expect(screen.getByText('In pantry')).toBeTruthy()
   })
 
   it('shows an error with a retry, not "No foods found", when the search fails', async () => {
