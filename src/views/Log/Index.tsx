@@ -81,6 +81,7 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
         onClick={() => onDelete(entry)}
       >
         <i className="pi pi-trash" aria-hidden="true" />
+        <span className="daily-log-row-delete-label" aria-hidden="true">Delete</span>
       </button>
     </li>
   )

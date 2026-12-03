@@ -171,11 +171,23 @@
       }
     }
 
-    // Below 720px (the Shopping List cutoff) Delete is a red panel at the right edge, collapsed until a
-    // left swipe (or keyboard focus) opens the row.
+    // Wide screens hide the text label; only the icon shows.
+    .daily-log-row-delete-label {
+      display: none;
+    }
+
+    // Below 720px (the Shopping List cutoff) a left swipe (or keyboard focus) slides the row content left by
+    // the button's width. The red button is full height, flush with the row's right edge, and sits beside the
+    // content (parked off-screen until open), so it covers nothing.
     @media (max-width: 720px) {
       .daily-log-row {
         overflow: hidden;
+        padding: 0;
+      }
+
+      .daily-log-row-content {
+        padding: 8px 0;
+        transition: transform 0.2s ease;
       }
 
       .daily-log-row-delete {
@@ -183,19 +195,38 @@
         top: 0;
         right: 0;
         bottom: 0;
-        width: 0;
+        width: 72px;
         height: auto;
+        flex-direction: column;
+        gap: 2px;
         padding: 0;
-        overflow: hidden;
         border: none;
         border-radius: 0;
         background: var(--fork-danger-solid);
         color: var(--fork-on-solid);
-        transition: width 0.2s ease;
+        transform: translateX(100%);
+        transition: transform 0.2s ease;
+      }
+
+      .daily-log-row-delete-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .daily-log-row.is-open .daily-log-row-content {
+        transform: translateX(-72px);
       }
 
       .daily-log-row.is-open .daily-log-row-delete {
-        width: 64px;
+        transform: translateX(0);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .daily-log-row-content,
+        .daily-log-row-delete {
+          transition: none;
+        }
       }
     }
 
