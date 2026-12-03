@@ -52,6 +52,8 @@ function results(foods: Array<Food & { inPantry?: boolean }> = [], products: Arr
 }
 
 beforeEach(() => {
+  // jsdom has no scrollIntoView; the unit Dropdown's onShow calls it, sometimes after the test has finished.
+  Element.prototype.scrollIntoView = vi.fn()
   apiCreateFoodLogEntry.mockReset()
   apiSearchLoggables.mockReset().mockResolvedValue(results())
 })
