@@ -1,4 +1,4 @@
-import { eq, and, isNull, isNotNull, asc, sql } from 'drizzle-orm'
+import { eq, and, isNull, isNotNull, asc, sql, gte, lte } from 'drizzle-orm'
 import { db } from '@/db'
 import { foodLogEntries, foods, products, pantryItems } from '@/db/schema'
 import type { Food } from '@/types/Food'
@@ -175,6 +175,24 @@ export async function getDailyLog(userId: number, logDate: string): Promise<Dail
     )
   )
   return { logDate, entries, total: sumMacros(entries) }
+}
+
+/**
+ * The distinct days in [from, to] (YYYY-MM-DD, inclusive) on which the user has at least one live entry,
+ * oldest first. Drives the Daily Log calendar's dots; uses the (user_id, log_date, date_deleted) index.
+ */
+export async function getLoggedDates(userId: number, from: string, to: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ logDate: foodLogEntries.logDate })
+    .from(foodLogEntries)
+    .where(and(
+      eq(foodLogEntries.userId, userId),
+      gte(foodLogEntries.logDate, from),
+      lte(foodLogEntries.logDate, to),
+      isNull(foodLogEntries.dateDeleted),
+    ))
+    .orderBy(asc(foodLogEntries.logDate))
+  return rows.map((r) => r.logDate)
 }
 
 /**

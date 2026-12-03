@@ -24,6 +24,14 @@ export async function apiFetchDailyLog(logDate: string): Promise<DailyLog> {
   return { ...raw, entries: raw.entries.map(parseEntry) }
 }
 
+// The days in [from, to] (YYYY-MM-DD) that have at least one entry, for the calendar's dots.
+export async function apiFetchLoggedDays(from: string, to: string): Promise<string[]> {
+  const res = await fetch(`/api/log/days?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
+  assertWriteOk(res, 'Failed to fetch logged days')
+  const body: { dates: string[] } = await res.json()
+  return body.dates
+}
+
 export async function apiCreateFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry> {
   const res = await fetch('/api/log', {
     method: 'POST',

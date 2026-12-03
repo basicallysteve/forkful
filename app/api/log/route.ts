@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { isPositiveInteger } from '@/utils/number'
 import { captureError, logInfo } from '@/lib/logger'
+import { isValidLogDate } from '@/utils/dateHelpers'
 
 type CreateBody = {
   sourceType?: 'food' | 'product'
@@ -14,14 +15,6 @@ type CreateBody = {
   unit?: string
   logDate?: string
   mealSlot?: string | null
-}
-
-// A plain user-local calendar day: YYYY-MM-DD that is also a real date (rejects 2026-13-40).
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-function isValidLogDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !DATE_RE.test(value)) return false
-  const d = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(d.getTime()) && value === d.toISOString().slice(0, 10)
 }
 
 export async function GET(request: Request) {

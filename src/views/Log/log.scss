@@ -24,10 +24,83 @@
     color: var(--fork-text);
   }
 
-  .daily-log-date {
-    margin: 0;
-    color: var(--fork-muted);
-    font-size: 14px;
+  // ‹ date › switcher, the "Back to today" chip and the inline calendar under the title.
+  .daily-log-date-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 420px;
+  }
+
+  .daily-log-date-arrow,
+  .daily-log-date-label,
+  .daily-log-today-chip {
+    font-family: inherit;
+    color: var(--fork-text);
+    background: var(--fork-panel);
+    border: 1px solid var(--fork-border);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--accent-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--fork-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .daily-log-date-arrow {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+
+  .daily-log-date-label {
+    flex: 1 1 auto;
+    min-height: 44px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .daily-log-today-chip {
+    margin-top: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border-color: var(--fork-accent);
+    color: var(--fork-accent);
+    font-size: 13px;
+  }
+
+  .daily-log-calendar {
+    display: block;
+    margin-top: 8px;
+    max-width: 420px;
+
+    .p-datepicker {
+      width: 100%;
+    }
+  }
+
+  .daily-log-cal-day {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .daily-log-cal-dot {
+    position: absolute;
+    bottom: -3px;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    margin-left: -2.5px;
+    border-radius: 50%;
+    background: var(--fork-accent);
   }
 
   .daily-log-total {

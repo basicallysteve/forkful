@@ -7,6 +7,23 @@ export function formatDateForInput(date: Date): string {
   return moment(date).format('YYYY-MM-DD')
 }
 
+// A plain user-local calendar day: YYYY-MM-DD that is also a real date (rejects 2026-13-40).
+export function isValidLogDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const d = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && value === d.toISOString().slice(0, 10)
+}
+
+// Moves a YYYY-MM-DD day by whole days with calendar arithmetic (no UTC or DST drift).
+export function addDaysToLogDate(logDate: string, days: number): string {
+  return moment(logDate, 'YYYY-MM-DD').add(days, 'days').format('YYYY-MM-DD')
+}
+
+// "Tue, Dec 1": the day label on the Daily Log, built from explicit parts (not a locale joiner).
+export function formatLogDay(logDate: string): string {
+  return moment(logDate, 'YYYY-MM-DD').format('ddd, MMM D')
+}
+
 // Today's date as local-time YYYY-MM-DD for date inputs.
 export function getTodayDateString(): string {
   return moment().format('YYYY-MM-DD')
