@@ -6,7 +6,9 @@ import { isPositiveInteger } from '@/utils/number'
 import { captureError, logInfo } from '@/lib/logger'
 
 type CreateBody = {
+  sourceType?: 'food' | 'product'
   foodId?: number
+  productId?: number
   amount?: number
   unit?: string
   logDate?: string
@@ -40,7 +42,23 @@ export async function POST(request: Request) {
 
   const body: CreateBody = await request.json()
 
-  if (!isPositiveInteger(body.foodId)) {
+  // sourceType must agree with the id sent. The Log dialog omits it for Foods, so omitted means 'food'.
+  const sourceType = body.sourceType ?? 'food'
+  if (sourceType !== 'food' && sourceType !== 'product') {
+    return NextResponse.json({ error: "sourceType must be 'food' or 'product'" }, { status: 400 })
+  }
+  const isProduct = sourceType === 'product'
+  if (isProduct && body.foodId != null) {
+    return NextResponse.json({ error: "sourceType 'product' takes a productId, not a foodId" }, { status: 400 })
+  }
+  if (!isProduct && body.productId != null) {
+    return NextResponse.json({ error: "sourceType 'food' takes a foodId, not a productId" }, { status: 400 })
+  }
+  if (isProduct) {
+    if (!isPositiveInteger(body.productId)) {
+      return NextResponse.json({ error: 'productId must be a positive integer' }, { status: 400 })
+    }
+  } else if (!isPositiveInteger(body.foodId)) {
     return NextResponse.json({ error: 'foodId must be a positive integer' }, { status: 400 })
   }
   if (typeof body.amount !== 'number' || !Number.isFinite(body.amount) || body.amount <= 0) {
@@ -67,21 +85,25 @@ export async function POST(request: Request) {
   try {
     const entry = await taskRunner.run(() => createFoodLogEntry({
       userId: user.userId,
-      foodId: body.foodId!,
+      foodId: isProduct ? undefined : body.foodId,
+      productId: isProduct ? body.productId : undefined,
       amount: body.amount!,
       unit: body.unit!.trim(),
       logDate: body.logDate!,
       mealSlot,
     }), 'foodLog.create')
     // Example: constant message, IDs as attributes, no personal data.
-    logInfo('food log entry created', { foodId: body.foodId, unit: body.unit.trim() })
+    logInfo('food log entry created', { foodId: body.foodId, productId: body.productId, unit: body.unit.trim() })
     return NextResponse.json(entry, { status: 201 })
   } catch (err) {
     if (err instanceof Error && err.message === 'Food not found') {
       return NextResponse.json({ error: 'Food not found' }, { status: 404 })
     }
+    if (err instanceof Error && err.message === 'Product not found') {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 })
+    }
     if (err instanceof Error && err.message === 'Invalid unit') {
-      return NextResponse.json({ error: 'unit is not one of the food\'s measurements' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid unit' }, { status: 400 })
     }
     // A user_id FK violation (Postgres 23503) means the session points at a user row that no longer
     // exists — a stale JWT after the account/DB was reseeded. Surface it as an auth problem with a
@@ -94,7 +116,7 @@ export async function POST(request: Request) {
       )
     }
     // Never leak the raw query/driver message to the client; log server-side and return a clean 500.
-    captureError(err, { area: 'food-log', attributes: { foodId: body.foodId } })
+    captureError(err, { area: 'food-log', attributes: { foodId: body.foodId, productId: body.productId } })
     return NextResponse.json({ error: 'Could not save the log entry. Please try again.' }, { status: 500 })
   }
 }

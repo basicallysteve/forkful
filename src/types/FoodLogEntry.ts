@@ -1,4 +1,5 @@
 import type { Food } from './Food'
+import type { Product } from './Product'
 
 // The referent discriminator. Only 'food' is produced in the current slice; the wider union matches
 // the DB enum so later slices (Product, Prepared Meal) need no type change here.
@@ -13,6 +14,9 @@ export type Macros = {
   fiber: number
 }
 
+// How trustworthy an entry's frozen macros are (ADR-0025). Food and Product entries are 'complete'.
+export type NutritionStatus = 'complete' | 'estimated' | 'incomplete'
+
 export type FoodLogEntry = Macros & {
   id: number
   sourceType: FoodLogSourceType
@@ -20,6 +24,10 @@ export type FoodLogEntry = Macros & {
   // The referent Food, resolved for display. Null when the referent has been deleted — the entry
   // still stands on its frozen macros.
   food: Food | null
+  productId: number | null
+  // The referent Product, resolved for display; null when absent or soft-deleted.
+  product: Product | null
+  nutritionStatus: NutritionStatus
   amount: number
   unit: string | null
   // The user-local calendar day, as a YYYY-MM-DD string (never a Date — it carries no time-of-day).

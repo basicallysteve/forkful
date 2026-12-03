@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useRef } from "react"
+import { useState, useMemo, useRef, useId } from "react"
 import { Toast } from 'primereact/toast'
 import { Skeleton } from 'primereact/skeleton'
 import { useFoodCatalog } from "@/hooks/useFoodCatalog"
@@ -31,7 +31,7 @@ import { Editor } from 'primereact/editor'
 import MarkdownImport from './MarkdownImport'
 import RecipeImporter from './RecipeImporter'
 import './markdownImport.scss'
-import { hasValidQuantities } from './ingredientQuantities'
+import { getSaveBlockers, type SaveBlockerField } from './saveRequirements'
 import { SAVE_FAILURE_LIFE_MS, SAVE_FAILURE_TITLE, recipeSaveFailureMessage } from './saveFailure'
 
 const mealOptions: Recipe["meal"][] = ["Breakfast", "Lunch", "Dinner", "Snack", "Dessert"]
@@ -356,11 +356,27 @@ function Store() {
     return bestMatch
   }, [recipe.ingredients, recipes])
 
-  const canSave = useMemo(() => {
-    // A stored row with invalid or zero quantity text has quantity 0; block saving it as "0 slice".
-    const quantitiesValid = hasValidQuantities(recipe.ingredients)
-    return !!(recipe.name && recipe.meal && recipe.description && quantitiesValid)
-  }, [recipe])
+  const saveBlockers = useMemo(() => getSaveBlockers(recipe), [recipe])
+  const canSave = saveBlockers.length === 0
+
+  // Hints stay hidden on a brand-new empty form; they appear once the user has edited a required field.
+  const [touched, setTouched] = useState(false)
+  const hintId = useId()
+  const hintFor = (field: SaveBlockerField) =>
+    touched ? saveBlockers.find((b) => b.field === field) : undefined
+  const hintIdFor = (field: SaveBlockerField) => (hintFor(field) ? `${hintId}-${field}` : undefined)
+  const renderHint = (field: SaveBlockerField) => {
+    const blocker = hintFor(field)
+    return blocker ? (
+      <span id={`${hintId}-${field}`} className="save-hint">{blocker.hint}</span>
+    ) : null
+  }
+  const requiredMark = (
+    <>
+      <span className="required-mark" aria-hidden="true"> *</span>
+      <span className="visually-hidden"> (required)</span>
+    </>
+  )
 
     const canPublish = useMemo(() => {
         return !!(canSave && ingredientCount > 0)
@@ -449,19 +465,31 @@ function Store() {
   const detailsTabContent = (<form className="store-form">
               <div className="form-grid">
                 <label className="form-field">
-                  <span className="field-label">Name</span>
+                  <span className="field-label">Name{requiredMark}</span>
                   <InputText
                     type="text"
                     value={recipe.name}
                     placeholder="e.g. Smoky chipotle chili"
-                    onChange={(e) => setRecipe({ ...recipe, name: e.target.value })}
+                    required
+                    aria-describedby={hintIdFor('name')}
+                    onChange={(e) => {
+                      setTouched(true)
+                      setRecipe({ ...recipe, name: e.target.value })
+                    }}
                   />
+                  {renderHint('name')}
                   <span className="field-hint">Give your recipe a clear, inviting title.</span>
                 </label>
 
                 <div className="form-field">
-                  <span className="field-label">Meal</span>
-                  <div className="radio-group">
+                  <span className="field-label" id={`${hintId}-meal-label`}>Meal{requiredMark}</span>
+                  <div
+                    className="radio-group"
+                    role="radiogroup"
+                    aria-labelledby={`${hintId}-meal-label`}
+                    aria-required="true"
+                    aria-describedby={hintIdFor('meal')}
+                  >
                     {mealOptions.map((option) => (
                       <label
                         key={option}
@@ -471,28 +499,37 @@ function Store() {
                           name="meal"
                           value={option}
                           checked={recipe.meal === option}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            setTouched(true)
                             setRecipe({ ...recipe, meal: e.value as Recipe["meal"] })
-                          }
+                          }}
                         />
                         <span className="radio-dot" />
                         {option}
                       </label>
                     ))}
                   </div>
+                  {renderHint('meal')}
                   <span className="field-hint">Pick where this dish fits best.</span>
                 </div>
 
                 <div className="form-field form-field-full">
-                  <span className="field-label">Description</span>
-                  <Editor
-                    className="recipe-editor"
-                    value={recipe.description}
-                    onTextChange={(e) => setRecipe({ ...recipe, description: e.htmlValue ?? '' })}
-                    placeholder="Describe flavors, prep time, or serving ideas."
-                    style={{ height: '160px' }}
-                    aria-label="Recipe description"
-                  />
+                  <span className="field-label" id={`${hintId}-description-label`}>Description{requiredMark}</span>
+                  {/* Quill does not forward aria props to its editable area, so the group carries the wiring. */}
+                  <div role="group" aria-labelledby={`${hintId}-description-label`} aria-describedby={hintIdFor('description')}>
+                    <Editor
+                      className="recipe-editor"
+                      value={recipe.description}
+                      onTextChange={(e) => {
+                        setTouched(true)
+                        setRecipe({ ...recipe, description: e.htmlValue ?? '' })
+                      }}
+                      placeholder="Describe flavors, prep time, or serving ideas."
+                      style={{ height: '160px' }}
+                      aria-label="Recipe description"
+                    />
+                  </div>
+                  {renderHint('description')}
                   <span className="field-hint">Keep it short—add detailed steps later.</span>
                 </div>
 
@@ -511,8 +548,9 @@ function Store() {
               </div>
 
               <div className="form-footer">
+                {renderHint('quantities')}
                 <div className="footer-actions">
-                  <button type="button" className="ghost-button" disabled={!canSave || saving !== null} aria-busy={saving === 'save'} onClick={handleSaveRecipe}>
+                  <button type="button" className="ghost-button" disabled={!canSave || saving !== null} aria-describedby={hintIdFor('quantities')} aria-busy={saving === 'save'} onClick={handleSaveRecipe}>
                     <span>{saving === 'save' ? 'Saving…' : 'Save Recipe'}</span>
                     <span className="label-sizer" aria-hidden="true">{saving === 'save' ? 'Save Recipe' : 'Saving…'}</span>
                   </button>

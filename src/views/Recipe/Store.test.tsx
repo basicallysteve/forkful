@@ -728,6 +728,31 @@ describe('Store Page - editing an added ingredient (#16)', () => {
       await user.click(screen.getByRole('button', { name: /details tab/i }))
       expect(screen.getByRole('button', { name: /save recipe/i })).toBeEnabled()
     })
+
+    it('explains the disabled Save with a hint that clears when the quantity is fixed (#322)', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Store />)
+      await fillDetailsThenAddHam(user)
+      await user.click(screen.getByRole('button', { name: /details tab/i }))
+      expect(screen.queryByText('Fix the ingredient amounts to save')).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: /ingredients tab/i }))
+      const stored = screen.getAllByLabelText(/amount/i)[1]
+      await user.clear(stored)
+      await user.type(stored, '0')
+      await user.tab()
+      await user.click(screen.getByRole('button', { name: /details tab/i }))
+      const hint = screen.getByText('Fix the ingredient amounts to save')
+      expect(screen.getByRole('button', { name: /save recipe/i })).toHaveAttribute('aria-describedby', expect.stringContaining(hint.id))
+
+      await user.click(screen.getByRole('button', { name: /ingredients tab/i }))
+      const again = screen.getAllByLabelText(/amount/i)[1]
+      await user.clear(again)
+      await user.type(again, '2')
+      await user.tab()
+      await user.click(screen.getByRole('button', { name: /details tab/i }))
+      expect(screen.queryByText('Fix the ingredient amounts to save')).not.toBeInTheDocument()
+    })
   })
 
   it('resets the add row to blank after a successful add', async () => {

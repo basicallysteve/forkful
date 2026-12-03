@@ -40,11 +40,23 @@ The instant is not stored; only a `logDate` (`date`) is, derived on the client f
 
 ## Consequences
 
-- A new `food_log_entries` table: referent discriminator `sourceType ('food' | 'product' | 'prepared_meal')`, nullable referent FKs, nullable `pantryItemId` link, frozen macro columns, resolved amount + unit, nullable `mealSlot` (string snapshot), `logDate`, and `dateDeleted` (soft-delete, per the content-entity convention).
+- A new `food_log_entries` table: referent discriminator `sourceType ('food' | 'product' | 'prepared_meal')`, nullable referent FKs (`foodId`, `productId`, `recipeId`), a nullable `pantryItemId` link, a `nutritionStatus`, frozen macro columns, resolved amount + unit, nullable `mealSlot` (string snapshot), `logDate`, and `dateDeleted` (soft-delete, per the content-entity convention).
 - Two mechanisms now change pantry stock — Meal Preparation Deduction and Food Log Entry. No double-counting: preparing a recipe deducts raw ingredients and yields a Prepared Meal (servings); logging deducts the thing eaten (a Food/Product's stock, or a Prepared Meal's servings), never the raw ingredients again.
-- Logging in an Uncalibrated Custom Unit would compute zero macros; the flow offers inline calibration of the referent Food/Product, and on decline logs zero with a nutrition-incomplete flag rather than blocking (logging is never a dead end).
+- Logging in an Uncalibrated Custom Unit would compute zero macros; the flow offers inline calibration of the referent Food/Product, and on decline offers Estimate nutrition (see Amendment 2026-12); if the User skips that too, logs zero with `nutritionStatus = 'incomplete'`, rather than blocking (logging is never a dead end).
 - Correcting a mistake is an entry edit, not a Food edit; editing the amount scales the frozen macros, adopting current nutrition needs the User's confirmation (see the Amendment below), and editing is disabled when the referent has been soft-deleted (the entry survives on its snapshot).
 
 ## Amendment (2026-11, #156): editing an entry needs the User's consent to adopt current nutrition
 
 Replaces "An explicit *edit* of the entry re-computes and re-freezes" in Decision 2, and the Consequences bullet "Correcting a mistake is an entry edit, not a Food edit; editing amount/unit re-freezes from current nutrition, ...". Serving Definitions (ADR-0028) can change a Food's calibration, so an entry edit must not silently pick up new nutrition. Changing only the amount scales the entry's frozen macros. If current nutrition differs from what was frozen (detected by recomputing the entry's amount and unit against the referent and comparing), the editor offers **Use current nutrition**, which first shows a GitHub-style diff of every changed value (old in red, new in green) and recomputes only on confirmation. A unit change requires this path. It is implemented under #136, with a pure, test-first `diffLogEntryNutrition`. The disabled-when-referent-soft-deleted rule is unchanged.
+
+## Amendment (2026-12, #301): pantry-linked logging, Prepared Meal servings, and Estimated Nutrition
+
+**Deducted amount is not stored.** When an entry is pantry-linked, the logged amount is converted to the Pantry Item's unit and subtracted once (`GREATEST(0, current - converted)`). The entry keeps only `pantryItemId`; it does not store a deducted amount or unit. Nothing reads one: deletion and undo never restore stock (Decision 3), edits never re-true it, and the Daily Log row shows the logged amount with a "From pantry" caption. A short pantry (less stock than the logged amount) is not recorded.
+
+**Units while taking from the pantry.** While "Take from pantry" is on, only units convertible to the Pantry Item's unit are offered, defaulting to it, so the logged amount is always the deducted amount (one physical quantity).
+
+**Prepared Meal servings.** A logged Prepared Meal serving is the source Recipe's total nutrition divided by the Prepared Meal's original serving count (what the User said they made), not by the Recipe's Serves; Meal Preparation does not scale ingredients when the count is overridden. The entry stores `recipeId` (nutrition provenance) and `pantryItemId` (the Prepared Meal). A soft-deleted Recipe still supplies nutrition.
+
+**Estimated Nutrition is per entry and never written back.** When an entry's macros can't be fully computed (a Recipe that is not Nutrition Complete, or a declined calibration of an Uncalibrated Custom Unit), the User may type an estimate. It is frozen onto that entry only (`nutritionStatus = 'estimated'`) and never edits the Recipe, Food or Product, because a guess about one meal is not a correction to the catalog. Skipping the estimate logs what could be computed with `nutritionStatus = 'incomplete'`. Logging stays never a dead end and never silently wrong.
+
+**Alternative considered:** storing the deducted amount for display or audit (rejected: no reader, and the ledger never reconciles stock); writing estimates back to the Recipe (rejected: pollutes shared nutrition with a one-off guess, and Recipe edits belong to the Recipe's owner).

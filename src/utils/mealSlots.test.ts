@@ -4,7 +4,7 @@ import type { FoodLogEntry } from '@/types/FoodLogEntry'
 
 function entry(id: number, mealSlot: string | null): FoodLogEntry {
   return {
-    id, sourceType: 'food', foodId: 1, food: null, amount: 1, unit: 'g',
+    id, sourceType: 'food', foodId: 1, food: null, productId: null, product: null, nutritionStatus: 'complete', amount: 1, unit: 'g',
     calories: 10, protein: 1, carbs: 1, fat: 1, fiber: 1,
     logDate: '2026-11-16', dateAdded: new Date(2026, 10, 16, 8, id), mealSlot,
   }

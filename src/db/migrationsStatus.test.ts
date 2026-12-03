@@ -102,11 +102,11 @@ describe('parseTargets', () => {
 })
 
 describe('runStatusCli', () => {
-  it('with newest row = 0035, lists 0036 to 0039 with hash, created_at and a ready INSERT', async () => {
+  it('with newest row = 0035, lists 0036 to 0040 with hash, created_at and a ready INSERT', async () => {
     const { d, text } = setup(migrations[idx('0035')].folderMillis)
     expect(await runStatusCli(d)).toBe(0)
-    expect(text()).toContain('4 pending')
-    for (const prefix of ['0036', '0037', '0038', '0039']) {
+    expect(text()).toContain('5 pending')
+    for (const prefix of ['0036', '0037', '0038', '0039', '0040']) {
       const m = migrations[idx(prefix)]
       expect(text()).toContain(tags[idx(prefix)])
       expect(text()).toContain(m.hash)

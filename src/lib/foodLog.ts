@@ -1,20 +1,24 @@
 import { eq, and, isNull, isNotNull, asc } from 'drizzle-orm'
 import { db } from '@/db'
-import { foodLogEntries, foods } from '@/db/schema'
+import { foodLogEntries, foods, products } from '@/db/schema'
 import type { Food } from '@/types/Food'
+import type { Product } from '@/types/Product'
 import type { DailyLog, FoodLogEntry, Macros } from '@/types/FoodLogEntry'
-import { mapFood } from '@/lib/foodMappers'
+import { mapFood, mapProduct } from '@/lib/foodMappers'
 import { allowedUnitsForFood } from '@/utils/unitConversion'
 import { macrosFor } from '@/utils/foodNutrition'
 import { ZERO_MACROS, sumMacros } from '@/utils/macros'
 import { round2 } from '@/utils/number'
 
-function mapEntry(row: typeof foodLogEntries.$inferSelect, food: Food | null): FoodLogEntry {
+function mapEntry(row: typeof foodLogEntries.$inferSelect, food: Food | null, product: Product | null = null): FoodLogEntry {
   return {
     id: row.id,
     sourceType: row.sourceType,
     foodId: row.foodId ?? null,
     food,
+    productId: row.productId ?? null,
+    product,
+    nutritionStatus: row.nutritionStatus,
     amount: Number(row.amount),
     unit: row.unit ?? null,
     calories: Number(row.calories),
@@ -34,7 +38,7 @@ function mapEntry(row: typeof foodLogEntries.$inferSelect, food: Food | null): F
  * can't be resolved to the Food's serving unit — logging never blocks on an uncalibrated unit, it
  * records zero (the flow is expected to offer calibration before reaching this point).
  */
-export function computeFrozenMacros(food: Food, amount: number, unit: string): Macros {
+export function computeFrozenMacros(food: Food | Product, amount: number, unit: string): Macros {
   const macros = macrosFor(food, amount, unit)
   if (macros === null) return { ...ZERO_MACROS }
   return {
@@ -48,7 +52,9 @@ export function computeFrozenMacros(food: Food, amount: number, unit: string): M
 
 export type CreateFoodLogEntryData = {
   userId: number
-  foodId: number
+  // Exactly one source: a Food or a Product.
+  foodId?: number
+  productId?: number
   amount: number
   unit: string
   // The user-local calendar day (YYYY-MM-DD), derived on the client and sent with the write.
@@ -58,29 +64,42 @@ export type CreateFoodLogEntryData = {
 }
 
 export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry> {
-  const [foodRow] = await db
-    .select()
-    .from(foods)
-    .where(and(eq(foods.id, data.foodId), isNull(foods.dateDeleted)))
-  if (!foodRow) throw new Error('Food not found')
+  // Resolve the source: a live Food or a live Product (both carry the Serving Definition, ADR-0028).
+  let food: Food | null = null
+  let product: Product | null = null
+  if (data.productId != null) {
+    const [productRow] = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.id, data.productId), isNull(products.dateDeleted)))
+    if (!productRow) throw new Error('Product not found')
+    product = mapProduct(productRow)
+  } else {
+    const [foodRow] = await db
+      .select()
+      .from(foods)
+      .where(and(eq(foods.id, data.foodId!), isNull(foods.dateDeleted)))
+    if (!foodRow) throw new Error('Food not found')
+    food = mapFood(foodRow)
+  }
+  const source = (product ?? food)!
 
-  const food = mapFood(foodRow)
-
-  // Reject a unit the Food doesn't offer. An offered-but-uncalibrated custom unit still logs (zero
+  // Reject a unit the source doesn't offer. An offered-but-uncalibrated custom unit still logs (zero
   // macros, per ADR-0025 — logging is never a dead end); an entirely unknown unit is a bad request.
-  const allowed = allowedUnitsForFood(food)
+  const allowed = allowedUnitsForFood(source)
   if (allowed.length > 0 && !allowed.includes(data.unit)) {
     throw new Error('Invalid unit')
   }
 
-  const macros = computeFrozenMacros(food, data.amount, data.unit)
+  const macros = computeFrozenMacros(source, data.amount, data.unit)
 
   const [row] = await db
     .insert(foodLogEntries)
     .values({
       userId: data.userId,
-      sourceType: 'food',
-      foodId: data.foodId,
+      sourceType: product ? 'product' : 'food',
+      foodId: food ? food.id : null,
+      productId: product ? product.id : null,
       amount: String(data.amount),
       unit: data.unit,
       calories: String(macros.calories),
@@ -93,7 +112,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
     })
     .returning()
 
-  return mapEntry(row, food)
+  return mapEntry(row, food, product)
 }
 
 /**
@@ -106,6 +125,7 @@ export async function getDailyLog(userId: number, logDate: string): Promise<Dail
     .select()
     .from(foodLogEntries)
     .leftJoin(foods, eq(foodLogEntries.foodId, foods.id))
+    .leftJoin(products, eq(foodLogEntries.productId, products.id))
     .where(and(
       eq(foodLogEntries.userId, userId),
       eq(foodLogEntries.logDate, logDate),
@@ -116,7 +136,11 @@ export async function getDailyLog(userId: number, logDate: string): Promise<Dail
   // A soft-deleted referent (dateDeleted set) is treated as absent: the entry stands on its frozen
   // macros with food = null, per the FoodLogEntry contract — never leak a hidden Food into the UI.
   const entries = rows.map((r) =>
-    mapEntry(r.food_log_entries, r.foods && !r.foods.dateDeleted ? mapFood(r.foods) : null)
+    mapEntry(
+      r.food_log_entries,
+      r.foods && !r.foods.dateDeleted ? mapFood(r.foods) : null,
+      r.products && !r.products.dateDeleted ? mapProduct(r.products) : null,
+    )
   )
   return { logDate, entries, total: sumMacros(entries) }
 }
