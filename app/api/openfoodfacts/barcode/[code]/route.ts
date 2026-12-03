@@ -1,10 +1,15 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { getOpenFoodFactsProduct } from '@/lib/openFoodFacts'
+import { getSessionUser } from '@/lib/auth'
+import { captureError } from '@/lib/logger'
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ code: string }> }
 ) {
+  const user = await getSessionUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
   const { code } = await params
 
   if (!code || !/^\d{8,14}$/.test(code)) {
@@ -16,7 +21,7 @@ export async function GET(
     if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 })
     return NextResponse.json({ product })
   } catch (err) {
-    console.error('OpenFoodFacts barcode error:', err)
+    captureError(err, { area: 'openfoodfacts' })
     return NextResponse.json({ error: 'Lookup failed' }, { status: 502 })
   }
 }

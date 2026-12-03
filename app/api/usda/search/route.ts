@@ -1,8 +1,12 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { searchUSDAFoods, searchUSDABranded, isUSDAConfigured } from '@/lib/usda'
 import { captureError, logWarn } from '@/lib/logger'
+import { getSessionUser } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
+  const user = await getSessionUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
   const q = request.nextUrl.searchParams.get('q')
   const type = request.nextUrl.searchParams.get('type') ?? 'foods'
 
