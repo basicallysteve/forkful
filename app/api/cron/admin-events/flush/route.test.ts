@@ -21,9 +21,10 @@ describe('GET /api/cron/admin-events/flush', () => {
     expect(flush).not.toHaveBeenCalled()
   })
 
-  it('fails closed when CRON_SECRET is not configured', async () => {
+  it('fails closed with 401 when CRON_SECRET is not configured', async () => {
     vi.stubEnv('CRON_SECRET', '')
-    expect((await GET(req('Bearer '))).status).toBe(500)
+    expect((await GET(req('Bearer '))).status).toBe(401)
+    expect((await GET(req('Bearer undefined'))).status).toBe(401)
     expect(flush).not.toHaveBeenCalled()
   })
 
