@@ -6,6 +6,7 @@ import { signUp } from './users'
 import { createFood } from './foods'
 import { createProduct } from './products'
 import { createPantryItem } from './pantry'
+import { deleteFoodLogEntry } from './foodLog'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
 
@@ -216,15 +217,30 @@ describe('POST /api/log with pantryItemId (integration)', () => {
     expect(rows[0].frozen_date).not.toBeNull()
   })
 
-  it('leaves stock unchanged when the entry is later soft-deleted', async () => {
+  it('leaves stock unchanged when the entry is later deleted', async () => {
     const userId = await signedInUser('j')
     const food = await makeFood()
     const item = await stockOf(userId, 2, 'cup', { foodId: food.id })
     const res = await POST(postRequest({ foodId: food.id, pantryItemId: item.id, amount: 1, unit: 'cup', logDate: LOG_DATE }))
     const entry = await res.json()
 
-    await pool.query('UPDATE food_log_entries SET date_deleted = now() WHERE id = $1', [entry.id])
+    expect(await deleteFoodLogEntry(entry.id, userId)).toBe(true)
 
+    expect(await currentAmount(item.id)).toBe(1)
+  })
+
+  it('deducts from both of two parallel logs against the same pantry item', async () => {
+    const userId = await signedInUser('m')
+    const food = await makeFood()
+    const item = await stockOf(userId, 2, 'cup', { foodId: food.id })
+
+    const [a, b] = await Promise.all([
+      POST(postRequest({ foodId: food.id, pantryItemId: item.id, amount: 0.5, unit: 'cup', logDate: LOG_DATE })),
+      POST(postRequest({ foodId: food.id, pantryItemId: item.id, amount: 0.5, unit: 'cup', logDate: LOG_DATE })),
+    ])
+
+    expect(a.status).toBe(201)
+    expect(b.status).toBe(201)
     expect(await currentAmount(item.id)).toBe(1)
   })
 
