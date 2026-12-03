@@ -52,3 +52,49 @@ describe('POST /api/log mealSlot', () => {
     expect(createFoodLogEntry).toHaveBeenCalledWith(expect.objectContaining({ mealSlot: null }))
   })
 })
+
+describe('POST /api/log product source', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (getSessionUser as Mock).mockResolvedValue({ userId: 7 });
+    (createFoodLogEntry as Mock).mockResolvedValue({ id: 1 })
+  })
+
+  function postRaw(body: Record<string, unknown>) {
+    return POST(new Request('http://localhost/api/log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: 2, unit: 'g', logDate: '2026-11-16', ...body }),
+    }))
+  }
+
+  it('passes a productId through to createFoodLogEntry and returns 201', async () => {
+    const res = await postRaw({ sourceType: 'product', productId: 5 })
+    expect(res.status).toBe(201)
+    expect(createFoodLogEntry).toHaveBeenCalledWith(expect.objectContaining({ productId: 5 }))
+  })
+
+  it('returns 400 when both foodId and productId are sent', async () => {
+    const res = await postRaw({ foodId: 1, productId: 5 })
+    expect(res.status).toBe(400)
+    expect(createFoodLogEntry).not.toHaveBeenCalled()
+  })
+
+  it('returns 400 for sourceType product without a valid productId', async () => {
+    const res = await postRaw({ sourceType: 'product', productId: 'x' })
+    expect(res.status).toBe(400)
+    expect(createFoodLogEntry).not.toHaveBeenCalled()
+  })
+
+  it('returns 404 when the product is not found', async () => {
+    (createFoodLogEntry as Mock).mockRejectedValue(new Error('Product not found'))
+    const res = await postRaw({ sourceType: 'product', productId: 5 })
+    expect(res.status).toBe(404)
+  })
+
+  it('returns 400 "Invalid unit" for a unit the product does not offer', async () => {
+    (createFoodLogEntry as Mock).mockRejectedValue(new Error('Invalid unit'))
+    const res = await postRaw({ sourceType: 'product', productId: 5 })
+    expect(res.status).toBe(400)
+  })
+})
