@@ -170,5 +170,8 @@ export async function restoreFoodLogEntry(id: number, userId: number): Promise<F
   const [foodRow] = rows[0].foodId
     ? await db.select().from(foods).where(and(eq(foods.id, rows[0].foodId), isNull(foods.dateDeleted)))
     : []
-  return mapEntry(rows[0], foodRow ? mapFood(foodRow) : null)
+  const [productRow] = rows[0].productId
+    ? await db.select().from(products).where(and(eq(products.id, rows[0].productId), isNull(products.dateDeleted)))
+    : []
+  return mapEntry(rows[0], foodRow ? mapFood(foodRow) : null, productRow ? mapProduct(productRow) : null)
 }
