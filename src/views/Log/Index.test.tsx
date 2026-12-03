@@ -15,6 +15,7 @@ const SLOTS = ['Breakfast', 'Brunch']
 function entry(id: number, name: string, mealSlot: string | null): FoodLogEntry {
   return {
     id, sourceType: 'food', foodId: id, food: { id, name } as FoodLogEntry['food'],
+    productId: null, product: null, nutritionStatus: 'complete',
     amount: 2, unit: 'g', calories: 120, protein: 5, carbs: 10, fat: 3, fiber: 1,
     logDate: '2026-11-16', dateAdded: new Date(2026, 10, 16, 8, id), mealSlot,
   }

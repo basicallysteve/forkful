@@ -156,7 +156,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
                         {rows.map((e) => (
                           <li key={e.id} className="daily-log-row">
                             <div className="daily-log-row-main">
-                              <span className="daily-log-row-name">{e.food?.name ?? 'Deleted food'}</span>
+                              <span className="daily-log-row-name">{e.food?.name ?? e.product?.name ?? 'Deleted food'}</span>
                               <span className="daily-log-row-amount">{e.amount} {e.unit ? getUnitLabel(e.unit) : ''}</span>
                               <span className="daily-log-row-cal">{e.calories} kcal</span>
                             </div>
