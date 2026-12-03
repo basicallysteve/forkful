@@ -27,8 +27,8 @@ describe('findRawColors', () => {
   it('ignores id selectors that are not colors', () => {
     expect(findRawColors('#main { margin: 0; }', f)).toEqual([])
   })
-  it('allows white on solid fills (documented exception)', () => {
-    expect(findRawColors('.a { color: #ffffff; background: #fff; }', f)).toEqual([])
+  it('flags white text on solid fills (use --fork-on-solid)', () => {
+    expect(findRawColors('.a { color: #ffffff; background: #fff; }', f)).toHaveLength(2)
   })
   it('allows documented per-file exceptions only in that file', () => {
     const brand = '.g { color: #4285f4; }'
