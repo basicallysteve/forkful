@@ -200,6 +200,20 @@ describe('Log view delete with undo', () => {
     expect(apiRestoreFoodLogEntry).toHaveBeenCalledTimes(2)
   })
 
+  it('shows the product name on a product entry row and in the Undo toast', async () => {
+    const productEntry: FoodLogEntry = {
+      ...entry(3, 'unused', 'Breakfast'),
+      sourceType: 'product', foodId: null, food: null, productId: 9,
+      product: { id: 9, name: 'Test Granola Bar' } as FoodLogEntry['product'],
+    }
+    apiFetchDailyLog.mockResolvedValue(dailyLog([productEntry]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Granola Bar')
+    expect(screen.queryByText('Deleted food')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Test Granola Bar' }))
+    expect(await screen.findByText('Deleted Test Granola Bar \u00b7 2 g')).toBeTruthy()
+  })
+
   it('names the amount and unit in the toast so two deletes are distinguishable', async () => {
     await renderLog()
     fireEvent.click(screen.getByRole('button', { name: 'Delete Test Toast' }))
