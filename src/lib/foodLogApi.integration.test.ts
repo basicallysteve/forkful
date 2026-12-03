@@ -5,6 +5,7 @@ import { getSessionUser } from '@/lib/auth'
 import { signUp } from './users'
 import { createProduct } from './products'
 import { createFood } from './foods'
+import { deleteFoodLogEntry, restoreFoodLogEntry } from './foodLog'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
 
@@ -93,6 +94,17 @@ describe('POST /api/log (integration)', () => {
     expect(daily.entries[0].product.name).toBe('ITestLogApi Yogurt')
     expect(daily.entries[0].nutritionStatus).toBe('complete')
     expect(daily.total.calories).toBe(200)
+  })
+
+  it('restores a deleted Product entry with its product still attached', async () => {
+    const userId = await signedInUser('p1r')
+    const product = await makeProduct()
+    const res = await POST(postRequest({ sourceType: 'product', productId: product.id, amount: 340, unit: 'g', logDate: '2026-11-16' }))
+    const entry = await res.json()
+
+    expect(await deleteFoodLogEntry(entry.id, userId)).toBe(true)
+    const restored = await restoreFoodLogEntry(entry.id, userId)
+    expect(restored?.product?.name).toBe('ITestLogApi Yogurt')
   })
 
   it('returns 400 for a unit the Product does not offer', async () => {

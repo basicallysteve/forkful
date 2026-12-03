@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { apiFetchDailyLog, apiCreateFoodLogEntry } from './foodLog'
+import { apiFetchDailyLog, apiCreateFoodLogEntry, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry } from './foodLog'
 import { UnauthorizedError } from './errors'
 
 describe('food log API 401 handling', () => {
@@ -28,5 +28,31 @@ describe('food log API 401 handling', () => {
     const body = JSON.parse(vi.mocked(fetch).mock.calls.at(-1)![1]!.body as string)
     expect(body.mealSlot).toBe('Brunch')
     expect(entry.mealSlot).toBe('Brunch')
+  })
+})
+
+describe('food log delete and restore wrappers', () => {
+  it('apiDeleteFoodLogEntry sends DELETE to the entry', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }))
+    await apiDeleteFoodLogEntry(5)
+    const [url, init] = vi.mocked(fetch).mock.calls.at(-1)!
+    expect(url).toBe('/api/log/5')
+    expect(init?.method).toBe('DELETE')
+  })
+
+  it('apiDeleteFoodLogEntry throws UnauthorizedError on 401 and an error on 404', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 401 }))
+    await expect(apiDeleteFoodLogEntry(5)).rejects.toBeInstanceOf(UnauthorizedError)
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 404 }))
+    await expect(apiDeleteFoodLogEntry(5)).rejects.toBeInstanceOf(Error)
+  })
+
+  it('apiRestoreFoodLogEntry POSTs to /restore and parses the entry dates', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ id: 5, dateAdded: '2026-11-12T10:00:00Z' }), { status: 200 }))
+    const entry = await apiRestoreFoodLogEntry(5)
+    const [url, init] = vi.mocked(fetch).mock.calls.at(-1)!
+    expect(url).toBe('/api/log/5/restore')
+    expect(init?.method).toBe('POST')
+    expect(entry.dateAdded).toBeInstanceOf(Date)
   })
 })

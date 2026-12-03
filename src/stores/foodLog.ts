@@ -12,6 +12,9 @@ type FoodLogStore = {
   entries: FoodLogEntry[]
   setDailyLog: (log: DailyLog) => void
   addEntry: (entry: FoodLogEntry) => void
+  removeEntry: (id: number) => void
+  // Puts a removed entry back in its original (oldest-first) position; a no-op if it is already there.
+  restoreEntry: (entry: FoodLogEntry) => void
   getTotal: () => Macros
 }
 
@@ -20,6 +23,15 @@ export const useFoodLogStore = create<FoodLogStore>((set, get) => ({
   entries: [],
   setDailyLog: (log: DailyLog) => set({ logDate: log.logDate, entries: log.entries }),
   addEntry: (entry: FoodLogEntry) => set((state) => ({ entries: [...state.entries, entry] })),
+  removeEntry: (id: number) => set((state) => ({ entries: state.entries.filter((e) => e.id !== id) })),
+  restoreEntry: (entry: FoodLogEntry) =>
+    set((state) => {
+      if (state.entries.some((e) => e.id === entry.id)) return state
+      const entries = [...state.entries, entry].sort(
+        (a, b) => a.dateAdded.getTime() - b.dateAdded.getTime() || a.id - b.id,
+      )
+      return { entries }
+    }),
   getTotal: () => sumMacros(get().entries),
 }))
 

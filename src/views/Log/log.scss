@@ -76,7 +76,7 @@
   .daily-log-meals {
     display: grid;
     // One section per Meal Slot, stacked: each lists its entries as rows, so the stack suits any slot count.
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr); // minmax(0, ...) so a nowrap row line can never widen the page
     gap: 12px;
 
     .daily-log-meal {
@@ -127,6 +127,10 @@
     }
 
     .daily-log-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
       padding: 8px 0;
       border-bottom: 1px solid var(--fork-border);
       font-size: 14px;
@@ -134,6 +138,112 @@
 
       &:last-child {
         border-bottom: none;
+      }
+    }
+
+    .daily-log-row-content {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    // Wide screens: an always-visible icon button at the row's end.
+    .daily-log-row-delete {
+      flex: 0 0 auto;
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--fork-border);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--fork-danger-text, var(--fork-muted));
+      cursor: pointer;
+
+      &:hover {
+        background: var(--fork-danger-solid);
+        color: var(--fork-on-solid);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--fork-accent);
+        outline-offset: 2px;
+      }
+    }
+
+    // Wide screens hide the text label; only the icon shows.
+    .daily-log-row-delete-label {
+      display: none;
+    }
+
+    // Below 720px (the Shopping List cutoff) a left swipe (or keyboard focus) slides the row content left by
+    // the button's width. The red button is full height, flush with the row's right edge, and sits beside the
+    // content (parked off-screen until open), so it covers nothing.
+    @media (max-width: 720px) {
+      .daily-log-row {
+        overflow: hidden;
+        padding: 0;
+      }
+
+      .daily-log-row-content {
+        padding: 8px 0;
+        transition: padding-right 0.2s ease;
+      }
+
+      .daily-log-row-delete {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 72px;
+        height: auto;
+        flex-direction: column;
+        gap: 2px;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        background: var(--fork-danger-solid);
+        color: var(--fork-on-solid);
+        transform: translateX(100%);
+        transition: transform 0.2s ease;
+      }
+
+      .daily-log-row-delete-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      // Open: the content area shrinks to end 12px before the 72px button. The name and macros wrap inside the
+      // narrower space (no ellipsis), so the row grows as needed and the button stretches with it.
+      .daily-log-row.is-open .daily-log-row-content {
+        padding-right: 84px;
+      }
+
+      // The name takes the full narrowed width and wraps (no ellipsis); amount and kcal drop to the line below.
+      .daily-log-row.is-open .daily-log-row-main {
+        flex-wrap: wrap;
+      }
+
+      .daily-log-row.is-open .daily-log-row-name {
+        flex-basis: 100%;
+      }
+
+      // Inset focus ring: the row clips overflow, so an outside outline would be cut off.
+      .daily-log-row-delete:focus-visible {
+        outline: 2px solid var(--fork-on-solid);
+        outline-offset: -4px;
+      }
+
+      .daily-log-row.is-open .daily-log-row-delete {
+        transform: translateX(0);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .daily-log-row-content,
+        .daily-log-row-delete {
+          transition: none;
+        }
       }
     }
 
@@ -189,6 +299,11 @@
     color: var(--fork-danger-text);
     margin: 8px 0 0;
     font-size: 14px;
+  }
+
+  .daily-log-error {
+    color: var(--fork-danger-text, var(--fork-text));
+    text-align: center;
   }
 
   .daily-log-empty {
