@@ -403,9 +403,29 @@
     text-transform: uppercase;
     letter-spacing: 0.08em;
 
-    &:not(:first-child) {
-      margin-top: 4px;
-    }
+  }
+
+  .log-food-section + .log-food-section {
+    margin-top: 4px;
+  }
+
+  .log-food-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  // "In pantry" tag: text plus an outline, so it never relies on colour alone.
+  .log-food-tag {
+    padding: 0 6px;
+    border: 1px solid var(--fork-accent-text);
+    border-radius: 999px;
+    color: var(--fork-accent-text);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
   }
 
   .log-food-hint,

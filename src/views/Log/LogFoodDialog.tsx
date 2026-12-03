@@ -1,21 +1,19 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { InputText } from 'primereact/inputtext'
 import { Dropdown } from 'primereact/dropdown'
 import Modal from '@/components/Modal/Modal'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
-import { apiFetchFoods } from '@/lib/api/foods'
-import { apiFetchProducts } from '@/lib/api/products'
-import { apiCreateFoodLogEntry } from '@/lib/api/foodLog'
+import { apiCreateFoodLogEntry, apiSearchLoggables } from '@/lib/api/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
 import { getTodayDateString } from '@/utils/dateHelpers'
 import { getUnitLabel, allowedUnitsForFood } from '@/utils/unitConversion'
 import { unitResolvesForFood } from '@/utils/foodNutrition'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
-import type { FoodLogEntry } from '@/types/FoodLogEntry'
+import type { FoodLogEntry, LoggableFood, LoggableProduct } from '@/types/FoodLogEntry'
 
 interface LogFoodDialogProps {
   visible: boolean
@@ -45,6 +43,11 @@ function unitsForProduct(product: Product): string[] {
   return units.length > 0 ? units : [product.servingUnit || 'serving']
 }
 
+// Seeded store foods carry no pantry information; the server's answer replaces them.
+function asLoggable(foods: Food[]): LoggableFood[] {
+  return foods.slice(0, MAX_RESULTS).map((f) => ({ ...f, inPantry: false }))
+}
+
 // Touch devices open the keyboard on focus, which can push the dialog under the sticky header (#252),
 // so only pointer devices get the search input focused automatically.
 function canAutoFocus(): boolean {
@@ -54,15 +57,11 @@ function canAutoFocus(): boolean {
 
 export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods, onHide, onLogged }: LogFoodDialogProps) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Food[]>([])
+  const [results, setResults] = useState<LoggableFood[]>([])
   const [searching, setSearching] = useState(false)
   const [searchFailed, setSearchFailed] = useState(false)
   const [searchAttempt, setSearchAttempt] = useState(0)
-  // The Products group is searched on its own, so a failure there never hides the Foods results.
-  const [products, setProducts] = useState<Product[]>([])
-  const [productsSearching, setProductsSearching] = useState(false)
-  const [productsFailed, setProductsFailed] = useState(false)
-  const [productAttempt, setProductAttempt] = useState(0)
+  const [products, setProducts] = useState<LoggableProduct[]>([])
   const [selectedFood, setSelectedFood] = useState<Food | null>(null)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [amount, setAmount] = useState<number | null>(1)
@@ -73,8 +72,7 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
   const [error, setError] = useState<string | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestQueryRef = useRef<string>('')
-  const productDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const latestProductQueryRef = useRef<string>('')
+  const groupId = useId()
   const searchRef = useRef<HTMLInputElement>(null)
   const amountWrapRef = useRef<HTMLLabelElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
@@ -85,11 +83,10 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
   useEffect(() => {
     if (!visible) return
     setQuery('')
-    setResults(seedFoods.slice(0, MAX_RESULTS))
+    setResults(asLoggable(seedFoods))
     setSelectedFood(null)
     setSelectedProduct(null)
     setProducts([])
-    setProductsFailed(false)
     setAmount(1)
     setUnit('')
     setSlot(mealSlot)
@@ -99,61 +96,41 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, seedFoods])
 
-  // Debounced fuzzy search against the foods catalog; empty query falls back to the seeded store foods.
+  // One debounced search for Foods and Products together (pantry items first, ranked by the server). The
+  // seeded store foods stand in until the first answer, so the list is never empty while it loads.
   useEffect(() => {
+    if (!visible) return
     const q = query.trim()
     latestQueryRef.current = q
     if (debounceRef.current) clearTimeout(debounceRef.current)
 
-    if (!q) {
-      setResults(seedFoods.slice(0, MAX_RESULTS))
-      setSearching(false)
-      setSearchFailed(false)
-      return
+    if (q) {
+      // Instant local filter for snappiness, then replace with the server's ranked results.
+      const lq = q.toLowerCase()
+      setResults(asLoggable(seedFoods.filter((f) => f.name.toLowerCase().includes(lq))))
+    } else {
+      setResults(asLoggable(seedFoods))
     }
-
-    // Instant local filter for snappiness, then replace with ranked server results.
-    const lq = q.toLowerCase()
-    setResults(seedFoods.filter((f) => f.name.toLowerCase().includes(lq)).slice(0, MAX_RESULTS))
+    setProducts([])
     setSearching(true)
     setSearchFailed(false)
     debounceRef.current = setTimeout(async () => {
       try {
-        const found = await apiFetchFoods({ search: q })
+        const found = await apiSearchLoggables(q)
         if (latestQueryRef.current !== q) return
-        setResults(found.slice(0, MAX_RESULTS))
+        setResults(found.foods.slice(0, MAX_RESULTS))
+        setProducts(found.products.slice(0, MAX_RESULTS))
       } catch {
         // Keep the local results, but say the search failed so it isn't mistaken for "no matches".
         if (latestQueryRef.current === q) setSearchFailed(true)
       } finally {
         if (latestQueryRef.current === q) setSearching(false)
       }
-    }, 300)
-  }, [query, seedFoods, searchAttempt])
-
-  // Debounced products search (the whole catalog), independent of the foods search above.
-  useEffect(() => {
-    const q = query.trim()
-    latestProductQueryRef.current = q
-    if (productDebounceRef.current) clearTimeout(productDebounceRef.current)
-    setProducts([])
-    setProductsFailed(false)
-    if (!q) {
-      setProductsSearching(false)
-      return
+    }, q ? 300 : 0)
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
     }
-    setProductsSearching(true)
-    productDebounceRef.current = setTimeout(async () => {
-      try {
-        const found = await apiFetchProducts({ search: q })
-        if (latestProductQueryRef.current === q) setProducts(found.slice(0, MAX_RESULTS))
-      } catch {
-        if (latestProductQueryRef.current === q) setProductsFailed(true)
-      } finally {
-        if (latestProductQueryRef.current === q) setProductsSearching(false)
-      }
-    }, 300)
-  }, [query, productAttempt])
+  }, [visible, query, seedFoods, searchAttempt])
 
   const selected = selectedFood ?? selectedProduct
   const selectedUnits = selectedFood
@@ -235,9 +212,8 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
 
   const shown = results.slice(0, DISPLAY_RESULTS)
   const shownProducts = products.slice(0, DISPLAY_RESULTS)
-  // Group headers only appear once there is a query (an empty query lists the seeded foods alone), and the
-  // Foods header only when a Products group sits below it.
-  const showProductsGroup = query.trim() !== '' && (shownProducts.length > 0 || productsFailed)
+  // Group headers appear once a Products group sits below the Foods.
+  const showProductsGroup = shownProducts.length > 0
   const showFoodsHeader = showProductsGroup && shown.length > 0
 
   return (
@@ -272,13 +248,20 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
           {shown.length > 0 || showProductsGroup ? (
             <div className="log-food-results">
               {shown.length > 0 && (
-                <>
-                  {showFoodsHeader && <div className="log-food-group">Foods</div>}
+                <div
+                  className="log-food-section"
+                  role={showFoodsHeader ? 'group' : undefined}
+                  aria-labelledby={showFoodsHeader ? `${groupId}-foods` : undefined}
+                >
+                  {showFoodsHeader && <div id={`${groupId}-foods`} className="log-food-group">Foods</div>}
                   <ul className="log-food-list">
                     {shown.map((food) => (
                       <li key={food.id}>
                         <button type="button" className="log-food-item" onClick={() => pickFood(food)}>
-                          <span className="log-food-item-name">{food.name}</span>
+                          <span className="log-food-item-head">
+                            <span className="log-food-item-name">{food.name}</span>
+                            {food.inPantry && <span className="log-food-tag">In pantry</span>}
+                          </span>
                           <span className="log-food-item-macros">
                             {food.calories} cal · P {food.protein}g · C {food.carbs}g · F {food.fat}g
                           </span>
@@ -289,36 +272,30 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
                   {results.length > DISPLAY_RESULTS && (
                     <p className="log-food-hint">Showing the top {DISPLAY_RESULTS}. Refine your search to narrow the list.</p>
                   )}
-                </>
+                </div>
               )}
               {showProductsGroup && (
-                <>
-                  <div className="log-food-group">Products</div>
-                  {productsFailed ? (
-                    <div className="log-food-search-error" role="alert">
-                      <span>Could not search products.</span>
-                      <button type="button" className="log-food-retry" onClick={() => setProductAttempt((n) => n + 1)}>
-                        Retry
-                      </button>
-                    </div>
-                  ) : (
-                    <ul className="log-food-list">
-                      {shownProducts.map((product) => (
-                        <li key={product.id}>
-                          <button type="button" className="log-food-item" onClick={() => pickProduct(product)}>
+                <div className="log-food-section" role="group" aria-labelledby={`${groupId}-products`}>
+                  <div id={`${groupId}-products`} className="log-food-group">Products</div>
+                  <ul className="log-food-list">
+                    {shownProducts.map((product) => (
+                      <li key={product.id}>
+                        <button type="button" className="log-food-item" onClick={() => pickProduct(product)}>
+                          <span className="log-food-item-head">
                             <span className="log-food-item-name">{product.name}</span>
-                            <span className="log-food-item-macros">
-                              {product.calories ?? 0} cal · P {product.protein ?? 0}g · C {product.carbs ?? 0}g · F {product.fat ?? 0}g
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
+                            {product.inPantry && <span className="log-food-tag">In pantry</span>}
+                          </span>
+                          <span className="log-food-item-macros">
+                            {product.calories ?? 0} cal · P {product.protein ?? 0}g · C {product.carbs ?? 0}g · F {product.fat ?? 0}g
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </div>
-          ) : searching || productsSearching ? (
+          ) : searching ? (
             <p className="log-food-empty">Searching…</p>
           ) : (
             !searchFailed && (

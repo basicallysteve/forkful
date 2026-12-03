@@ -1,4 +1,4 @@
-import type { DailyLog, FoodLogEntry } from '@/types/FoodLogEntry'
+import type { DailyLog, FoodLogEntry, LoggableSearchResult } from '@/types/FoodLogEntry'
 import { assertWriteOk } from './errors'
 
 type RawFoodLogEntry = Omit<FoodLogEntry, 'dateAdded'> & { dateAdded: string }
@@ -49,4 +49,11 @@ export async function apiRestoreFoodLogEntry(id: number): Promise<FoodLogEntry> 
   assertWriteOk(res, 'Failed to restore food log entry')
   const raw: RawFoodLogEntry = await res.json()
   return parseEntry(raw)
+}
+
+// One request for the Log food dialog: Foods and Products matching `q`, pantry items first.
+export async function apiSearchLoggables(q: string): Promise<LoggableSearchResult> {
+  const res = await fetch(`/api/log/search?q=${encodeURIComponent(q)}`)
+  assertWriteOk(res, 'Failed to search foods')
+  return res.json()
 }
