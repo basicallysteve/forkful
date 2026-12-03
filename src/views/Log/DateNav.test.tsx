@@ -204,6 +204,15 @@ describe('Daily Log calendar', () => {
     expect(push).toHaveBeenLastCalledWith('/log?date=2026-12-15')
   })
 
+  it('picking a day returns focus to the date label', async () => {
+    await openCalendar()
+    const cell = Array.from(document.querySelectorAll('.p-datepicker-calendar td:not(.p-datepicker-other-month) span'))
+      .find((s) => s.textContent?.startsWith('15'))!
+    fireEvent.click(cell)
+    expect(document.querySelector('.p-datepicker')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Tue, Dec 1$/ }))
+  })
+
   it('fetches the new month when the calendar month changes', async () => {
     await openCalendar()
     fireEvent.click(document.querySelector('.p-datepicker-next')!)
