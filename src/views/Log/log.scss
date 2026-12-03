@@ -85,6 +85,9 @@
     z-index: 20;
     width: 360px;
     max-width: calc(100% - 52px);
+    // On a short viewport (phone landscape) the panel scrolls inside itself, so every week stays reachable.
+    max-height: 60vh;
+    overflow-y: auto;
 
     // On phones it takes the full width of the content column.
     @media (max-width: 640px) {
@@ -105,6 +108,31 @@
       min-width: 0;
       width: 100% !important;
       box-shadow: 0 8px 24px var(--shadow-container);
+
+      // The global button padding (~19px sides) leaves the 40px arrows no content width, so the chevron svg
+      // renders 0px wide; zero it and centre the icon. The month/year title buttons keep their own width.
+      .p-datepicker-prev,
+      .p-datepicker-next {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        color: var(--fork-text);
+
+        &:enabled:hover {
+          background: var(--accent-hover-strong);
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--fork-accent);
+          outline-offset: -2px;
+        }
+
+        svg {
+          width: 16px;
+          height: 16px;
+        }
+      }
 
       // The theme's 8px cell padding makes the 7-column grid 392px, wider than the panel (Saturday was clipped).
       table td {
