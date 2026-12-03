@@ -55,7 +55,7 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
     trackMouse: false,
   })
   const { ref: swipeRef, ...swipeHandlers } = swipe
-  const name = entry.food?.name ?? 'Deleted food'
+  const name = entry.food?.name ?? entry.product?.name ?? 'Deleted food'
   return (
     <li
       className={`daily-log-row${open ? ' is-open' : ''}`}
@@ -170,7 +170,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
       className: 'undo-toast',
       content: (
         <div className="undo-toast-content">
-          <span className="undo-toast-message">{`Deleted ${entry.food?.name ?? 'entry'} \u00b7 ${detail}`}</span>
+          <span className="undo-toast-message">{`Deleted ${entry.food?.name ?? entry.product?.name ?? 'entry'} \u00b7 ${detail}`}</span>
           <button type="button" className="undo-toast-button" onClick={() => handleUndo(entry, key)}>
             Undo
           </button>
