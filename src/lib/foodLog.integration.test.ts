@@ -43,7 +43,6 @@ async function createTestFood() {
 
 describe('food log data layer (integration)', () => {
   afterEach(cleanup)
-  afterAll(() => pool.end())
 
   it('creates an entry with the five macros frozen at log time', async () => {
     const user = await createTestUser('a')
@@ -232,3 +231,5 @@ describe('deleting and restoring a log entry (integration)', () => {
     expect(await stock()).toEqual(before)
   })
 })
+
+afterAll(() => pool.end())
