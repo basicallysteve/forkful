@@ -273,7 +273,7 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
             <div className="log-food-results">
               {shown.length > 0 && (
                 <>
-                  {showFoodsHeader && <div className="p-autocomplete-item-group log-food-group">Foods</div>}
+                  {showFoodsHeader && <div className="log-food-group">Foods</div>}
                   <ul className="log-food-list">
                     {shown.map((food) => (
                       <li key={food.id}>
@@ -293,7 +293,7 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
               )}
               {showProductsGroup && (
                 <>
-                  <div className="p-autocomplete-item-group log-food-group">Products</div>
+                  <div className="log-food-group">Products</div>
                   {productsFailed ? (
                     <div className="log-food-search-error" role="alert">
                       <span>Could not search products.</span>
