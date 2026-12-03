@@ -334,24 +334,25 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
             <button type="button" className="daily-log-date-arrow" aria-label="Next day" onClick={() => goToDay(addDaysToLogDate(viewed, 1))}>
               <i className="pi pi-chevron-right" aria-hidden="true" />
             </button>
-          {calOpen && (
-            <div id={panelId} ref={panelRef} className="daily-log-calendar-panel">
-              <Calendar
-                inline
-                className="daily-log-calendar"
-                value={calValue}
-                viewDate={calViewDate}
-                onViewDateChange={(e) => setPagedMonth({ from: viewed, month: getMonthStart(formatDateForInput(e.value as Date)) })}
-                onChange={(e) => {
-                  if (e.value instanceof Date) {
-                    setCalOpen(false)
-                    goToDay(formatDateForInput(e.value))
-                  }
-                }}
-                dateTemplate={(d) => calendarDay(d as CalendarDateTemplateEvent)}
-              />
-            </div>
-          )}
+            {calOpen && (
+              <div id={panelId} ref={panelRef} className="daily-log-calendar-panel">
+                <Calendar
+                  inline
+                  className="daily-log-calendar"
+                  value={calValue}
+                  viewDate={calViewDate}
+                  onViewDateChange={(e) => setPagedMonth({ from: viewed, month: getMonthStart(formatDateForInput(e.value as Date)) })}
+                  onChange={(e) => {
+                    if (e.value instanceof Date) {
+                      setCalOpen(false)
+                      labelRef.current?.focus()
+                      goToDay(formatDateForInput(e.value))
+                    }
+                  }}
+                  dateTemplate={(d) => calendarDay(d as CalendarDateTemplateEvent)}
+                />
+              </div>
+            )}
           </div>
           {!isToday && (
             <button type="button" className="daily-log-today-chip" onClick={() => goToDay(today)}>Back to today</button>
