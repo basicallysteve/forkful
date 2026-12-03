@@ -35,7 +35,7 @@ const UNDO_WINDOW_MS = 6000
 // One Daily Log row. Below 720px a left swipe reveals Delete (it never deletes by itself; only tapping the
 // button does), like the Shopping List reveal; focusing the button also reveals it so keyboard users never need to swipe.
 // At wider widths the button is always visible. Extracted because useSwipeable is a hook.
-function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entry: FoodLogEntry) => void }) {
+function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entry: FoodLogEntry, viaKeyboard: boolean) => void }) {
   const [open, setOpen] = useState(false)
   const rowRef = useRef<HTMLLIElement | null>(null)
   // A tap or click anywhere outside the open row hides its Delete button again.
@@ -59,6 +59,12 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
   return (
     <li
       className={`daily-log-row${open ? ' is-open' : ''}`}
+      // A horizontal swipe must not scroll the page; vertical scrolling still works.
+      style={{ touchAction: 'pan-y' }}
+      // Focus leaving the row (Tab away) hides a Delete revealed by focus; focus moving onto the row's own button does not.
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false)
+      }}
       {...swipeHandlers}
       ref={(node) => {
         rowRef.current = node
@@ -77,8 +83,10 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
         type="button"
         className="daily-log-row-delete"
         aria-label={`Delete ${name}`}
+        data-entry-id={entry.id}
         onFocus={() => setOpen(true)}
-        onClick={() => onDelete(entry)}
+        // detail 0 means the click came from the keyboard (Enter or Space), not a touch or mouse.
+        onClick={(event) => onDelete(entry, event.detail === 0)}
       >
         <i className="pi pi-trash" aria-hidden="true" />
         <span className="daily-log-row-delete-label" aria-hidden="true">Delete</span>
@@ -118,25 +126,51 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
     return () => timers.forEach(clearTimeout)
   }, [])
 
+  // Where keyboard focus goes after a keyboard delete: the next row's Delete button, else the previous one,
+  // else the section's "+ Log food" (or the first one on the page if the section disappears).
+  function focusAfterDelete(entryId: number, section: Element | null) {
+    const buttons = Array.from(document.querySelectorAll<HTMLElement>('.daily-log-row-delete'))
+    const at = buttons.findIndex((b) => b.dataset.entryId === String(entryId))
+    const neighbour = buttons[at + 1] ?? buttons[at - 1]
+    const neighbourId = neighbour?.dataset.entryId
+    requestAnimationFrame(() => {
+      const target = neighbourId
+        ? document.querySelector<HTMLElement>(`.daily-log-row-delete[data-entry-id="${neighbourId}"]`)
+        : (section?.isConnected ? section : document).querySelector<HTMLElement>('.daily-log-meal-add')
+      target?.focus()
+    })
+  }
+
   // Deletes at once (soft-delete, no confirm), then offers Undo; pantry stock is never touched (ADR-0025).
-  async function handleDelete(entry: FoodLogEntry) {
+  async function handleDelete(entry: FoodLogEntry, viaKeyboard = false) {
     setActionError(null)
+    if (viaKeyboard) {
+      const button = document.querySelector(`.daily-log-row-delete[data-entry-id="${entry.id}"]`)
+      focusAfterDelete(entry.id, button?.closest('section') ?? null)
+    }
     removeEntry(entry.id)
     try {
       await apiDeleteFoodLogEntry(entry.id)
-    } catch {
+    } catch (err) {
+      // 404: it was already deleted elsewhere, which is the state we wanted. Nothing to undo.
+      if ((err as { status?: unknown } | null)?.status === 404) return
       restoreEntry(entry)
       setActionError('Could not delete that entry. Please try again.')
       return
     }
+    showUndoToast(entry)
+  }
+
+  function showUndoToast(entry: FoodLogEntry) {
     const key = nextToastKey.current++
+    const detail = `${entry.amount}${entry.unit ? ` ${entry.unit}` : ''}`
     const message: ToastMessage = {
       sticky: true,
       closable: false,
       className: 'undo-toast',
       content: (
         <div className="undo-toast-content">
-          <span className="undo-toast-message">Deleted {entry.food?.name ?? 'entry'}</span>
+          <span className="undo-toast-message">{`Deleted ${entry.food?.name ?? 'entry'} \u00b7 ${detail}`}</span>
           <button type="button" className="undo-toast-button" onClick={() => handleUndo(entry, key)}>
             Undo
           </button>
@@ -162,9 +196,12 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
     removeToast(key)
     setActionError(null)
     try {
-      restoreEntry(await apiRestoreFoodLogEntry(entry.id))
+      const restored = await apiRestoreFoodLogEntry(entry.id)
+      // After midnight the screen may show another day; then it is only restored on the server.
+      if (restored.logDate === useFoodLogStore.getState().logDate) restoreEntry(restored)
     } catch {
       setActionError('Could not restore that entry. Please try again.')
+      showUndoToast(entry) // keep Undo available so the user can retry
     }
   }
 

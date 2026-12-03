@@ -187,7 +187,7 @@
 
       .daily-log-row-content {
         padding: 8px 0;
-        transition: transform 0.2s ease;
+        transition: padding-right 0.2s ease;
       }
 
       .daily-log-row-delete {
@@ -214,8 +214,23 @@
         font-weight: 600;
       }
 
+      // Open: the content area shrinks to end 12px before the 72px button, so the name stays pinned at the
+      // left (ellipsised from the right if needed) and amount + kcal sit right-aligned next to the gap.
       .daily-log-row.is-open .daily-log-row-content {
-        transform: translateX(-84px); // button width (72px) + 12px gap before the kcal
+        padding-right: 84px;
+      }
+
+      .daily-log-row.is-open .daily-log-row-name,
+      .daily-log-row.is-open .daily-log-row-macros {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      // Inset focus ring: the row clips overflow, so an outside outline would be cut off.
+      .daily-log-row-delete:focus-visible {
+        outline: 2px solid var(--fork-on-solid);
+        outline-offset: -4px;
       }
 
       .daily-log-row.is-open .daily-log-row-delete {
