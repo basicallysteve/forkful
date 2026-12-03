@@ -65,8 +65,8 @@
     font-size: 0.8rem;
     font-weight: 600;
     color: var(--fork-on-solid);
-    background: var(--fork-accent);
-    border: 1px solid var(--fork-accent);
+    background: var(--fork-accent-solid);
+    border: 1px solid var(--fork-accent-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
     cursor: pointer;
 
@@ -142,7 +142,7 @@
     font-weight: 600;
     cursor: pointer;
     &.is-active {
-      background: var(--fork-accent);
+      background: var(--fork-accent-solid);
       color: var(--fork-on-solid);
     }
 
@@ -228,8 +228,8 @@
     font-size: 0.85rem;
     font-weight: 600;
     color: var(--fork-on-solid);
-    border: 1px solid var(--fork-accent);
-    background: var(--fork-accent);
+    border: 1px solid var(--fork-accent-solid);
+    background: var(--fork-accent-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
     cursor: pointer;
 
@@ -485,7 +485,7 @@
     justify-content: center;
     border: none;
     color: var(--fork-on-solid);
-    background: var(--fork-danger);
+    background: var(--fork-danger-solid);
     cursor: pointer;
     transition: width 0.2s ease;
 
@@ -706,7 +706,7 @@
     cursor: pointer;
 
     &.is-active {
-      background: var(--fork-accent);
+      background: var(--fork-accent-solid);
       color: var(--fork-on-solid);
     }
 
@@ -757,8 +757,8 @@
     font-size: 0.85rem;
     font-weight: 600;
     color: var(--fork-on-solid);
-    border: 1px solid var(--fork-accent);
-    background: var(--fork-accent);
+    border: 1px solid var(--fork-accent-solid);
+    background: var(--fork-accent-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
     cursor: pointer;
 
@@ -863,8 +863,8 @@
 
   .pill-primary {
     color: var(--fork-on-solid);
-    border-color: var(--fork-accent);
-    background: var(--fork-accent);
+    border-color: var(--fork-accent-solid);
+    background: var(--fork-accent-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
     font-variant-numeric: tabular-nums;
   }

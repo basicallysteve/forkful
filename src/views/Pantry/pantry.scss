@@ -218,14 +218,14 @@
   }
 
   .primary-button {
-    background: var(--fork-accent);
-    border-color: var(--fork-accent);
+    background: var(--fork-accent-solid);
+    border-color: var(--fork-accent-solid);
     color: var(--fork-on-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
 
     &:hover {
-      background: var(--fork-accent-deep);
-      border-color: var(--fork-accent-deep);
+      background: var(--fork-accent-solid-hover);
+      border-color: var(--fork-accent-solid-hover);
     }
   }
 
@@ -245,7 +245,7 @@
     border-color: var(--fork-danger);
 
     &:hover {
-      background: var(--fork-danger);
+      background: var(--fork-danger-solid);
       color: var(--fork-on-solid);
     }
   }
@@ -402,7 +402,7 @@
         border-color: var(--fork-danger);
 
         &:hover {
-          background: var(--fork-danger);
+          background: var(--fork-danger-solid);
           color: var(--fork-on-solid);
         }
       }
@@ -973,14 +973,14 @@
     }
 
     &.btn-primary {
-      background: var(--fork-accent);
-      border-color: var(--fork-accent);
+      background: var(--fork-accent-solid);
+      border-color: var(--fork-accent-solid);
       color: var(--fork-on-solid);
       box-shadow: 0 4px 12px var(--accent-glow);
 
       &:hover:not(:disabled) {
-        background: var(--fork-accent-deep);
-        border-color: var(--fork-accent-deep);
+        background: var(--fork-accent-solid-hover);
+        border-color: var(--fork-accent-solid-hover);
       }
     }
 

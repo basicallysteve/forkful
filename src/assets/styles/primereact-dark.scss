@@ -239,7 +239,7 @@ html[data-theme='light'] { @include quill-light; }
     }
 
     &.p-highlight {
-      background: var(--fork-accent);
+      background: var(--fork-accent-solid);
       color: var(--fork-on-solid);
     }
 
@@ -258,7 +258,7 @@ html[data-theme='light'] { @include quill-light; }
   // Month / year quick-pickers share the selected-day highlight.
   .p-monthpicker .p-monthpicker-month.p-highlight,
   .p-yearpicker .p-yearpicker-year.p-highlight {
-    background: var(--fork-accent);
+    background: var(--fork-accent-solid);
     color: var(--fork-on-solid);
   }
 

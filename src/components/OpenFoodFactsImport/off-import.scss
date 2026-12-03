@@ -106,15 +106,15 @@
     padding: 6px 12px;
     font-size: 12px;
     border-radius: 6px;
-    border: 1px solid var(--fork-accent);
-    background: var(--fork-accent);
+    border: 1px solid var(--fork-accent-solid);
+    background: var(--fork-accent-solid);
     color: var(--fork-on-solid);
     font-family: inherit;
     cursor: pointer;
     transition: background-color 120ms ease;
 
     &:hover:not(:disabled) {
-      background: var(--fork-accent-deep);
+      background: var(--fork-accent-solid-hover);
     }
 
     &:disabled {
@@ -177,7 +177,7 @@
 
   &:hover {
     border-color: var(--fork-accent);
-    color: var(--fork-on-solid);
+    color: var(--fork-text);
   }
 }
 
@@ -265,8 +265,8 @@
     padding: 8px 14px;
     font-size: 13px;
     border-radius: 8px;
-    border: 1px solid var(--fork-accent);
-    background: var(--fork-accent);
+    border: 1px solid var(--fork-accent-solid);
+    background: var(--fork-accent-solid);
     color: var(--fork-on-solid);
     font-family: inherit;
     cursor: pointer;

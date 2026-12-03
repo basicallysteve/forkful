@@ -24,7 +24,7 @@
     width: 52px;
     height: 52px;
     border-radius: 50%;
-    background: var(--fork-accent);
+    background: var(--fork-accent-solid);
     color: var(--fork-on-solid);
     display: flex;
     align-items: center;
@@ -410,12 +410,12 @@
 
   .primary-button {
     border-radius: 8px;
-    border: 1px solid var(--fork-accent);
+    border: 1px solid var(--fork-accent-solid);
     padding: 9px 14px;
     font-size: 13px;
     font-family: inherit;
     color: var(--fork-on-solid);
-    background: var(--fork-accent);
+    background: var(--fork-accent-solid);
     cursor: pointer;
     box-shadow: 0 4px 12px var(--accent-glow);
 
@@ -528,7 +528,7 @@
     transition: background-color 120ms ease, color 120ms ease;
 
     &:hover {
-      background: var(--fork-danger);
+      background: var(--fork-danger-solid);
       color: var(--fork-on-solid);
     }
 

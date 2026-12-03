@@ -49,8 +49,8 @@
     font-size: 12px;
     text-decoration: none;
     color: var(--fork-on-solid);
-    border: 1px solid var(--fork-accent);
-    background: var(--fork-accent);
+    border: 1px solid var(--fork-accent-solid);
+    background: var(--fork-accent-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
   }
 
@@ -177,7 +177,7 @@
     border-color: var(--fork-danger);
 
     &:hover {
-      background: var(--fork-danger);
+      background: var(--fork-danger-solid);
       color: var(--fork-on-solid);
     }
   }
