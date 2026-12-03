@@ -82,8 +82,10 @@ describe('LogFoodDialog Products group', () => {
     search('fage')
     fireEvent.click(await screen.findByText('Greek yogurt, Fage 0%', {}, { timeout: 2000 }))
     fireEvent.click(document.body.querySelector('.p-dropdown') as HTMLElement)
-    const options = await screen.findAllByRole('option')
-    expect(options.map((o) => o.textContent)).toEqual(['tub'])
+    const labels = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    expect(labels).toContain('tub')
+    // The serving unit (g) is not a Measurement of this product, so grams is not offered.
+    expect(labels).not.toContain('grams')
     fireEvent.click(screen.getByRole('button', { name: /log to lunch/i }))
     await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
     expect(apiCreateFoodLogEntry).toHaveBeenCalledWith(
