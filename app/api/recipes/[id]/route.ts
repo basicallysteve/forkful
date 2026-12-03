@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getRecipeByShortId, updateRecipe, deleteRecipe } from '@/lib/recipes'
+import { getRecipeByShortId, loadOwnedRecipe, updateRecipe, deleteRecipe } from '@/lib/recipes'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { isForeignKeyViolation } from '@/utils/dbErrors'
@@ -18,13 +18,9 @@ export async function GET(_request: Request, { params }: Params) {
 export async function PUT(request: Request, { params }: Params) {
   const { id } = await params
   const session = await getSessionUser()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const existing = await getRecipeByShortId(id, session.userId)
-  if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-
-  if (existing.userId !== null && existing.userId !== session.userId) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  }
+  const owned = await loadOwnedRecipe(id, session)
+  if ('error' in owned) return NextResponse.json({ error: owned.error }, { status: owned.status })
+  const existing = owned.recipe
 
   const body: Partial<Omit<Recipe, 'id'>> = await request.json()
   try {
@@ -41,14 +37,9 @@ export async function PUT(request: Request, { params }: Params) {
 export async function DELETE(_request: Request, { params }: Params) {
   const { id } = await params
   const session = await getSessionUser()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const existing = await getRecipeByShortId(id, session.userId)
-  if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const owned = await loadOwnedRecipe(id, session)
+  if ('error' in owned) return NextResponse.json({ error: owned.error }, { status: owned.status })
 
-  if (existing.userId !== null && existing.userId !== session.userId) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  }
-
-  await taskRunner.run(() => deleteRecipe(existing.id))
+  await taskRunner.run(() => deleteRecipe(owned.recipe.id))
   return new NextResponse(null, { status: 204 })
 }

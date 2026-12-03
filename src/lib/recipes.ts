@@ -215,6 +215,32 @@ export async function getRecipeByShortId(shortId: string, viewerId?: number): Pr
   return row ? buildRecipe(row) : null
 }
 
+export type OwnedRecipeResult =
+  | { recipe: Recipe }
+  | { status: 401 | 403 | 404; error: string }
+
+/**
+ * The one write-access check for a Recipe addressed by Short ID (ADR-0011). 401 without a
+ * session (`getSessionUser()` is null for a Waitlisted User too, ADR-0032), 404 when the
+ * Recipe is missing or not visible to them, 403 unless they own it. An owner-less Recipe
+ * (userId null) may only be changed by the admin.
+ */
+export async function loadOwnedRecipe(
+  shortId: string,
+  session: { userId: number } | null,
+): Promise<OwnedRecipeResult> {
+  if (!session) return { status: 401, error: 'Unauthorized' }
+  const recipe = await getRecipeByShortId(shortId, session.userId)
+  if (!recipe) return { status: 404, error: 'Not found' }
+  // Imported lazily so the data layer (and its integration tests) only loads next-auth when an
+  // owner-less Recipe needs the admin check.
+  const allowed = recipe.userId === null
+    ? (await import('@/lib/auth')).isAdmin(session.userId)
+    : recipe.userId === session.userId
+  if (!allowed) return { status: 403, error: 'Forbidden' }
+  return { recipe }
+}
+
 /**
  * Increment a public Recipe's view count (Recipe View Count). No-op unless the
  * Recipe is public, published, and undeleted. When `viewerId` is provided, the

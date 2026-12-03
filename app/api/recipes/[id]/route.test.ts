@@ -3,14 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn().mockResolvedValue({ userId: 1 }) }))
 vi.mock('@/lib/recipes', () => ({
-  getRecipeByShortId: vi.fn(),
+  loadOwnedRecipe: vi.fn(),
   updateRecipe: vi.fn(),
   deleteRecipe: vi.fn(),
 }))
 vi.mock('@/lib/TaskRunner', () => ({ taskRunner: { run: <T,>(fn: () => Promise<T>) => fn() } }))
 
 import { PUT } from './route'
-import { getRecipeByShortId, updateRecipe } from '@/lib/recipes'
+import { loadOwnedRecipe, updateRecipe } from '@/lib/recipes'
 
 function put() {
   return PUT(
@@ -21,7 +21,7 @@ function put() {
 
 describe('PUT /api/recipes/[id]', () => {
   beforeEach(() => {
-    vi.mocked(getRecipeByShortId).mockReset().mockResolvedValue({ id: 5, userId: 1 } as never)
+    vi.mocked(loadOwnedRecipe).mockReset().mockResolvedValue({ recipe: { id: 5, userId: 1 } } as never)
     vi.mocked(updateRecipe).mockReset()
   })
 

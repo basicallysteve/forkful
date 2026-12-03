@@ -22,10 +22,11 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const session = await getSessionUser()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body: Omit<Recipe, 'id'> = await request.json()
   const recipeData: Omit<Recipe, 'id'> = {
     ...body,
-    userId: session ? session.userId : null,
+    userId: session.userId,
     isPublic: body.isPublic ?? false,
   }
   try {
