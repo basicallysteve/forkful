@@ -209,4 +209,60 @@ describe('Daily Log calendar', () => {
     fireEvent.click(document.querySelector('.p-datepicker-next')!)
     await waitFor(() => expect(apiFetchLoggedDays).toHaveBeenCalledWith('2027-01-01', '2027-01-31'))
   })
+
+  // Weekday column (Sunday first) of the 1st of the shown month, to prove the grid matches the header.
+  function firstOfMonthColumn() {
+    const cell = document.querySelector('.p-datepicker-calendar td:not(.p-datepicker-other-month)')!
+    return Array.from(cell.parentElement!.children).indexOf(cell)
+  }
+  const header = () => `${document.querySelector('.p-datepicker-month')!.textContent} ${document.querySelector('.p-datepicker-year')!.textContent}`
+  const next = () => fireEvent.click(document.querySelector('.p-datepicker-next')!)
+  const prev = () => fireEvent.click(document.querySelector('.p-datepicker-prev')!)
+
+  it('keeps the header year, the grid and the fetch in step going forward over a year boundary', async () => {
+    await openCalendar()
+    next()
+    await waitFor(() => expect(apiFetchLoggedDays).toHaveBeenLastCalledWith('2027-01-01', '2027-01-31'))
+    expect(header()).toBe('January 2027')
+    expect(firstOfMonthColumn()).toBe(5) // Fri, Jan 1 2027
+    prev()
+    await waitFor(() => expect(apiFetchLoggedDays).toHaveBeenLastCalledWith('2026-12-01', '2026-12-31'))
+    expect(header()).toBe('December 2026')
+    expect(firstOfMonthColumn()).toBe(2) // Tue, Dec 1 2026
+  })
+
+  it('keeps them in step paging back through a whole year and across its boundary', async () => {
+    await openCalendar()
+    for (let i = 0; i < 12; i++) prev()
+    await waitFor(() => expect(apiFetchLoggedDays).toHaveBeenLastCalledWith('2025-12-01', '2025-12-31'))
+    expect(header()).toBe('December 2025')
+    expect(firstOfMonthColumn()).toBe(1) // Mon, Dec 1 2025
+    next()
+    await waitFor(() => expect(apiFetchLoggedDays).toHaveBeenLastCalledWith('2026-01-01', '2026-01-31'))
+    expect(header()).toBe('January 2026')
+    expect(firstOfMonthColumn()).toBe(4) // Thu, Jan 1 2026
+  })
+
+  it('shows the calendar as a panel the date label controls', async () => {
+    await openCalendar()
+    const label = screen.getByRole('button', { name: /^Tue, Dec 1$/ })
+    const panel = document.getElementById(label.getAttribute('aria-controls')!)
+    expect(panel).not.toBeNull()
+    expect(panel!.querySelector('.p-datepicker')).not.toBeNull()
+  })
+
+  it('Escape closes the calendar and returns focus to the date label', async () => {
+    await openCalendar()
+    fireEvent.keyDown(document.querySelector('.p-datepicker')!, { key: 'Escape' })
+    expect(document.querySelector('.p-datepicker')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Tue, Dec 1$/ }))
+  })
+
+  it('a click outside closes the calendar, a click inside does not', async () => {
+    await openCalendar()
+    fireEvent.pointerDown(document.querySelector('.p-datepicker-title')!)
+    expect(document.querySelector('.p-datepicker')).not.toBeNull()
+    fireEvent.pointerDown(document.body)
+    expect(document.querySelector('.p-datepicker')).toBeNull()
+  })
 })

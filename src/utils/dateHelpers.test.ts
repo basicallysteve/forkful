@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addMonthsToLogMonth,
   calendarValueToUtcDate,
   formatUtcDateForInput,
+  getMonthEnd,
+  getMonthStart,
   parseInputDateAsUtc,
   utcDateToCalendarValue,
 } from './dateHelpers'
@@ -39,5 +42,19 @@ describe('Calendar <-> UTC date-only bridge', () => {
   it('round-trips a stored date through the Calendar without drifting the day', () => {
     const stored = new Date('2026-08-01T00:00:00.000Z')
     expect(calendarValueToUtcDate(utcDateToCalendarValue(stored)).toISOString()).toBe(stored.toISOString())
+  })
+})
+
+describe('log month helpers', () => {
+  it('finds the first and last day of the month of a day', () => {
+    expect(getMonthStart('2026-12-17')).toBe('2026-12-01')
+    expect(getMonthEnd('2026-12-17')).toBe('2026-12-31')
+    expect(getMonthEnd('2028-02-03')).toBe('2028-02-29')
+  })
+
+  it('moves a month start by whole months across year boundaries', () => {
+    expect(addMonthsToLogMonth('2026-12-01', 1)).toBe('2027-01-01')
+    expect(addMonthsToLogMonth('2027-01-01', -1)).toBe('2026-12-01')
+    expect(addMonthsToLogMonth('2026-12-01', -12)).toBe('2025-12-01')
   })
 })
