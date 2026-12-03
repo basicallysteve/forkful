@@ -33,6 +33,7 @@ $status-tints: (
   --fork-border:       #e2e8f0;
   --fork-accent:       #10b981;
   --fork-accent-deep:  #059669;
+  --fork-accent-text:  #047857; // green label text on panel; 5.48:1 on white (--fork-accent-deep is only 3.8:1)
   --fork-focus-ring:   #047857; // focus outline; 5.5:1 on white, 4.7:1 on panel-strong (--fork-accent is only 2.5:1 on white)
   --fork-text:         #0f172a;
   --fork-muted:        #5a6a80; // >= 4.5:1 on panel-strong (#f1f5f9), where modal labels sit
@@ -98,6 +99,7 @@ $status-tints: (
   --fork-border:       #1c4d38;
   --fork-accent:       #34d399;
   --fork-accent-deep:  #10b981;
+  --fork-accent-text:  #34d399; // green label text on panel; >= 4.5:1 on dark panel
   --fork-focus-ring:   #34d399; // focus outline; >= 3:1 on every dark surface
   --fork-text:         #ecfdf5;
   --fork-muted:        #5ab88d;
@@ -332,6 +334,34 @@ html[data-theme='light'] {
     &[aria-selected='true'] {
       background:   var(--highlight-bg);
       border-left:  2px solid var(--primary-color);
+    }
+  }
+
+  // Group headers ("In your library", "From USDA", ...): accent label on the panel, no fill,
+  // thin divider underneath. One rule for every grouped autocomplete (FoodSearch, PantrySearch,
+  // ProductSearch); the label divs inside only carry the text.
+  .p-autocomplete-item-group {
+    margin:         0;
+    padding:        8px 12px 4px;
+    background:     transparent;
+    color:          var(--fork-accent-text);
+    border-bottom:  1px solid var(--fork-border);
+    font-size:      0.7rem;
+    font-weight:    700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+
+    &:not(:first-child) {
+      margin-top: 4px;
+    }
+
+    // Italic "searching..." variant keeps the same colour, sentence case.
+    [class*='group-label--searching'] {
+      font-style:     italic;
+      font-weight:    600;
+      text-transform: none;
+      letter-spacing: normal;
+      font-size:      0.8rem;
     }
   }
 }

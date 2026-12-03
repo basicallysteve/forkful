@@ -33,9 +33,6 @@ const ALLOWED_IN_FILE: Record<string, Record<string, string>> = {
     '#000': 'camera video background',
     'rgba(255,255,255,0.75)': 'camera overlay hint',
   },
-  'src/components/FoodSearch/food-search.scss': {
-    '#e5e7eb': 'text on the fixed slate PrimeReact group header',
-  },
   'src/views/Login/login.scss': {
     '#000000': 'Apple brand button',
     '#3a3a3a': 'Apple brand button hover',
