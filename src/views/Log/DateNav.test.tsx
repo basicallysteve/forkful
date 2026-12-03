@@ -75,7 +75,7 @@ describe('Daily Log date navigation', () => {
     mount()
     await waitFor(() => expect(apiFetchDailyLog).toHaveBeenCalledWith('2026-12-01'))
     expect(apiFetchDailyLog).not.toHaveBeenCalledWith(TODAY)
-    expect(screen.getByRole('button', { name: /Tue, Dec 1/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Tue, Dec 1$/ })).toBeTruthy()
   })
 
   it.each(['2026-13-40', 'garbage', '2026-02-30', ''])('falls back to today for the invalid date %j', async (bad) => {
@@ -180,7 +180,7 @@ describe('Daily Log calendar', () => {
     mount()
     await waitFor(() => expect(apiFetchDailyLog).toHaveBeenCalled())
     expect(document.querySelector('.p-datepicker')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Tue, Dec 1/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Tue, Dec 1$/ }))
     await waitFor(() => expect(document.querySelector('.p-datepicker')).not.toBeNull())
   }
 
