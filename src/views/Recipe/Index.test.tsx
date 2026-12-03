@@ -288,6 +288,30 @@ describe('Recipe View Page', () => {
       expect(quantityInputs[0]).toHaveValue('5')
     })
 
+    it('explains a disabled Save when an ingredient quantity is invalid, and clears it when fixed (#322)', async () => {
+      const user = userEvent.setup()
+      renderWithStores(<Recipe recipe={mockRecipe} />)
+      await user.click(screen.getByRole('button', { name: /edit/i }))
+      expect(screen.queryByText('Fix the ingredient amounts to save')).not.toBeInTheDocument()
+
+      const qty = screen.getAllByRole('spinbutton', { name: /ingredient \d+ quantity/i })[0]
+      await user.clear(qty)
+      await user.type(qty, '0')
+      await user.tab()
+
+      const save = screen.getByRole('button', { name: /^save$/i })
+      expect(save).toBeDisabled()
+      const hint = screen.getByText('Fix the ingredient amounts to save')
+      expect(save).toHaveAttribute('aria-describedby', expect.stringContaining(hint.id))
+
+      const fixed = screen.getAllByRole('spinbutton', { name: /ingredient \d+ quantity/i })[0]
+      await user.clear(fixed)
+      await user.type(fixed, '2')
+      await user.tab()
+      expect(screen.queryByText('Fix the ingredient amounts to save')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled()
+    })
+
     it('typing over a quantity replaces it instead of appending (#247)', async () => {
       const user = userEvent.setup()
       renderWithStores(<Recipe recipe={mockRecipe} />)
