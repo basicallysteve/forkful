@@ -42,11 +42,18 @@ export async function POST(request: Request) {
 
   const body: CreateBody = await request.json()
 
-  // Exactly one source: a Food or a Product.
-  if (body.foodId != null && body.productId != null) {
-    return NextResponse.json({ error: 'Send either foodId or productId, not both' }, { status: 400 })
+  // sourceType must agree with the id sent. The Log dialog omits it for Foods, so omitted means 'food'.
+  const sourceType = body.sourceType ?? 'food'
+  if (sourceType !== 'food' && sourceType !== 'product') {
+    return NextResponse.json({ error: "sourceType must be 'food' or 'product'" }, { status: 400 })
   }
-  const isProduct = body.sourceType === 'product' || body.productId != null
+  const isProduct = sourceType === 'product'
+  if (isProduct && body.foodId != null) {
+    return NextResponse.json({ error: "sourceType 'product' takes a productId, not a foodId" }, { status: 400 })
+  }
+  if (!isProduct && body.productId != null) {
+    return NextResponse.json({ error: "sourceType 'food' takes a foodId, not a productId" }, { status: 400 })
+  }
   if (isProduct) {
     if (!isPositiveInteger(body.productId)) {
       return NextResponse.json({ error: 'productId must be a positive integer' }, { status: 400 })
