@@ -34,3 +34,16 @@ export async function apiCreateFoodLogEntry(data: CreateFoodLogEntryData): Promi
   const raw: RawFoodLogEntry = await res.json()
   return parseEntry(raw)
 }
+
+export async function apiDeleteFoodLogEntry(id: number): Promise<void> {
+  const res = await fetch(`/api/log/${id}`, { method: 'DELETE' })
+  assertWriteOk(res, 'Failed to delete food log entry')
+}
+
+// Undo for a delete: brings the soft-deleted entry back and returns it.
+export async function apiRestoreFoodLogEntry(id: number): Promise<FoodLogEntry> {
+  const res = await fetch(`/api/log/${id}/restore`, { method: 'POST' })
+  assertWriteOk(res, 'Failed to restore food log entry')
+  const raw: RawFoodLogEntry = await res.json()
+  return parseEntry(raw)
+}
