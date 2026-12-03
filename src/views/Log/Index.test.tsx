@@ -212,4 +212,21 @@ describe('Log view swipe reveals Delete without deleting', () => {
     fireEvent.pointerDown(document.body)
     expect(row.className).not.toContain('is-open')
   })
+
+  // The slide and the full-height, edge-flush button are CSS (jsdom has no layout); these check the structure it relies on.
+  it('the revealed Delete button sits beside the row content (not over it) with the trash icon and a Delete label', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([entry(1, 'Test Toast', 'Breakfast')]))
+    render(<Log mealSlots={SLOTS} />)
+    const row = (await screen.findByText('Test Toast')).closest('li') as HTMLElement
+    const content = row.querySelector('.daily-log-row-content') as HTMLElement
+    const button = row.querySelector('.daily-log-row-delete') as HTMLElement
+    expect(content.contains(button)).toBe(false)
+    expect(button.parentElement).toBe(row)
+    expect(button.querySelector('i.pi.pi-trash')).toBeTruthy()
+    expect(button.querySelector('.daily-log-row-delete-label')?.textContent).toBe('Delete')
+    expect(row.className).not.toContain('is-open')
+    swipeLeft(row)
+    expect(row.className).toContain('is-open')
+    expect(content.textContent).toContain('kcal')
+  })
 })
