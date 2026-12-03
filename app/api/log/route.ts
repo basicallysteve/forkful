@@ -9,6 +9,7 @@ type CreateBody = {
   sourceType?: 'food' | 'product'
   foodId?: number
   productId?: number
+  pantryItemId?: number
   amount?: number
   unit?: string
   logDate?: string
@@ -61,6 +62,9 @@ export async function POST(request: Request) {
   } else if (!isPositiveInteger(body.foodId)) {
     return NextResponse.json({ error: 'foodId must be a positive integer' }, { status: 400 })
   }
+  if (body.pantryItemId != null && !isPositiveInteger(body.pantryItemId)) {
+    return NextResponse.json({ error: 'pantryItemId must be a positive integer' }, { status: 400 })
+  }
   if (typeof body.amount !== 'number' || !Number.isFinite(body.amount) || body.amount <= 0) {
     return NextResponse.json({ error: 'amount must be a positive number' }, { status: 400 })
   }
@@ -91,6 +95,7 @@ export async function POST(request: Request) {
       unit: body.unit!.trim(),
       logDate: body.logDate!,
       mealSlot,
+      pantryItemId: body.pantryItemId ?? undefined,
     }), 'foodLog.create')
     // Example: constant message, IDs as attributes, no personal data.
     logInfo('food log entry created', { foodId: body.foodId, productId: body.productId, unit: body.unit.trim() })
@@ -101,6 +106,15 @@ export async function POST(request: Request) {
     }
     if (err instanceof Error && err.message === 'Product not found') {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 })
+    }
+    if (err instanceof Error && err.message === 'Pantry item not found') {
+      return NextResponse.json({ error: 'Pantry item not found' }, { status: 404 })
+    }
+    if (err instanceof Error && err.message === 'Pantry item does not match') {
+      return NextResponse.json({ error: 'That pantry item is not the food or product being logged' }, { status: 400 })
+    }
+    if (err instanceof Error && err.message === 'Unit not convertible to pantry item') {
+      return NextResponse.json({ error: "That unit cannot be converted to the pantry item's unit" }, { status: 400 })
     }
     if (err instanceof Error && err.message === 'Invalid unit') {
       return NextResponse.json({ error: 'Invalid unit' }, { status: 400 })
