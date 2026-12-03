@@ -215,7 +215,7 @@
       }
 
       .daily-log-row.is-open .daily-log-row-content {
-        transform: translateX(-72px);
+        transform: translateX(-84px); // button width (72px) + 12px gap before the kcal
       }
 
       .daily-log-row.is-open .daily-log-row-delete {
