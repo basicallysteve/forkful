@@ -271,7 +271,7 @@
     font-family: inherit;
     cursor: pointer;
 
-    &:hover:not(:disabled) { background: var(--fork-accent-deep); }
+    &:hover:not(:disabled) { background: var(--fork-accent-solid-hover); }
     &:disabled { opacity: 0.5; cursor: not-allowed; }
   }
 }
