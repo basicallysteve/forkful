@@ -5,6 +5,7 @@ const mockFoods = vi.fn()
 const mockBranded = vi.fn()
 const mockLogWarn = vi.fn()
 const mockCaptureError = vi.fn()
+const mockSession = vi.fn()
 
 vi.mock('@/lib/usda', async () => {
   const actual = await vi.importActual<typeof import('@/lib/usda')>('@/lib/usda')
@@ -14,6 +15,7 @@ vi.mock('@/lib/usda', async () => {
     searchUSDABranded: (...a: unknown[]) => mockBranded(...a),
   }
 })
+vi.mock('@/lib/auth', () => ({ getSessionUser: () => mockSession() }))
 vi.mock('@/lib/logger', () => ({
   logWarn: (...a: unknown[]) => mockLogWarn(...a),
   captureError: (...a: unknown[]) => mockCaptureError(...a),
@@ -31,10 +33,25 @@ describe('GET /api/usda/search', () => {
     mockBranded.mockReset().mockResolvedValue([{ fdcId: 2 }])
     mockLogWarn.mockReset()
     mockCaptureError.mockReset()
+    mockSession.mockReset().mockResolvedValue({ id: 1 })
   })
   afterEach(() => {
     if (original === undefined) delete process.env.USDA_API_KEY
     else process.env.USDA_API_KEY = original
+  })
+
+  describe('without a session', () => {
+    beforeEach(() => {
+      process.env.USDA_API_KEY = 'test-key'
+      mockSession.mockResolvedValue(null)
+    })
+
+    it('returns 401 and never calls USDA', async () => {
+      const res = await GET(req('apple', 'all'))
+      expect(res.status).toBe(401)
+      expect(mockFoods).not.toHaveBeenCalled()
+      expect(mockBranded).not.toHaveBeenCalled()
+    })
   })
 
   describe('without USDA_API_KEY', () => {
