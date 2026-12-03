@@ -1,6 +1,7 @@
 import { describe, it, expect, afterAll, afterEach } from 'vitest'
 import { Pool } from 'pg'
-import { createFoodLogEntry, getDailyLog } from './foodLog'
+import { createFoodLogEntry, getDailyLog, deleteFoodLogEntry, restoreFoodLogEntry } from './foodLog'
+import { createPantryItem } from './pantry'
 import { createFood } from './foods'
 import { signUp, updateMealSlots } from './users'
 
@@ -158,5 +159,76 @@ describe('food log data layer (integration)', () => {
 
     const daily = await getDailyLog(user.id, '2026-08-19')
     expect(daily.entries[0].mealSlot).toBe('Brunch')
+  })
+})
+
+describe('deleting and restoring a log entry (integration)', () => {
+  afterEach(async () => {
+    await pool.query(`DELETE FROM pantry_items WHERE user_id IN (SELECT id FROM users WHERE username LIKE 'itestlog%')`)
+    await cleanup()
+  })
+
+  it('soft-deletes: the entry leaves the daily log and its total, and restores with its macros', async () => {
+    const user = await createTestUser('d')
+    const food = await createTestFood()
+    const a = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
+    await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 50, unit: 'g', logDate: '2026-08-19' })
+
+    expect(await deleteFoodLogEntry(a.id, user.id)).toBe(true)
+    const after = await getDailyLog(user.id, '2026-08-19')
+    expect(after.entries).toHaveLength(1)
+    expect(after.total.calories).toBe(100)
+    const { rows } = await pool.query(`SELECT date_deleted FROM food_log_entries WHERE id = $1`, [a.id])
+    expect(rows[0].date_deleted).not.toBeNull()
+
+    const restored = await restoreFoodLogEntry(a.id, user.id)
+    expect(restored?.calories).toBe(200)
+    expect((await getDailyLog(user.id, '2026-08-19')).total.calories).toBe(300)
+  })
+
+  it("never deletes or restores another user's entry", async () => {
+    const owner = await createTestUser('e')
+    const other = await createTestUser('f')
+    const food = await createTestFood()
+    const e = await createFoodLogEntry({ userId: owner.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
+
+    expect(await deleteFoodLogEntry(e.id, other.id)).toBe(false)
+    expect((await getDailyLog(owner.id, '2026-08-19')).entries).toHaveLength(1)
+
+    await deleteFoodLogEntry(e.id, owner.id)
+    expect(await restoreFoodLogEntry(e.id, other.id)).toBeNull()
+    expect((await getDailyLog(owner.id, '2026-08-19')).entries).toHaveLength(0)
+  })
+
+  it('deleting twice, or restoring a live entry, finds nothing to do', async () => {
+    const user = await createTestUser('g')
+    const food = await createTestFood()
+    const e = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
+    expect(await restoreFoodLogEntry(e.id, user.id)).toBeNull()
+    expect(await deleteFoodLogEntry(e.id, user.id)).toBe(true)
+    expect(await deleteFoodLogEntry(e.id, user.id)).toBe(false)
+  })
+
+  it('leaves pantry stock unchanged on delete and on restore (ADR-0025)', async () => {
+    const user = await createTestUser('h')
+    const food = await createTestFood()
+    const item = await createPantryItem({
+      userId: user.id,
+      foodId: food.id,
+      originalSizeAmount: 500,
+      originalSizeUnit: 'g',
+      currentSizeAmount: 400,
+      currentSizeUnit: 'g',
+    })
+    const stock = async () =>
+      (await pool.query(`SELECT current_size_amount, current_size_unit, date_deleted FROM pantry_items WHERE id = $1`, [item.id])).rows[0]
+    const before = await stock()
+
+    const e = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
+    expect(await stock()).toEqual(before)
+    await deleteFoodLogEntry(e.id, user.id)
+    expect(await stock()).toEqual(before)
+    await restoreFoodLogEntry(e.id, user.id)
+    expect(await stock()).toEqual(before)
   })
 })

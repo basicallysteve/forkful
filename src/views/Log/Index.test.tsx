@@ -1,12 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import Log from './Index'
 import { UnauthorizedError } from '@/lib/api/errors'
 import { resetFoodLogStore } from '@/stores/foodLog'
 import type { FoodLogEntry } from '@/types/FoodLogEntry'
 
-const { apiFetchDailyLog } = vi.hoisted(() => ({ apiFetchDailyLog: vi.fn() }))
-vi.mock('@/lib/api/foodLog', () => ({ apiFetchDailyLog, apiCreateFoodLogEntry: vi.fn() }))
+const { apiFetchDailyLog, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry } = vi.hoisted(() => ({
+  apiFetchDailyLog: vi.fn(),
+  apiDeleteFoodLogEntry: vi.fn(),
+  apiRestoreFoodLogEntry: vi.fn(),
+}))
+vi.mock('@/lib/api/foodLog', () => ({ apiFetchDailyLog, apiCreateFoodLogEntry: vi.fn(), apiDeleteFoodLogEntry, apiRestoreFoodLogEntry }))
 vi.mock('@/lib/api/foods', () => ({ apiFetchFoods: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useIsMobile: () => false }))
 
@@ -113,5 +117,62 @@ describe('Log view section state', () => {
     fireEvent.click(toggles[0])
     expect(screen.queryByText('Test Tea')).toBeNull()
     expect(screen.getByText('Test Soup')).toBeTruthy()
+  })
+})
+
+describe('Log view delete with undo', () => {
+  beforeEach(() => {
+    resetFoodLogStore()
+    apiFetchDailyLog.mockReset()
+    apiDeleteFoodLogEntry.mockReset().mockResolvedValue(undefined)
+    apiRestoreFoodLogEntry.mockReset()
+  })
+
+  async function renderLog() {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      entry(1, 'Test Toast', 'Breakfast'),
+      entry(2, 'Test Pancakes', 'Brunch'),
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Toast')
+  }
+
+  const total = () => document.querySelector('.daily-log-total .macro-stat-value')?.textContent
+
+  it('gives every row a keyboard-reachable Delete button with an accessible name', async () => {
+    await renderLog()
+    const btn = screen.getByRole('button', { name: 'Delete Test Toast' })
+    expect(btn.tagName).toBe('BUTTON')
+    expect(btn.getAttribute('tabindex')).not.toBe('-1')
+  })
+
+  it('deletes immediately with no confirm, drops the row and the day total, and offers Undo', async () => {
+    await renderLog()
+    expect(total()).toBe('240')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Test Toast' }))
+    await waitFor(() => expect(screen.queryByText('Test Toast')).toBeNull())
+    expect(apiDeleteFoodLogEntry).toHaveBeenCalledWith(1)
+    expect(total()).toBe('120')
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('Undo restores the entry through the API, in place, and the total returns', async () => {
+    await renderLog()
+    apiRestoreFoodLogEntry.mockResolvedValue(entry(1, 'Test Toast', 'Breakfast'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Test Toast' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await screen.findByText('Test Toast')
+    expect(apiRestoreFoodLogEntry).toHaveBeenCalledWith(1)
+    expect(total()).toBe('240')
+  })
+
+  it('puts the row back and says so when the delete request fails', async () => {
+    await renderLog()
+    apiDeleteFoodLogEntry.mockRejectedValue(new Error('500'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Test Toast' }))
+    await screen.findByText(/Could not delete/i)
+    expect(screen.getByText('Test Toast')).toBeTruthy()
+    expect(total()).toBe('240')
   })
 })
