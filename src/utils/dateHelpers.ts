@@ -24,6 +24,21 @@ export function formatLogDay(logDate: string): string {
   return moment(logDate, 'YYYY-MM-DD').format('ddd, MMM D')
 }
 
+// A Log Date (YYYY-MM-DD) as a local-midnight Date, which is what PrimeReact's Calendar works in.
+export function parseLogDate(logDate: string): Date {
+  return moment(logDate, 'YYYY-MM-DD').toDate()
+}
+
+// First day (YYYY-MM-DD) of the month a Log Date falls in.
+export function getMonthStart(logDate: string): string {
+  return moment(logDate, 'YYYY-MM-DD').startOf('month').format('YYYY-MM-DD')
+}
+
+// Last day (YYYY-MM-DD) of the month a Log Date falls in.
+export function getMonthEnd(logDate: string): string {
+  return moment(logDate, 'YYYY-MM-DD').endOf('month').format('YYYY-MM-DD')
+}
+
 // Today's date as local-time YYYY-MM-DD for date inputs.
 export function getTodayDateString(): string {
   return moment().format('YYYY-MM-DD')
