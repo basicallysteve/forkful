@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import RealLogFoodDialog from './LogFoodDialog'
@@ -12,7 +13,7 @@ vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables 
 // listed as seedFoods, so the fake server answers an empty query with whatever the dialog was seeded with.
 const seeded = { foods: [] as Food[] }
 function LogFoodDialog(props: React.ComponentProps<typeof RealLogFoodDialog>) {
-  seeded.foods = props.seedFoods
+  useState(() => { seeded.foods = props.seedFoods })
   return <RealLogFoodDialog {...props} />
 }
 
