@@ -32,23 +32,39 @@ const macroLine = (e: FoodLogEntry) =>
 // How long the Undo toast stays up after a delete. The delete itself is already saved (soft-deleted).
 const UNDO_WINDOW_MS = 6000
 
-// One Daily Log row. Below 720px a left swipe reveals Delete (a second left swipe commits it), the same
-// gesture as the Shopping List; focusing the button also reveals it so keyboard users never need to swipe.
+// One Daily Log row. Below 720px a left swipe reveals Delete (it never deletes by itself; only tapping the
+// button does), like the Shopping List reveal; focusing the button also reveals it so keyboard users never need to swipe.
 // At wider widths the button is always visible. Extracted because useSwipeable is a hook.
 function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entry: FoodLogEntry) => void }) {
   const [open, setOpen] = useState(false)
+  const rowRef = useRef<HTMLLIElement | null>(null)
+  // A tap or click anywhere outside the open row hides its Delete button again.
+  useEffect(() => {
+    if (!open) return
+    const onOutside = (event: Event) => {
+      if (!rowRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', onOutside)
+    return () => document.removeEventListener('pointerdown', onOutside)
+  }, [open])
   const swipe = useSwipeable({
-    onSwipedLeft: () => {
-      if (open) onDelete(entry)
-      else setOpen(true)
-    },
+    // A swipe only reveals Delete; the entry is deleted only by tapping the button.
+    onSwipedLeft: () => setOpen(true),
     onSwipedRight: () => setOpen(false),
     delta: 40,
     trackMouse: false,
   })
+  const { ref: swipeRef, ...swipeHandlers } = swipe
   const name = entry.food?.name ?? 'Deleted food'
   return (
-    <li className={`daily-log-row${open ? ' is-open' : ''}`} {...swipe}>
+    <li
+      className={`daily-log-row${open ? ' is-open' : ''}`}
+      {...swipeHandlers}
+      ref={(node) => {
+        rowRef.current = node
+        swipeRef(node)
+      }}
+    >
       <div className="daily-log-row-content">
         <div className="daily-log-row-main">
           <span className="daily-log-row-name">{name}</span>
