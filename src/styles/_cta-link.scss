@@ -1,0 +1,24 @@
+// Primary call-to-action pill link (recipes "Add New", pantry "Add Item").
+// White-on-solid text; hover darkens; keyboard focus keeps a visible ring.
+@mixin cta-link {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 12px;
+  text-decoration: none;
+  color: var(--fork-on-solid);
+  border: 1px solid var(--fork-accent-solid);
+  background: var(--fork-accent-solid);
+  box-shadow: 0 4px 12px var(--accent-glow);
+
+  &:hover {
+    background: var(--fork-accent-solid-hover);
+    border-color: var(--fork-accent-solid-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--fork-focus-ring);
+    outline-offset: 2px;
+  }
+}
