@@ -83,14 +83,14 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     await makeFood('ITestLogSrch Apricot')
     const z = await makeFood('ITestLogSrch Zucchini apple')
     await makeProduct('ITestLogSrch Apple bar')
-    const pz = await makeProduct('ITestLogSrch Zesty apple')
+    const pz = await makeProduct('ITestLogSrch Apple zesty')
     await stock(userId, { foodId: z.id })
     await stock(userId, { productId: pz.id })
 
     const { foods, products } = await searchLoggables(userId, 'ITestLogSrch ap')
 
     expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Zucchini apple', 'ITestLogSrch Apple', 'ITestLogSrch Apricot'])
-    expect(products.map((p) => p.name)).toEqual(['ITestLogSrch Zesty apple', 'ITestLogSrch Apple bar'])
+    expect(products.map((p) => p.name)).toEqual(['ITestLogSrch Apple zesty', 'ITestLogSrch Apple bar'])
   })
 
   it('does not count empty, deleted or another user\'s pantry items, but counts expired and frozen ones', async () => {
