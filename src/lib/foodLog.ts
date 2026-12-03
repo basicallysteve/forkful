@@ -1,4 +1,4 @@
-import { eq, and, isNull, asc } from 'drizzle-orm'
+import { eq, and, isNull, isNotNull, asc } from 'drizzle-orm'
 import { db } from '@/db'
 import { foodLogEntries, foods } from '@/db/schema'
 import type { Food } from '@/types/Food'
@@ -119,4 +119,32 @@ export async function getDailyLog(userId: number, logDate: string): Promise<Dail
     mapEntry(r.food_log_entries, r.foods && !r.foods.dateDeleted ? mapFood(r.foods) : null)
   )
   return { logDate, entries, total: sumMacros(entries) }
+}
+
+/**
+ * Soft-delete one of the user's log entries (sets `dateDeleted`). Returns false when there is no such
+ * live entry for this user, so a missing id and someone else's id are indistinguishable (404).
+ * Pantry stock is never touched: the ledger is decoupled from the pantry (ADR-0025).
+ */
+export async function deleteFoodLogEntry(id: number, userId: number): Promise<boolean> {
+  const rows = await db
+    .update(foodLogEntries)
+    .set({ dateDeleted: new Date() })
+    .where(and(eq(foodLogEntries.id, id), eq(foodLogEntries.userId, userId), isNull(foodLogEntries.dateDeleted)))
+    .returning({ id: foodLogEntries.id })
+  return rows.length > 0
+}
+
+/** Undo a soft-delete (clears `dateDeleted`). Returns the entry, or null when the user has no deleted entry with this id. */
+export async function restoreFoodLogEntry(id: number, userId: number): Promise<FoodLogEntry | null> {
+  const rows = await db
+    .update(foodLogEntries)
+    .set({ dateDeleted: null })
+    .where(and(eq(foodLogEntries.id, id), eq(foodLogEntries.userId, userId), isNotNull(foodLogEntries.dateDeleted)))
+    .returning()
+  if (rows.length === 0) return null
+  const [foodRow] = rows[0].foodId
+    ? await db.select().from(foods).where(and(eq(foods.id, rows[0].foodId), isNull(foods.dateDeleted)))
+    : []
+  return mapEntry(rows[0], foodRow ? mapFood(foodRow) : null)
 }
