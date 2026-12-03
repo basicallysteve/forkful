@@ -97,4 +97,21 @@ describe('POST /api/log product source', () => {
     const res = await postRaw({ sourceType: 'product', productId: 5 })
     expect(res.status).toBe(400)
   })
+
+  it.each([
+    ['food with only a productId', { sourceType: 'food', productId: 5 }],
+    ['product with only a foodId', { sourceType: 'product', foodId: 1 }],
+    ['an omitted sourceType (food) with only a productId', { productId: 5 }],
+    ['an unknown sourceType', { sourceType: 'prepared_meal', foodId: 1 }],
+  ])('returns 400 for %s', async (_label, body) => {
+    const res = await postRaw(body)
+    expect(res.status).toBe(400)
+    expect(createFoodLogEntry).not.toHaveBeenCalled()
+  })
+
+  it('keeps an omitted sourceType working as food', async () => {
+    const res = await postRaw({ foodId: 1 })
+    expect(res.status).toBe(201)
+    expect(createFoodLogEntry).toHaveBeenCalledWith(expect.objectContaining({ foodId: 1 }))
+  })
 })
