@@ -80,8 +80,12 @@
     margin-top: 8px;
     max-width: 420px;
 
+    // PrimeReact pins the inline panel's width in an inline style when it mounts, so it would not follow a
+    // rotation or resize; !important lets it fill the column so a phone never overflows.
     .p-datepicker {
-      width: 100%;
+      display: block;
+      min-width: 0;
+      width: 100% !important;
     }
   }
 

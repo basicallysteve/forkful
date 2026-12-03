@@ -309,8 +309,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
           {calOpen && (
             <Calendar
               inline
-              className="daily-log-calendar"
-              value={moment(viewed, 'YYYY-MM-DD').toDate()}
+              className="daily-log-calendar"              value={moment(viewed, 'YYYY-MM-DD').toDate()}
               viewDate={moment(calMonth, 'YYYY-MM-DD').toDate()}
               onViewDateChange={(e) => setPagedMonth({ from: viewed, month: `${formatDateForInput(e.value as Date).slice(0, 7)}-01` })}
               onChange={(e) => {
