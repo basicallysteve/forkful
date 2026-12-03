@@ -76,7 +76,7 @@
   .daily-log-meals {
     display: grid;
     // One section per Meal Slot, stacked: each lists its entries as rows, so the stack suits any slot count.
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr); // minmax(0, ...) so a nowrap row line can never widen the page
     gap: 12px;
 
     .daily-log-meal {
