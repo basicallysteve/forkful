@@ -15,7 +15,6 @@ import { mapScrapedRecipe } from '@/lib/recipeScrapeMapper'
 import { assertFetchableUrl, FETCH_TIMEOUT_MS, MAX_RESPONSE_BYTES, MAX_REDIRECTS } from '@/lib/urlFetchGuard'
 import type { ParsedRecipe } from '@/utils/recipeMarkdownParser'
 import { mapFood } from '@/lib/foodMappers'
-import { isAdmin } from '@/lib/auth'
 
 export type RecipeQueryOptions = {
   user_id?: number
@@ -233,7 +232,11 @@ export async function loadOwnedRecipe(
   if (!session) return { status: 401, error: 'Unauthorized' }
   const recipe = await getRecipeByShortId(shortId, session.userId)
   if (!recipe) return { status: 404, error: 'Not found' }
-  const allowed = recipe.userId === null ? isAdmin(session.userId) : recipe.userId === session.userId
+  // Imported lazily so the data layer (and its integration tests) only loads next-auth when an
+  // owner-less Recipe needs the admin check.
+  const allowed = recipe.userId === null
+    ? (await import('@/lib/auth')).isAdmin(session.userId)
+    : recipe.userId === session.userId
   if (!allowed) return { status: 403, error: 'Forbidden' }
   return { recipe }
 }
