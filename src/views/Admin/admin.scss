@@ -30,8 +30,8 @@
   border-color: var(--fork-danger);
 
   &:hover:not(:disabled) {
-    background: var(--fork-danger);
-    color: #ffffff;
+    background: var(--fork-danger-solid);
+    color: var(--fork-on-solid);
   }
 }
 
@@ -62,8 +62,8 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  background: var(--fork-accent);
-  color: #fff;
+  background: var(--fork-accent-solid);
+  color: var(--fork-on-solid);
 }
 
 .admin-reports-empty {

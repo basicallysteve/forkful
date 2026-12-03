@@ -109,7 +109,7 @@
     border: 1px solid var(--fork-danger);
     border-radius: 8px;
     background: var(--fork-danger-bg-subtle);
-    color: var(--fork-danger);
+    color: var(--fork-danger-text);
     font-size: 13px;
   }
 
@@ -119,7 +119,7 @@
     border: 1px solid var(--fork-warning);
     border-radius: 8px;
     background: var(--fork-warning-bg-subtle);
-    color: var(--fork-warning);
+    color: var(--fork-warning-text);
     font-size: 13px;
   }
 
@@ -256,13 +256,13 @@
   .p-tag.p-tag-warning {
     background: var(--fork-warning-bg);
     border-color: var(--fork-warning);
-    color: var(--fork-warning);
+    color: var(--fork-warning-text);
   }
 
   .p-tag.p-tag-danger {
     background: var(--fork-danger-bg);
     border-color: var(--fork-danger);
-    color: var(--fork-danger);
+    color: var(--fork-danger-text);
   }
 
   .mi-candidates-block {
@@ -348,7 +348,7 @@
 
     &:hover {
       border-color: var(--fork-danger);
-      color: var(--fork-danger);
+      color: var(--fork-danger-text);
     }
 
     &--active {

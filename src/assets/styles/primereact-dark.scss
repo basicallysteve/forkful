@@ -15,7 +15,7 @@ $text-main:     var(--text-color);
 $text-muted:    var(--text-color-secondary);
 $focus-shadow:  var(--focus-ring);
 $hover-bg:      var(--surface-hover);
-$white:         #ffffff;
+$text-strong:   var(--fork-text);
 
 // ── Quill override mixins ─────────────────────────────────────────────────────
 
@@ -47,8 +47,8 @@ $white:         #ffffff;
       button.ql-active,
       .ql-picker-label:hover,
       .ql-picker-label.ql-active {
-        .ql-stroke { stroke: $white; }
-        .ql-fill   { fill:   $white; }
+        .ql-stroke { stroke: $text-strong; }
+        .ql-fill   { fill:   $text-strong; }
       }
 
       .ql-picker {
@@ -57,7 +57,7 @@ $white:         #ffffff;
         .ql-picker-label {
           color: $text-main;
           border-color: $border-dark;
-          &:hover { color: $white; }
+          &:hover { color: $text-strong; }
         }
 
         .ql-picker-options {
@@ -71,7 +71,7 @@ $white:         #ffffff;
 
             &:hover,
             &.ql-selected {
-              color: $white;
+              color: $text-strong;
               background: $hover-bg;
               border-radius: 4px;
             }
@@ -239,8 +239,8 @@ html[data-theme='light'] { @include quill-light; }
     }
 
     &.p-highlight {
-      background: var(--fork-accent);
-      color: #ffffff;
+      background: var(--fork-accent-solid);
+      color: var(--fork-on-solid);
     }
 
     &:focus-visible {
@@ -258,8 +258,8 @@ html[data-theme='light'] { @include quill-light; }
   // Month / year quick-pickers share the selected-day highlight.
   .p-monthpicker .p-monthpicker-month.p-highlight,
   .p-yearpicker .p-yearpicker-year.p-highlight {
-    background: var(--fork-accent);
-    color: #ffffff;
+    background: var(--fork-accent-solid);
+    color: var(--fork-on-solid);
   }
 
   // Today / Clear button bar.

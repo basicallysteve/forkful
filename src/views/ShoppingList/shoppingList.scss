@@ -64,9 +64,9 @@
     padding: 0.4rem 0.9rem;
     font-size: 0.8rem;
     font-weight: 600;
-    color: #ffffff;
-    background: var(--fork-accent);
-    border: 1px solid var(--fork-accent);
+    color: var(--fork-on-solid);
+    background: var(--fork-accent-solid);
+    border: 1px solid var(--fork-accent-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
     cursor: pointer;
 
@@ -142,8 +142,8 @@
     font-weight: 600;
     cursor: pointer;
     &.is-active {
-      background: var(--fork-accent);
-      color: #ffffff;
+      background: var(--fork-accent-solid);
+      color: var(--fork-on-solid);
     }
 
     &:not(.is-active):hover {
@@ -227,9 +227,9 @@
     padding: 0.5rem 1.25rem;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #ffffff;
-    border: 1px solid var(--fork-accent);
-    background: var(--fork-accent);
+    color: var(--fork-on-solid);
+    border: 1px solid var(--fork-accent-solid);
+    background: var(--fork-accent-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
     cursor: pointer;
 
@@ -484,8 +484,8 @@
     align-items: center;
     justify-content: center;
     border: none;
-    color: #ffffff;
-    background: var(--fork-danger);
+    color: var(--fork-on-solid);
+    background: var(--fork-danger-solid);
     cursor: pointer;
     transition: width 0.2s ease;
 
@@ -706,8 +706,8 @@
     cursor: pointer;
 
     &.is-active {
-      background: var(--fork-accent);
-      color: #ffffff;
+      background: var(--fork-accent-solid);
+      color: var(--fork-on-solid);
     }
 
     &:not(.is-active):hover {
@@ -756,9 +756,9 @@
     padding: 0.5rem 1.25rem;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #ffffff;
-    border: 1px solid var(--fork-accent);
-    background: var(--fork-accent);
+    color: var(--fork-on-solid);
+    border: 1px solid var(--fork-accent-solid);
+    background: var(--fork-accent-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
     cursor: pointer;
 
@@ -862,9 +862,9 @@
   }
 
   .pill-primary {
-    color: #ffffff;
-    border-color: var(--fork-accent);
-    background: var(--fork-accent);
+    color: var(--fork-on-solid);
+    border-color: var(--fork-accent-solid);
+    background: var(--fork-accent-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
     font-variant-numeric: tabular-nums;
   }

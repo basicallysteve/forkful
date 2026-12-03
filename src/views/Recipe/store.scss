@@ -239,12 +239,12 @@
       color: var(--fork-muted);
     }
 
-    // Enabled Add: filled accent with dark text/icon (PrimeReact's default text colour is
+    // Enabled Add: solid accent fill with white text/icon (PrimeReact's default text colour is
     // near-black and its dark-mode background is dark green, which made it unreadable)
     .ingredient-action-button.p-button:enabled:not(.p-button-outlined) {
-      --on-accent: #04281c;
-      background: var(--fork-accent);
-      border: 1px solid var(--fork-accent);
+      --on-accent: var(--fork-on-solid);
+      background: var(--fork-accent-solid);
+      border: 1px solid var(--fork-accent-solid);
       color: var(--on-accent);
 
       .p-button-icon,
@@ -253,15 +253,15 @@
       }
 
       &:hover {
-        background: var(--fork-accent);
-        border-color: var(--fork-accent);
+        background: var(--fork-accent-solid);
+        border-color: var(--fork-accent-solid);
         color: var(--on-accent);
         filter: brightness(1.1);
       }
 
       &:active {
-        background: var(--fork-accent);
-        border-color: var(--fork-accent);
+        background: var(--fork-accent-solid);
+        border-color: var(--fork-accent-solid);
         filter: brightness(0.92);
       }
 
@@ -607,15 +607,15 @@
   }
 
   .primary-button {
-    background: var(--fork-accent);
-    border-color: var(--fork-accent);
-    color: #ffffff;
+    background: var(--fork-accent-solid);
+    border-color: var(--fork-accent-solid);
+    color: var(--fork-on-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
     opacity: 1;
 
     &:hover:not(:disabled) {
-      background: var(--fork-accent-deep);
-      border-color: var(--fork-accent-deep);
+      background: var(--fork-accent-solid-hover);
+      border-color: var(--fork-accent-solid-hover);
     }
   }
 
@@ -632,8 +632,8 @@
     box-shadow: none;
 
     &:hover:not(:disabled) {
-      background: var(--fork-danger);
-      color: #ffffff;
+      background: var(--fork-danger-solid);
+      color: var(--fork-on-solid);
     }
   }
 

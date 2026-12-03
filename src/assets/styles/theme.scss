@@ -39,8 +39,12 @@ $status-tints: (
   --fork-muted:        #5a6a80; // >= 4.5:1 on panel-strong (#f1f5f9), where modal labels sit
   --fork-danger-text:  #b91c1c; // error text; >= 4.5:1 on panel-strong (--fork-danger is only ~3:1)
   --fork-warning-text: #92400e; // 5.64:1 worst case, over panel, panel-strong, page bg and all three warning tints
-  --fork-info-text:    #0e6c85; // 4.60:1 worst case, over panel, panel-strong, page bg and all three info tints
+  --fork-info-text:    #0e6c85; // 4.60:1 worst case over panel, panel-strong, page bg and all three info tints (4.34:1 on panel-deep, used only for large or non-body text)
   --fork-success-text: #046c4e; // 4.94:1 worst case, over panel, panel-strong, page bg and all three success tints
+  --fork-on-solid:     #ffffff; // text/icons on any solid fill below and on fixed fills (Apple black, Google blue, camera overlay)
+  --fork-accent-solid:       #047857; // solid accent fill that carries text: white is 5.48:1 (--fork-accent #10b981 is only 2.54:1)
+  --fork-accent-solid-hover: #065f46; // hover/active of the above: white is 7.68:1
+  --fork-danger-solid:       #b91c1c; // solid danger fill that carries text: white is 6.47:1 (--fork-danger is only 3.76:1)
   --fork-neutral-dot:  #64748b; // neutral status dot (not green); >= 4.3:1 on panel and panel-strong
   --fork-shadow-raised: rgba(0, 0, 0, 0.25); // floating/raised elements (toasts, menus, hover glow)
   @include status-tint-vars(0.06, 0.1, 0.2, 0.45);
@@ -105,8 +109,12 @@ $status-tints: (
   --fork-muted:        #5ab88d;
   --fork-danger-text:  #fca5a5; // error text; >= 4.5:1 on panel-strong
   --fork-warning-text: #fbbf24; // 5.00:1 worst case, over panel, panel-strong, page bg and all three warning tints
-  --fork-info-text:    #22d3ee; // 4.62:1 worst case, over panel, panel-strong, page bg and all three info tints
+  --fork-info-text:    #22d3ee; // 4.62:1 worst case over panel, panel-strong, page bg and all three info tints
   --fork-success-text: #3ddba5; // 4.76:1 worst case, over panel, panel-strong, page bg and all three success tints
+  --fork-on-solid:     #ffffff; // text/icons on any solid fill below and on fixed fills (Apple black, Google blue, camera overlay)
+  --fork-accent-solid:       #047857; // solid accent fill that carries text: white is 5.48:1 (--fork-accent #10b981 is only 2.54:1)
+  --fork-accent-solid-hover: #065f46; // hover/active of the above: white is 7.68:1
+  --fork-danger-solid:       #b91c1c; // solid danger fill that carries text: white is 6.47:1 (--fork-danger is only 3.76:1)
   --fork-neutral-dot:  #94a3b8; // neutral status dot (not green); >= 5.1:1 on panel and panel-strong
   --fork-shadow-raised: rgba(0, 0, 0, 0.6); // floating/raised elements (toasts, menus, hover glow)
   @include status-tint-vars(0.1, 0.16, 0.26, 0.5);
@@ -115,8 +123,8 @@ $status-tints: (
   --accent-hover-strong: rgba(52, 211, 153, 0.20);
   --accent-border:       rgba(52, 211, 153, 0.30);
   --accent-glow:         rgba(52, 211, 153, 0.25);
-  --toggle-active-bg:    #34d399;
-  --toggle-active-text:  #061812;
+  --toggle-active-bg:    #047857;
+  --toggle-active-text:  #ffffff;
   --info-glow:           rgba(6, 182, 212, 0.35);
   --shadow-container:    rgba(0, 0, 0, 0.45);
 
@@ -168,7 +176,7 @@ $status-tints: (
 
   // ── PrimeReact overrides ─────────────────────────────────────────────────
   --primary-color:      #10b981;
-  --primary-color-text: #ffffff;
+  --primary-color-text: var(--fork-on-solid);
 
   --border-radius:   8px;
   --content-padding: 0.75rem 1rem;
@@ -375,7 +383,7 @@ html[data-theme='light'] {
     transition:   background-color 0.15s, border-color 0.15s;
 
     .p-checkbox-icon {
-      color: var(--fork-bg);
+      color: var(--fork-on-solid);
     }
   }
 
@@ -385,8 +393,8 @@ html[data-theme='light'] {
 
   &.p-highlight .p-checkbox-box,
   .p-checkbox-box.p-highlight {
-    background:   var(--fork-accent);
-    border-color: var(--fork-accent);
+    background:   var(--fork-accent-solid);
+    border-color: var(--fork-accent-solid);
   }
 
   &:has(.p-checkbox-input:focus-visible) .p-checkbox-box,
@@ -402,6 +410,41 @@ html[data-theme='light'] {
     .p-checkbox-box {
       cursor: not-allowed;
     }
+  }
+}
+
+// RadioButton: same fixed dark fill as the checkbox, so unchecked radios were solid black in light mode.
+// Unchecked: panel fill + muted border. Checked: solid accent fill with a white dot.
+.p-radiobutton {
+  .p-radiobutton-box {
+    background:   var(--fork-panel);
+    border:       2px solid var(--fork-muted);
+    transition:   background-color 0.15s, border-color 0.15s;
+
+    .p-radiobutton-icon {
+      background: var(--fork-on-solid);
+    }
+  }
+
+  &:not(.p-radiobutton-disabled):hover .p-radiobutton-box {
+    border-color: var(--fork-accent);
+  }
+
+  &.p-highlight .p-radiobutton-box,
+  .p-radiobutton-box.p-highlight {
+    background:   var(--fork-accent-solid);
+    border-color: var(--fork-accent-solid);
+  }
+
+  &:has(.p-radiobutton-input:focus-visible) .p-radiobutton-box,
+  .p-radiobutton-box.p-focus {
+    outline:        2px solid var(--fork-focus-ring);
+    outline-offset: 2px;
+    box-shadow:     none;
+  }
+
+  &.p-radiobutton-disabled {
+    opacity: 0.5;
   }
 }
 

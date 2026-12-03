@@ -1,4 +1,5 @@
 @use '../../styles/tag';
+@use '../../styles/cta-link';
 
 .pantry-list {
   color: var(--fork-text);
@@ -42,25 +43,8 @@
     justify-content: flex-end;
   }
 
-  // The whole visible pill is the link: the anchor is the hit area and the Tag fills it.
-  // Size matches the old primary pill at desktop; the font no longer shrinks below 12px on phones.
   .pantry-add-link {
-    display: inline-flex;
-    align-items: center;
-    text-decoration: none;
-    border-radius: 999px;
-
-    &:focus-visible {
-      outline: 2px solid var(--fork-focus-ring);
-      outline-offset: 2px;
-    }
-
-    .p-tag {
-      border-radius: 999px;
-      padding: 0.5rem;
-      font-size: 0.75rem;
-      min-height: 2rem;
-    }
+    @include cta-link.cta-link;
   }
 
   .pantry-stats {
@@ -218,14 +202,14 @@
   }
 
   .primary-button {
-    background: var(--fork-accent);
-    border-color: var(--fork-accent);
-    color: #ffffff;
+    background: var(--fork-accent-solid);
+    border-color: var(--fork-accent-solid);
+    color: var(--fork-on-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
 
     &:hover {
-      background: var(--fork-accent-deep);
-      border-color: var(--fork-accent-deep);
+      background: var(--fork-accent-solid-hover);
+      border-color: var(--fork-accent-solid-hover);
     }
   }
 
@@ -241,12 +225,12 @@
 
   .danger-button {
     background: var(--fork-danger-bg);
-    color: var(--fork-danger);
+    color: var(--fork-danger-text);
     border-color: var(--fork-danger);
 
     &:hover {
-      background: var(--fork-danger);
-      color: #ffffff;
+      background: var(--fork-danger-solid);
+      color: var(--fork-on-solid);
     }
   }
 
@@ -402,8 +386,8 @@
         border-color: var(--fork-danger);
 
         &:hover {
-          background: var(--fork-danger);
-          color: #ffffff;
+          background: var(--fork-danger-solid);
+          color: var(--fork-on-solid);
         }
       }
 
@@ -973,14 +957,14 @@
     }
 
     &.btn-primary {
-      background: var(--fork-accent);
-      border-color: var(--fork-accent);
-      color: #ffffff;
+      background: var(--fork-accent-solid);
+      border-color: var(--fork-accent-solid);
+      color: var(--fork-on-solid);
       box-shadow: 0 4px 12px var(--accent-glow);
 
       &:hover:not(:disabled) {
-        background: var(--fork-accent-deep);
-        border-color: var(--fork-accent-deep);
+        background: var(--fork-accent-solid-hover);
+        border-color: var(--fork-accent-solid-hover);
       }
     }
 

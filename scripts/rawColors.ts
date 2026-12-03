@@ -19,8 +19,6 @@ const EXEMPT_PREFIXES: Record<string, string> = {
 
 /** Values allowed in any file. Lowercased, whitespace removed. */
 const ALLOWED_EVERYWHERE: Record<string, string> = {
-  '#fff': 'white text on solid accent/danger fills (PR #516 exception; follow-up: --fork-on-solid)',
-  '#ffffff': 'white text on solid accent/danger fills (PR #516 exception; follow-up: --fork-on-solid)',
 }
 
 /** Values allowed only in one file. Lowercased, whitespace removed. */
@@ -41,9 +39,6 @@ const ALLOWED_IN_FILE: Record<string, Record<string, string>> = {
   },
   'src/views/Recipe/recipe.scss': {
     'rgba(255,255,255,0.1)': 'accent-gradient border',
-  },
-  'src/views/Recipe/store.scss': {
-    '#04281c': '--on-accent text on the accent fill',
   },
 }
 
