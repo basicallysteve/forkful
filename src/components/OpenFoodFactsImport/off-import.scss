@@ -108,7 +108,7 @@
     border-radius: 6px;
     border: 1px solid var(--fork-accent);
     background: var(--fork-accent);
-    color: #fff;
+    color: var(--fork-on-solid);
     font-family: inherit;
     cursor: pointer;
     transition: background-color 120ms ease;
@@ -177,7 +177,7 @@
 
   &:hover {
     border-color: var(--fork-accent);
-    color: #fff;
+    color: var(--fork-on-solid);
   }
 }
 
@@ -267,7 +267,7 @@
     border-radius: 8px;
     border: 1px solid var(--fork-accent);
     background: var(--fork-accent);
-    color: #fff;
+    color: var(--fork-on-solid);
     font-family: inherit;
     cursor: pointer;
 

@@ -31,7 +31,7 @@
 
   &:hover:not(:disabled) {
     background: var(--fork-danger);
-    color: #ffffff;
+    color: var(--fork-on-solid);
   }
 }
 
@@ -63,7 +63,7 @@
   font-size: 12px;
   font-weight: 600;
   background: var(--fork-accent);
-  color: #fff;
+  color: var(--fork-on-solid);
 }
 
 .admin-reports-empty {

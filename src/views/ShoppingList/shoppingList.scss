@@ -64,7 +64,7 @@
     padding: 0.4rem 0.9rem;
     font-size: 0.8rem;
     font-weight: 600;
-    color: #ffffff;
+    color: var(--fork-on-solid);
     background: var(--fork-accent);
     border: 1px solid var(--fork-accent);
     box-shadow: 0 4px 12px var(--accent-glow);
@@ -143,7 +143,7 @@
     cursor: pointer;
     &.is-active {
       background: var(--fork-accent);
-      color: #ffffff;
+      color: var(--fork-on-solid);
     }
 
     &:not(.is-active):hover {
@@ -227,7 +227,7 @@
     padding: 0.5rem 1.25rem;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #ffffff;
+    color: var(--fork-on-solid);
     border: 1px solid var(--fork-accent);
     background: var(--fork-accent);
     box-shadow: 0 4px 12px var(--accent-glow);
@@ -484,7 +484,7 @@
     align-items: center;
     justify-content: center;
     border: none;
-    color: #ffffff;
+    color: var(--fork-on-solid);
     background: var(--fork-danger);
     cursor: pointer;
     transition: width 0.2s ease;
@@ -707,7 +707,7 @@
 
     &.is-active {
       background: var(--fork-accent);
-      color: #ffffff;
+      color: var(--fork-on-solid);
     }
 
     &:not(.is-active):hover {
@@ -756,7 +756,7 @@
     padding: 0.5rem 1.25rem;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #ffffff;
+    color: var(--fork-on-solid);
     border: 1px solid var(--fork-accent);
     background: var(--fork-accent);
     box-shadow: 0 4px 12px var(--accent-glow);
@@ -862,7 +862,7 @@
   }
 
   .pill-primary {
-    color: #ffffff;
+    color: var(--fork-on-solid);
     border-color: var(--fork-accent);
     background: var(--fork-accent);
     box-shadow: 0 4px 12px var(--accent-glow);

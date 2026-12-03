@@ -115,7 +115,7 @@
   left: 12px;
   z-index: 1;
   background: var(--fork-accent);
-  color: #fff;
+  color: var(--fork-on-solid);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -216,7 +216,7 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   background: var(--fork-accent);
-  color: #fff;
+  color: var(--fork-on-solid);
   border-radius: 4px;
   padding: 2px 6px;
 }

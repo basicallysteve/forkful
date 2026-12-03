@@ -220,7 +220,7 @@
   .primary-button {
     background: var(--fork-accent);
     border-color: var(--fork-accent);
-    color: #ffffff;
+    color: var(--fork-on-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
 
     &:hover {
@@ -246,7 +246,7 @@
 
     &:hover {
       background: var(--fork-danger);
-      color: #ffffff;
+      color: var(--fork-on-solid);
     }
   }
 
@@ -403,7 +403,7 @@
 
         &:hover {
           background: var(--fork-danger);
-          color: #ffffff;
+          color: var(--fork-on-solid);
         }
       }
 
@@ -975,7 +975,7 @@
     &.btn-primary {
       background: var(--fork-accent);
       border-color: var(--fork-accent);
-      color: #ffffff;
+      color: var(--fork-on-solid);
       box-shadow: 0 4px 12px var(--accent-glow);
 
       &:hover:not(:disabled) {

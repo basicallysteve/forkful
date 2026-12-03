@@ -48,7 +48,7 @@
     padding: 6px 10px;
     font-size: 12px;
     text-decoration: none;
-    color: #ffffff;
+    color: var(--fork-on-solid);
     border: 1px solid var(--fork-accent);
     background: var(--fork-accent);
     box-shadow: 0 4px 12px var(--accent-glow);
@@ -178,7 +178,7 @@
 
     &:hover {
       background: var(--fork-danger);
-      color: #ffffff;
+      color: var(--fork-on-solid);
     }
   }
 

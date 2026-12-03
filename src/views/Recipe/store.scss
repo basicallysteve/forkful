@@ -242,7 +242,7 @@
     // Enabled Add: filled accent with dark text/icon (PrimeReact's default text colour is
     // near-black and its dark-mode background is dark green, which made it unreadable)
     .ingredient-action-button.p-button:enabled:not(.p-button-outlined) {
-      --on-accent: #04281c;
+      --on-accent: var(--fork-on-solid);
       background: var(--fork-accent);
       border: 1px solid var(--fork-accent);
       color: var(--on-accent);
@@ -609,7 +609,7 @@
   .primary-button {
     background: var(--fork-accent);
     border-color: var(--fork-accent);
-    color: #ffffff;
+    color: var(--fork-on-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
     opacity: 1;
 
@@ -633,7 +633,7 @@
 
     &:hover:not(:disabled) {
       background: var(--fork-danger);
-      color: #ffffff;
+      color: var(--fork-on-solid);
     }
   }
 
