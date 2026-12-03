@@ -2,7 +2,7 @@
 
 How a User logs a Food they ate and how the Daily Log for a day is read back. Covers `food_log_entries`, logged from a Food or a Product. Decision record: ADR-0025 (the log is a decoupled nutrition ledger with frozen macros and a client-derived local day). Terms (Food Log Entry, Daily Log, Log Date, Meal Slot) are in `CONTEXT.md`.
 
-Last verified: 2026-12-03, against 5cedc1d plus #131 (Product logging)
+Last verified: 2026-12-03, against 556706e plus #132 (take from pantry)
 
 Key code: `src/views/Log/Index.tsx`, `src/views/Log/LogFoodDialog.tsx`, `src/lib/api/foodLog.ts`, `app/api/log/route.ts`, `src/lib/foodLog.ts` (`createFoodLogEntry`, `computeFrozenMacros`, `getDailyLog`), `src/utils/foodNutrition.ts` (`macrosFor`, `unitResolvesForFood`), `src/utils/mealSlots.ts` (`groupEntriesBySlot`).
 
@@ -68,9 +68,29 @@ flowchart TD
     R201 --> Read["GET /api/log?date=...<br/>left joins foods and products,<br/>entry shows the Product's name"]
 ```
 
+## Taking from the pantry
+
+`POST /api/log` also takes an optional `pantryItemId` (one source id plus an optional pantry link; ADR-0025 amendment, #301). The deduction and the insert run in one transaction. The entry stores only `pantry_item_id`; the deducted amount is not stored, and deleting the entry never restores stock.
+
+```mermaid
+flowchart TD
+    Submit["POST /api/log with pantryItemId"] --> Pid{"pantryItemId a positive integer?"}
+    Pid -->|"No"| R400a["400 pantryItemId must be a positive integer"]
+    Pid -->|"Yes"| Tx["createFoodLogEntry opens a transaction<br/>(source and unit checks as above)"]
+    Tx --> Item{"Pantry Item is the User's and not soft-deleted?"}
+    Item -->|"No"| R404["404 Pantry item not found<br/>(nothing written)"]
+    Item -->|"Yes"| Match{"Item's food_id or product_id<br/>equals the logged source?"}
+    Match -->|"No"| R400b["400 pantry item is not the source<br/>(rolled back)"]
+    Match -->|"Yes"| Conv{"Logged unit converts to the item's unit?<br/>(same category, or mass to volume with Density, ADR-0009)"}
+    Conv -->|"No"| R400c["400 unit cannot convert<br/>(rolled back)"]
+    Conv -->|"Yes"| Deduct["current_size_amount =<br/>GREATEST(0, current - converted)<br/>frozen and expired items included,<br/>frozen_date untouched"]
+    Deduct --> Insert["Insert the entry with pantry_item_id<br/>and full frozen macros, even if stock was short"]
+    Insert --> R201["201 entry"]
+```
+
 ## Notes
 
 - The macros are frozen when the entry is created and never recomputed on read, so editing a Food later does not change past totals (ADR-0025, Decision 2).
-- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code today writes `source_type = food` or `product`, and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. `recipe_id`, `pantry_item_id` and `nutrition_status` (`complete`, `estimated`, `incomplete`; default `complete`) exist in the schema, but nothing writes the first two yet and no deducted amount is stored (#301). All three are `ON DELETE SET NULL` or defaulted. This diagram shows what runs today.
+- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code today writes `source_type = food` or `product`, and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. `recipe_id`, `pantry_item_id` and `nutrition_status` (`complete`, `estimated`, `incomplete`; default `complete`) exist in the schema, but only `pantry_item_id` is written today (when the request carries `pantryItemId`) and no deducted amount is stored (#301). All three are `ON DELETE SET NULL` or defaulted. This diagram shows what runs today.
 - `food_id` is `ON DELETE SET NULL` and the entry survives on its frozen macros; `user_id` cascades, so deleting an account removes its log.
 - `meal_slot` is a text snapshot, not a foreign key: renaming or removing a slot in the profile never rewrites past entries, which then show under Other.

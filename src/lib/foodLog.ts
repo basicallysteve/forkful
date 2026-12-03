@@ -1,11 +1,11 @@
-import { eq, and, isNull, asc } from 'drizzle-orm'
+import { eq, and, isNull, asc, sql } from 'drizzle-orm'
 import { db } from '@/db'
-import { foodLogEntries, foods, products } from '@/db/schema'
+import { foodLogEntries, foods, products, pantryItems } from '@/db/schema'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import type { DailyLog, FoodLogEntry, Macros } from '@/types/FoodLogEntry'
 import { mapFood, mapProduct } from '@/lib/foodMappers'
-import { allowedUnitsForFood } from '@/utils/unitConversion'
+import { allowedUnitsForFood, convertUnit } from '@/utils/unitConversion'
 import { macrosFor } from '@/utils/foodNutrition'
 import { ZERO_MACROS, sumMacros } from '@/utils/macros'
 import { round2 } from '@/utils/number'
@@ -61,6 +61,9 @@ export type CreateFoodLogEntryData = {
   logDate: string
   // Optional Meal Slot label snapshot; null/omitted logs the entry with no slot.
   mealSlot?: string | null
+  // Optional Pantry Item to take from (D2/D11, ADR-0025 amendment). The converted amount is deducted in
+  // the same transaction as the insert; nothing about the deduction is stored on the entry.
+  pantryItemId?: number
 }
 
 export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry> {
@@ -93,24 +96,53 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
 
   const macros = computeFrozenMacros(source, data.amount, data.unit)
 
-  const [row] = await db
-    .insert(foodLogEntries)
-    .values({
-      userId: data.userId,
-      sourceType: product ? 'product' : 'food',
-      foodId: food ? food.id : null,
-      productId: product ? product.id : null,
-      amount: String(data.amount),
-      unit: data.unit,
-      calories: String(macros.calories),
-      protein: String(macros.protein),
-      carbs: String(macros.carbs),
-      fat: String(macros.fat),
-      fiber: String(macros.fiber),
-      logDate: data.logDate,
-      mealSlot: data.mealSlot ?? null,
-    })
-    .returning()
+  const row = await db.transaction(async (tx) => {
+    if (data.pantryItemId != null) {
+      // Ownership and liveness first (404), then the source match (400), then unit conversion (400).
+      // Frozen and expired items are deducted like any other; frozenDate is never touched.
+      const [item] = await tx
+        .select()
+        .from(pantryItems)
+        .where(and(
+          eq(pantryItems.id, data.pantryItemId),
+          eq(pantryItems.userId, data.userId),
+          isNull(pantryItems.dateDeleted),
+        ))
+      if (!item) throw new Error('Pantry item not found')
+      const matches = product ? item.productId === product.id : item.foodId === food!.id
+      if (!matches) throw new Error('Pantry item does not match')
+      const converted = item.currentSizeUnit
+        ? convertUnit({ value: data.amount, fromUnit: data.unit, toUnit: item.currentSizeUnit, density: source.density })
+        : null
+      if (converted === null) throw new Error('Unit not convertible to pantry item')
+      // Atomic floor at 0: a short pantry is allowed and is not recorded (ADR-0025 amendment).
+      await tx
+        .update(pantryItems)
+        .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(Math.round(converted * 1e6) / 1e6)})` })
+        .where(eq(pantryItems.id, item.id))
+    }
+
+    const [inserted] = await tx
+      .insert(foodLogEntries)
+      .values({
+        pantryItemId: data.pantryItemId ?? null,
+        userId: data.userId,
+        sourceType: product ? 'product' : 'food',
+        foodId: food ? food.id : null,
+        productId: product ? product.id : null,
+        amount: String(data.amount),
+        unit: data.unit,
+        calories: String(macros.calories),
+        protein: String(macros.protein),
+        carbs: String(macros.carbs),
+        fat: String(macros.fat),
+        fiber: String(macros.fiber),
+        logDate: data.logDate,
+        mealSlot: data.mealSlot ?? null,
+      })
+      .returning()
+    return inserted
+  })
 
   return mapEntry(row, food, product)
 }
