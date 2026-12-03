@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getRecipeByShortId, getRecipeSteps, createRecipeStep, reorderRecipeSteps } from '@/lib/recipes'
+import { getRecipeByShortId, loadOwnedRecipe, getRecipeSteps, createRecipeStep, reorderRecipeSteps } from '@/lib/recipes'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 
@@ -17,10 +17,9 @@ export async function GET(_request: Request, { params }: Params) {
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params
   const session = await getSessionUser()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const recipe = await getRecipeByShortId(id, session.userId)
-  if (!recipe) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  if (recipe.userId !== session.userId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const owned = await loadOwnedRecipe(id, session)
+  if ('error' in owned) return NextResponse.json({ error: owned.error }, { status: owned.status })
+  const recipe = owned.recipe
 
   const body: { title?: string; content: string } = await request.json()
   if (typeof body.content !== 'string') {
@@ -33,10 +32,9 @@ export async function POST(request: Request, { params }: Params) {
 export async function PATCH(request: Request, { params }: Params) {
   const { id } = await params
   const session = await getSessionUser()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const recipe = await getRecipeByShortId(id, session.userId)
-  if (!recipe) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  if (recipe.userId !== session.userId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const owned = await loadOwnedRecipe(id, session)
+  if ('error' in owned) return NextResponse.json({ error: owned.error }, { status: owned.status })
+  const recipe = owned.recipe
 
   const body: { orderedIds: number[] } = await request.json()
   if (!Array.isArray(body.orderedIds) || !body.orderedIds.every((id) => Number.isInteger(id))) {

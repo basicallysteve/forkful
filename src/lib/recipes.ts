@@ -15,6 +15,7 @@ import { mapScrapedRecipe } from '@/lib/recipeScrapeMapper'
 import { assertFetchableUrl, FETCH_TIMEOUT_MS, MAX_RESPONSE_BYTES, MAX_REDIRECTS } from '@/lib/urlFetchGuard'
 import type { ParsedRecipe } from '@/utils/recipeMarkdownParser'
 import { mapFood } from '@/lib/foodMappers'
+import { isAdmin } from '@/lib/auth'
 
 export type RecipeQueryOptions = {
   user_id?: number
@@ -213,6 +214,28 @@ export async function getRecipeByShortId(shortId: string, viewerId?: number): Pr
     and(eq(recipes.shortId, shortId), isNull(recipes.dateDeleted), visibilityFilter)
   )
   return row ? buildRecipe(row) : null
+}
+
+export type OwnedRecipeResult =
+  | { recipe: Recipe }
+  | { status: 401 | 403 | 404; error: string }
+
+/**
+ * The one write-access check for a Recipe addressed by Short ID (ADR-0011). 401 without a
+ * session (`getSessionUser()` is null for a Waitlisted User too, ADR-0032), 404 when the
+ * Recipe is missing or not visible to them, 403 unless they own it. An owner-less Recipe
+ * (userId null) may only be changed by the admin.
+ */
+export async function loadOwnedRecipe(
+  shortId: string,
+  session: { userId: number } | null,
+): Promise<OwnedRecipeResult> {
+  if (!session) return { status: 401, error: 'Unauthorized' }
+  const recipe = await getRecipeByShortId(shortId, session.userId)
+  if (!recipe) return { status: 404, error: 'Not found' }
+  const allowed = recipe.userId === null ? isAdmin(session.userId) : recipe.userId === session.userId
+  if (!allowed) return { status: 403, error: 'Forbidden' }
+  return { recipe }
 }
 
 /**
