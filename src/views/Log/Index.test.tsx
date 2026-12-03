@@ -176,3 +176,40 @@ describe('Log view delete with undo', () => {
     expect(total()).toBe('240')
   })
 })
+
+describe('Log view swipe reveals Delete without deleting', () => {
+  beforeEach(() => {
+    resetFoodLogStore()
+    apiFetchDailyLog.mockReset()
+    apiDeleteFoodLogEntry.mockReset().mockResolvedValue(undefined)
+  })
+
+  function swipeLeft(el: HTMLElement) {
+    const t = (x: number) => ({ clientX: x, clientY: 10 })
+    fireEvent.touchStart(el, { touches: [t(300)] })
+    fireEvent.touchMove(el, { touches: [t(200)] })
+    fireEvent.touchMove(el, { touches: [t(50)] })
+    fireEvent.touchEnd(el, { changedTouches: [t(50)] })
+  }
+
+  it('a swipe (even two, or a long one) only reveals the button and never deletes', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([entry(1, 'Test Toast', 'Breakfast')]))
+    render(<Log mealSlots={SLOTS} />)
+    const row = (await screen.findByText('Test Toast')).closest('li') as HTMLElement
+    swipeLeft(row)
+    expect(row.className).toContain('is-open')
+    swipeLeft(row)
+    expect(apiDeleteFoodLogEntry).not.toHaveBeenCalled()
+    expect(screen.getByText('Test Toast')).toBeTruthy()
+  })
+
+  it('tapping elsewhere hides the revealed button', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([entry(1, 'Test Toast', 'Breakfast')]))
+    render(<Log mealSlots={SLOTS} />)
+    const row = (await screen.findByText('Test Toast')).closest('li') as HTMLElement
+    swipeLeft(row)
+    expect(row.className).toContain('is-open')
+    fireEvent.pointerDown(document.body)
+    expect(row.className).not.toContain('is-open')
+  })
+})
