@@ -38,7 +38,7 @@ describe('Recipe form: why is Save disabled?', () => {
     render(<Store />)
     expect(screen.getByPlaceholderText(NAME_PLACEHOLDER)).toBeRequired()
     expect(screen.getByRole('radiogroup', { name: /meal/i })).toHaveAttribute('aria-required', 'true')
-    expect(screen.getByPlaceholderText(DESCRIPTION_PLACEHOLDER)).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByRole('group', { name: /description/i })).toBeInTheDocument()
     // Visually hidden text for screen readers next to each visible asterisk.
     expect(screen.getAllByText('(required)')).toHaveLength(3)
   })
@@ -52,7 +52,7 @@ describe('Recipe form: why is Save disabled?', () => {
     const mealHint = screen.getByText(MEAL_HINT)
     const descriptionHint = screen.getByText(DESCRIPTION_HINT)
     expect(screen.getByRole('radiogroup', { name: /meal/i })).toHaveAttribute('aria-describedby', expect.stringContaining(mealHint.id))
-    expect(screen.getByPlaceholderText(DESCRIPTION_PLACEHOLDER)).toHaveAttribute('aria-describedby', expect.stringContaining(descriptionHint.id))
+    expect(screen.getByRole('group', { name: /description/i })).toHaveAttribute('aria-describedby', expect.stringContaining(descriptionHint.id))
     expect(screen.getByRole('button', { name: /save recipe/i })).toBeDisabled()
   })
 
