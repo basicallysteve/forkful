@@ -214,17 +214,19 @@
         font-weight: 600;
       }
 
-      // Open: the content area shrinks to end 12px before the 72px button, so the name stays pinned at the
-      // left (ellipsised from the right if needed) and amount + kcal sit right-aligned next to the gap.
+      // Open: the content area shrinks to end 12px before the 72px button. The name and macros wrap inside the
+      // narrower space (no ellipsis), so the row grows as needed and the button stretches with it.
       .daily-log-row.is-open .daily-log-row-content {
         padding-right: 84px;
       }
 
-      .daily-log-row.is-open .daily-log-row-name,
-      .daily-log-row.is-open .daily-log-row-macros {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+      // The name takes the full narrowed width and wraps (no ellipsis); amount and kcal drop to the line below.
+      .daily-log-row.is-open .daily-log-row-main {
+        flex-wrap: wrap;
+      }
+
+      .daily-log-row.is-open .daily-log-row-name {
+        flex-basis: 100%;
       }
 
       // Inset focus ring: the row clips overflow, so an outside outline would be cut off.
