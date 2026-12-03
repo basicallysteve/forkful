@@ -1,8 +1,8 @@
 # Food log flow
 
-How a User logs a Food they ate and how the Daily Log for a day is read back. Covers `food_log_entries`. Decision record: ADR-0025 (the log is a decoupled nutrition ledger with frozen macros and a client-derived local day). Terms (Food Log Entry, Daily Log, Log Date, Meal Slot) are in `CONTEXT.md`.
+How a User logs a Food they ate and how the Daily Log for a day is read back. Covers `food_log_entries`, logged from a Food or a Product. Decision record: ADR-0025 (the log is a decoupled nutrition ledger with frozen macros and a client-derived local day). Terms (Food Log Entry, Daily Log, Log Date, Meal Slot) are in `CONTEXT.md`.
 
-Last verified: 2026-11-25, against 524861d
+Last verified: 2026-12-03, against 5cedc1d plus #131 (Product logging)
 
 Key code: `src/views/Log/Index.tsx`, `src/views/Log/LogFoodDialog.tsx`, `src/lib/api/foodLog.ts`, `app/api/log/route.ts`, `src/lib/foodLog.ts` (`createFoodLogEntry`, `computeFrozenMacros`, `getDailyLog`), `src/utils/foodNutrition.ts` (`macrosFor`, `unitResolvesForFood`), `src/utils/mealSlots.ts` (`groupEntriesBySlot`).
 
@@ -47,9 +47,30 @@ flowchart TD
     R201 --> Read
 ```
 
+## Logging a Product
+
+A Product entry uses the same route. The body carries `sourceType: product` and `productId` instead of `foodId`; sending both is a 400. Nutrition comes from the Product's Serving Definition (anchor, Density and Measurements, ADR-0028) through the same `computeFrozenMacros`.
+
+```mermaid
+flowchart TD
+    Submit["POST /api/log<br/>sourceType product, productId, amount, unit, logDate"] --> Both{"foodId and productId both sent?"}
+    Both -->|"Yes"| R400a["400 send either foodId or productId"]
+    Both -->|"No"| Pid{"productId a positive integer?"}
+    Pid -->|"No"| R400b["400 productId must be a positive integer"]
+    Pid -->|"Yes"| Create["createFoodLogEntry (inside taskRunner)"]
+    Create --> Row{"Product exists and is not soft-deleted?"}
+    Row -->|"No"| R404["404 Product not found"]
+    Row -->|"Yes"| Unit{"Unit is one the Product offers?"}
+    Unit -->|"No"| R400c["400 Invalid unit"]
+    Unit -->|"Yes"| Freeze["computeFrozenMacros from the Product<br/>(e.g. 340 g of a 100 kcal per 170 g Product = 200 kcal)"]
+    Freeze --> Insert["Insert food_log_entries:<br/>source_type product, product_id, frozen macros,<br/>nutrition_status complete (default)"]
+    Insert --> R201["201 entry"]
+    R201 --> Read["GET /api/log?date=...<br/>left joins foods and products,<br/>entry shows the Product's name"]
+```
+
 ## Notes
 
 - The macros are frozen when the entry is created and never recomputed on read, so editing a Food later does not change past totals (ADR-0025, Decision 2).
-- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code today only writes `source_type = food`, and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. ADR-0025's optional pantry link and stock deduction are not in the schema or the code yet. This diagram shows what runs today.
+- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code today writes `source_type = food` or `product`, and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. `recipe_id`, `pantry_item_id` and `nutrition_status` (`complete`, `estimated`, `incomplete`; default `complete`) exist in the schema, but nothing writes the first two yet and no deducted amount is stored (#301). All three are `ON DELETE SET NULL` or defaulted. This diagram shows what runs today.
 - `food_id` is `ON DELETE SET NULL` and the entry survives on its frozen macros; `user_id` cascades, so deleting an account removes its log.
 - `meal_slot` is a text snapshot, not a foreign key: renaming or removing a slot in the profile never rewrites past entries, which then show under Other.
