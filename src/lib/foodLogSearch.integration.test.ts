@@ -196,6 +196,34 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Alpha', 'ITestLogSrch Bravo'])
   })
 
+  it('with 1 or 2 characters returns only pantry matches and skips the catalog (#554)', async () => {
+    const userId = await makeUser('k')
+    const stockedFood = await makeFood('ITestLogSrch Qzx stocked food')
+    await makeFood('ITestLogSrch Qzx other food')
+    const stockedProduct = await makeProduct('ITestLogSrch Qzx stocked product')
+    await makeProduct('ITestLogSrch Qzx other product')
+    await stock(userId, { foodId: stockedFood.id })
+    await stock(userId, { productId: stockedProduct.id })
+
+    for (const q of ['Q', 'Qz', ' Qz ']) {
+      const { foods, products } = await searchLoggables(userId, q)
+      expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Qzx stocked food'])
+      expect(products.map((p) => p.name)).toEqual(['ITestLogSrch Qzx stocked product'])
+    }
+  })
+
+  it('with 3 characters also returns the non-pantry matches (#554)', async () => {
+    const userId = await makeUser('l')
+    const stockedFood = await makeFood('ITestLogSrch Qzx stocked food')
+    await makeFood('ITestLogSrch Qzx other food')
+    await makeProduct('ITestLogSrch Qzx other product')
+    await stock(userId, { foodId: stockedFood.id })
+
+    const { foods, products } = await searchLoggables(userId, 'Qzx')
+    expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Qzx stocked food', 'ITestLogSrch Qzx other food'])
+    expect(products.map((p) => p.name)).toEqual(['ITestLogSrch Qzx other product'])
+  })
+
   it('GET returns 401 when signed out', async () => {
     vi.mocked(getSessionUser).mockResolvedValue(null)
     const res = await GET(new Request('http://localhost/api/log/search?q=oat'))
