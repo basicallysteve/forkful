@@ -309,13 +309,12 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                   <div id={`${groupId}-suggested`} className="log-food-group">{`Suggested for ${mealSlot}`}</div>
                   <ul className="log-food-list">
                     {suggested.map((row) => {
-                      const source = (row.product ?? row.food)!
                       return (
-                        <li key={`${row.product ? 'p' : 'f'}${source.id}`}>
+                        <li key={`${row.product ? 'p' : 'f'}${(row.product ?? row.food)!.id}`}>
                           <button type="button" className="log-food-item" onClick={() => pickSuggestion(row)}>
                             <span className="log-food-item-name">{row.name}</span>
                             <span className="log-food-item-macros">
-                              {row.lastUnit ? `Last: ${row.lastAmount} ${getUnitLabel(row.lastUnit)}` : `${source.calories ?? 0} cal`}
+                              {`Last: ${pantryLeftText(row.lastAmount, row.lastUnit).replace(/ left$/, '')}`}
                             </span>
                           </button>
                         </li>
