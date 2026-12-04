@@ -1,4 +1,4 @@
-import { eq, isNull, and, ilike, asc, desc } from 'drizzle-orm'
+import { eq, isNull, and, ilike, asc, desc, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { products, pantryItems } from '@/db/schema'
 import type { Product } from '@/types/Product'
@@ -12,6 +12,18 @@ export type ProductQueryOptions = {
   sortDir?: 'asc' | 'desc'
 }
 
+/** Rows a product search or listing returns (#574). */
+export const PRODUCT_LIST_LIMIT = 20
+
+/**
+ * Best match first: trigram distance to the term, then name. With the GiST index
+ * (products_name_trgm_gist_idx) Postgres walks the index in this order and stops after the LIMIT,
+ * instead of fetching every ILIKE match to sort it by name (#574). The term is a bound parameter.
+ */
+export function productSearchOrder(term: string) {
+  return [sql`${products.name} <-> ${term}`, asc(products.name)] as const
+}
+
 export async function getProducts(options: ProductQueryOptions = {}): Promise<Product[]> {
   try {
     const where = options.search
@@ -21,7 +33,10 @@ export async function getProducts(options: ProductQueryOptions = {}): Promise<Pr
     const orderByCol = options.sortBy === 'calories' ? products.calories : products.name
     const orderBy = options.sortDir === 'desc' ? desc(orderByCol) : asc(orderByCol)
 
-    const rows = await dbSpan('products.list', () => db.select().from(products).where(where).orderBy(orderBy))
+    const order = options.search ? productSearchOrder(options.search) : [orderBy]
+
+    const rows = await dbSpan('products.list', () =>
+      db.select().from(products).where(where).orderBy(...order).limit(PRODUCT_LIST_LIMIT))
     return rows.map(mapProduct)
   } catch {
     return []
