@@ -168,7 +168,7 @@ describe('LogFoodDialog stocked suggestions', () => {
     expect(apiCreateFoodLogEntry.mock.calls[0][0]).toMatchObject({ foodId: 2, pantryItemId: 77, amount: 2, unit: 'cup' })
   })
 
-  it('keeps a last unit the pantry item can deduct in, even outside the pantry unit', async () => {
+  it('converts the last amount into the pantry unit when the last unit is not offered for the pantry item', async () => {
     // Oats are calibrated: 1 cup = 80 g, and a "scoop" is 20 g. The pantry holds cups; the last entry was 4 scoops.
     const calibrated: Food = { ...oats, measurements: [{ unit: 'cup', gramsPerUnit: 80 }, { unit: 'scoop', gramsPerUnit: 20 }] }
     const pantryItem: LoggablePantryItem = { ...oatsPantry, food: calibrated }
@@ -177,7 +177,7 @@ describe('LogFoodDialog stocked suggestions', () => {
     fireEvent.click(await screen.findByText('Oats'))
     fireEvent.click(screen.getByRole('button', { name: 'Log to Breakfast' }))
     await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
-    expect(apiCreateFoodLogEntry.mock.calls[0][0]).toMatchObject({ pantryItemId: 77, amount: 4, unit: 'scoop' })
+    expect(apiCreateFoodLogEntry.mock.calls[0][0]).toMatchObject({ pantryItemId: 77, amount: 1, unit: 'cup' })
   })
 
   it('takes from the pantry without a prefill when the last amount cannot be converted', async () => {
