@@ -103,21 +103,24 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     setProducts([])
     setSearching(true)
     setSearchFailed(false)
+    // Aborted when the query changes or the dialog closes, so stale searches stop holding DB connections (#554).
+    const controller = new AbortController()
     debounceRef.current = setTimeout(async () => {
       try {
-        const found = await apiSearchLoggables(q)
+        const found = await apiSearchLoggables(q, controller.signal)
         if (latestQueryRef.current !== q) return
         setResults(found.foods.slice(0, MAX_RESULTS))
         setProducts(found.products.slice(0, MAX_RESULTS))
       } catch {
-        // Say the search failed so it isn't mistaken for "no matches".
-        if (latestQueryRef.current === q) setSearchFailed(true)
+        // A cancelled search is not a failure. Otherwise say it failed so it isn't mistaken for "no matches".
+        if (!controller.signal.aborted && latestQueryRef.current === q) setSearchFailed(true)
       } finally {
-        if (latestQueryRef.current === q) setSearching(false)
+        if (!controller.signal.aborted && latestQueryRef.current === q) setSearching(false)
       }
     }, q ? 300 : 0)
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
+      controller.abort()
     }
   }, [visible, query, searchAttempt])
 
