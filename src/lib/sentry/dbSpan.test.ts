@@ -1,12 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const startSpan = vi.fn((_opts: unknown, cb: () => unknown) => cb())
-vi.mock('@sentry/nextjs', () => ({ startSpan: (opts: unknown, cb: () => unknown) => startSpan(opts, cb) }))
+const { startSpan } = vi.hoisted(() => ({ startSpan: vi.fn() }))
+vi.mock('@sentry/nextjs', () => ({ startSpan }))
 
 import { dbSpan } from '@/lib/sentry/dbSpan'
 
 describe('dbSpan', () => {
-  beforeEach(() => startSpan.mockClear())
+  beforeEach(() => {
+    startSpan.mockReset()
+    startSpan.mockImplementation((_opts: unknown, cb: () => unknown) => cb())
+  })
 
   it('runs the read inside a db.query span with a fixed name and returns its result', async () => {
     const rows = [{ id: 1 }]
