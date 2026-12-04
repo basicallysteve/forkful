@@ -122,4 +122,4 @@ src/
 
 ## License
 
-Proprietary. All rights reserved. See [LICENSE](LICENSE). Outside contributions are not accepted; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Proprietary. All rights reserved. See [LICENSE](LICENSE). Contributions are welcome within the guidelines in [CONTRIBUTING.md](CONTRIBUTING.md).
