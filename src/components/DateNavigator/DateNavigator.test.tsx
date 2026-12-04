@@ -37,6 +37,19 @@ describe('DateNavigator', () => {
     expect(onChange).toHaveBeenLastCalledWith('2026-12-02')
   })
 
+  it('labels a day in the current year without the year', () => {
+    mount({ value: '2026-12-31' })
+    expect(screen.getByRole('button', { name: /^Thu, Dec 31$/ })).toBeTruthy()
+  })
+
+  it('adds the year to the label when the day is in another year', () => {
+    const { unmount } = mount({ value: '2027-12-31' })
+    expect(screen.getByRole('button', { name: /^Fri, Dec 31, 2027$/ })).toBeTruthy()
+    unmount()
+    mount({ value: '2025-01-01' })
+    expect(screen.getByRole('button', { name: /^Wed, Jan 1, 2025$/ })).toBeTruthy()
+  })
+
   it('has no limit on the next arrow without a maxDate, and stops at maxDate with one', () => {
     const { unmount } = mount({ value: '2026-12-05' })
     expect(screen.getByRole('button', { name: /next day/i })).not.toBeDisabled()
