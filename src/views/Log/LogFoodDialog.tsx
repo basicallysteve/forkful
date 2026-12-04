@@ -21,9 +21,6 @@ interface LogFoodDialogProps {
   mealSlot: string | null
   // The User's current Meal Slots, offered in the optional picker.
   mealSlots: string[]
-  // Foods already cached in the shared store, used for instant local results before the server search
-  // resolves. The dialog never eagerly fetches the whole catalog.
-  seedFoods: Food[]
   onHide: () => void
   onLogged: (entry: FoodLogEntry) => void
 }
@@ -43,11 +40,6 @@ function unitsForProduct(product: Product): string[] {
   return units.length > 0 ? units : [product.servingUnit || 'serving']
 }
 
-// Seeded store foods carry no pantry information; the server's answer replaces them.
-function asLoggable(foods: Food[]): LoggableFood[] {
-  return foods.slice(0, MAX_RESULTS).map((f) => ({ ...f, inPantry: false }))
-}
-
 // Touch devices open the keyboard on focus, which can push the dialog under the sticky header (#252),
 // so only pointer devices get the search input focused automatically.
 function canAutoFocus(): boolean {
@@ -55,7 +47,7 @@ function canAutoFocus(): boolean {
   return !window.matchMedia('(pointer: coarse)').matches
 }
 
-export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods, onHide, onLogged }: LogFoodDialogProps) {
+export default function LogFoodDialog({ visible, mealSlot, mealSlots, onHide, onLogged }: LogFoodDialogProps) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<LoggableFood[]>([])
   const [searching, setSearching] = useState(false)
@@ -83,7 +75,7 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
   useEffect(() => {
     if (!visible) return
     setQuery('')
-    setResults(asLoggable(seedFoods))
+    setResults([])
     setSelectedFood(null)
     setSelectedProduct(null)
     setProducts([])
@@ -94,23 +86,18 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
     setSearchFailed(false)
     // mealSlot is read only when the dialog opens; later prop changes must not reset a half-done log.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, seedFoods])
+  }, [visible])
 
-  // One debounced search for Foods and Products together (pantry items first, ranked by the server). The
-  // seeded store foods stand in until the first answer, so the list is never empty while it loads.
+  // One debounced search for Foods and Products together (pantry items first, ranked by the server). An
+  // empty query lists only the user's pantry items, so nothing shows until the answer (or ever, when the
+  // pantry is empty).
   useEffect(() => {
     if (!visible) return
     const q = query.trim()
     latestQueryRef.current = q
     if (debounceRef.current) clearTimeout(debounceRef.current)
 
-    if (q) {
-      // Instant local filter for snappiness, then replace with the server's ranked results.
-      const lq = q.toLowerCase()
-      setResults(asLoggable(seedFoods.filter((f) => f.name.toLowerCase().includes(lq))))
-    } else {
-      setResults(asLoggable(seedFoods))
-    }
+    setResults([])
     setProducts([])
     setSearching(true)
     setSearchFailed(false)
@@ -121,7 +108,7 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
         setResults(found.foods.slice(0, MAX_RESULTS))
         setProducts(found.products.slice(0, MAX_RESULTS))
       } catch {
-        // Keep the local results, but say the search failed so it isn't mistaken for "no matches".
+        // Say the search failed so it isn't mistaken for "no matches".
         if (latestQueryRef.current === q) setSearchFailed(true)
       } finally {
         if (latestQueryRef.current === q) setSearching(false)
@@ -130,7 +117,7 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
     }
-  }, [visible, query, seedFoods, searchAttempt])
+  }, [visible, query, searchAttempt])
 
   const selected = selectedFood ?? selectedProduct
   const selectedUnits = selectedFood
@@ -295,7 +282,7 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, seedFoods,
                 </div>
               )}
             </div>
-          ) : searching ? (
+          ) : !query.trim() ? null : searching ? (
             <p className="log-food-empty">Searching…</p>
           ) : (
             !searchFailed && (

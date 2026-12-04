@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { Carousel } from 'primereact/carousel'
 import { Toast, type ToastMessage } from 'primereact/toast'
 import { useSwipeable } from 'react-swipeable'
-import { useFoodStore } from '@/stores/food'
 import { useFoodLogStore, sumMacros } from '@/stores/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
 import { apiFetchDailyLog, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry } from '@/lib/api/foodLog'
@@ -98,7 +97,6 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
 export default function Log({ mealSlots }: { mealSlots: string[] }) {
   // Seeds the log dialog's instant local results from whatever the shared food store already holds;
   // this view never eagerly fetches the full catalog (the dialog searches the server per keystroke).
-  const foods = useFoodStore((state) => state.foods)
   const entries = useFoodLogStore((state) => state.entries)
   const setDailyLog = useFoodLogStore((state) => state.setDailyLog)
   const addEntry = useFoodLogStore((state) => state.addEntry)
@@ -342,7 +340,6 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
         visible={dialog !== null}
         mealSlot={dialog?.slot ?? null}
         mealSlots={mealSlots}
-        seedFoods={foods}
         onHide={() => setDialog(null)}
         onLogged={handleLogged}
       />

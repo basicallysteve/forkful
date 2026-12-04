@@ -215,8 +215,8 @@ const SEARCH_LIMIT = 20
  * The Log food search: Foods and Products matching `q`, each flagged `inPantry` when the user has a live
  * pantry item with stock left (quantity > 0) of that exact Food or Product. A Product in the pantry does
  * not lift its linked Food. Expired and frozen items count. In-pantry rows sort first within each group,
- * then the Foods relevance order (Products: name). An empty query lists the pantry's Foods first then the
- * rest by name, and only the Products on hand (the whole Product catalogue is too large to browse).
+ * then the Foods relevance order (Products: name). An empty query lists only what is in the pantry (Foods
+ * and Products, by name), and nothing when the pantry has no stock.
  */
 export async function searchLoggables(userId: number, q: string): Promise<LoggableSearchResult> {
   const phrase = q.trim()
@@ -233,7 +233,9 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
   const foodInPantry = stocked('food_id', 'foods')
   const productInPantry = stocked('product_id', 'products')
 
-  const foodMatch = buildWordAndCondition(phrase)
+  const foodWhere = phrase
+    ? and(isNull(foods.dateDeleted), buildWordAndCondition(phrase))
+    : and(isNull(foods.dateDeleted), foodInPantry)
   const productWhere = phrase
     ? and(isNull(products.dateDeleted), ilike(products.name, `%${phrase}%`))
     : and(isNull(products.dateDeleted), productInPantry)
@@ -242,7 +244,7 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
     db
       .select({ row: foods, inPantry: foodInPantry })
       .from(foods)
-      .where(foodMatch ? and(isNull(foods.dateDeleted), foodMatch) : isNull(foods.dateDeleted))
+      .where(foodWhere)
       .orderBy(desc(foodInPantry), ...(phrase ? buildRelevanceOrderBy(phrase) : [asc(foods.name)]))
       .limit(SEARCH_LIMIT),
     db
