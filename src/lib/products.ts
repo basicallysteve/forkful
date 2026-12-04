@@ -4,6 +4,7 @@ import { products, pantryItems } from '@/db/schema'
 import type { Product } from '@/types/Product'
 import { toSlug } from '@/utils/slug'
 import { mapProduct } from '@/lib/foodMappers'
+import { dbSpan } from '@/lib/sentry/dbSpan'
 
 export type ProductQueryOptions = {
   search?: string
@@ -20,7 +21,7 @@ export async function getProducts(options: ProductQueryOptions = {}): Promise<Pr
     const orderByCol = options.sortBy === 'calories' ? products.calories : products.name
     const orderBy = options.sortDir === 'desc' ? desc(orderByCol) : asc(orderByCol)
 
-    const rows = await db.select().from(products).where(where).orderBy(orderBy)
+    const rows = await dbSpan('products.list', () => db.select().from(products).where(where).orderBy(orderBy))
     return rows.map(mapProduct)
   } catch {
     return []

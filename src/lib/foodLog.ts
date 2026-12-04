@@ -6,6 +6,7 @@ import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import type { DailyLog, FoodLogEntry, LoggableSearchResult, Macros } from '@/types/FoodLogEntry'
 import { mapFood, mapProduct } from '@/lib/foodMappers'
+import { dbSpan } from '@/lib/sentry/dbSpan'
 import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
 import { allowedUnitsForFood } from '@/utils/unitConversion'
 import { convertFoodAmount, unitsForPantryItem } from '@/utils/convertFoodAmount'
@@ -256,10 +257,10 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
     isNull(pantryItems.dateDeleted),
     sql`${pantryItems.currentSizeAmount} > 0`,
   )
-  const stockRows = await db
+  const stockRows = await dbSpan('log.search.stock', () => db
     .select({ foodId: pantryItems.foodId, productId: pantryItems.productId })
     .from(pantryItems)
-    .where(stockWhere)
+    .where(stockWhere))
   const stockedFoodIds = [...new Set(stockRows.flatMap((r) => (r.foodId == null ? [] : [r.foodId])))]
   const stockedProductIds = [...new Set(stockRows.flatMap((r) => (r.productId == null ? [] : [r.productId])))]
   if (stockRows.length === 0 && !phrase) return { pantry: [], foods: [], products: [] }
@@ -271,7 +272,7 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
   const productMatch = phrase ? ilike(products.name, `%${phrase}%`) : undefined
   const foodOrder = phrase ? buildRelevanceOrderBy(phrase) : [asc(foods.name)]
 
-  const pantryRows = stockRows.length === 0 ? [] : await db
+  const pantryRows = stockRows.length === 0 ? [] : await dbSpan('log.search.pantry', () => db
     .select({ item: pantryItems, food: foods, product: products })
     .from(pantryItems)
     .leftJoin(foods, eq(pantryItems.foodId, foods.id))
@@ -284,16 +285,16 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
       ),
     ))
     .orderBy(sql`${pantryItems.expirationDate} ASC NULLS LAST`, asc(pantryItems.id))
-    .limit(SEARCH_LIMIT)
+    .limit(SEARCH_LIMIT))
 
   const [foodRows, productRows] = searchCatalog
     ? await Promise.all([
-        db.select().from(foods)
+        dbSpan('log.search.foods', () => db.select().from(foods)
           .where(and(isNull(foods.dateDeleted), foodMatch, stockedFoodIds.length ? notInArray(foods.id, stockedFoodIds) : undefined))
-          .orderBy(...foodOrder).limit(SEARCH_LIMIT),
-        db.select().from(products)
+          .orderBy(...foodOrder).limit(SEARCH_LIMIT)),
+        dbSpan('log.search.products', () => db.select().from(products)
           .where(and(isNull(products.dateDeleted), productMatch, stockedProductIds.length ? notInArray(products.id, stockedProductIds) : undefined))
-          .orderBy(asc(products.name)).limit(SEARCH_LIMIT),
+          .orderBy(asc(products.name)).limit(SEARCH_LIMIT)),
       ])
     : [[], []]
 
