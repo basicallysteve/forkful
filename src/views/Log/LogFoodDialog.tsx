@@ -19,6 +19,8 @@ interface LogFoodDialogProps {
   visible: boolean
   // The Meal Slot this log was launched from (preselected in the picker), or null for none.
   mealSlot: string | null
+  // The day (YYYY-MM-DD) to file the entry under; omitted means the User's today, worked out at each write.
+  logDate?: string
   // The User's current Meal Slots, offered in the optional picker.
   mealSlots: string[]
   onHide: () => void
@@ -47,7 +49,7 @@ function canAutoFocus(): boolean {
   return !window.matchMedia('(pointer: coarse)').matches
 }
 
-export default function LogFoodDialog({ visible, mealSlot, mealSlots, onHide, onLogged }: LogFoodDialogProps) {
+export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, onHide, onLogged }: LogFoodDialogProps) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<LoggableFood[]>([])
   const [searching, setSearching] = useState(false)
@@ -187,7 +189,7 @@ export default function LogFoodDialog({ visible, mealSlot, mealSlots, onHide, on
       const source = selectedProduct
         ? { sourceType: 'product' as const, productId: selectedProduct.id }
         : { foodId: selectedFood!.id }
-      const entry = await apiCreateFoodLogEntry({ ...source, amount, unit, logDate: getTodayDateString(), mealSlot: slot })
+      const entry = await apiCreateFoodLogEntry({ ...source, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot })
       onLogged(entry)
       onHide()
     } catch (err) {

@@ -37,7 +37,7 @@ const yogurtProduct: Product = {
 }
 
 function open() {
-  render(<LogFoodDialog visible mealSlot="Lunch" mealSlots={['Lunch']} {...{ seedFoods: [] }} onHide={() => {}} onLogged={() => {}} />)
+  render(<LogFoodDialog visible mealSlot="Lunch" mealSlots={['Lunch']} onHide={() => {}} onLogged={() => {}} />)
 }
 
 function search(q: string) {

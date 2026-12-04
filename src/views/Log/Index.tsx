@@ -2,17 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Carousel } from 'primereact/carousel'
 import { Toast, type ToastMessage } from 'primereact/toast'
 import { useSwipeable } from 'react-swipeable'
 import { useFoodLogStore, sumMacros } from '@/stores/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
-import { apiFetchDailyLog, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry } from '@/lib/api/foodLog'
-import { getTodayDateString, formatDisplayDate } from '@/utils/dateHelpers'
+import { apiFetchDailyLog, apiFetchLoggedDays, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry } from '@/lib/api/foodLog'
+import { getTodayDateString, isValidLogDate, formatLogDay } from '@/utils/dateHelpers'
 import { getUnitLabel } from '@/utils/unitConversion'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import type { FoodLogEntry, Macros } from '@/types/FoodLogEntry'
 import { groupEntriesBySlot } from '@/utils/mealSlots'
+import DateNavigator from '@/components/DateNavigator/DateNavigator'
 import LogFoodDialog from './LogFoodDialog'
 
 type MacroField = { key: keyof Macros; label: string; unit: string }
@@ -95,8 +97,6 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
 }
 
 export default function Log({ mealSlots }: { mealSlots: string[] }) {
-  // Seeds the log dialog's instant local results from whatever the shared food store already holds;
-  // this view never eagerly fetches the full catalog (the dialog searches the server per keystroke).
   const entries = useFoodLogStore((state) => state.entries)
   const setDailyLog = useFoodLogStore((state) => state.setDailyLog)
   const addEntry = useFoodLogStore((state) => state.addEntry)
@@ -104,10 +104,19 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   const restoreEntry = useFoodLogStore((state) => state.restoreEntry)
   const isMobile = useIsMobile()
 
+  const router = useRouter()
+  const dateParam = useSearchParams().get('date')
+  // The URL holds the viewed day (/log?date=YYYY-MM-DD); a missing or invalid date means today.
+  const urlDate = isValidLogDate(dateParam) ? dateParam : null
   const [today, setToday] = useState<string>(() => getTodayDateString())
-  const [loading, setLoading] = useState(true)
-  const [fetchError, setFetchError] = useState(false)
-  const [needsSignIn, setNeedsSignIn] = useState(false)
+  const viewed = urlDate ?? today
+  const isToday = viewed === today
+  // How the fetch for a day ended; no outcome for the viewed day yet means it is still loading.
+  const [outcome, setOutcome] = useState<{ day: string; status: 'ok' | 'error' | 'signin' } | null>(null)
+  const settled = outcome?.day === viewed ? outcome.status : null
+  const loading = settled === null
+  const fetchError = settled === 'error'
+  const needsSignIn = settled === 'signin'
   // Whether the log dialog is open, and the Meal Slot it was launched from (null = no slot).
   const [dialog, setDialog] = useState<{ slot: string | null } | null>(null)
   // Meal sections are collapsible so the mobile stack stays scannable; all start expanded.
@@ -208,22 +217,35 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   }
 
   useEffect(() => {
-    apiFetchDailyLog(today)
-      .then(setDailyLog)
-      .catch((err) => (isUnauthorizedError(err) ? setNeedsSignIn(true) : setFetchError(true)))
-      .finally(() => setLoading(false))
-  }, [today, setDailyLog])
+    let stale = false
+    apiFetchDailyLog(viewed)
+      .then((log) => {
+        if (stale) return
+        setDailyLog(log)
+        setOutcome({ day: viewed, status: 'ok' })
+      })
+      .catch((err) => {
+        if (!stale) setOutcome({ day: viewed, status: isUnauthorizedError(err) ? 'signin' : 'error' })
+      })
+    return () => { stale = true }
+  }, [viewed, setDailyLog])
+
+  function goToDay(day: string) {
+    router.push(day === today ? '/log' : `/log?date=${day}`)
+  }
 
   const total = useMemo(() => sumMacros(entries), [entries])
   const groups = useMemo(() => groupEntriesBySlot(entries, mealSlots), [entries, mealSlots])
+  // Logging files under the day being viewed, so off today the buttons name it.
+  const logLabel = isToday ? '+ Log food' : `+ Log food to ${formatLogDay(viewed)}`
   const showEntries = !loading && !needsSignIn && !fetchError
 
   function handleLogged(entry: FoodLogEntry) {
     // The dialog works out the day at each write, so a log submitted after midnight lands on the new
     // day: follow it (the effect above reloads that day's log) instead of mixing days in the list.
-    if (entry.logDate && entry.logDate !== today) {
-      setLoading(true)
-      setToday(entry.logDate)
+    if (entry.logDate && entry.logDate !== viewed) {
+      setToday(getTodayDateString())
+      goToDay(entry.logDate)
       return
     }
     addEntry(entry)
@@ -241,8 +263,17 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
       <div className="daily-log-content">
         <div className="daily-log-header">
           <p className="daily-log-label">Food Logging</p>
-          <h1 className="daily-log-title">Today&apos;s Log</h1>
-          <p className="daily-log-date">{formatDisplayDate(new Date(`${today}T00:00:00`))}</p>
+          <h1 className="daily-log-title">{isToday ? "Today's Log" : 'Daily Log'}</h1>
+          <DateNavigator
+            value={viewed}
+            onChange={goToDay}
+            markedDays={apiFetchLoggedDays}
+            // The viewed day's dot follows the live list (a log or delete updates it at once).
+            valueMarked={loading ? undefined : entries.length > 0}
+          />
+          {!isToday && (
+            <button type="button" className="daily-log-today-chip" onClick={() => goToDay(today)}>Back to today</button>
+          )}
         </div>
 
         {/* Gated on a resolved fetch (like the entries table below) so the singleton store can't flash
@@ -261,7 +292,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
               className="daily-log-total-carousel"
             />
           ) : (
-            <div className="daily-log-total" aria-label="Today's total">
+            <div className="daily-log-total" aria-label={isToday ? "Today's total" : 'Daily total'}>
               {MACRO_FIELDS.map((m) => (
                 <div key={m.key} className="macro-stat">
                   <span className="macro-stat-value">{total[m.key]}{m.unit}</span>
@@ -275,22 +306,22 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
         {!showEntries ? (
           <p className="daily-log-empty">
             {loading ? (
-              'Loading today’s log…'
+              `Loading ${isToday ? 'today’s' : 'this day’s'} log…`
             ) : needsSignIn ? (
               <><Link href="/login">Sign in</Link> to see and log your food.</>
             ) : (
-              'Could not load today’s log.'
+              `Could not load ${isToday ? 'today’s' : 'this day’s'} log.`
             )}
           </p>
         ) : entries.length === 0 ? (
-          <p className="daily-log-empty">Nothing logged yet today. Use “+ Log food” below to start.</p>
+          <p className="daily-log-empty">{isToday ? 'Nothing logged yet today.' : `Nothing logged on ${formatLogDay(viewed)}.`} Use “{logLabel}” below to start.</p>
         ) : null}
 
         {actionError && <p className="daily-log-error" role="alert">{actionError}</p>}
 
         {mealSlots.length === 0 && (
           <button type="button" className="daily-log-meal-add" onClick={() => setDialog({ slot: null })}>
-            + Log food
+            {logLabel}
           </button>
         )}
 
@@ -324,7 +355,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
                         className="daily-log-meal-add"
                         onClick={() => setDialog({ slot: group.label })}
                       >
-                        + Log food
+                        {logLabel}
                       </button>
                     )}
                   </div>
@@ -339,6 +370,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
       <LogFoodDialog
         visible={dialog !== null}
         mealSlot={dialog?.slot ?? null}
+        logDate={urlDate ?? undefined}
         mealSlots={mealSlots}
         onHide={() => setDialog(null)}
         onLogged={handleLogged}

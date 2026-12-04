@@ -9,14 +9,14 @@ import { UnauthorizedError } from '@/lib/api/errors'
 const { apiCreateFoodLogEntry, apiSearchLoggables } = vi.hoisted(() => ({ apiCreateFoodLogEntry: vi.fn(), apiSearchLoggables: vi.fn() }))
 vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
 
-// The dialog's empty-query list comes from the server (#538): only the user's pantry foods. These tests
-// pass the pantry foods they want listed as seedFoods (a test-only prop; the dialog has none), and the
-// fake server answers an empty query with them, in the pantry.
-const seeded = { foods: [] as Food[] }
-type DialogProps = Omit<React.ComponentProps<typeof RealLogFoodDialog>, 'seedFoods'> & { seedFoods: Food[] }
-function LogFoodDialog({ seedFoods, ...props }: DialogProps) {
-  useState(() => { seeded.foods = seedFoods })
-  return <RealLogFoodDialog {...props} {...{ seedFoods: [] }} />
+// The dialog's empty-query list comes from the server (#538): only the user's pantry foods. The fake
+// server answers an empty query with `pantry.foods`; the wrapper below sets it from a test-only
+// `pantryFoods` prop before rendering the real dialog (which has no such prop).
+const pantry = { foods: [] as Food[] }
+type DialogProps = React.ComponentProps<typeof RealLogFoodDialog> & { pantryFoods: Food[] }
+function LogFoodDialog({ pantryFoods, ...props }: DialogProps) {
+  useState(() => { pantry.foods = pantryFoods })
+  return <RealLogFoodDialog {...props} />
 }
 
 const bread: Food = {
@@ -60,7 +60,7 @@ async function pickUnit(label: string) {
 beforeEach(() => {
   apiSearchLoggables.mockReset()
   apiSearchLoggables.mockImplementation(async (q: string) => ({
-    foods: q ? [] : seeded.foods.map((f) => ({ ...f, inPantry: true })),
+    foods: q ? [] : pantry.foods.map((f) => ({ ...f, inPantry: true })),
     products: [],
   }))
 })
@@ -68,7 +68,7 @@ beforeEach(() => {
 describe('LogFoodDialog unit weight warning', () => {
   function open(food: Food) {
     render(
-      <LogFoodDialog visible mealSlot="Lunch" mealSlots={SLOTS} seedFoods={[food]} onHide={() => {}} onLogged={() => {}} />,
+      <LogFoodDialog visible mealSlot="Lunch" mealSlots={SLOTS} pantryFoods={[food]} onHide={() => {}} onLogged={() => {}} />,
     )
   }
 
@@ -113,7 +113,7 @@ describe('LogFoodDialog', () => {
   it('saves "1 1/2" as an amount of 1.5', async () => {
     const onLogged = vi.fn()
     render(
-      <LogFoodDialog visible mealSlot="Breakfast" mealSlots={SLOTS} seedFoods={[bread]} onHide={() => {}} onLogged={onLogged} />,
+      <LogFoodDialog visible mealSlot="Breakfast" mealSlots={SLOTS} pantryFoods={[bread]} onHide={() => {}} onLogged={onLogged} />,
     )
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 10, 12, 12, 0, 0))
@@ -126,7 +126,7 @@ describe('LogFoodDialog', () => {
 
   it('still accepts amounts above 9999 (#247)', async () => {
     render(
-      <LogFoodDialog visible mealSlot="Breakfast" mealSlots={SLOTS} seedFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
+      <LogFoodDialog visible mealSlot="Breakfast" mealSlots={SLOTS} pantryFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
     )
     fireEvent.click(await screen.findByText('Bread'))
     const amount = screen.getByLabelText('Amount') as HTMLInputElement
@@ -138,7 +138,7 @@ describe('LogFoodDialog', () => {
 
   it('shows no sample foods when opened with an empty search and a fresh store', () => {
     render(
-      <LogFoodDialog visible mealSlot="Lunch" mealSlots={SLOTS} seedFoods={useFoodStore.getState().foods} onHide={() => {}} onLogged={() => {}} />,
+      <LogFoodDialog visible mealSlot="Lunch" mealSlots={SLOTS} pantryFoods={useFoodStore.getState().foods} onHide={() => {}} onLogged={() => {}} />,
     )
     for (const name of ['Ham', 'Cheese', 'Bread', 'Spaghetti', 'Ground Beef']) {
       expect(screen.queryByText(name)).toBeNull()
@@ -152,7 +152,7 @@ function manyFoods(n: number): Food[] {
 
 function openWith(foods: Food[], extra: Partial<{ onHide: () => void }> = {}) {
   return render(
-    <LogFoodDialog visible mealSlot="Lunch" mealSlots={SLOTS} seedFoods={foods} onHide={extra.onHide ?? (() => {})} onLogged={() => {}} />,
+    <LogFoodDialog visible mealSlot="Lunch" mealSlots={SLOTS} pantryFoods={foods} onHide={extra.onHide ?? (() => {})} onLogged={() => {}} />,
   )
 }
 
@@ -301,7 +301,7 @@ describe('LogFoodDialog meal slot', () => {
 
   it('preselects the slot the dialog was launched from and records it', async () => {
     render(
-      <LogFoodDialog visible mealSlot="Brunch" mealSlots={['Breakfast', 'Brunch']} seedFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
+      <LogFoodDialog visible mealSlot="Brunch" mealSlots={['Breakfast', 'Brunch']} pantryFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
     )
     fireEvent.click(await screen.findByText('Bread'))
     fireEvent.click(screen.getByRole('button', { name: 'Log to Brunch' }))
@@ -311,7 +311,7 @@ describe('LogFoodDialog meal slot', () => {
 
   it('lets the user pick a different slot, and says so on the button', async () => {
     render(
-      <LogFoodDialog visible mealSlot="Breakfast" mealSlots={['Breakfast', 'Brunch']} seedFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
+      <LogFoodDialog visible mealSlot="Breakfast" mealSlots={['Breakfast', 'Brunch']} pantryFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
     )
     fireEvent.click(await screen.findByText('Bread'))
     fireEvent.click(slotDropdown())
@@ -324,7 +324,7 @@ describe('LogFoodDialog meal slot', () => {
 
   it('logs with no slot, and no "Log to" label, when opened without one', async () => {
     render(
-      <LogFoodDialog visible mealSlot={null} mealSlots={['Breakfast']} seedFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
+      <LogFoodDialog visible mealSlot={null} mealSlots={['Breakfast']} pantryFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
     )
     fireEvent.click(await screen.findByText('Bread'))
     expect(screen.queryByText(/Log to/)).toBeNull()
@@ -338,7 +338,7 @@ describe('LogFoodDialog header follows the picked slot', () => {
   it('updates the header when the picker changes, so it matches the button', async () => {
     apiCreateFoodLogEntry.mockReset()
     render(
-      <LogFoodDialog visible mealSlot="Snack" mealSlots={['Breakfast', 'Snack']} seedFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
+      <LogFoodDialog visible mealSlot="Snack" mealSlots={['Breakfast', 'Snack']} pantryFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
     )
     fireEvent.click(await screen.findByText('Bread'))
     expect(document.querySelector('.p-dialog-title')?.textContent).toBe('Log to Snack')
@@ -354,7 +354,7 @@ describe('LogFoodDialog picking "No slot"', () => {
     apiCreateFoodLogEntry.mockReset()
     apiCreateFoodLogEntry.mockResolvedValue({ id: 1 })
     render(
-      <LogFoodDialog visible mealSlot="Breakfast" mealSlots={['Breakfast', 'Lunch']} seedFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
+      <LogFoodDialog visible mealSlot="Breakfast" mealSlots={['Breakfast', 'Lunch']} pantryFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
     )
     fireEvent.click(await screen.findByText('Bread'))
     fireEvent.click(document.body.querySelectorAll('.p-dropdown')[1] as HTMLElement)
