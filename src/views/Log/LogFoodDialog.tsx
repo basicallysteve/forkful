@@ -10,7 +10,8 @@ import { apiCreateFoodLogEntry, apiSearchLoggables } from '@/lib/api/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
 import { getTodayDateString } from '@/utils/dateHelpers'
 import { MIN_CATALOG_SEARCH_LENGTH } from '@/utils/logSearch'
-import { getUnitLabel, allowedUnitsForFood, canConvert } from '@/utils/unitConversion'
+import { getUnitLabel, allowedUnitsForFood } from '@/utils/unitConversion'
+import { unitsForPantryItem } from '@/utils/convertFoodAmount'
 import { pantryExpiryNote, pantryLeftText } from '@/utils/pantryLogNote'
 import { unitResolvesForFood } from '@/utils/foodNutrition'
 import type { Food } from '@/types/Food'
@@ -33,6 +34,9 @@ interface LogFoodDialogProps {
 // so a non-empty sentinel stands in for null at the Dropdown boundary only.
 const NO_SLOT = '\u0000no-slot'
 
+// Where the Unit and Meal slot lists render: <body>, so they float above the dialog instead of adding to its height.
+const listParent = typeof document === 'undefined' ? undefined : document.body
+
 // Results kept in memory, and how many of them are listed. Beyond DISPLAY_RESULTS the user refines the
 // search instead of paging (a paginator wraps badly on a phone).
 const MAX_RESULTS = 50
@@ -44,15 +48,14 @@ function unitsForProduct(product: Product): string[] {
   return units.length > 0 ? units : [product.servingUnit || 'serving']
 }
 
-// Touch devices open the keyboard on focus, which can push the dialog under the sticky header (#252),
-// so only pointer devices get the search input focused automatically.
-// The units of a Food or Product that convert to the Pantry Item's unit (its own unit always counts).
-function pantryUnitsFor(pick: LoggablePantryItem | null, units: string[], density: number | undefined): string[] {
-  if (!pick?.unit) return []
-  const pantryUnit = pick.unit
-  return units.filter((u) => u === pantryUnit || canConvert(u, pantryUnit, density))
+// While taking from the pantry: the pantry unit's whole family plus the source's own units that convert to it.
+function pantryUnitsFor(pick: LoggablePantryItem | null, source: Food | Product | null | undefined): string[] {
+  if (!pick?.unit || !source) return []
+  return unitsForPantryItem(source, pick.unit)
 }
 
+// Touch devices open the keyboard on focus, which can push the dialog under the sticky header (#252),
+// so only pointer devices get the search input focused automatically.
 function canAutoFocus(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true
   return !window.matchMedia('(pointer: coarse)').matches
@@ -87,8 +90,6 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const searchRef = useRef<HTMLInputElement>(null)
   const amountWrapRef = useRef<HTMLLabelElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
-  const slotFieldRef = useRef<HTMLLabelElement>(null)
-  const unitFieldRef = useRef<HTMLLabelElement>(null)
 
   // Reset to the search step each time the dialog (re)opens.
   useEffect(() => {
@@ -152,7 +153,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
       ? unitsForProduct(selectedProduct)
       : []
   // While taking from the pantry only units convertible to the Pantry Item's unit are offered (ADR-0025).
-  const convertibleUnits = pantryUnitsFor(pantryPick, allUnits, selected?.density)
+  const convertibleUnits = pantryUnitsFor(pantryPick, selected)
   const selectedUnits = pantryPick && takeFromPantry ? convertibleUnits : allUnits
   const unitOptions = selectedUnits.map((u) => ({ label: getUnitLabel(u), value: u }))
 
@@ -183,7 +184,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   function pickPantryItem(row: LoggablePantryItem) {
     const source = (row.product ?? row.food)!
     const units = row.product ? unitsForProduct(row.product) : allowedUnitsForFood(row.food!)
-    const convertible = pantryUnitsFor(row, units, source.density)
+    const convertible = pantryUnitsFor(row, source)
     if (row.product) {
       setSelectedProduct(row.product)
       setSelectedFood(null)
@@ -200,22 +201,15 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
 
   function toggleTakeFromPantry(checked: boolean) {
     setTakeFromPantry(checked)
-    if (checked && !convertibleUnits.includes(unit)) setUnit(convertibleUnits[0])
+    // Ticking defaults to the pantry unit; unticking falls back to the source's own units when needed.
+    if (checked) setUnit(convertibleUnits[0])
+    else if (!allUnits.includes(unit)) setUnit(allUnits[0])
   }
 
   // After picking a food the next thing to do is type an amount.
   useEffect(() => {
     if (selected) amountWrapRef.current?.querySelector('input')?.focus()
   }, [selected])
-
-  // When a dropdown list opens: on short windows (the dialog body scrolls) bring its trigger to the top so
-  // the trigger and list stay visible, with Log/Cancel reachable by scrolling; otherwise keep Log/Cancel
-  // in view, since the reserved space under the row makes the step taller than the dialog (#267).
-  function revealOpenList(field: HTMLElement | null) {
-    const short = typeof window.matchMedia === 'function' && window.matchMedia('(max-height: 600px)').matches
-    if (short) field?.scrollIntoView({ block: 'start' })
-    else actionsRef.current?.scrollIntoView({ block: 'nearest' })
-  }
 
   // PrimeReact's dialog closes on a global document Esc listener, which also fires when a Dropdown consumed
   // the key to close its list. While a list is open, stop the key here (a React handler runs before the
@@ -378,22 +372,20 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
               <span>Amount</span>
               <QuantityInput value={amount} unit={unit} onChange={setAmount} />
             </label>
-            <label className="log-field" ref={unitFieldRef}>
+            <label className="log-field">
               <span>Unit</span>
               <Dropdown
                 value={unit}
                 options={unitOptions}
                 onChange={(e) => setUnit(e.value)}
                 placeholder="Unit"
-                // Rendered inside the dialog (not <body>) so it scrolls with the confirm step, and the
-                // actions are scrolled into view when it opens: on short windows the reserved panel space
-                // makes the step taller than the dialog, which used to clip Log/Cancel.
-                appendTo="self"
-                onShow={() => revealOpenList(unitFieldRef.current)}
+                // The list floats over the dialog (it is not inside it), so opening it never changes the dialog's height.
+                appendTo={listParent}
+                panelClassName="log-food-list-panel"
               />
             </label>
             {mealSlots.length > 0 && (
-              <label className="log-field log-field--slot" ref={slotFieldRef}>
+              <label className="log-field log-field--slot">
                 <span>Meal slot (optional)</span>
                 <Dropdown
                   value={slot ?? NO_SLOT}
@@ -401,8 +393,8 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                   // Tall enough for No slot plus a typical set, so the list does not open scrolled past the first option.
                   scrollHeight="250px"
                   onChange={(e) => setSlot(e.value === NO_SLOT ? null : e.value)}
-                  appendTo="self"
-                  onShow={() => revealOpenList(slotFieldRef.current)}
+                  appendTo={listParent}
+                  panelClassName="log-food-list-panel"
                 />
               </label>
             )}

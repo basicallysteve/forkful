@@ -7,7 +7,8 @@ import type { Product } from '@/types/Product'
 import type { DailyLog, FoodLogEntry, LoggableSearchResult, Macros } from '@/types/FoodLogEntry'
 import { mapFood, mapProduct } from '@/lib/foodMappers'
 import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
-import { allowedUnitsForFood, convertUnit } from '@/utils/unitConversion'
+import { allowedUnitsForFood } from '@/utils/unitConversion'
+import { convertFoodAmount, unitsForPantryItem } from '@/utils/convertFoodAmount'
 import { macrosFor } from '@/utils/foodNutrition'
 import { ZERO_MACROS, sumMacros } from '@/utils/macros'
 import { round2 } from '@/utils/number'
@@ -93,7 +94,8 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
   // Reject a unit the source doesn't offer. An offered-but-uncalibrated custom unit still logs (zero
   // macros, per ADR-0025 — logging is never a dead end); an entirely unknown unit is a bad request.
   const allowed = allowedUnitsForFood(source)
-  if (allowed.length > 0 && !allowed.includes(data.unit)) {
+  // Taking from a Pantry Item also accepts the units that convert to its unit; that is checked below.
+  if (data.pantryItemId == null && allowed.length > 0 && !allowed.includes(data.unit)) {
     throw new Error('Invalid unit')
   }
 
@@ -114,8 +116,11 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
       if (!item) throw new Error('Pantry item not found')
       const matches = product ? item.productId === product.id : item.foodId === food!.id
       if (!matches) throw new Error('Pantry item does not match')
+      if (!allowed.includes(data.unit) && !(item.currentSizeUnit && unitsForPantryItem(source, item.currentSizeUnit).includes(data.unit))) {
+        throw new Error('Invalid unit')
+      }
       const converted = item.currentSizeUnit
-        ? convertUnit({ value: data.amount, fromUnit: data.unit, toUnit: item.currentSizeUnit, density: source.density })
+        ? convertFoodAmount(source, data.amount, data.unit, item.currentSizeUnit)
         : null
       if (converted === null) throw new Error('Unit not convertible to pantry item')
       // Atomic floor at 0: a short pantry is allowed and is not recorded (ADR-0025 amendment).

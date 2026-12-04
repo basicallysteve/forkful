@@ -1,5 +1,5 @@
 import type { Food } from '@/types/Food'
-import { convertUnit, getUnitCategory } from '@/utils/unitConversion'
+import { MASS_UNITS, VOLUME_UNITS, allowedUnitsForFood, convertUnit, getUnitCategory } from '@/utils/unitConversion'
 
 type Kind = 'mass' | 'volume'
 type Canonical = { kind: Kind; value: number }
@@ -68,4 +68,21 @@ export function convertFoodAmount(
 
   if (toCat === 'custom') return inTargetKind / perUnit
   return convertUnit({ value: inTargetKind, fromUnit: targetKind === 'mass' ? 'g' : 'ml', toUnit: to })
+}
+
+/**
+ * The units a Food can be logged in against a Pantry Item stocked in `pantryUnit`, pantry unit first: that
+ * unit's whole standard family, plus the Food's own units that convert to it through its Measurements and
+ * Density. Shared by the Log dialog and POST /api/log, so a unit offered always deducts.
+ */
+export function unitsForPantryItem(
+  food: Pick<Food, 'measurements' | 'servingUnit' | 'density'>,
+  pantryUnit: string,
+): string[] {
+  const category = getUnitCategory(pantryUnit)
+  const family: readonly string[] = category === 'mass' ? MASS_UNITS : category === 'volume' ? VOLUME_UNITS : []
+  const own = allowedUnitsForFood(food).filter(
+    (u) => u !== pantryUnit && !family.includes(u) && convertFoodAmount(food, 1, u, pantryUnit) !== null,
+  )
+  return [pantryUnit, ...family.filter((u) => u !== pantryUnit), ...own]
 }
