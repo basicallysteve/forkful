@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, afterAll } from 'vitest'
 import { Pool } from 'pg'
 import { signUp } from './users'
-import { createProduct, getProducts } from './products'
+import { getProducts } from './products'
 import { searchLoggables, createFoodLogEntry } from './foodLog'
 
 const pool = new Pool({
@@ -10,11 +10,16 @@ const pool = new Pool({
     `postgresql://${process.env.DATABASE_USER}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`,
 })
 
-function makeProduct(name: string, externalId?: string) {
-  return createProduct({
-    name, externalId, calories: 100, protein: 5, carbs: 10, fat: 2, fiber: 0,
-    servingSize: 1, servingUnit: 'cup', measurements: [{ unit: 'cup' }],
-  })
+let seq = 0
+// Direct insert: products.slug is unique and createProduct derives it from the name, so same-name variants need their own.
+async function makeProduct(name: string, externalId?: string): Promise<{ id: number }> {
+  const slug = `itestcol-${Date.now()}-${seq++}`
+  const { rows } = await pool.query(
+    `INSERT INTO products (name, slug, external_id, calories, protein, carbs, fat, fiber, serving_size, serving_unit, measurements)
+     VALUES ($1, $2, $3, 100, 5, 10, 2, 0, 1, 'cup', '[{"unit":"cup"}]') RETURNING id`,
+    [name, slug, externalId ?? null],
+  )
+  return { id: rows[0].id }
 }
 
 const newUser = (n: string) =>
@@ -23,7 +28,7 @@ const newUser = (n: string) =>
 describe('product search: alphabetical, collapsed by name, capped (#574)', () => {
   afterEach(async () => {
     await pool.query(`DELETE FROM users WHERE username LIKE 'itestcol%'`)
-    await pool.query(`DELETE FROM products WHERE name LIKE 'ITestCol%'`)
+    await pool.query(`DELETE FROM products WHERE name ILIKE 'itestcol%'`)
   })
   afterAll(async () => { await pool.end() })
 
