@@ -128,6 +128,26 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     expect(products.map((p) => p.inPantry)).toEqual([true])
   })
 
+  it('puts a pantry match first even when it ranks below the top 20, without duplicates (#554)', async () => {
+    const userId = await makeUser('g')
+    for (let i = 0; i < 22; i++) await makeFood(`ITestLogSrch Bulk ${String(i).padStart(2, '0')}`)
+    for (let i = 0; i < 22; i++) await makeProduct(`ITestLogSrch Bulk ${String(i).padStart(2, '0')}`)
+    const lastFood = await makeFood('ITestLogSrch Bulk zzz last')
+    const lastProduct = await makeProduct('ITestLogSrch Bulk zzz last')
+    await stock(userId, { foodId: lastFood.id })
+    await stock(userId, { productId: lastProduct.id })
+
+    const { foods, products } = await searchLoggables(userId, 'ITestLogSrch Bulk')
+
+    expect(foods).toHaveLength(20)
+    expect(products).toHaveLength(20)
+    expect([foods[0].name, foods[0].inPantry]).toEqual(['ITestLogSrch Bulk zzz last', true])
+    expect([products[0].name, products[0].inPantry]).toEqual(['ITestLogSrch Bulk zzz last', true])
+    expect(new Set(foods.map((f) => f.id)).size).toBe(20)
+    expect(new Set(products.map((p) => p.id)).size).toBe(20)
+    expect(foods.filter((f) => f.inPantry)).toHaveLength(1)
+  })
+
   it('caps each list at 20', async () => {
     const userId = await makeUser('f')
     for (let i = 0; i < 22; i++) await makeFood(`ITestLogSrch Many ${String(i).padStart(2, '0')}`)
