@@ -18,8 +18,9 @@ describe('food store initial state', () => {
 describe('food store after reset', () => {
   beforeEach(() => resetFoodStore())
 
-  it('assigns id 1 to the first added food', () => {
-    useFoodStore.getState().addFood(apple)
-    expect(useFoodStore.getState().foods.map(f => f.id)).toEqual([1])
+  it('keeps the id it is given, even when the sequence has gaps', () => {
+    useFoodStore.getState().setFoods([{ ...apple, id: 1 }, { ...apple, id: 3 }])
+    useFoodStore.getState().addFood({ ...apple, id: 42 })
+    expect(useFoodStore.getState().foods.map(f => f.id)).toEqual([1, 3, 42])
   })
 })
