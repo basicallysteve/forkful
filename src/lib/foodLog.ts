@@ -6,6 +6,7 @@ import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import type { DailyLog, FoodLogEntry, LoggableSearchResult, LoggableSuggestion, Macros } from '@/types/FoodLogEntry'
 import { mapFood, mapProduct } from '@/lib/foodMappers'
+import { dbSpan } from '@/lib/sentry/dbSpan'
 import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
 import { allowedUnitsForFood } from '@/utils/unitConversion'
 import { convertFoodAmount, unitsForPantryItem } from '@/utils/convertFoodAmount'
@@ -346,17 +347,17 @@ function attachStock(suggested: LoggableSuggestion[], stockRows: StockRow[]): Lo
 export async function searchLoggables(userId: number, q: string, slot?: string, today?: string): Promise<LoggableSearchResult> {
   const phrase = q.trim()
   // The suggestions run beside the stock read; they need nothing from it.
-  const suggestedPromise = getSuggestions(userId, slot, phrase, today)
+  const suggestedPromise = dbSpan('log.search.suggestions', () => getSuggestions(userId, slot, phrase, today))
 
   const stockWhere = and(
     eq(pantryItems.userId, userId),
     isNull(pantryItems.dateDeleted),
     sql`${pantryItems.currentSizeAmount} > 0`,
   )
-  const stockRows = await db
+  const stockRows = await dbSpan('log.search.stock', () => db
     .select({ id: pantryItems.id, foodId: pantryItems.foodId, productId: pantryItems.productId, amount: pantryItems.currentSizeAmount, unit: pantryItems.currentSizeUnit, expirationDate: pantryItems.expirationDate, frozenDate: pantryItems.frozenDate })
     .from(pantryItems)
-    .where(stockWhere)
+    .where(stockWhere))
   const suggested = attachStock(await suggestedPromise, stockRows)
   const stockedFoodIds = [...new Set(stockRows.flatMap((r) => (r.foodId == null ? [] : [r.foodId])))]
   const stockedProductIds = [...new Set(stockRows.flatMap((r) => (r.productId == null ? [] : [r.productId])))]
@@ -369,7 +370,7 @@ export async function searchLoggables(userId: number, q: string, slot?: string, 
   const productMatch = phrase ? ilike(products.name, `%${phrase}%`) : undefined
   const foodOrder = phrase ? buildRelevanceOrderBy(phrase) : [asc(foods.name)]
 
-  const pantryRows = stockRows.length === 0 ? [] : await db
+  const pantryRows = stockRows.length === 0 ? [] : await dbSpan('log.search.pantry', () => db
     .select({ item: pantryItems, food: foods, product: products })
     .from(pantryItems)
     .leftJoin(foods, eq(pantryItems.foodId, foods.id))
@@ -382,16 +383,16 @@ export async function searchLoggables(userId: number, q: string, slot?: string, 
       ),
     ))
     .orderBy(sql`${pantryItems.expirationDate} ASC NULLS LAST`, asc(pantryItems.id))
-    .limit(SEARCH_LIMIT)
+    .limit(SEARCH_LIMIT))
 
   const [foodRows, productRows] = searchCatalog
     ? await Promise.all([
-        db.select().from(foods)
+        dbSpan('log.search.foods', () => db.select().from(foods)
           .where(and(isNull(foods.dateDeleted), foodMatch, stockedFoodIds.length ? notInArray(foods.id, stockedFoodIds) : undefined))
-          .orderBy(...foodOrder).limit(SEARCH_LIMIT),
-        db.select().from(products)
+          .orderBy(...foodOrder).limit(SEARCH_LIMIT)),
+        dbSpan('log.search.products', () => db.select().from(products)
           .where(and(isNull(products.dateDeleted), productMatch, stockedProductIds.length ? notInArray(products.id, stockedProductIds) : undefined))
-          .orderBy(asc(products.name)).limit(SEARCH_LIMIT),
+          .orderBy(asc(products.name)).limit(SEARCH_LIMIT)),
       ])
     : [[], []]
 
