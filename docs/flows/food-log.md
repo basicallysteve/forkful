@@ -90,24 +90,25 @@ flowchart TD
 
 ## Searching in the dialog
 
-The Log food dialog makes one request per query. The answer has three groups: **In your pantry** (one row per Pantry Item with stock left, soonest-expiring first, with what is left and an expiry note), then Foods and Products. A Food or Product the user has in stock appears only in the pantry group. With an empty query it lists only the pantry group, and shows nothing (no message) when there are none; recents come later (#525).
+The Log food dialog makes one request per query, `GET /api/log/search?q=&slot=&today=` (the slot is the one being logged; `today` is the user's local day, which the 30-day window counts back from). The answer has four groups: **Suggested for Lunch** (the slot being logged) (#525), then **In your pantry** (one row per Pantry Item with stock left, soonest-expiring first, with what is left and an expiry note), then Foods and Products. A Food or Product the user has in stock appears only in the pantry group, and a suggested one only in Suggested; a suggested one that is also in stock shows once, in Suggested, with what is left ("3 cups in pantry"), and picking it ticks Take from pantry (soonest-expiring item) and prefills the last amount, converted into the pantry unit when needed. Each Suggested row reads "Last entered: 2 cups · yesterday" (hidden for a zero amount). With an empty query it lists Suggested and the pantry group, and shows nothing (no message) when both are empty. Typing filters Suggested by name first (matching ones stay on top), then the grouped search runs as before.
 
 ```mermaid
 flowchart TD
     Type["User opens the dialog or types<br/>(typing waits 300 ms; an empty query runs at once)"] --> Req["GET /api/log/search?q="]
     Req --> Auth{"Signed in?"}
     Auth -->|"No"| R401["401 Unauthorized"]
-    Auth -->|"Yes"| Search["searchLoggables(userId, q)"]
-    Search --> Stock["One read: the user's stocked Food and Product ids<br/>(live pantry items, quantity above 0)"]
+    Auth -->|"Yes"| Search["searchLoggables(userId, q, slot)"]
+    Search --> Sugg["Suggestions (needs a slot): one aggregate query over this user's<br/>live entries for the slot in the last 30 days, grouped per Food or Product,<br/>most often logged first, ties most recent, max 8.<br/>Window counts from the client's local today.<br/>Soft-deleted entries and items and Parent Foods left out;<br/>a query keeps only name matches"]
+    Sugg --> Stock["One read: the user's stocked Food and Product ids<br/>(live pantry items, quantity above 0)"]
     Stock --> Pantry["Pantry read joined to Food or Product, matching q:<br/>soonest-expiring first, no date last, max 20.<br/>Expired and frozen items are included"]
     Pantry --> Q{"Empty query, or 1-2 characters?"}
     Q -->|"Yes"| PantryOnly["foods and products: empty"]
-    Q -->|"No"| Catalog["Foods: every word matches, relevance order.<br/>Products: name contains the phrase.<br/>Stocked ids excluded, each max 20"]
+    Q -->|"No"| Catalog["Foods: every word matches, relevance order.<br/>Products: name contains the phrase.<br/>Stocked and suggested ids excluded, each max 20"]
     PantryOnly --> Res
-    Catalog --> Res["200 { pantry, foods, products }"]
+    Catalog --> Res["200 { suggested, pantry, foods, products }"]
     Res --> Stale{"Still the latest query?"}
     Stale -->|"No"| Drop["Result dropped"]
-    Stale -->|"Yes"| Show["In your pantry group, then Foods, then Products.<br/>Empty query and empty lists: nothing shown"]
+    Stale -->|"Yes"| Show["Suggested, In your pantry, Foods, Products.<br/>Empty query and empty lists: nothing shown.<br/>Picking a suggestion prefills its last amount and unit;<br/>a stocked one also ticks Take from pantry"]
     Req -->|"Network or server error"| Err["One error with one Retry<br/>(Retry repeats the same single request)"]
 ```
 
