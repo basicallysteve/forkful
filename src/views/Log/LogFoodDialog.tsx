@@ -294,7 +294,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                 </div>
               )}
             </div>
-          ) : !query.trim() ? null : searching ? (
+          ) : !query.trim() || shortQuery ? null : searching ? (
             <p className="log-food-empty">Searching…</p>
           ) : (
             !searchFailed && (
