@@ -48,7 +48,7 @@ function renderWithProviders(
     isFoodUsedInRecipe = vi.fn().mockReturnValue(false),
   }: {
     foods?: Food[]
-    addFood?: (food: Omit<Food, 'id'>) => void
+    addFood?: (food: Food) => void
     updateFood?: (updatedFood: Food) => void
     deleteFood?: (id: number) => void
     isFoodUsedInRecipe?: (foodId: number, recipes: Recipe[]) => boolean
