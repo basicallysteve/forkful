@@ -6,7 +6,7 @@ import { signUp } from './users'
 import { createFood } from './foods'
 import { createProduct } from './products'
 import { createPantryItem } from './pantry'
-import { deleteFoodLogEntry } from './foodLog'
+import { deleteFoodLogEntry, getDailyLog } from './foodLog'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
 
@@ -103,6 +103,19 @@ describe('POST /api/log with pantryItemId (integration)', () => {
     const { rows } = await pool.query('SELECT pantry_item_id, calories FROM food_log_entries WHERE user_id = $1', [userId])
     expect(rows[0].pantry_item_id).toBe(item.id)
     expect(Number(rows[0].calories)).toBe(100)
+  })
+
+  it('the Daily Log entry carries the pantry item id, so the row can read From pantry (D12)', async () => {
+    const userId = await signedInUser('z')
+    const food = await makeFood()
+    const item = await stockOf(userId, 2, 'cup', { foodId: food.id })
+    await makeFood('ITestLogPan Plain')
+    await POST(postRequest({ foodId: food.id, pantryItemId: item.id, amount: 1, unit: 'cup', logDate: LOG_DATE }))
+    await POST(postRequest({ foodId: food.id, amount: 1, unit: 'cup', logDate: LOG_DATE }))
+
+    const { entries } = await getDailyLog(userId, LOG_DATE)
+
+    expect(entries.map((e) => e.pantryItemId)).toEqual([item.id, null])
   })
 
   it('floors the stock at 0 when logging more than is left, and still logs full nutrition', async () => {

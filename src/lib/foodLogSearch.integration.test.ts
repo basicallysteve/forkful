@@ -65,35 +65,61 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     await pool.end()
   })
 
-  it('returns foods and products matching the query, each flagged inPantry', async () => {
+  it('returns the pantry matches as their own group and leaves them out of foods and products', async () => {
     const userId = await makeUser('a')
     const food = await makeFood('ITestLogSrch Oat food')
+    await makeFood('ITestLogSrch Oat other')
     await makeProduct('ITestLogSrch Oat bar')
-    await stock(userId, { foodId: food.id })
+    await stock(userId, { foodId: food.id }, 2)
 
-    const { foods, products } = await searchLoggables(userId, 'ITestLogSrch oat')
+    const { pantry, foods, products } = await searchLoggables(userId, 'ITestLogSrch oat')
 
-    expect(foods.map((f) => [f.name, f.inPantry])).toEqual([['ITestLogSrch Oat food', true]])
-    expect(products.map((p) => [p.name, p.inPantry])).toEqual([['ITestLogSrch Oat bar', false]])
+    expect(pantry).toHaveLength(1)
+    expect(pantry[0]).toMatchObject({ name: 'ITestLogSrch Oat food', amountLeft: 2, unit: 'cup', frozen: false, expirationDate: null })
+    expect(pantry[0].food?.id).toBe(food.id)
+    expect(pantry[0].product).toBeNull()
+    expect(typeof pantry[0].pantryItemId).toBe('number')
+    expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Oat other'])
+    expect(products.map((p) => p.name)).toEqual(['ITestLogSrch Oat bar'])
   })
 
-  it('sorts in-pantry items first within each group, then by the usual order', async () => {
+  it('orders the pantry rows soonest-expiring first, items with no date last', async () => {
     const userId = await makeUser('b')
-    await makeFood('ITestLogSrch Apple')
-    await makeFood('ITestLogSrch Apricot')
-    const z = await makeFood('ITestLogSrch Zucchini apple')
-    await makeProduct('ITestLogSrch Apple bar')
-    const pz = await makeProduct('ITestLogSrch Apple zesty')
-    await stock(userId, { foodId: z.id })
-    await stock(userId, { productId: pz.id })
+    const late = await makeFood('ITestLogSrch Ord late')
+    const none = await makeFood('ITestLogSrch Ord none')
+    const soon = await makeFood('ITestLogSrch Ord soon')
+    const prod = await makeProduct('ITestLogSrch Ord product')
+    await stock(userId, { foodId: none.id })
+    const lateItem = await stock(userId, { foodId: late.id })
+    const soonItem = await stock(userId, { foodId: soon.id })
+    const prodItem = await stock(userId, { productId: prod.id })
+    await updatePantryItem({ id: lateItem.id, userId, data: { expirationDate: new Date('2031-01-01') } })
+    await updatePantryItem({ id: soonItem.id, userId, data: { expirationDate: new Date('2030-01-01') } })
+    await updatePantryItem({ id: prodItem.id, userId, data: { expirationDate: new Date('2030-06-01') } })
 
-    const { foods, products } = await searchLoggables(userId, 'ITestLogSrch ap')
+    const { pantry } = await searchLoggables(userId, 'ITestLogSrch Ord')
 
-    expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Zucchini apple', 'ITestLogSrch Apple', 'ITestLogSrch Apricot'])
-    expect(products.map((p) => p.name)).toEqual(['ITestLogSrch Apple zesty', 'ITestLogSrch Apple bar'])
+    expect(pantry.map((r) => r.name)).toEqual([
+      'ITestLogSrch Ord soon', 'ITestLogSrch Ord product', 'ITestLogSrch Ord late', 'ITestLogSrch Ord none',
+    ])
+    expect(pantry[1].product?.id).toBe(prod.id)
+    expect(pantry[1].food).toBeNull()
+    expect(pantry[0].expirationDate).toBe(new Date('2030-01-01').toISOString())
   })
 
-  it('does not count empty, deleted or another user\'s pantry items, but counts expired and frozen ones', async () => {
+  it('has one row per pantry item, so two items of one food are two rows', async () => {
+    const userId = await makeUser('m')
+    const food = await makeFood('ITestLogSrch Twin')
+    const a = await stock(userId, { foodId: food.id }, 1)
+    const b = await stock(userId, { foodId: food.id }, 3)
+
+    const { pantry, foods } = await searchLoggables(userId, 'ITestLogSrch Twin')
+
+    expect(pantry.map((r) => r.pantryItemId).sort()).toEqual([a.id, b.id].sort())
+    expect(foods).toEqual([])
+  })
+
+  it('does not list empty, deleted or another user\'s items, but lists expired and frozen ones', async () => {
     const userId = await makeUser('c')
     const otherId = await makeUser('d')
     const empty = await makeFood('ITestLogSrch Empty')
@@ -110,25 +136,27 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     const frozenItem = await stock(userId, { foodId: frozen.id })
     await updatePantryItem({ id: frozenItem.id, userId, data: { frozenDate: new Date() } })
 
-    const { foods } = await searchLoggables(userId, 'ITestLogSrch')
+    const { pantry, foods } = await searchLoggables(userId, 'ITestLogSrch')
 
-    const flag = Object.fromEntries(foods.map((f) => [f.name.replace('ITestLogSrch ', ''), f.inPantry]))
-    expect(flag).toEqual({ Empty: false, Gone: false, Theirs: false, Expired: true, Frozen: true })
+    expect(pantry.map((r) => [r.name.replace('ITestLogSrch ', ''), r.frozen])).toEqual([['Expired', false], ['Frozen', true]])
+    // Empty, deleted and the other user's stay in Foods (they are not in this user's pantry).
+    expect(foods.map((f) => f.name.replace('ITestLogSrch ', '')).sort()).toEqual(['Empty', 'Gone', 'Theirs'])
   })
 
-  it('a pantry product does not lift its linked food', async () => {
+  it('a pantry product does not lift its linked food out of Foods', async () => {
     const userId = await makeUser('e')
     const food = await makeFood('ITestLogSrch Yogurt')
     const product = await makeProduct('ITestLogSrch Yogurt tub', food.id)
     await stock(userId, { productId: product.id })
 
-    const { foods, products } = await searchLoggables(userId, 'ITestLogSrch Yogurt')
+    const { pantry, foods, products } = await searchLoggables(userId, 'ITestLogSrch Yogurt')
 
-    expect(foods.map((f) => f.inPantry)).toEqual([false])
-    expect(products.map((p) => p.inPantry)).toEqual([true])
+    expect(pantry.map((r) => r.name)).toEqual(['ITestLogSrch Yogurt tub'])
+    expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Yogurt'])
+    expect(products).toEqual([])
   })
 
-  it('puts a pantry match first even when it ranks below the top 20, without duplicates (#554)', async () => {
+  it('keeps a pantry match that ranks below the top 20 and fills foods and products from the rest (#554)', async () => {
     const userId = await makeUser('g')
     for (let i = 0; i < 22; i++) await makeFood(`ITestLogSrch Bulk ${String(i).padStart(2, '0')}`)
     for (let i = 0; i < 22; i++) await makeProduct(`ITestLogSrch Bulk ${String(i).padStart(2, '0')}`)
@@ -137,15 +165,13 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     await stock(userId, { foodId: lastFood.id })
     await stock(userId, { productId: lastProduct.id })
 
-    const { foods, products } = await searchLoggables(userId, 'ITestLogSrch Bulk')
+    const { pantry, foods, products } = await searchLoggables(userId, 'ITestLogSrch Bulk')
 
+    expect(pantry.map((r) => r.name)).toEqual(['ITestLogSrch Bulk zzz last', 'ITestLogSrch Bulk zzz last'])
     expect(foods).toHaveLength(20)
     expect(products).toHaveLength(20)
-    expect([foods[0].name, foods[0].inPantry]).toEqual(['ITestLogSrch Bulk zzz last', true])
-    expect([products[0].name, products[0].inPantry]).toEqual(['ITestLogSrch Bulk zzz last', true])
-    expect(new Set(foods.map((f) => f.id)).size).toBe(20)
-    expect(new Set(products.map((p) => p.id)).size).toBe(20)
-    expect(foods.filter((f) => f.inPantry)).toHaveLength(1)
+    expect(foods.some((f) => f.id === lastFood.id)).toBe(false)
+    expect(products.some((p) => p.id === lastProduct.id)).toBe(false)
   })
 
   it('caps each list at 20', async () => {
@@ -159,7 +185,7 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     expect(products).toHaveLength(20)
   })
 
-  it('an empty or whitespace query lists only the user\'s pantry items', async () => {
+  it('an empty or whitespace query lists only the pantry group', async () => {
     const userId = await makeUser('g')
     const food = await makeFood('ITestLogSrch Zzz stocked food')
     const product = await makeProduct('ITestLogSrch Zzz stocked product')
@@ -168,12 +194,10 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     await stock(userId, { productId: product.id })
 
     for (const q of ['', '   ']) {
-      const { foods, products } = await searchLoggables(userId, q)
-      expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Zzz stocked food'])
-      expect(foods.every((f) => f.inPantry)).toBe(true)
-      // With no query only the products the user has on hand are offered, never the whole catalogue.
-      expect(products.every((p) => p.inPantry)).toBe(true)
-      expect(products.map((p) => p.name)).toEqual(['ITestLogSrch Zzz stocked product'])
+      const { pantry, foods, products } = await searchLoggables(userId, q)
+      expect(pantry.map((r) => r.name).sort()).toEqual(['ITestLogSrch Zzz stocked food', 'ITestLogSrch Zzz stocked product'])
+      expect(foods).toEqual([])
+      expect(products).toEqual([])
     }
   })
 
@@ -182,18 +206,8 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     await makeFood('ITestLogSrch Unstocked food')
     await makeProduct('ITestLogSrch Unstocked product')
     for (const q of ['', '   ']) {
-      expect(await searchLoggables(userId, q)).toEqual({ foods: [], products: [] })
+      expect(await searchLoggables(userId, q)).toEqual({ pantry: [], foods: [], products: [] })
     }
-  })
-
-  it('an empty query orders the pantry items by name', async () => {
-    const userId = await makeUser('j')
-    const b = await makeFood('ITestLogSrch Bravo')
-    const a = await makeFood('ITestLogSrch Alpha')
-    await stock(userId, { foodId: b.id })
-    await stock(userId, { foodId: a.id })
-    const { foods } = await searchLoggables(userId, '')
-    expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Alpha', 'ITestLogSrch Bravo'])
   })
 
   it('with 1 or 2 characters returns only pantry matches and skips the catalog (#554)', async () => {
@@ -206,9 +220,10 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     await stock(userId, { productId: stockedProduct.id })
 
     for (const q of ['Q', 'Qz', ' Qz ']) {
-      const { foods, products } = await searchLoggables(userId, q)
-      expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Qzx stocked food'])
-      expect(products.map((p) => p.name)).toEqual(['ITestLogSrch Qzx stocked product'])
+      const { pantry, foods, products } = await searchLoggables(userId, q)
+      expect(pantry.map((r) => r.name).sort()).toEqual(['ITestLogSrch Qzx stocked food', 'ITestLogSrch Qzx stocked product'])
+      expect(foods).toEqual([])
+      expect(products).toEqual([])
     }
   })
 
@@ -219,8 +234,9 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     await makeProduct('ITestLogSrch Qzx other product')
     await stock(userId, { foodId: stockedFood.id })
 
-    const { foods, products } = await searchLoggables(userId, 'Qzx')
-    expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Qzx stocked food', 'ITestLogSrch Qzx other food'])
+    const { pantry, foods, products } = await searchLoggables(userId, 'Qzx')
+    expect(pantry.map((r) => r.name)).toEqual(['ITestLogSrch Qzx stocked food'])
+    expect(foods.map((f) => f.name)).toEqual(['ITestLogSrch Qzx other food'])
     expect(products.map((p) => p.name)).toEqual(['ITestLogSrch Qzx other product'])
   })
 
@@ -230,7 +246,7 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     expect(res.status).toBe(401)
   })
 
-  it('GET returns both groups for a signed-in user, including inPantry', async () => {
+  it('GET returns the pantry, foods and products groups for a signed-in user', async () => {
     const userId = await makeUser('h')
     const food = await makeFood('ITestLogSrch Route food')
     await makeProduct('ITestLogSrch Route product')
@@ -241,7 +257,8 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
 
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body.foods.map((f: { name: string; inPantry: boolean }) => [f.name, f.inPantry])).toEqual([['ITestLogSrch Route food', true]])
+    expect(body.pantry.map((r: { name: string }) => r.name)).toEqual(['ITestLogSrch Route food'])
+    expect(body.foods).toEqual([])
     expect(body.products.map((p: { name: string }) => p.name)).toEqual(['ITestLogSrch Route product'])
   })
 })

@@ -44,11 +44,8 @@ function search(q: string) {
   fireEvent.change(screen.getByLabelText('Search foods'), { target: { value: q } })
 }
 
-function results(foods: Array<Food & { inPantry?: boolean }> = [], products: Array<Product & { inPantry?: boolean }> = []) {
-  return {
-    foods: foods.map((f) => ({ inPantry: false, ...f })),
-    products: products.map((p) => ({ inPantry: false, ...p })),
-  }
+function results(foods: Food[] = [], products: Product[] = []) {
+  return { pantry: [], foods, products }
 }
 
 beforeEach(() => {
@@ -150,24 +147,18 @@ describe('LogFoodDialog Products group', () => {
     expect(screen.queryByText('Greek yogurt, Fage 0%')).toBeNull()
   })
 
-  it('lists pantry items first in each group and tags them "In pantry"', async () => {
+  it('keeps the server order in each group and shows no In pantry tag (#539)', async () => {
     const oats: Food = { ...yogurtFood, id: 2, name: 'Oats' }
     const bran: Food = { ...yogurtFood, id: 3, name: 'Bran' }
     const granola: Product = { ...yogurtProduct, id: 91, name: 'Granola' }
-    apiSearchLoggables.mockResolvedValue(
-      results([{ ...oats, inPantry: true }, bran], [granola, { ...yogurtProduct, id: 92, name: 'Muesli', inPantry: true }]),
-    )
+    apiSearchLoggables.mockResolvedValue(results([oats, bran], [granola, { ...yogurtProduct, id: 92, name: 'Muesli' }]))
     open()
     search('o')
     await screen.findByText('Products', {}, { timeout: 2000 })
     const foodNames = within(screen.getByRole('group', { name: 'Foods' })).getAllByRole('button').map((b) => b.textContent)
     expect(foodNames[0]).toContain('Oats')
-    expect(foodNames[0]).toContain('In pantry')
-    expect(foodNames[1]).not.toContain('In pantry')
-    const productItems = within(screen.getByRole('group', { name: 'Products' })).getAllByRole('button')
-    // The server decides the order; the dialog keeps it, tagging only the in-pantry rows.
-    expect(productItems.map((b) => b.textContent?.includes('In pantry'))).toEqual([false, true])
-    expect(screen.getAllByText('In pantry')).toHaveLength(2)
+    expect(foodNames[1]).toContain('Bran')
+    expect(screen.queryByText('In pantry')).toBeNull()
   })
 
   it('shows nothing on open, with no message, when the pantry is empty', async () => {
@@ -179,20 +170,19 @@ describe('LogFoodDialog Products group', () => {
     expect(screen.queryByText('Products')).toBeNull()
   })
 
-  it('shows the pantry foods and products with group headers on open', async () => {
-    apiSearchLoggables.mockResolvedValue(
-      results([{ ...yogurtFood, inPantry: true }], [{ ...yogurtProduct, inPantry: true }]),
-    )
+  it('shows the pantry rows, with products and foods in the same group, on open', async () => {
+    apiSearchLoggables.mockResolvedValue({
+      pantry: [
+        { pantryItemId: 1, name: yogurtFood.name, food: yogurtFood, product: null, amountLeft: 200, unit: 'g', expirationDate: null, frozen: false },
+        { pantryItemId: 2, name: yogurtProduct.name, food: null, product: yogurtProduct, amountLeft: 1, unit: 'tub', expirationDate: null, frozen: false },
+      ],
+      foods: [],
+      products: [],
+    })
     open()
-    expect(await screen.findByText('Products')).toBeTruthy()
-    expect(screen.getByText('Foods')).toBeTruthy()
-    expect(screen.getAllByText('In pantry')).toHaveLength(2)
-  })
-
-  it('also lists in-pantry foods for an empty query', async () => {
-    apiSearchLoggables.mockResolvedValue(results([{ ...yogurtFood, inPantry: true }], []))
-    open()
-    expect(await screen.findByText('In pantry')).toBeTruthy()
+    expect(await screen.findByRole('group', { name: 'In your pantry' })).toBeTruthy()
+    expect(screen.getByText('Greek yogurt')).toBeTruthy()
+    expect(screen.getByText('Greek yogurt, Fage 0%')).toBeTruthy()
     expect(apiSearchLoggables).toHaveBeenCalledWith('', expect.any(AbortSignal))
   })
 })

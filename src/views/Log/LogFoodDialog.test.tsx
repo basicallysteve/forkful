@@ -9,8 +9,8 @@ import { UnauthorizedError } from '@/lib/api/errors'
 const { apiCreateFoodLogEntry, apiSearchLoggables } = vi.hoisted(() => ({ apiCreateFoodLogEntry: vi.fn(), apiSearchLoggables: vi.fn() }))
 vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
 
-// The dialog's empty-query list comes from the server (#538): only the user's pantry foods. The fake
-// server answers an empty query with `pantry.foods`; the wrapper below sets it from a test-only
+// The dialog's empty-query list comes from the server (#538). The fake server answers an empty query
+// with `pantry.foods` as plain Foods (the In your pantry group is covered in LogFoodDialog.pantry.test.tsx); the wrapper below sets it from a test-only
 // `pantryFoods` prop before rendering the real dialog (which has no such prop).
 const pantry = { foods: [] as Food[] }
 type DialogProps = React.ComponentProps<typeof RealLogFoodDialog> & { pantryFoods: Food[] }
@@ -60,7 +60,8 @@ async function pickUnit(label: string) {
 beforeEach(() => {
   apiSearchLoggables.mockReset()
   apiSearchLoggables.mockImplementation(async (q: string) => ({
-    foods: q ? [] : pantry.foods.map((f) => ({ ...f, inPantry: true })),
+    pantry: [],
+    foods: q ? [] : pantry.foods,
     products: [],
   }))
 })
@@ -197,10 +198,10 @@ describe('LogFoodDialog results list', () => {
     expect(document.body.querySelector('.log-food-item')).toBeNull()
   })
 
-  it('shows the pantry foods with the In pantry tag on open', async () => {
+  it('no longer tags rows with In pantry (the group header replaces it, #539)', async () => {
     openWith([bread])
     expect(await screen.findByText('Bread')).toBeTruthy()
-    expect(screen.getByText('In pantry')).toBeTruthy()
+    expect(screen.queryByText('In pantry')).toBeNull()
   })
 
   it('shows an error with a retry, not "No foods found", when the search fails', async () => {
@@ -211,7 +212,7 @@ describe('LogFoodDialog results list', () => {
     expect(alert.textContent).toMatch(/could not search/i)
     expect(screen.queryByText(/No foods found/i)).toBeNull()
 
-    apiSearchLoggables.mockResolvedValueOnce({ foods: [{ ...bread, id: 55, name: 'Oats', inPantry: false }], products: [] })
+    apiSearchLoggables.mockResolvedValueOnce({ pantry: [], foods: [{ ...bread, id: 55, name: 'Oats' }], products: [] })
     fireEvent.click(screen.getByRole('button', { name: /retry/i }))
     expect(await screen.findByText('Oats')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()

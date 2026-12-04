@@ -16,7 +16,7 @@ describe('LogFoodDialog logging to the viewed day', () => {
     apiCreateFoodLogEntry.mockReset()
     apiCreateFoodLogEntry.mockResolvedValue({ id: 1 })
     apiSearchLoggables.mockReset()
-    apiSearchLoggables.mockResolvedValue({ foods: [{ ...bread, inPantry: true }], products: [] })
+    apiSearchLoggables.mockResolvedValue({ pantry: [], foods: [bread], products: [] })
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 3, 12, 0, 0))
   })

@@ -97,6 +97,19 @@ describe('Log view meal slot grouping', () => {
     expect(row.textContent).toMatch(/Fat 3g/)
     expect(row.textContent).toMatch(/Fiber 1g/)
   })
+
+  it('labels an entry taken from the pantry "From pantry" (D12), and only that one', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Yogurt', 'Breakfast'), pantryItemId: 9 },
+      entry(2, 'Test Toast', 'Breakfast'),
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Yogurt')
+    const yogurtRow = screen.getByText('Test Yogurt').closest('li') as HTMLElement
+    const toastRow = screen.getByText('Test Toast').closest('li') as HTMLElement
+    expect(within(yogurtRow).getByText('From pantry')).toBeTruthy()
+    expect(within(toastRow).queryByText('From pantry')).toBeNull()
+  })
 })
 
 describe('Log view section state', () => {
