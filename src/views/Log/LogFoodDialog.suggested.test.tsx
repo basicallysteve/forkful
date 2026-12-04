@@ -110,4 +110,11 @@ describe('LogFoodDialog suggestions', () => {
     await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
     expect(apiCreateFoodLogEntry.mock.calls[0][0]).toMatchObject({ foodId: 2, amount: 1, unit: 'cup' })
   })
+
+  it('shows the last amount with the unit pluralized like the pantry rows', async () => {
+    answer({ suggested: [{ ...oatsSuggestion, lastAmount: 1, lastUnit: 'cup' }, { ...barSuggestion, lastAmount: 2, lastUnit: 'cup' }] })
+    open()
+    expect(await screen.findByText('Last: 1 cup')).toBeTruthy()
+    expect(screen.getByText('Last: 2 cups')).toBeTruthy()
+  })
 })
