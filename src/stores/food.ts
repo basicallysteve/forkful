@@ -8,11 +8,10 @@ type FoodStore = {
     addFood: (food: Omit<Food, 'id'>) => void
     updateFood: (updatedFood: Food) => void
     deleteFood: (id: number) => void,
-    getFoodByName: (name: string) => Food | undefined,
     isFoodUsedInRecipe: (foodId: number, recipes: Recipe[]) => boolean
 }
 
-export const useFoodStore = create<FoodStore>((set, get) => ({
+export const useFoodStore = create<FoodStore>((set) => ({
     foods: [],
     setFoods: (foods: Food[]) => set({ foods }),
     addFood: (food: Omit<Food, 'id'>) => set(state => {
@@ -27,10 +26,6 @@ export const useFoodStore = create<FoodStore>((set, get) => ({
     deleteFood: (id: number) => set(state => ({
         foods: state.foods.filter(food => food.id !== id)
     })),
-    getFoodByName: (name: string) => {
-        const food = get().foods.find(f => f.name.toLowerCase() === name.toLowerCase())
-        return food
-    },
     isFoodUsedInRecipe: (foodId: number, recipes: Recipe[]): boolean => {
         return recipes.some(recipe =>
             recipe.ingredients.some(
