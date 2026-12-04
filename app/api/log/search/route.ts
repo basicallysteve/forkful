@@ -8,6 +8,6 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const params = new URL(request.url).searchParams
-  const result = await searchLoggables(user.userId, params.get('q') ?? '', params.get('slot') ?? undefined)
+  const result = await searchLoggables(user.userId, params.get('q') ?? '', params.get('slot') ?? undefined, params.get('today') ?? undefined)
   return NextResponse.json(result)
 }

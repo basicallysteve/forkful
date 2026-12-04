@@ -68,6 +68,10 @@ export type LoggableSuggestion = {
   product: Product | null
   lastAmount: number
   lastUnit: string | null
+  // The user-local day (YYYY-MM-DD) of that latest entry.
+  lastLogDate: string
+  // The soonest-expiring stocked Pantry Item of this Food or Product, or null when none has stock left.
+  pantry: LoggablePantryItem | null
 }
 
 // One Log food search: the User's pantry items matching the query (soonest-expiring first), then the

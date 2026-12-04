@@ -11,8 +11,8 @@ import { isUnauthorizedError } from '@/lib/api/errors'
 import { getTodayDateString } from '@/utils/dateHelpers'
 import { MIN_CATALOG_SEARCH_LENGTH } from '@/utils/logSearch'
 import { getUnitLabel, allowedUnitsForFood } from '@/utils/unitConversion'
-import { unitsForPantryItem } from '@/utils/convertFoodAmount'
-import { pantryExpiryNote, pantryLeftText } from '@/utils/pantryLogNote'
+import { convertFoodAmount, unitsForPantryItem } from '@/utils/convertFoodAmount'
+import { pantryExpiryNote, pantryInText, pantryLeftText, lastEnteredNote } from '@/utils/pantryLogNote'
 import { unitResolvesForFood } from '@/utils/foodNutrition'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
@@ -185,21 +185,28 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   }
 
   // A row from Suggested: the same pick as a Food or Product, with the last amount and unit prefilled.
+  // A stocked one is picked like a pantry row (Take from pantry ticked), with the last amount converted
+  // into a unit the pantry item can be taken in.
   function pickSuggestion(row: LoggableSuggestion) {
+    const last = row.lastAmount > 0 ? { amount: row.lastAmount, unit: row.lastUnit } : null
+    if (row.pantry && pickPantryItem(row.pantry, last)) return
     if (row.product) pickProduct(row.product)
     else pickFood(row.food!)
     const units = row.product ? unitsForProduct(row.product) : allowedUnitsForFood(row.food!)
-    if (row.lastUnit && units.includes(row.lastUnit) && row.lastAmount > 0) {
-      setUnit(row.lastUnit)
-      setAmount(row.lastAmount)
+    if (last?.unit && units.includes(last.unit)) {
+      setUnit(last.unit)
+      setAmount(last.amount)
     }
   }
 
   // A row from In your pantry: Take from pantry starts ticked (when a unit converts to the item's unit).
-  function pickPantryItem(row: LoggablePantryItem) {
+  // `last` (a suggestion's latest entry) prefills the amount when its unit is offered, or converts into
+  // the pantry unit when it is not. Returns false when nothing converts, so a suggestion falls back to a plain pick.
+  function pickPantryItem(row: LoggablePantryItem, last: { amount: number; unit: string | null } | null = null): boolean {
     const source = (row.product ?? row.food)!
     const units = row.product ? unitsForProduct(row.product) : allowedUnitsForFood(row.food!)
     const convertible = pantryUnitsFor(row, source)
+    if (last && convertible.length === 0) return false
     if (row.product) {
       setSelectedProduct(row.product)
       setSelectedFood(null)
@@ -212,6 +219,19 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     setUnit((convertible.length > 0 ? convertible : units)[0])
     setAmount(1)
     setError(null)
+    if (last?.unit) {
+      if (convertible.includes(last.unit)) {
+        setUnit(last.unit)
+        setAmount(last.amount)
+      } else {
+        const converted = convertFoodAmount(source, last.amount, last.unit, row.unit!)
+        if (converted !== null && converted > 0) {
+          setUnit(row.unit!)
+          setAmount(Math.round(converted * 100) / 100)
+        }
+      }
+    }
+    return true
   }
 
   function toggleTakeFromPantry(checked: boolean) {
@@ -270,6 +290,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   // The Foods header appears once another group sits above or below it.
   const showFoodsHeader = (showProductsGroup || showPantryGroup || showSuggestedGroup) && shown.length > 0
   const today = new Date()
+  const todayString = getTodayDateString()
 
   return (
     <Modal
@@ -309,12 +330,14 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                   <div id={`${groupId}-suggested`} className="log-food-group">{`Suggested for ${mealSlot}`}</div>
                   <ul className="log-food-list">
                     {suggested.map((row) => {
+                      const lastNote = lastEnteredNote(row.lastAmount, row.lastUnit, row.lastLogDate, todayString)
                       return (
                         <li key={`${row.product ? 'p' : 'f'}${(row.product ?? row.food)!.id}`}>
                           <button type="button" className="log-food-item" onClick={() => pickSuggestion(row)}>
                             <span className="log-food-item-name">{row.name}</span>
                             <span className="log-food-item-macros">
-                              {`Last: ${pantryLeftText(row.lastAmount, row.lastUnit).replace(/ left$/, '')}`}
+                              {lastNote}
+                              {row.pantry && <>{lastNote && ' · '}<span className="log-food-item-note">{pantryInText(row.pantry.amountLeft, row.pantry.unit)}</span></>}
                             </span>
                           </button>
                         </li>

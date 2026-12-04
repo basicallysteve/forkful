@@ -1,5 +1,6 @@
 import type { DailyLog, FoodLogEntry, LoggableSearchResult } from '@/types/FoodLogEntry'
 import { assertWriteOk } from './errors'
+import { getTodayDateString } from '@/utils/dateHelpers'
 
 type RawFoodLogEntry = Omit<FoodLogEntry, 'dateAdded'> & { dateAdded: string }
 type RawDailyLog = Omit<DailyLog, 'entries'> & { entries: RawFoodLogEntry[] }
@@ -65,7 +66,8 @@ export async function apiRestoreFoodLogEntry(id: number): Promise<FoodLogEntry> 
 // Pass a `signal` to cancel it when a newer search supersedes it (#554).
 // `mealSlot` asks for that slot's suggestions in the same request (#525).
 export async function apiSearchLoggables(q: string, signal?: AbortSignal, mealSlot?: string | null): Promise<LoggableSearchResult> {
-  const slot = mealSlot ? `&slot=${encodeURIComponent(mealSlot)}` : ''
+  // The user's local today, so the server counts the suggestion window in the same days as `log_date`.
+  const slot = mealSlot ? `&slot=${encodeURIComponent(mealSlot)}&today=${getTodayDateString()}` : ''
   const res = await fetch(`/api/log/search?q=${encodeURIComponent(q)}${slot}`, { signal })
   assertWriteOk(res, 'Failed to search foods')
   return res.json()

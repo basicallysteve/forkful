@@ -21,8 +21,34 @@ export function pantryExpiryNote(expirationDate: string | null, frozen: boolean,
   return `Expired ${-days} days ago`
 }
 
+/** An amount with its unit, e.g. "2 cups". Exactly one keeps the unit as stored ("1 cup"). */
+function amountWithUnit(amount: number, unit: string | null): string {
+  if (!unit) return `${amount}`
+  return `${amount} ${amount === 1 ? unit : getUnitLabel(unit)}`
+}
+
 /** What is left of a Pantry Item, e.g. "2 cups left". Exactly one keeps the unit as stored ("1 cup left"). */
 export function pantryLeftText(amount: number, unit: string | null): string {
-  if (!unit) return `${amount} left`
-  return `${amount} ${amount === 1 ? unit : getUnitLabel(unit)} left`
+  return `${amountWithUnit(amount, unit)} left`
+}
+
+/** The stock shown on a Suggested row, e.g. "3 cups in pantry". */
+export function pantryInText(amount: number, unit: string | null): string {
+  return `${amountWithUnit(amount, unit)} in pantry`
+}
+
+function dayNumber(day: string): number {
+  const [y, m, d] = day.split('-').map(Number)
+  return Date.UTC(y, m - 1, d)
+}
+
+/**
+ * The note on a Suggested row: "Last entered: 2 cups · yesterday". `logDate` is the entry's user-local day
+ * and `today` the user's local today (both YYYY-MM-DD). Null for a zero amount (legacy rows).
+ */
+export function lastEnteredNote(amount: number, unit: string | null, logDate: string, today: string): string | null {
+  if (!(amount > 0)) return null
+  const days = Math.max(0, Math.round((dayNumber(today) - dayNumber(logDate)) / MS_PER_DAY))
+  const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`
+  return `Last entered: ${amountWithUnit(amount, unit)} · ${when}`
 }
