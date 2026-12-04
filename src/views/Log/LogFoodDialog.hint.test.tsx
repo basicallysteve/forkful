@@ -15,7 +15,7 @@ function type(value: string) {
 
 beforeEach(() => {
   apiSearchLoggables.mockReset()
-  apiSearchLoggables.mockResolvedValue({ foods: [], products: [] })
+  apiSearchLoggables.mockResolvedValue({ pantry: [], foods: [], products: [] })
 })
 
 describe('LogFoodDialog short-query hint (#554)', () => {
@@ -66,7 +66,11 @@ describe('LogFoodDialog short-query hint (#554)', () => {
 
   it('still lists the pantry matches the server returns for a short query', async () => {
     apiSearchLoggables.mockResolvedValue({
-      foods: [{ id: 1, name: 'Milk', calories: 1, protein: 1, carbs: 1, fat: 1, fiber: 0, servingSize: 1, servingUnit: 'cup', measurements: [{ unit: 'cup' }], inPantry: true }],
+      pantry: [{
+        pantryItemId: 5, name: 'Milk', amountLeft: 2, unit: 'cup', expirationDate: null, frozen: false, product: null,
+        food: { id: 1, name: 'Milk', calories: 1, protein: 1, carbs: 1, fat: 1, fiber: 0, servingSize: 1, servingUnit: 'cup', measurements: [{ unit: 'cup' }] },
+      }],
+      foods: [],
       products: [],
     })
     render(open())

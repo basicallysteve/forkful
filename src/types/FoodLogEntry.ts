@@ -35,6 +35,8 @@ export type FoodLogEntry = Macros & {
   // The Meal Slot label at log time, a string snapshot (not a FK): renaming or removing a slot never
   // rewrites it. Null when logged without a slot.
   mealSlot: string | null
+  // The Pantry Item this entry was taken from (D12: the row reads "From pantry"); null/absent otherwise.
+  pantryItemId?: number | null
   dateAdded: Date
 }
 
@@ -45,8 +47,19 @@ export type DailyLog = {
   total: Macros
 }
 
-// One Log food search (#538): the Foods and Products matching a query, each flagged when the User has
-// stock of that exact Food or Product in the pantry.
-export type LoggableFood = Food & { inPantry: boolean }
-export type LoggableProduct = Product & { inPantry: boolean }
-export type LoggableSearchResult = { foods: LoggableFood[]; products: LoggableProduct[] }
+// One row of the Log dialog's "In your pantry" group (#539): one Pantry Item of this User with stock
+// left, as a Food or a Product (exactly one is set). `expirationDate` is an ISO string.
+export type LoggablePantryItem = {
+  pantryItemId: number
+  name: string
+  food: Food | null
+  product: Product | null
+  amountLeft: number
+  unit: string | null
+  expirationDate: string | null
+  frozen: boolean
+}
+
+// One Log food search: the User's pantry items matching the query (soonest-expiring first), then the
+// other Foods and Products matching it. A Food or Product the User has in stock appears only in `pantry`.
+export type LoggableSearchResult = { pantry: LoggablePantryItem[]; foods: Food[]; products: Product[] }

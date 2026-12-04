@@ -13,6 +13,8 @@ export type CreateFoodLogEntryData = {
   sourceType?: 'food' | 'product'
   foodId?: number
   productId?: number
+  // Take from this Pantry Item (D2): the server deducts the converted amount, floored at 0.
+  pantryItemId?: number
   amount: number
   unit: string
   logDate: string

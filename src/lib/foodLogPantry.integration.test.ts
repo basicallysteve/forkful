@@ -6,7 +6,7 @@ import { signUp } from './users'
 import { createFood } from './foods'
 import { createProduct } from './products'
 import { createPantryItem } from './pantry'
-import { deleteFoodLogEntry } from './foodLog'
+import { deleteFoodLogEntry, getDailyLog } from './foodLog'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
 
@@ -103,6 +103,19 @@ describe('POST /api/log with pantryItemId (integration)', () => {
     const { rows } = await pool.query('SELECT pantry_item_id, calories FROM food_log_entries WHERE user_id = $1', [userId])
     expect(rows[0].pantry_item_id).toBe(item.id)
     expect(Number(rows[0].calories)).toBe(100)
+  })
+
+  it('the Daily Log entry carries the pantry item id, so the row can read From pantry (D12)', async () => {
+    const userId = await signedInUser('z')
+    const food = await makeFood()
+    const item = await stockOf(userId, 2, 'cup', { foodId: food.id })
+    await makeFood('ITestLogPan Plain')
+    await POST(postRequest({ foodId: food.id, pantryItemId: item.id, amount: 1, unit: 'cup', logDate: LOG_DATE }))
+    await POST(postRequest({ foodId: food.id, amount: 1, unit: 'cup', logDate: LOG_DATE }))
+
+    const { entries } = await getDailyLog(userId, LOG_DATE)
+
+    expect(entries.map((e) => e.pantryItemId)).toEqual([item.id, null])
   })
 
   it('floors the stock at 0 when logging more than is left, and still logs full nutrition', async () => {
@@ -264,5 +277,28 @@ describe('POST /api/log with pantryItemId (integration)', () => {
     expect(await currentAmount(item.id)).toBe(2)
     const { rows } = await pool.query('SELECT pantry_item_id FROM food_log_entries WHERE user_id = $1', [userId])
     expect(rows[0].pantry_item_id).toBeNull()
+  })
+
+  it('deducts 1 lb from a pound pantry item for a grams-only food, and rejects units that cannot convert', async () => {
+    const userId = await signedInUser('lb')
+    const food = await createFood({
+      name: 'ITestLogPan Pork', calories: 250, protein: 20, carbs: 0, fat: 18, fiber: 0,
+      servingSize: 100, servingUnit: 'g', measurements: [{ unit: 'g' }, { unit: 'scoop', gramsPerUnit: 453.592 }, { unit: 'slice' }],
+    })
+    const item = await stockOf(userId, 6, 'lb', { foodId: food.id })
+
+    const res = await POST(postRequest({ foodId: food.id, pantryItemId: item.id, amount: 1, unit: 'lb', logDate: LOG_DATE }))
+    expect(res.status).toBe(201)
+    expect(await currentAmount(item.id)).toBe(5)
+
+    const scoop = await POST(postRequest({ foodId: food.id, pantryItemId: item.id, amount: 1, unit: 'scoop', logDate: LOG_DATE }))
+    expect(scoop.status).toBe(201)
+    expect(await currentAmount(item.id)).toBeCloseTo(4, 3)
+
+    const slice = await POST(postRequest({ foodId: food.id, pantryItemId: item.id, amount: 1, unit: 'slice', logDate: LOG_DATE }))
+    expect(slice.status).toBe(400)
+    // Without a pantry item, a unit the food does not list is still rejected.
+    const plain = await POST(postRequest({ foodId: food.id, amount: 1, unit: 'lb', logDate: LOG_DATE }))
+    expect(plain.status).toBe(400)
   })
 })

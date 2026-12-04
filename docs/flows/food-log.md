@@ -90,25 +90,43 @@ flowchart TD
 
 ## Searching in the dialog
 
-The Log food dialog makes one request per query. With an empty query it lists only the user's pantry items, and shows nothing (no message) when there are none; recents come later (#525).
+The Log food dialog makes one request per query. The answer has three groups: **In your pantry** (one row per Pantry Item with stock left, soonest-expiring first, with what is left and an expiry note), then Foods and Products. A Food or Product the user has in stock appears only in the pantry group. With an empty query it lists only the pantry group, and shows nothing (no message) when there are none; recents come later (#525).
 
 ```mermaid
 flowchart TD
     Type["User opens the dialog or types<br/>(typing waits 300 ms; an empty query runs at once)"] --> Req["GET /api/log/search?q="]
     Req --> Auth{"Signed in?"}
     Auth -->|"No"| R401["401 Unauthorized"]
-    Auth -->|"Yes"| Search["searchLoggables(userId, q):<br/>foods and products queried in one handler"]
-    Search --> Q{"Empty or whitespace query?"}
-    Q -->|"Yes"| Empty["Foods and products: only those in the pantry, by name.<br/>None in the pantry: empty lists"]
-    Q -->|"No"| Match["Foods: every word matches, relevance order.<br/>Products: name contains the phrase"]
-    Empty --> Flag
-    Match --> Flag["inPantry = EXISTS live pantry item of this user,<br/>quantity above 0, for that exact Food or Product<br/>(expired and frozen count; a product never lifts its food)"]
-    Flag --> Sort["Order: in pantry first, then the usual order.<br/>Each list capped at 20"]
-    Sort --> Res["200 { foods, products }"]
+    Auth -->|"Yes"| Search["searchLoggables(userId, q)"]
+    Search --> Stock["One read: the user's stocked Food and Product ids<br/>(live pantry items, quantity above 0)"]
+    Stock --> Pantry["Pantry read joined to Food or Product, matching q:<br/>soonest-expiring first, no date last, max 20.<br/>Expired and frozen items are included"]
+    Pantry --> Q{"Empty query, or 1-2 characters?"}
+    Q -->|"Yes"| PantryOnly["foods and products: empty"]
+    Q -->|"No"| Catalog["Foods: every word matches, relevance order.<br/>Products: name contains the phrase.<br/>Stocked ids excluded, each max 20"]
+    PantryOnly --> Res
+    Catalog --> Res["200 { pantry, foods, products }"]
     Res --> Stale{"Still the latest query?"}
     Stale -->|"No"| Drop["Result dropped"]
-    Stale -->|"Yes"| Show["Foods group, then Products group;<br/>pantry rows tagged In pantry.<br/>Empty query and empty lists: nothing shown"]
+    Stale -->|"Yes"| Show["In your pantry group, then Foods, then Products.<br/>Empty query and empty lists: nothing shown"]
     Req -->|"Network or server error"| Err["One error with one Retry<br/>(Retry repeats the same single request)"]
+```
+
+## Taking from the pantry in the dialog
+
+Picking a row from **In your pantry** opens the confirm step with **Take from pantry** ticked, and only units convertible to the Pantry Item's unit are offered. Picking from Foods or Products shows no checkbox (the user has no stock of it). Saving with it ticked sends `pantryItemId`; the write path is the one from #132.
+
+```mermaid
+flowchart TD
+    Pick{"Picked from"} -->|"In your pantry"| Ticked["Take from pantry ticked:<br/>Yogurt, 2 cups left.<br/>Units limited to those convertible to the item's unit"]
+    Pick -->|"Foods or Products"| NoBox["No checkbox, all units"]
+    Ticked --> Untick{"User unticks?"}
+    Untick -->|"Yes"| All["All units offered, no pantryItemId sent"]
+    Untick -->|"No"| Save
+    All --> Save["POST /api/log"]
+    NoBox --> Save
+    Save --> Ok{"Saved?"}
+    Ok -->|"Yes, with pantryItemId"| Deduct["Server deducts the converted amount, floored at 0.<br/>The entry keeps pantry_item_id: its Daily Log row reads From pantry"]
+    Ok -->|"Offline or 500"| Keep["Dialog stays open with its values and shows an error"]
 ```
 
 ## Notes

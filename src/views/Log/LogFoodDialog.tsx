@@ -11,10 +11,12 @@ import { isUnauthorizedError } from '@/lib/api/errors'
 import { getTodayDateString } from '@/utils/dateHelpers'
 import { MIN_CATALOG_SEARCH_LENGTH } from '@/utils/logSearch'
 import { getUnitLabel, allowedUnitsForFood } from '@/utils/unitConversion'
+import { unitsForPantryItem } from '@/utils/convertFoodAmount'
+import { pantryExpiryNote, pantryLeftText } from '@/utils/pantryLogNote'
 import { unitResolvesForFood } from '@/utils/foodNutrition'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
-import type { FoodLogEntry, LoggableFood, LoggableProduct } from '@/types/FoodLogEntry'
+import type { FoodLogEntry, LoggablePantryItem } from '@/types/FoodLogEntry'
 
 interface LogFoodDialogProps {
   visible: boolean
@@ -32,6 +34,9 @@ interface LogFoodDialogProps {
 // so a non-empty sentinel stands in for null at the Dropdown boundary only.
 const NO_SLOT = '\u0000no-slot'
 
+// Where the Unit and Meal slot lists render: <body>, so they float above the dialog instead of adding to its height.
+const listParent = typeof document === 'undefined' ? undefined : document.body
+
 // Results kept in memory, and how many of them are listed. Beyond DISPLAY_RESULTS the user refines the
 // search instead of paging (a paginator wraps badly on a phone).
 const MAX_RESULTS = 50
@@ -43,6 +48,12 @@ function unitsForProduct(product: Product): string[] {
   return units.length > 0 ? units : [product.servingUnit || 'serving']
 }
 
+// While taking from the pantry: the pantry unit's whole family plus the source's own units that convert to it.
+function pantryUnitsFor(pick: LoggablePantryItem | null, source: Food | Product | null | undefined): string[] {
+  if (!pick?.unit || !source) return []
+  return unitsForPantryItem(source, pick.unit)
+}
+
 // Touch devices open the keyboard on focus, which can push the dialog under the sticky header (#252),
 // so only pointer devices get the search input focused automatically.
 function canAutoFocus(): boolean {
@@ -52,13 +63,17 @@ function canAutoFocus(): boolean {
 
 export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, onHide, onLogged }: LogFoodDialogProps) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<LoggableFood[]>([])
+  const [pantryRows, setPantryRows] = useState<LoggablePantryItem[]>([])
+  const [results, setResults] = useState<Food[]>([])
   const [searching, setSearching] = useState(false)
   const [searchFailed, setSearchFailed] = useState(false)
   const [searchAttempt, setSearchAttempt] = useState(0)
-  const [products, setProducts] = useState<LoggableProduct[]>([])
+  const [products, setProducts] = useState<Product[]>([])
   const [selectedFood, setSelectedFood] = useState<Food | null>(null)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  // The pantry row the item was picked from (null when picked from Foods or Products), and whether to take from it.
+  const [pantryPick, setPantryPick] = useState<LoggablePantryItem | null>(null)
+  const [takeFromPantry, setTakeFromPantry] = useState(false)
   const [amount, setAmount] = useState<number | null>(1)
   const [unit, setUnit] = useState<string>('')
   // The chosen Meal Slot, or null for none (assigning a slot is always optional).
@@ -75,16 +90,16 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const searchRef = useRef<HTMLInputElement>(null)
   const amountWrapRef = useRef<HTMLLabelElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
-  const slotFieldRef = useRef<HTMLLabelElement>(null)
-  const unitFieldRef = useRef<HTMLLabelElement>(null)
 
   // Reset to the search step each time the dialog (re)opens.
   useEffect(() => {
     if (!visible) return
     setQuery('')
     setResults([])
+    setPantryRows([])
     setSelectedFood(null)
     setSelectedProduct(null)
+    setPantryPick(null)
     setProducts([])
     setAmount(1)
     setUnit('')
@@ -95,7 +110,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible])
 
-  // One debounced search for Foods and Products together (pantry items first, ranked by the server). An
+  // One debounced search for the In your pantry group, Foods and Products together (ranked by the server). An
   // empty query lists only the user's pantry items, so nothing shows until the answer (or ever, when the
   // pantry is empty).
   useEffect(() => {
@@ -105,6 +120,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     if (debounceRef.current) clearTimeout(debounceRef.current)
 
     setResults([])
+    setPantryRows([])
     setProducts([])
     setSearching(true)
     setSearchFailed(false)
@@ -114,6 +130,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
       try {
         const found = await apiSearchLoggables(q, controller.signal)
         if (latestQueryRef.current !== q) return
+        setPantryRows(found.pantry.slice(0, MAX_RESULTS))
         setResults(found.foods.slice(0, MAX_RESULTS))
         setProducts(found.products.slice(0, MAX_RESULTS))
       } catch {
@@ -130,11 +147,14 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   }, [visible, query, searchAttempt])
 
   const selected = selectedFood ?? selectedProduct
-  const selectedUnits = selectedFood
+  const allUnits = selectedFood
     ? allowedUnitsForFood(selectedFood)
     : selectedProduct
       ? unitsForProduct(selectedProduct)
       : []
+  // While taking from the pantry only units convertible to the Pantry Item's unit are offered (ADR-0025).
+  const convertibleUnits = pantryUnitsFor(pantryPick, selected)
+  const selectedUnits = pantryPick && takeFromPantry ? convertibleUnits : allUnits
   const unitOptions = selectedUnits.map((u) => ({ label: getUnitLabel(u), value: u }))
 
   // A stale label (the slot was renamed or removed) can't be re-picked, so it isn't offered.
@@ -145,6 +165,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   function pickFood(food: Food) {
     setSelectedFood(food)
     setSelectedProduct(null)
+    setPantryPick(null)
     setUnit(allowedUnitsForFood(food)[0])
     setAmount(1)
     setError(null)
@@ -153,24 +174,42 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   function pickProduct(product: Product) {
     setSelectedProduct(product)
     setSelectedFood(null)
+    setPantryPick(null)
     setUnit(unitsForProduct(product)[0])
     setAmount(1)
     setError(null)
+  }
+
+  // A row from In your pantry: Take from pantry starts ticked (when a unit converts to the item's unit).
+  function pickPantryItem(row: LoggablePantryItem) {
+    const source = (row.product ?? row.food)!
+    const units = row.product ? unitsForProduct(row.product) : allowedUnitsForFood(row.food!)
+    const convertible = pantryUnitsFor(row, source)
+    if (row.product) {
+      setSelectedProduct(row.product)
+      setSelectedFood(null)
+    } else {
+      setSelectedFood(row.food)
+      setSelectedProduct(null)
+    }
+    setPantryPick(row)
+    setTakeFromPantry(convertible.length > 0)
+    setUnit((convertible.length > 0 ? convertible : units)[0])
+    setAmount(1)
+    setError(null)
+  }
+
+  function toggleTakeFromPantry(checked: boolean) {
+    setTakeFromPantry(checked)
+    // Ticking defaults to the pantry unit; unticking falls back to the source's own units when needed.
+    if (checked) setUnit(convertibleUnits[0])
+    else if (!allUnits.includes(unit)) setUnit(allUnits[0])
   }
 
   // After picking a food the next thing to do is type an amount.
   useEffect(() => {
     if (selected) amountWrapRef.current?.querySelector('input')?.focus()
   }, [selected])
-
-  // When a dropdown list opens: on short windows (the dialog body scrolls) bring its trigger to the top so
-  // the trigger and list stay visible, with Log/Cancel reachable by scrolling; otherwise keep Log/Cancel
-  // in view, since the reserved space under the row makes the step taller than the dialog (#267).
-  function revealOpenList(field: HTMLElement | null) {
-    const short = typeof window.matchMedia === 'function' && window.matchMedia('(max-height: 600px)').matches
-    if (short) field?.scrollIntoView({ block: 'start' })
-    else actionsRef.current?.scrollIntoView({ block: 'nearest' })
-  }
 
   // PrimeReact's dialog closes on a global document Esc listener, which also fires when a Dropdown consumed
   // the key to close its list. While a list is open, stop the key here (a React handler runs before the
@@ -197,7 +236,8 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
       const source = selectedProduct
         ? { sourceType: 'product' as const, productId: selectedProduct.id }
         : { foodId: selectedFood!.id }
-      const entry = await apiCreateFoodLogEntry({ ...source, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot })
+      const taking = pantryPick && takeFromPantry ? { pantryItemId: pantryPick.pantryItemId } : {}
+      const entry = await apiCreateFoodLogEntry({ ...source, ...taking, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot })
       onLogged(entry)
       onHide()
     } catch (err) {
@@ -209,9 +249,11 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
 
   const shown = results.slice(0, DISPLAY_RESULTS)
   const shownProducts = products.slice(0, DISPLAY_RESULTS)
-  // Group headers appear once a Products group sits below the Foods.
+  const showPantryGroup = pantryRows.length > 0
   const showProductsGroup = shownProducts.length > 0
-  const showFoodsHeader = showProductsGroup && shown.length > 0
+  // The Foods header appears once another group sits above or below it.
+  const showFoodsHeader = (showProductsGroup || showPantryGroup) && shown.length > 0
+  const today = new Date()
 
   return (
     <Modal
@@ -244,8 +286,29 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
               </button>
             </div>
           )}
-          {shown.length > 0 || showProductsGroup ? (
+          {shown.length > 0 || showProductsGroup || showPantryGroup ? (
             <div className="log-food-results">
+              {showPantryGroup && (
+                <div className="log-food-section" role="group" aria-labelledby={`${groupId}-pantry`}>
+                  <div id={`${groupId}-pantry`} className="log-food-group">In your pantry</div>
+                  <ul className="log-food-list">
+                    {pantryRows.map((row) => {
+                      const note = pantryExpiryNote(row.expirationDate, row.frozen, today)
+                      return (
+                        <li key={row.pantryItemId}>
+                          <button type="button" className="log-food-item" onClick={() => pickPantryItem(row)}>
+                            <span className="log-food-item-name">{row.name}</span>
+                            <span className="log-food-item-macros">
+                              {pantryLeftText(row.amountLeft, row.unit)}
+                              {note && <> · <span className="log-food-item-note">{note}</span></>}
+                            </span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
               {shown.length > 0 && (
                 <div
                   className="log-food-section"
@@ -257,10 +320,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                     {shown.map((food) => (
                       <li key={food.id}>
                         <button type="button" className="log-food-item" onClick={() => pickFood(food)}>
-                          <span className="log-food-item-head">
-                            <span className="log-food-item-name">{food.name}</span>
-                            {food.inPantry && <span className="log-food-tag">In pantry</span>}
-                          </span>
+                          <span className="log-food-item-name">{food.name}</span>
                           <span className="log-food-item-macros">
                             {food.calories} cal · P {food.protein}g · C {food.carbs}g · F {food.fat}g
                           </span>
@@ -280,10 +340,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                     {shownProducts.map((product) => (
                       <li key={product.id}>
                         <button type="button" className="log-food-item" onClick={() => pickProduct(product)}>
-                          <span className="log-food-item-head">
-                            <span className="log-food-item-name">{product.name}</span>
-                            {product.inPantry && <span className="log-food-tag">In pantry</span>}
-                          </span>
+                          <span className="log-food-item-name">{product.name}</span>
                           <span className="log-food-item-macros">
                             {product.calories ?? 0} cal · P {product.protein ?? 0}g · C {product.carbs ?? 0}g · F {product.fat ?? 0}g
                           </span>
@@ -306,7 +363,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
         </div>
       ) : (
         <div className="log-food-confirm">
-          <button type="button" className="log-food-back" onClick={() => { setSelectedFood(null); setSelectedProduct(null) }}>
+          <button type="button" className="log-food-back" onClick={() => { setSelectedFood(null); setSelectedProduct(null); setPantryPick(null) }}>
             ← Back to search
           </button>
           <p className="log-food-selected">{selected.name}</p>
@@ -315,22 +372,20 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
               <span>Amount</span>
               <QuantityInput value={amount} unit={unit} onChange={setAmount} />
             </label>
-            <label className="log-field" ref={unitFieldRef}>
+            <label className="log-field">
               <span>Unit</span>
               <Dropdown
                 value={unit}
                 options={unitOptions}
                 onChange={(e) => setUnit(e.value)}
                 placeholder="Unit"
-                // Rendered inside the dialog (not <body>) so it scrolls with the confirm step, and the
-                // actions are scrolled into view when it opens: on short windows the reserved panel space
-                // makes the step taller than the dialog, which used to clip Log/Cancel.
-                appendTo="self"
-                onShow={() => revealOpenList(unitFieldRef.current)}
+                // The list floats over the dialog (it is not inside it), so opening it never changes the dialog's height.
+                appendTo={listParent}
+                panelClassName="log-food-list-panel"
               />
             </label>
             {mealSlots.length > 0 && (
-              <label className="log-field log-field--slot" ref={slotFieldRef}>
+              <label className="log-field log-field--slot">
                 <span>Meal slot (optional)</span>
                 <Dropdown
                   value={slot ?? NO_SLOT}
@@ -338,12 +393,22 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                   // Tall enough for No slot plus a typical set, so the list does not open scrolled past the first option.
                   scrollHeight="250px"
                   onChange={(e) => setSlot(e.value === NO_SLOT ? null : e.value)}
-                  appendTo="self"
-                  onShow={() => revealOpenList(slotFieldRef.current)}
+                  appendTo={listParent}
+                  panelClassName="log-food-list-panel"
                 />
               </label>
             )}
           </div>
+          {pantryPick && convertibleUnits.length > 0 && (
+            <label className="log-food-take">
+              <input
+                type="checkbox"
+                checked={takeFromPantry}
+                onChange={(e) => toggleTakeFromPantry(e.target.checked)}
+              />
+              <span>{`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit)}`}</span>
+            </label>
+          )}
           {!unitHasWeight && (
             <p className="log-food-warning" role="status">
               We cannot calculate calories for this unit.

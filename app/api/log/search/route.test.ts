@@ -22,18 +22,18 @@ describe('GET /api/log/search', () => {
     expect(searchLoggables).not.toHaveBeenCalled()
   })
 
-  it('passes the user and the query through and returns both groups', async () => {
+  it('passes the user and the query through and returns the three groups', async () => {
     ;(getSessionUser as Mock).mockResolvedValue({ userId: 7 })
-    ;(searchLoggables as Mock).mockResolvedValue({ foods: [{ id: 1, inPantry: true }], products: [] })
+    ;(searchLoggables as Mock).mockResolvedValue({ pantry: [{ pantryItemId: 3 }], foods: [{ id: 1 }], products: [] })
     const res = await get('?q=oat')
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ foods: [{ id: 1, inPantry: true }], products: [] })
+    expect(await res.json()).toEqual({ pantry: [{ pantryItemId: 3 }], foods: [{ id: 1 }], products: [] })
     expect(searchLoggables).toHaveBeenCalledWith(7, 'oat')
   })
 
   it('treats a missing q as an empty query', async () => {
     ;(getSessionUser as Mock).mockResolvedValue({ userId: 7 })
-    ;(searchLoggables as Mock).mockResolvedValue({ foods: [], products: [] })
+    ;(searchLoggables as Mock).mockResolvedValue({ pantry: [], foods: [], products: [] })
     await get()
     expect(searchLoggables).toHaveBeenCalledWith(7, '')
   })

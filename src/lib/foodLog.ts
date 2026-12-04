@@ -1,4 +1,4 @@
-import { eq, and, isNull, isNotNull, asc, ilike, sql, gte, lte, inArray, notInArray } from 'drizzle-orm'
+import { eq, and, isNull, isNotNull, asc, ilike, sql, gte, lte, notInArray, or } from 'drizzle-orm'
 import { db } from '@/db'
 import { MIN_CATALOG_SEARCH_LENGTH } from '@/utils/logSearch'
 import { foodLogEntries, foods, products, pantryItems } from '@/db/schema'
@@ -7,7 +7,8 @@ import type { Product } from '@/types/Product'
 import type { DailyLog, FoodLogEntry, LoggableSearchResult, Macros } from '@/types/FoodLogEntry'
 import { mapFood, mapProduct } from '@/lib/foodMappers'
 import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
-import { allowedUnitsForFood, convertUnit } from '@/utils/unitConversion'
+import { allowedUnitsForFood } from '@/utils/unitConversion'
+import { convertFoodAmount, unitsForPantryItem } from '@/utils/convertFoodAmount'
 import { macrosFor } from '@/utils/foodNutrition'
 import { ZERO_MACROS, sumMacros } from '@/utils/macros'
 import { round2 } from '@/utils/number'
@@ -30,6 +31,7 @@ function mapEntry(row: typeof foodLogEntries.$inferSelect, food: Food | null, pr
     fiber: Number(row.fiber),
     logDate: row.logDate,
     mealSlot: row.mealSlot ?? null,
+    pantryItemId: row.pantryItemId ?? null,
     dateAdded: row.dateAdded,
   }
 }
@@ -92,7 +94,8 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
   // Reject a unit the source doesn't offer. An offered-but-uncalibrated custom unit still logs (zero
   // macros, per ADR-0025 — logging is never a dead end); an entirely unknown unit is a bad request.
   const allowed = allowedUnitsForFood(source)
-  if (allowed.length > 0 && !allowed.includes(data.unit)) {
+  // Taking from a Pantry Item also accepts the units that convert to its unit; that is checked below.
+  if (data.pantryItemId == null && allowed.length > 0 && !allowed.includes(data.unit)) {
     throw new Error('Invalid unit')
   }
 
@@ -113,8 +116,11 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
       if (!item) throw new Error('Pantry item not found')
       const matches = product ? item.productId === product.id : item.foodId === food!.id
       if (!matches) throw new Error('Pantry item does not match')
+      if (!allowed.includes(data.unit) && !(item.currentSizeUnit && unitsForPantryItem(source, item.currentSizeUnit).includes(data.unit))) {
+        throw new Error('Invalid unit')
+      }
       const converted = item.currentSizeUnit
-        ? convertUnit({ value: data.amount, fromUnit: data.unit, toUnit: item.currentSizeUnit, density: source.density })
+        ? convertFoodAmount(source, data.amount, data.unit, item.currentSizeUnit)
         : null
       if (converted === null) throw new Error('Unit not convertible to pantry item')
       // Atomic floor at 0: a short pantry is allowed and is not recorded (ADR-0025 amendment).
@@ -231,30 +237,32 @@ export async function restoreFoodLogEntry(id: number, userId: number): Promise<F
 const SEARCH_LIMIT = 20
 
 /**
- * The Log food search: Foods and Products matching `q`, each flagged `inPantry` when the user has a live
- * pantry item with stock left (quantity > 0) of that exact Food or Product. A Product in the pantry does
- * not lift its linked Food. Expired and frozen items count. In-pantry rows sort first within each group,
- * then the Foods relevance order (Products: name). An empty query lists only what is in the pantry (Foods
- * and Products, by name), and nothing when the pantry has no stock. A query of 1 or 2 characters (trimmed)
- * returns only the pantry matches: the catalog is not searched (a trigram index cannot serve it).
+ * The Log food search, in three groups (#539). `pantry`: one row per live Pantry Item of this user with
+ * stock left (quantity > 0) whose Food or Product matches `q`, soonest-expiring first (no date last);
+ * expired and frozen items are listed. `foods` and `products`: the other matches, so a Food or Product
+ * the user has in stock appears only in `pantry` (a Product in the pantry does not lift its linked Food).
+ * An empty query returns only `pantry` (all stocked items), and nothing when the pantry has no stock.
+ * A query of 1 or 2 characters (trimmed) returns only the pantry matches: the catalog is not searched
+ * (a trigram index cannot serve it).
  *
- * Shape (#554): the user's stocked ids are read once (a tiny, uncorrelated set), the pantry matches are
- * fetched by id, and only the remaining slots are filled from the text match with a LIMIT. The old shape
- * ordered by a per-row correlated EXISTS, which Postgres had to evaluate for every match before LIMIT.
+ * Shape (#554): one uncorrelated read of the user's stocked ids, one pantry read joined to its Food or
+ * Product, and the catalog reads with a LIMIT. No per-row correlated subquery.
  */
 export async function searchLoggables(userId: number, q: string): Promise<LoggableSearchResult> {
   const phrase = q.trim()
 
+  const stockWhere = and(
+    eq(pantryItems.userId, userId),
+    isNull(pantryItems.dateDeleted),
+    sql`${pantryItems.currentSizeAmount} > 0`,
+  )
   const stockRows = await db
     .select({ foodId: pantryItems.foodId, productId: pantryItems.productId })
     .from(pantryItems)
-    .where(and(
-      eq(pantryItems.userId, userId),
-      isNull(pantryItems.dateDeleted),
-      sql`${pantryItems.currentSizeAmount} > 0`,
-    ))
+    .where(stockWhere)
   const stockedFoodIds = [...new Set(stockRows.flatMap((r) => (r.foodId == null ? [] : [r.foodId])))]
   const stockedProductIds = [...new Set(stockRows.flatMap((r) => (r.productId == null ? [] : [r.productId])))]
+  if (stockRows.length === 0 && !phrase) return { pantry: [], foods: [], products: [] }
 
   // 1-2 characters search the pantry only (see MIN_CATALOG_SEARCH_LENGTH).
   const searchCatalog = phrase.length >= MIN_CATALOG_SEARCH_LENGTH
@@ -263,53 +271,48 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
   const productMatch = phrase ? ilike(products.name, `%${phrase}%`) : undefined
   const foodOrder = phrase ? buildRelevanceOrderBy(phrase) : [asc(foods.name)]
 
-  const [foodRows, productRows] = await Promise.all([
-    fillSearchResults({
-      stockedIds: stockedFoodIds,
-      pantry: (ids) =>
+  const pantryRows = stockRows.length === 0 ? [] : await db
+    .select({ item: pantryItems, food: foods, product: products })
+    .from(pantryItems)
+    .leftJoin(foods, eq(pantryItems.foodId, foods.id))
+    .leftJoin(products, eq(pantryItems.productId, products.id))
+    .where(and(
+      stockWhere,
+      or(
+        and(isNotNull(pantryItems.productId), isNull(products.dateDeleted), productMatch),
+        and(isNull(pantryItems.productId), isNotNull(pantryItems.foodId), isNull(foods.dateDeleted), foodMatch),
+      ),
+    ))
+    .orderBy(sql`${pantryItems.expirationDate} ASC NULLS LAST`, asc(pantryItems.id))
+    .limit(SEARCH_LIMIT)
+
+  const [foodRows, productRows] = searchCatalog
+    ? await Promise.all([
         db.select().from(foods)
-          .where(and(isNull(foods.dateDeleted), inArray(foods.id, ids), foodMatch))
+          .where(and(isNull(foods.dateDeleted), foodMatch, stockedFoodIds.length ? notInArray(foods.id, stockedFoodIds) : undefined))
           .orderBy(...foodOrder).limit(SEARCH_LIMIT),
-      rest: (exclude, limit) =>
-        db.select().from(foods)
-          .where(and(isNull(foods.dateDeleted), foodMatch, exclude.length ? notInArray(foods.id, exclude) : undefined))
-          .orderBy(...foodOrder).limit(limit),
-      hasText: searchCatalog,
-    }),
-    fillSearchResults({
-      stockedIds: stockedProductIds,
-      pantry: (ids) =>
         db.select().from(products)
-          .where(and(isNull(products.dateDeleted), inArray(products.id, ids), productMatch))
+          .where(and(isNull(products.dateDeleted), productMatch, stockedProductIds.length ? notInArray(products.id, stockedProductIds) : undefined))
           .orderBy(asc(products.name)).limit(SEARCH_LIMIT),
-      rest: (exclude, limit) =>
-        db.select().from(products)
-          .where(and(isNull(products.dateDeleted), productMatch, exclude.length ? notInArray(products.id, exclude) : undefined))
-          .orderBy(asc(products.name)).limit(limit),
-      hasText: searchCatalog,
-    }),
-  ])
+      ])
+    : [[], []]
 
   return {
-    foods: foodRows.map(({ row, inPantry }) => ({ ...mapFood(row), inPantry })),
-    products: productRows.map(({ row, inPantry }) => ({ ...mapProduct(row), inPantry })),
+    pantry: pantryRows.map(({ item, food, product }) => {
+      const mappedProduct = item.productId != null && product ? mapProduct(product) : null
+      const mappedFood = mappedProduct == null && food ? mapFood(food) : null
+      return {
+        pantryItemId: item.id,
+        name: (mappedProduct ?? mappedFood)!.name,
+        food: mappedFood,
+        product: mappedProduct,
+        amountLeft: Number(item.currentSizeAmount),
+        unit: item.currentSizeUnit ?? null,
+        expirationDate: item.expirationDate ? item.expirationDate.toISOString() : null,
+        frozen: item.frozenDate != null,
+      }
+    }),
+    foods: foodRows.map(mapFood),
+    products: productRows.map(mapProduct),
   }
-}
-
-// Pantry matches first (flagged), then the text matches that are not already in the list, up to the cap.
-// With no text, only the pantry list is returned.
-async function fillSearchResults<Row extends { id: number }>(opts: {
-  stockedIds: number[]
-  pantry: (ids: number[]) => PromiseLike<Row[]>
-  rest: (excludeIds: number[], limit: number) => PromiseLike<Row[]>
-  hasText: boolean
-}): Promise<{ row: Row; inPantry: boolean }[]> {
-  const inPantry = opts.stockedIds.length > 0 ? await opts.pantry(opts.stockedIds) : []
-  const out = inPantry.map((row) => ({ row, inPantry: true }))
-  const room = SEARCH_LIMIT - out.length
-  if (!opts.hasText || room <= 0) return out
-  // Exclude every stocked id (not just the matched ones): the ones that match are already listed, the
-  // others do not match the text anyway.
-  const rest = await opts.rest(opts.stockedIds, room)
-  return [...out, ...rest.map((row) => ({ row, inPantry: false }))]
 }

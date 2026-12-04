@@ -78,6 +78,7 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
           <span className="daily-log-row-amount">{entry.amount} {entry.unit ? getUnitLabel(entry.unit) : ''}</span>
           <span className="daily-log-row-cal">{entry.calories} kcal</span>
         </div>
+        {entry.pantryItemId != null && <div className="daily-log-row-source">From pantry</div>}
         <div className="daily-log-row-macros">{macroLine(entry)}</div>
       </div>
       <button

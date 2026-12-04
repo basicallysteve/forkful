@@ -293,6 +293,19 @@
       color: var(--fork-muted);
     }
 
+    // "From pantry" (D12): text plus an outline, so it never relies on colour alone.
+    .daily-log-row-source {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 0 6px;
+      border: 1px solid var(--fork-accent-text);
+      border-radius: 999px;
+      color: var(--fork-accent-text);
+      font-size: 0.7rem;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
     .daily-log-meal-add {
       align-self: flex-start;
       border-radius: 8px;
@@ -425,23 +438,27 @@
     margin-top: 4px;
   }
 
-  .log-food-item-head {
+  // "Take from pantry" checkbox on the confirm step; the label wraps on a narrow dialog.
+  .log-food-take {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-  }
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0 0;
+    font-size: 14px;
+    cursor: pointer;
 
-  // "In pantry" tag: text plus an outline, so it never relies on colour alone.
-  .log-food-tag {
-    padding: 0 6px;
-    border: 1px solid var(--fork-accent-text);
-    border-radius: 999px;
-    color: var(--fork-accent-text);
-    font-size: 0.7rem;
-    font-weight: 600;
-    line-height: 1.5;
-    white-space: nowrap;
+    input {
+      flex: 0 0 auto;
+      margin-top: 3px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--fork-accent);
+    }
+
+    span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
   }
 
   .log-food-hint,
@@ -619,8 +636,7 @@
       }
 
       // A very long unit name wraps inside the select (and its options) instead of widening the row, so the full text stays readable.
-      .p-dropdown .p-dropdown-label,
-      .p-dropdown-item {
+      .p-dropdown .p-dropdown-label {
         white-space: normal;
         overflow-wrap: anywhere;
         min-width: 0;
@@ -632,17 +648,6 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-  }
-
-  // The unit panel is portaled to <body> and opens over Log/Cancel at every dialog width (#267). While
-  // the panel is open (not merely focused), reserve its max height (200px) under the Amount/Unit row.
-  .log-food-confirm:has(.log-field [aria-expanded='true']) .log-food-actions {
-    margin-top: 12.5rem;
-  }
-
-  // The Meal Slot list is taller (250px), so reserve a little more while it is open.
-  .log-food-confirm:has(.log-field--slot [aria-expanded='true']) .log-food-actions {
-    margin-top: 15.75rem;
   }
 
   @media (max-height: 600px) {
@@ -674,23 +679,6 @@
       padding: 3px 10px;
       line-height: 1.15;
     }
-
-    // Short windows: cap the Unit and Meal Slot lists so trigger, options and the reserved space fit; they scroll inside.
-    .log-field .p-dropdown-items-wrapper {
-      max-height: 170px !important;
-    }
-
-    // Compact rows so the default four slots plus "No slot" show without scrolling the list.
-    .log-field .p-dropdown-item {
-      padding-top: 5px;
-      padding-bottom: 5px;
-    }
-
-    // Both listed: the slot selector is more specific, so it would otherwise keep the taller 15.75rem reserve above.
-    .log-food-confirm:has(.log-field [aria-expanded='true']) .log-food-actions,
-    .log-food-confirm:has(.log-field--slot [aria-expanded='true']) .log-food-actions {
-      margin-top: 11rem;
-    }
   }
 
   .log-food-cancel,
@@ -717,5 +705,29 @@
     border: 1px solid var(--fork-accent-solid);
     background: var(--fork-accent-solid);
     color: var(--fork-on-solid);
+  }
+}
+
+// The Unit and Meal slot lists float over the dialog from <body> (so opening one never changes the dialog's
+// height), hence their styles live outside .log-food-dialog.
+.log-food-list-panel {
+  // A very long unit name wraps inside its option instead of widening the list.
+  .p-dropdown-item {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  // Short windows: cap the list so it fits beside the trigger; it scrolls inside.
+  @media (max-height: 600px) {
+    .p-dropdown-items-wrapper {
+      max-height: 170px !important;
+    }
+
+    // Compact rows so the default four slots plus "No slot" show without scrolling the list.
+    .p-dropdown-item {
+      padding-top: 5px;
+      padding-bottom: 5px;
+    }
   }
 }
