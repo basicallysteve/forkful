@@ -23,6 +23,14 @@
     font-weight: 500;
   }
 
+  // Macros left, the info-only "N variants" label right (#574).
+  &-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
   &-meta {
     font-size: 0.75rem;
     color: var(--fork-muted);

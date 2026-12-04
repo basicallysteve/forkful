@@ -1,10 +1,11 @@
-import { eq, isNull, and, ilike, asc, desc, sql } from 'drizzle-orm'
+import { eq, isNull, and, ilike, asc, desc, inArray, notInArray } from 'drizzle-orm'
 import { db } from '@/db'
-import { products, pantryItems } from '@/db/schema'
+import { products, pantryItems, foodLogEntries } from '@/db/schema'
 import type { Product } from '@/types/Product'
 import { toSlug } from '@/utils/slug'
 import { mapProduct } from '@/lib/foodMappers'
 import { dbSpan } from '@/lib/sentry/dbSpan'
+import { collapseProductVariants, PRODUCT_POOL_LIMIT } from '@/lib/productVariants'
 
 export type ProductQueryOptions = {
   search?: string
@@ -12,31 +13,50 @@ export type ProductQueryOptions = {
   sortDir?: 'asc' | 'desc'
 }
 
-/** Rows a product search or listing returns (#574). */
+/** Rows a product listing (no search) returns (#574). */
 export const PRODUCT_LIST_LIMIT = 20
 
 /**
- * Best match first: trigram distance to the term, then name. With the GiST index
- * (products_name_trgm_gist_idx) Postgres walks the index in this order and stops after the LIMIT,
- * instead of fetching every ILIKE match to sort it by name (#574). The term is a bound parameter.
+ * Product search (#574): a pool of the first PRODUCT_POOL_LIMIT live matches in name order (Postgres walks
+ * products_name_idx and stops early for a common term), collapsed to one row per name with a variant count.
+ * A variant the user has used (pantry or log) represents its group; without `userId` the newest does.
+ * `excludeIds` drops products (the user's stocked ones) from the pool.
  */
-export function productSearchOrder(term: string) {
-  return [sql`${products.name} <-> ${term}`, asc(products.name)] as const
+export async function searchProductGroups(
+  term: string,
+  opts: { userId?: number; excludeIds?: number[] } = {},
+): Promise<Product[]> {
+  const rows = await dbSpan('products.search', () => db.select().from(products)
+    .where(and(
+      isNull(products.dateDeleted),
+      ilike(products.name, `%${term}%`),
+      opts.excludeIds?.length ? notInArray(products.id, opts.excludeIds) : undefined,
+    ))
+    .orderBy(asc(products.name), asc(products.id))
+    .limit(PRODUCT_POOL_LIMIT))
+  const pool = rows.map(mapProduct)
+  const used = new Set<number>()
+  if (opts.userId != null && pool.length > 1) {
+    const ids = pool.map((p) => p.id)
+    const [pantry, logged] = await Promise.all([
+      db.selectDistinct({ id: pantryItems.productId }).from(pantryItems)
+        .where(and(eq(pantryItems.userId, opts.userId), isNull(pantryItems.dateDeleted), inArray(pantryItems.productId, ids))),
+      db.selectDistinct({ id: foodLogEntries.productId }).from(foodLogEntries)
+        .where(and(eq(foodLogEntries.userId, opts.userId), inArray(foodLogEntries.productId, ids))),
+    ])
+    for (const r of [...pantry, ...logged]) if (r.id != null) used.add(r.id)
+  }
+  return collapseProductVariants(pool, used)
 }
 
-export async function getProducts(options: ProductQueryOptions = {}): Promise<Product[]> {
+export async function getProducts(options: ProductQueryOptions & { userId?: number } = {}): Promise<Product[]> {
   try {
-    const where = options.search
-      ? and(isNull(products.dateDeleted), ilike(products.name, `%${options.search}%`))
-      : isNull(products.dateDeleted)
+    if (options.search) return await searchProductGroups(options.search, { userId: options.userId })
 
     const orderByCol = options.sortBy === 'calories' ? products.calories : products.name
     const orderBy = options.sortDir === 'desc' ? desc(orderByCol) : asc(orderByCol)
-
-    const order = options.search ? productSearchOrder(options.search) : [orderBy]
-
     const rows = await dbSpan('products.list', () =>
-      db.select().from(products).where(where).orderBy(...order).limit(PRODUCT_LIST_LIMIT))
+      db.select().from(products).where(isNull(products.dateDeleted)).orderBy(orderBy).limit(PRODUCT_LIST_LIMIT))
     return rows.map(mapProduct)
   } catch {
     return []

@@ -399,8 +399,13 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                       <li key={product.id}>
                         <button type="button" className="log-food-item" onClick={() => pickProduct(product)}>
                           <span className="log-food-item-name">{product.name}</span>
-                          <span className="log-food-item-macros">
-                            {product.calories ?? 0} cal · P {product.protein ?? 0}g · C {product.carbs ?? 0}g · F {product.fat ?? 0}g
+                          <span className="log-food-item-meta">
+                            <span className="log-food-item-macros">
+                              {product.calories ?? 0} cal · P {product.protein ?? 0}g · C {product.carbs ?? 0}g · F {product.fat ?? 0}g
+                            </span>
+                            {(product.variantCount ?? 1) > 1 && (
+                              <span className="log-food-item-variants">{`${product.variantCount} variants`}</span>
+                            )}
                           </span>
                         </button>
                       </li>

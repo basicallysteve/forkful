@@ -543,6 +543,20 @@
     color: var(--fork-muted);
   }
 
+  // Macros left, the info-only "N variants" label right (#574).
+  .log-food-item-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .log-food-item-variants {
+    flex: none;
+    font-size: 12px;
+    color: var(--fork-muted);
+  }
+
   // Scrolls on its own if the amount step is taller than the space the dialog has.
   .log-food-confirm {
     display: flex;

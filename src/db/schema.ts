@@ -87,8 +87,8 @@ export const products = pgTable('products', {
 }, (t) => ({
   // Serves the Log search's ILIKE '%phrase%' match (#554); a btree cannot, so it was a full scan.
   nameTrgmIdx: index('products_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
-  // Serves ORDER BY name <-> $q LIMIT n (index-ordered KNN scan) so a common term stops after n rows (#574).
-  nameTrgmGistIdx: index('products_name_trgm_gist_idx').using('gist', t.name.op('gist_trgm_ops')),
+  // Serves ORDER BY name, id LIMIT n (the search's candidate pool): a common term walks this index and stops early (#574).
+  nameIdx: index('products_name_idx').on(t.name),
 }));
 
 export const recipes = pgTable('recipes', {

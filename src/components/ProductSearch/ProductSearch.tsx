@@ -254,7 +254,12 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   const itemTemplate = (item: SuggestionItem) => (
     <div className="product-search-item">
       <span className="product-search-item-name">{itemName(item)}</span>
-      <span className="product-search-item-meta">{itemMacros(item)}</span>
+      <span className="product-search-item-row">
+        <span className="product-search-item-meta">{itemMacros(item)}</span>
+        {item.kind === 'local' && (item.product.variantCount ?? 1) > 1 && (
+          <span className="product-search-item-meta">{`${item.product.variantCount} variants`}</span>
+        )}
+      </span>
     </div>
   )
 
