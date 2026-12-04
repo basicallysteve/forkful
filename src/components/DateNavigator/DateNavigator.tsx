@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Calendar, type CalendarDateTemplateEvent } from 'primereact/calendar'
-import { formatDateForInput, addDaysToLogDate, formatLogDay, getMonthStart, getMonthEnd, parseLogDate } from '@/utils/dateHelpers'
+import { formatDateForInput, addDaysToLogDate, formatLogDayWithYear, getMonthStart, getMonthEnd, parseLogDate } from '@/utils/dateHelpers'
 import './date-navigator.scss'
 
 export interface DateNavigatorProps {
@@ -82,7 +82,7 @@ export default function DateNavigator({ value, onChange, markedDays, maxDate, va
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
       >
-        {formatLogDay(value)} <i className={`pi pi-chevron-${open ? 'up' : 'down'}`} aria-hidden="true" />
+        {formatLogDayWithYear(value)} <i className={`pi pi-chevron-${open ? 'up' : 'down'}`} aria-hidden="true" />
       </button>
       <button
         type="button"

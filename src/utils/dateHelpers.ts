@@ -24,6 +24,13 @@ export function formatLogDay(logDate: string): string {
   return moment(logDate, 'YYYY-MM-DD').format('ddd, MMM D')
 }
 
+// Like formatLogDay, but days outside the current year carry it, built explicitly: "Fri, Dec 31, 2027".
+export function formatLogDayWithYear(logDate: string): string {
+  const day = moment(logDate, 'YYYY-MM-DD')
+  const base = day.format('ddd, MMM D')
+  return day.year() === new Date().getFullYear() ? base : `${base}, ${day.year()}`
+}
+
 // A Log Date (YYYY-MM-DD) as a local-midnight Date, which is what PrimeReact's Calendar works in.
 export function parseLogDate(logDate: string): Date {
   return moment(logDate, 'YYYY-MM-DD').toDate()
