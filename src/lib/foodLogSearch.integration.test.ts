@@ -206,7 +206,7 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     await makeFood('ITestLogSrch Unstocked food')
     await makeProduct('ITestLogSrch Unstocked product')
     for (const q of ['', '   ']) {
-      expect(await searchLoggables(userId, q)).toEqual({ pantry: [], foods: [], products: [] })
+      expect(await searchLoggables(userId, q)).toEqual({ suggested: [], pantry: [], foods: [], products: [] })
     }
   })
 
