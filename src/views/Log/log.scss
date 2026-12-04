@@ -466,6 +466,13 @@
     }
   }
 
+  // Muted helper text under the search box while the query is too short to search the catalog.
+  .log-food-short-hint {
+    margin: 0;
+    font-size: 13px;
+    color: var(--fork-muted);
+  }
+
   .log-food-search-error {
     display: flex;
     align-items: center;

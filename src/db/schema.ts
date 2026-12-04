@@ -84,7 +84,10 @@ export const products = pgTable('products', {
   dateAdded: timestamp('date_added').defaultNow(),
   dateUpdated: timestamp('date_updated'),
   dateDeleted: timestamp('date_deleted'),
-});
+}, (t) => ({
+  // Serves the Log search's ILIKE '%phrase%' match (#554); a btree cannot, so it was a full scan.
+  nameTrgmIdx: index('products_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+}));
 
 export const recipes = pgTable('recipes', {
   id: serial('id').primaryKey(),
@@ -183,7 +186,10 @@ export const pantryItems = pgTable('pantry_items', {
   addedDate: timestamp('added_date').defaultNow().notNull(),
   frozenDate: timestamp('frozen_date'),
   dateDeleted: timestamp('date_deleted'),
-});
+}, (t) => ({
+  // The Log search reads a user's live pantry rows once to get their stocked food/product ids (#554, #550).
+  userLiveIdx: index('pantry_items_user_live_idx').on(t.userId).where(sql`${t.dateDeleted} IS NULL`),
+}));
 
 export const shoppingLists = pgTable('shopping_lists', {
   id: serial('id').primaryKey(),

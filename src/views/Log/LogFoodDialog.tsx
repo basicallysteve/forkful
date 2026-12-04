@@ -9,6 +9,7 @@ import QuantityInput from '@/components/QuantityInput/QuantityInput'
 import { apiCreateFoodLogEntry, apiSearchLoggables } from '@/lib/api/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
 import { getTodayDateString } from '@/utils/dateHelpers'
+import { MIN_CATALOG_SEARCH_LENGTH } from '@/utils/logSearch'
 import { getUnitLabel, allowedUnitsForFood } from '@/utils/unitConversion'
 import { unitResolvesForFood } from '@/utils/foodNutrition'
 import type { Food } from '@/types/Food'
@@ -67,6 +68,10 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestQueryRef = useRef<string>('')
   const groupId = useId()
+  const hintId = `${groupId}-short-hint`
+  // 1-2 characters only list pantry matches (the server skips the catalog), so say why little shows.
+  const trimmedLength = query.trim().length
+  const shortQuery = trimmedLength > 0 && trimmedLength < MIN_CATALOG_SEARCH_LENGTH
   const searchRef = useRef<HTMLInputElement>(null)
   const amountWrapRef = useRef<HTMLLabelElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
@@ -103,21 +108,24 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     setProducts([])
     setSearching(true)
     setSearchFailed(false)
+    // Aborted when the query changes or the dialog closes, so stale searches stop holding DB connections (#554).
+    const controller = new AbortController()
     debounceRef.current = setTimeout(async () => {
       try {
-        const found = await apiSearchLoggables(q)
+        const found = await apiSearchLoggables(q, controller.signal)
         if (latestQueryRef.current !== q) return
         setResults(found.foods.slice(0, MAX_RESULTS))
         setProducts(found.products.slice(0, MAX_RESULTS))
       } catch {
-        // Say the search failed so it isn't mistaken for "no matches".
-        if (latestQueryRef.current === q) setSearchFailed(true)
+        // A cancelled search is not a failure. Otherwise say it failed so it isn't mistaken for "no matches".
+        if (!controller.signal.aborted && latestQueryRef.current === q) setSearchFailed(true)
       } finally {
-        if (latestQueryRef.current === q) setSearching(false)
+        if (!controller.signal.aborted && latestQueryRef.current === q) setSearching(false)
       }
     }, q ? 300 : 0)
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
+      controller.abort()
     }
   }, [visible, query, searchAttempt])
 
@@ -225,7 +233,9 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
             autoFocus={canAutoFocus()}
             className="text-input log-food-search"
             aria-label="Search foods"
+            aria-describedby={shortQuery ? hintId : undefined}
           />
+          {shortQuery && <p id={hintId} className="log-food-short-hint">Type to search</p>}
           {searchFailed && (
             <div className="log-food-search-error" role="alert">
               <span>Could not search foods.</span>
@@ -284,7 +294,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                 </div>
               )}
             </div>
-          ) : !query.trim() ? null : searching ? (
+          ) : !query.trim() || shortQuery ? null : searching ? (
             <p className="log-food-empty">Searching…</p>
           ) : (
             !searchFailed && (
