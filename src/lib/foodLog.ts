@@ -1,4 +1,4 @@
-import { eq, and, isNull, isNotNull, asc, desc, ilike, sql, gte, lte } from 'drizzle-orm'
+import { eq, and, isNull, isNotNull, asc, ilike, sql, gte, lte, inArray, notInArray } from 'drizzle-orm'
 import { db } from '@/db'
 import { foodLogEntries, foods, products, pantryItems } from '@/db/schema'
 import type { Food } from '@/types/Food'
@@ -235,46 +235,76 @@ const SEARCH_LIMIT = 20
  * not lift its linked Food. Expired and frozen items count. In-pantry rows sort first within each group,
  * then the Foods relevance order (Products: name). An empty query lists only what is in the pantry (Foods
  * and Products, by name), and nothing when the pantry has no stock.
+ *
+ * Shape (#554): the user's stocked ids are read once (a tiny, uncorrelated set), the pantry matches are
+ * fetched by id, and only the remaining slots are filled from the text match with a LIMIT. The old shape
+ * ordered by a per-row correlated EXISTS, which Postgres had to evaluate for every match before LIMIT.
  */
 export async function searchLoggables(userId: number, q: string): Promise<LoggableSearchResult> {
   const phrase = q.trim()
-  // Columns are written qualified: drizzle drops the table name in a single-table query, which would make
-  // the outer "id" resolve to pantry_items.id inside the subquery.
-  const stocked = (pantryColumn: 'food_id' | 'product_id', outerTable: 'foods' | 'products') =>
-    sql<boolean>`EXISTS (
-      SELECT 1 FROM pantry_items pi
-      WHERE pi.user_id = ${userId}
-        AND ${sql.raw(`pi.${pantryColumn}`)} = ${sql.raw(`"${outerTable}"."id"`)}
-        AND pi.date_deleted IS NULL
-        AND pi.current_size_amount > 0
-    )`
-  const foodInPantry = stocked('food_id', 'foods')
-  const productInPantry = stocked('product_id', 'products')
 
-  const foodWhere = phrase
-    ? and(isNull(foods.dateDeleted), buildWordAndCondition(phrase) ?? undefined)
-    : and(isNull(foods.dateDeleted), foodInPantry)
-  const productWhere = phrase
-    ? and(isNull(products.dateDeleted), ilike(products.name, `%${phrase}%`))
-    : and(isNull(products.dateDeleted), productInPantry)
+  const stockRows = await db
+    .select({ foodId: pantryItems.foodId, productId: pantryItems.productId })
+    .from(pantryItems)
+    .where(and(
+      eq(pantryItems.userId, userId),
+      isNull(pantryItems.dateDeleted),
+      sql`${pantryItems.currentSizeAmount} > 0`,
+    ))
+  const stockedFoodIds = [...new Set(stockRows.flatMap((r) => (r.foodId == null ? [] : [r.foodId])))]
+  const stockedProductIds = [...new Set(stockRows.flatMap((r) => (r.productId == null ? [] : [r.productId])))]
+
+  const foodMatch = phrase ? buildWordAndCondition(phrase) ?? undefined : undefined
+  const productMatch = phrase ? ilike(products.name, `%${phrase}%`) : undefined
+  const foodOrder = phrase ? buildRelevanceOrderBy(phrase) : [asc(foods.name)]
 
   const [foodRows, productRows] = await Promise.all([
-    db
-      .select({ row: foods, inPantry: foodInPantry })
-      .from(foods)
-      .where(foodWhere)
-      .orderBy(desc(foodInPantry), ...(phrase ? buildRelevanceOrderBy(phrase) : [asc(foods.name)]))
-      .limit(SEARCH_LIMIT),
-    db
-      .select({ row: products, inPantry: productInPantry })
-      .from(products)
-      .where(productWhere)
-      .orderBy(desc(productInPantry), asc(products.name))
-      .limit(SEARCH_LIMIT),
+    fillSearchResults({
+      stockedIds: stockedFoodIds,
+      pantry: (ids) =>
+        db.select().from(foods)
+          .where(and(isNull(foods.dateDeleted), inArray(foods.id, ids), foodMatch))
+          .orderBy(...foodOrder).limit(SEARCH_LIMIT),
+      rest: (exclude, limit) =>
+        db.select().from(foods)
+          .where(and(isNull(foods.dateDeleted), foodMatch, exclude.length ? notInArray(foods.id, exclude) : undefined))
+          .orderBy(...foodOrder).limit(limit),
+      hasText: Boolean(phrase),
+    }),
+    fillSearchResults({
+      stockedIds: stockedProductIds,
+      pantry: (ids) =>
+        db.select().from(products)
+          .where(and(isNull(products.dateDeleted), inArray(products.id, ids), productMatch))
+          .orderBy(asc(products.name)).limit(SEARCH_LIMIT),
+      rest: (exclude, limit) =>
+        db.select().from(products)
+          .where(and(isNull(products.dateDeleted), productMatch, exclude.length ? notInArray(products.id, exclude) : undefined))
+          .orderBy(asc(products.name)).limit(limit),
+      hasText: Boolean(phrase),
+    }),
   ])
 
   return {
     foods: foodRows.map(({ row, inPantry }) => ({ ...mapFood(row), inPantry })),
     products: productRows.map(({ row, inPantry }) => ({ ...mapProduct(row), inPantry })),
   }
+}
+
+// Pantry matches first (flagged), then the text matches that are not already in the list, up to the cap.
+// With no text, only the pantry list is returned.
+async function fillSearchResults<Row extends { id: number }>(opts: {
+  stockedIds: number[]
+  pantry: (ids: number[]) => PromiseLike<Row[]>
+  rest: (excludeIds: number[], limit: number) => PromiseLike<Row[]>
+  hasText: boolean
+}): Promise<{ row: Row; inPantry: boolean }[]> {
+  const inPantry = opts.stockedIds.length > 0 ? await opts.pantry(opts.stockedIds) : []
+  const out = inPantry.map((row) => ({ row, inPantry: true }))
+  const room = SEARCH_LIMIT - out.length
+  if (!opts.hasText || room <= 0) return out
+  // Exclude every stocked id (not just the matched ones): the ones that match are already listed, the
+  // others do not match the text anyway.
+  const rest = await opts.rest(opts.stockedIds, room)
+  return [...out, ...rest.map((row) => ({ row, inPantry: false }))]
 }

@@ -49,7 +49,7 @@ erDiagram
 
     PRODUCTS {
         serial id PK
-        varchar name "(255)"
+        varchar name "(255), GIN trigram index products_name_trgm_idx (pg_trgm) for the Log search ILIKE"
         varchar slug UK "(255), Nullable"
         varchar barcode "(50), Nullable"
         varchar external_id "(100), Nullable"
@@ -269,7 +269,7 @@ erDiagram
     %% Pantry and food log
     PANTRY_ITEMS {
         serial id PK
-        int user_id FK "ON DELETE CASCADE"
+        int user_id FK "ON DELETE CASCADE, partial index pantry_items_user_live_idx WHERE date_deleted IS NULL"
         varchar source_type "(20), default food"
         int food_id FK "Nullable, ON DELETE CASCADE"
         int product_id FK "Nullable, ON DELETE CASCADE"

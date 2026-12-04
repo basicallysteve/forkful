@@ -288,6 +288,13 @@
       "when": 1796323155941,
       "tag": "0040_late_vertigo",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796383288061,
+      "tag": "0041_curly_wallflower",
+      "breakpoints": true
     }
   ]
 }
