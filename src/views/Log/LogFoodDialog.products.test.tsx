@@ -69,12 +69,12 @@ describe('LogFoodDialog Products group', () => {
   it('makes one search request per query, for foods and products together', async () => {
     apiSearchLoggables.mockResolvedValue(results([yogurtFood], [yogurtProduct]))
     open()
-    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('', expect.any(AbortSignal)))
+    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('', expect.any(AbortSignal), 'Lunch'))
     apiSearchLoggables.mockClear()
     search('greek yogurt')
     await screen.findByText('Products', {}, { timeout: 2000 })
     expect(apiSearchLoggables).toHaveBeenCalledTimes(1)
-    expect(apiSearchLoggables).toHaveBeenCalledWith('greek yogurt', expect.any(AbortSignal))
+    expect(apiSearchLoggables).toHaveBeenCalledWith('greek yogurt', expect.any(AbortSignal), 'Lunch')
   })
 
   it('groups each list with an accessible name from its header', async () => {
@@ -139,7 +139,7 @@ describe('LogFoodDialog Products group', () => {
     )
     open()
     search('gre')
-    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('gre', expect.any(AbortSignal)), { timeout: 2000 })
+    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('gre', expect.any(AbortSignal), 'Lunch'), { timeout: 2000 })
     search('greek')
     await screen.findByText('Greek yogurt', {}, { timeout: 2000 })
     resolveSlow(results([], [yogurtProduct]))
@@ -163,7 +163,7 @@ describe('LogFoodDialog Products group', () => {
 
   it('shows nothing on open, with no message, when the pantry is empty', async () => {
     open()
-    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('', expect.any(AbortSignal)))
+    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('', expect.any(AbortSignal), 'Lunch'))
     await act(async () => {})
     expect(screen.queryByText(/No foods found/i)).toBeNull()
     expect(screen.queryByText('Foods')).toBeNull()
@@ -183,6 +183,6 @@ describe('LogFoodDialog Products group', () => {
     expect(await screen.findByRole('group', { name: 'In your pantry' })).toBeTruthy()
     expect(screen.getByText('Greek yogurt')).toBeTruthy()
     expect(screen.getByText('Greek yogurt, Fage 0%')).toBeTruthy()
-    expect(apiSearchLoggables).toHaveBeenCalledWith('', expect.any(AbortSignal))
+    expect(apiSearchLoggables).toHaveBeenCalledWith('', expect.any(AbortSignal), 'Lunch')
   })
 })

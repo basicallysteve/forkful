@@ -60,6 +60,27 @@ export type LoggablePantryItem = {
   frozen: boolean
 }
 
+// One row of the Log dialog's Suggested group (#525): a Food or a Product (exactly one is set) the User
+// logged for the Meal Slot, with the amount and unit of its latest entry, used to prefill the form.
+export type LoggableSuggestion = {
+  name: string
+  food: Food | null
+  product: Product | null
+  lastAmount: number
+  lastUnit: string | null
+  // The user-local day (YYYY-MM-DD) of that latest entry.
+  lastLogDate: string
+  // The soonest-expiring stocked Pantry Item of this Food or Product, or null when none has stock left.
+  pantry: LoggablePantryItem | null
+  // The stock across all stocked batches, in `pantry.unit`; null when `pantry` is null.
+  pantryTotal: number | null
+}
+
 // One Log food search: the User's pantry items matching the query (soonest-expiring first), then the
 // other Foods and Products matching it. A Food or Product the User has in stock appears only in `pantry`.
-export type LoggableSearchResult = { pantry: LoggablePantryItem[]; foods: Food[]; products: Product[] }
+export type LoggableSearchResult = {
+  suggested: LoggableSuggestion[]
+  pantry: LoggablePantryItem[]
+  foods: Food[]
+  products: Product[]
+}

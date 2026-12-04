@@ -28,13 +28,27 @@ describe('GET /api/log/search', () => {
     const res = await get('?q=oat')
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ pantry: [{ pantryItemId: 3 }], foods: [{ id: 1 }], products: [] })
-    expect(searchLoggables).toHaveBeenCalledWith(7, 'oat')
+    expect(searchLoggables).toHaveBeenCalledWith(7, 'oat', undefined, undefined)
+  })
+
+  it('passes the slot through', async () => {
+    ;(getSessionUser as Mock).mockResolvedValue({ userId: 7 })
+    ;(searchLoggables as Mock).mockResolvedValue({ suggested: [], pantry: [], foods: [], products: [] })
+    await get('?q=&slot=Lunch')
+    expect(searchLoggables).toHaveBeenCalledWith(7, '', 'Lunch', undefined)
+  })
+
+  it('passes the client local today through', async () => {
+    ;(getSessionUser as Mock).mockResolvedValue({ userId: 7 })
+    ;(searchLoggables as Mock).mockResolvedValue({ suggested: [], pantry: [], foods: [], products: [] })
+    await get('?q=&slot=Lunch&today=2026-12-04')
+    expect(searchLoggables).toHaveBeenCalledWith(7, '', 'Lunch', '2026-12-04')
   })
 
   it('treats a missing q as an empty query', async () => {
     ;(getSessionUser as Mock).mockResolvedValue({ userId: 7 })
     ;(searchLoggables as Mock).mockResolvedValue({ pantry: [], foods: [], products: [] })
     await get()
-    expect(searchLoggables).toHaveBeenCalledWith(7, '')
+    expect(searchLoggables).toHaveBeenCalledWith(7, '', undefined, undefined)
   })
 })
