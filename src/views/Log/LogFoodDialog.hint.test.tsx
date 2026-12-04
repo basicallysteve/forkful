@@ -47,6 +47,23 @@ describe('LogFoodDialog short-query hint (#554)', () => {
     await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalled())
   })
 
+  it('shows no "Searching…" or "No foods found" under the hint for a short query', async () => {
+    render(open())
+    type('m')
+    expect(screen.getByText('Type to search')).toBeTruthy()
+    expect(screen.queryByText('Searching…')).toBeNull()
+    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('m', expect.anything()))
+    await new Promise((r) => setTimeout(r, 400))
+    expect(screen.queryByText('Searching…')).toBeNull()
+    expect(screen.queryByText(/No foods found/)).toBeNull()
+  })
+
+  it('still shows "No foods found" for a 3+ character query with no results', async () => {
+    render(open())
+    type('zqx')
+    expect(await screen.findByText(/No foods found/)).toBeTruthy()
+  })
+
   it('still lists the pantry matches the server returns for a short query', async () => {
     apiSearchLoggables.mockResolvedValue({
       foods: [{ id: 1, name: 'Milk', calories: 1, protein: 1, carbs: 1, fat: 1, fiber: 0, servingSize: 1, servingUnit: 'cup', measurements: [{ unit: 'cup' }], inPantry: true }],
