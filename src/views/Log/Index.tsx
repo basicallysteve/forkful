@@ -97,8 +97,6 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
 }
 
 export default function Log({ mealSlots }: { mealSlots: string[] }) {
-  // Seeds the log dialog's instant local results from whatever the shared food store already holds;
-  // this view never eagerly fetches the full catalog (the dialog searches the server per keystroke).
   const entries = useFoodLogStore((state) => state.entries)
   const setDailyLog = useFoodLogStore((state) => state.setDailyLog)
   const addEntry = useFoodLogStore((state) => state.addEntry)
