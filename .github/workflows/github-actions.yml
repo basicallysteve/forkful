@@ -75,8 +75,9 @@ jobs:
         working-directory: ${{ runner.temp }}/base
         # drizzle-kit push prints its error but exits 0, so fail on it explicitly.
         run: |
+          set -o pipefail
           bun run db:push 2>&1 | tee push.log
-          if grep -q '^error' push.log; then echo "::error::db:push failed (see log above)"; exit 1; fi
+          if grep -qiE '^[[:space:]]*error' push.log; then echo "::error::db:push failed (see log above)"; exit 1; fi
         env:
           DRIZZLE_ENV: ci
           POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/forkful_test
