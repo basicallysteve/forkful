@@ -19,8 +19,8 @@ const bar: Product = {
   id: 90, name: 'Granola bar', calories: 120, protein: 3, carbs: 20, fat: 4, fiber: 2,
   servingSize: 1, servingUnit: 'bar', measurements: [{ unit: 'bar' }],
 }
-const oatsSuggestion: LoggableSuggestion = { name: 'Oats', food: oats, product: null, lastAmount: 40, lastUnit: 'g' }
-const barSuggestion: LoggableSuggestion = { name: 'Granola bar', food: null, product: bar, lastAmount: 2, lastUnit: 'bar' }
+const oatsSuggestion: LoggableSuggestion = { name: 'Oats', food: oats, product: null, lastAmount: 40, lastUnit: 'g', lastLogDate: '2026-12-03', pantry: null }
+const barSuggestion: LoggableSuggestion = { name: 'Granola bar', food: null, product: bar, lastAmount: 2, lastUnit: 'bar', lastLogDate: '2026-12-04', pantry: null }
 const yogurtRow: LoggablePantryItem = {
   pantryItemId: 10, name: 'Yogurt', amountLeft: 2, unit: 'cup', expirationDate: null, frozen: false, product: null,
   food: { id: 1, name: 'Yogurt', calories: 59, protein: 10, carbs: 4, fat: 0, fiber: 0, servingSize: 1, servingUnit: 'cup', measurements: [{ unit: 'cup' }] },
@@ -111,10 +111,106 @@ describe('LogFoodDialog suggestions', () => {
     expect(apiCreateFoodLogEntry.mock.calls[0][0]).toMatchObject({ foodId: 2, amount: 1, unit: 'cup' })
   })
 
-  it('shows the last amount with the unit pluralized like the pantry rows', async () => {
-    answer({ suggested: [{ ...oatsSuggestion, lastAmount: 1, lastUnit: 'cup' }, { ...barSuggestion, lastAmount: 2, lastUnit: 'cup' }] })
+  it('shows the last entry as "Last entered: <amount> <unit> · <relative>", singular at exactly 1', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 4, 12, 0, 0))
+    try {
+      answer({ suggested: [
+        { ...oatsSuggestion, lastAmount: 1, lastUnit: 'cup', lastLogDate: '2026-12-03' },
+        { ...barSuggestion, lastAmount: 2, lastUnit: 'cup', lastLogDate: '2026-12-01' },
+      ] })
+      open()
+      expect(await screen.findByText('Last entered: 1 cup · yesterday')).toBeTruthy()
+      expect(screen.getByText('Last entered: 2 cups · 3 days ago')).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not prefill a zero last amount', async () => {
+    answer({ suggested: [{ ...oatsSuggestion, lastAmount: 0, lastUnit: 'g' }] })
     open()
-    expect(await screen.findByText('Last: 1 cup')).toBeTruthy()
-    expect(screen.getByText('Last: 2 cups')).toBeTruthy()
+    fireEvent.click(await screen.findByText('Oats'))
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Breakfast' }))
+    await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
+    expect(apiCreateFoodLogEntry.mock.calls[0][0]).toMatchObject({ amount: 1, unit: 'cup' })
+  })
+
+  it('shows no "Last entered" note for a zero last amount', async () => {
+    answer({ suggested: [{ ...oatsSuggestion, lastAmount: 0, lastUnit: 'g' }] })
+    open()
+    await screen.findByText('Oats')
+    expect(screen.queryByText(/Last entered/)).toBeNull()
+  })
+})
+
+describe('LogFoodDialog stocked suggestions', () => {
+  const oatsPantry: LoggablePantryItem = {
+    pantryItemId: 77, name: 'Oats', amountLeft: 3, unit: 'cup', expirationDate: null, frozen: false, product: null, food: oats,
+  }
+  const stocked: LoggableSuggestion = { ...oatsSuggestion, lastAmount: 1, lastUnit: 'cup', pantry: oatsPantry }
+
+  it('shows a stocked suggestion once, with what is left', async () => {
+    answer({ suggested: [stocked], pantry: [yogurtRow] })
+    open()
+    const suggested = await screen.findByRole('group', { name: 'Suggested for Breakfast' })
+    expect(within(suggested).getByText(/3 cups in pantry/)).toBeTruthy()
+    expect(screen.getAllByText('Oats')).toHaveLength(1)
+  })
+
+  it('ticks Take from pantry, takes the pantry item and prefills the last amount when picked', async () => {
+    answer({ suggested: [{ ...stocked, lastAmount: 2, lastUnit: 'cup' }] })
+    open()
+    fireEvent.click(await screen.findByText('Oats'))
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Breakfast' }))
+    await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
+    expect(apiCreateFoodLogEntry.mock.calls[0][0]).toMatchObject({ foodId: 2, pantryItemId: 77, amount: 2, unit: 'cup' })
+  })
+
+  it('keeps a last unit the pantry item can deduct in, even outside the pantry unit', async () => {
+    // Oats are calibrated: 1 cup = 80 g, and a "scoop" is 20 g. The pantry holds cups; the last entry was 4 scoops.
+    const calibrated: Food = { ...oats, measurements: [{ unit: 'cup', gramsPerUnit: 80 }, { unit: 'scoop', gramsPerUnit: 20 }] }
+    const pantryItem: LoggablePantryItem = { ...oatsPantry, food: calibrated }
+    answer({ suggested: [{ ...stocked, food: calibrated, lastAmount: 4, lastUnit: 'scoop', pantry: pantryItem }] })
+    open()
+    fireEvent.click(await screen.findByText('Oats'))
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Breakfast' }))
+    await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
+    expect(apiCreateFoodLogEntry.mock.calls[0][0]).toMatchObject({ pantryItemId: 77, amount: 4, unit: 'scoop' })
+  })
+
+  it('takes from the pantry without a prefill when the last amount cannot be converted', async () => {
+    // Oats have no density, so ounces cannot become cups.
+    answer({ suggested: [{ ...stocked, lastAmount: 40, lastUnit: 'oz' }] })
+    open()
+    fireEvent.click(await screen.findByText('Oats'))
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Breakfast' }))
+    await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
+    expect(apiCreateFoodLogEntry.mock.calls[0][0]).toMatchObject({ pantryItemId: 77, amount: 1, unit: 'cup' })
+  })
+
+  it('unticking leaves the item logged without the pantry', async () => {
+    answer({ suggested: [{ ...stocked, lastAmount: 2, lastUnit: 'cup' }] })
+    open()
+    fireEvent.click(await screen.findByText('Oats'))
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Breakfast' }))
+    await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
+    const body = apiCreateFoodLogEntry.mock.calls[0][0]
+    expect(body).toMatchObject({ foodId: 2, amount: 2, unit: 'cup' })
+    expect(body.pantryItemId).toBeUndefined()
+  })
+
+  it('leaves a suggestion that is not stocked unchanged: no tick, no pantry item', async () => {
+    answer({ suggested: [oatsSuggestion] })
+    open()
+    fireEvent.click(await screen.findByText('Oats'))
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Breakfast' }))
+    await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
+    const body = apiCreateFoodLogEntry.mock.calls[0][0]
+    expect(body).toMatchObject({ foodId: 2, amount: 40, unit: 'g' })
+    expect(body.pantryItemId).toBeUndefined()
   })
 })

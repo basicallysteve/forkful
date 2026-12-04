@@ -5,6 +5,7 @@ import { getSessionUser } from '@/lib/auth'
 import { signUp } from './users'
 import { createFood } from './foods'
 import { createProduct } from './products'
+import { createPantryItem, updatePantryItem } from './pantry'
 import { createFoodLogEntry, searchLoggables, SUGGESTION_WINDOW_DAYS, MAX_SUGGESTIONS } from './foodLog'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
@@ -66,6 +67,7 @@ describe('searchLoggables suggestions (integration)', () => {
 
   afterEach(async () => {
     await pool.query(`DELETE FROM food_log_entries WHERE user_id IN (SELECT id FROM users WHERE username LIKE 'itestlogsugg%')`)
+    await pool.query(`DELETE FROM pantry_items WHERE user_id IN (SELECT id FROM users WHERE username LIKE 'itestlogsugg%')`)
     await pool.query(`DELETE FROM users WHERE username LIKE 'itestlogsugg%'`)
     await pool.query(`DELETE FROM products WHERE name LIKE 'ITestLogSugg%'`)
     await pool.query(`DELETE FROM foods WHERE name LIKE 'ITestLogSugg%'`)
@@ -225,5 +227,89 @@ describe('searchLoggables suggestions (integration)', () => {
     const body = await res.json()
 
     expect(body.suggested.map((s: { name: string }) => s.name)).toEqual(['ITestLogSugg Route'])
+  })
+
+  it('returns the day of the last entry', async () => {
+    const userId = await makeUser('l')
+    const food = await makeFood('ITestLogSugg LastDay')
+    await log(userId, { foodId: food.id }, { daysAgo: 5, minutesAgo: 900 })
+    await log(userId, { foodId: food.id }, { daysAgo: 2, minutesAgo: 10 })
+
+    const { suggested } = await searchLoggables(userId, '', 'Breakfast')
+
+    expect(suggested[0].lastLogDate).toBe(daysAgo(2))
+  })
+
+  it('counts the window from the local today the client sends, not the server UTC date', async () => {
+    const userId = await makeUser('m')
+    const edge = await makeFood('ITestLogSugg Edge')
+    // The user is a day ahead of UTC: their today is UTC tomorrow, so an entry 30 UTC-days ago is 31 days old.
+    await log(userId, { foodId: edge.id }, { daysAgo: SUGGESTION_WINDOW_DAYS })
+
+    expect((await searchLoggables(userId, '', 'Breakfast', daysAgo(-1))).suggested).toEqual([])
+    expect((await searchLoggables(userId, '', 'Breakfast', daysAgo(0))).suggested.map((s) => s.name)).toEqual(['ITestLogSugg Edge'])
+  })
+
+  it('passes ?today= through GET /api/log/search', async () => {
+    const userId = await makeUser('n')
+    vi.mocked(getSessionUser).mockResolvedValue({ userId } as never)
+    const food = await makeFood('ITestLogSugg RouteToday')
+    await log(userId, { foodId: food.id }, { daysAgo: SUGGESTION_WINDOW_DAYS })
+
+    const res = await GET(new Request(`http://localhost/api/log/search?q=&slot=Breakfast&today=${daysAgo(-1)}`))
+    expect((await res.json()).suggested).toEqual([])
+  })
+
+  describe('stocked suggestions', () => {
+    function stock(userId: number, ids: Src, amount = 3) {
+      return createPantryItem({
+        userId, ...ids,
+        originalSizeAmount: 5, originalSizeUnit: 'cup',
+        currentSizeAmount: amount, currentSizeUnit: 'cup',
+      })
+    }
+
+    it('attaches the soonest-expiring stocked item and drops it from the pantry group', async () => {
+      const userId = await makeUser('o')
+      const food = await makeFood('ITestLogSugg Stocked')
+      await log(userId, { foodId: food.id })
+      const later = await stock(userId, { foodId: food.id }, 4)
+      const sooner = await stock(userId, { foodId: food.id }, 3)
+      await updatePantryItem({ id: later.id, userId, data: { expirationDate: new Date('2031-01-01') } })
+      await updatePantryItem({ id: sooner.id, userId, data: { expirationDate: new Date('2030-01-01') } })
+
+      const { suggested, pantry } = await searchLoggables(userId, '', 'Breakfast')
+
+      expect(suggested[0].pantry).toMatchObject({ pantryItemId: sooner.id, amountLeft: 3, unit: 'cup' })
+      expect(suggested[0].pantry?.food?.id).toBe(food.id)
+      expect(pantry).toEqual([])
+    })
+
+    it('does not attach an item that is used up, and keeps other pantry rows', async () => {
+      const userId = await makeUser('p')
+      const empty = await makeFood('ITestLogSugg Empty')
+      const other = await makeFood('ITestLogSugg Other')
+      await log(userId, { foodId: empty.id })
+      await stock(userId, { foodId: empty.id }, 0)
+      await stock(userId, { foodId: other.id })
+
+      const { suggested, pantry } = await searchLoggables(userId, '', 'Breakfast')
+
+      expect(suggested[0].pantry).toBeNull()
+      expect(pantry.map((r) => r.name)).toEqual(['ITestLogSugg Other'])
+    })
+
+    it('matches a Product suggestion to its own pantry item only', async () => {
+      const userId = await makeUser('q')
+      const product = await makeProduct('ITestLogSugg StockedBar')
+      await log(userId, { productId: product.id })
+      const item = await stock(userId, { productId: product.id }, 2)
+
+      const { suggested, pantry } = await searchLoggables(userId, '', 'Breakfast')
+
+      expect(suggested[0].pantry).toMatchObject({ pantryItemId: item.id, amountLeft: 2 })
+      expect(suggested[0].pantry?.product?.id).toBe(product.id)
+      expect(pantry).toEqual([])
+    })
   })
 })
