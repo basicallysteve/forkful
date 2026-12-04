@@ -67,9 +67,16 @@ jobs:
           echo "Base commit: $BASE"
           git worktree add "$RUNNER_TEMP/base" "$BASE"
           cd "$RUNNER_TEMP/base" && bun install --frozen-lockfile
+      # Production gets pg_trgm from migration 0041, but CI builds from the base schema, whose trigram index
+      # needs the extension first. Without it db:push aborts midway and silently skips later indexes (#562).
+      - name: Enable pg_trgm
+        run: psql "postgresql://postgres:postgres@localhost:5432/forkful_test" -c "CREATE EXTENSION IF NOT EXISTS pg_trgm"
       - name: Push base schema
         working-directory: ${{ runner.temp }}/base
-        run: bun run db:push
+        # drizzle-kit push prints its error but exits 0, so fail on it explicitly.
+        run: |
+          bun run db:push 2>&1 | tee push.log
+          if grep -q '^error' push.log; then echo "::error::db:push failed (see log above)"; exit 1; fi
         env:
           DRIZZLE_ENV: ci
           POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/forkful_test
