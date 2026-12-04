@@ -149,13 +149,14 @@ describe('LogFoodDialog Take from pantry', () => {
     expect(apiCreateFoodLogEntry).toHaveBeenCalledWith(expect.objectContaining({ sourceType: 'product', productId: 90, pantryItemId: 11, unit: 'bar' }))
   })
 
-  it('offers only units convertible to the pantry unit while ticked, and all units once unticked', async () => {
+  it('offers the pantry unit family while ticked, and the food own units once unticked', async () => {
     await pickYogurt()
     const dropdown = document.body.querySelector('.p-dropdown') as HTMLElement
     fireEvent.click(dropdown)
     const options = () => Array.from(document.body.querySelectorAll('.p-dropdown-item')).map((el) => el.textContent)
     await waitFor(() => expect(options().length).toBeGreaterThan(0))
-    expect(options()).toEqual(['cups', 'milliliters'])
+    // The pantry unit's whole volume family; grams need a Density this Food does not have.
+    expect(options()).toEqual(['cups', 'milliliters', 'liters', 'tablespoons', 'teaspoons', 'fluid ounces'])
     fireEvent.click(dropdown)
 
     fireEvent.click(screen.getByRole('checkbox', { name: /Take from pantry/ }))
@@ -171,5 +172,80 @@ describe('LogFoodDialog Take from pantry', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/could not log/i)
     expect((screen.getByLabelText('Amount') as HTMLInputElement).value).toBe('1.5')
     expect((screen.getByRole('checkbox', { name: /Take from pantry/ }) as HTMLInputElement).checked).toBe(true)
+  })
+})
+
+describe('LogFoodDialog Take from pantry units (round 2)', () => {
+  const pork: Food = {
+    id: 5, name: 'Pork Shoulder', calories: 250, protein: 20, carbs: 0, fat: 18, fiber: 0,
+    servingSize: 100, servingUnit: 'g', measurements: [{ unit: 'g' }],
+  }
+  const unitOptions = () => Array.from(document.body.querySelectorAll('.p-dropdown-item')).map((el) => el.textContent)
+  const unitLabel = () => (document.body.querySelector('.p-dropdown-label') as HTMLElement).textContent
+
+  async function pick(food: Food, unit: string) {
+    answer([row({ pantryItemId: 20, name: food.name, food, amountLeft: 6, unit })])
+    open()
+    fireEvent.click(await screen.findByText(food.name))
+  }
+
+  it('defaults to the pantry unit and offers its whole mass family on a grams-only food', async () => {
+    await pick(pork, 'lb')
+    expect(unitLabel()).toBe('pounds')
+    fireEvent.click(document.body.querySelector('.p-dropdown') as HTMLElement)
+    await waitFor(() => expect(unitOptions().length).toBeGreaterThan(0))
+    expect([...unitOptions()].sort()).toEqual(['grams', 'kilograms', 'milligrams', 'ounces', 'pounds'])
+  })
+
+  it('offers the volume family for a volume pantry item', async () => {
+    const stock: Food = { ...pork, servingUnit: 'cup', measurements: [{ unit: 'cup' }] }
+    await pick(stock, 'ml')
+    expect(unitLabel()).toBe('milliliters')
+    fireEvent.click(document.body.querySelector('.p-dropdown') as HTMLElement)
+    await waitFor(() => expect(unitOptions().length).toBeGreaterThan(0))
+    expect([...unitOptions()].sort()).toEqual(['cups', 'fluid ounces', 'liters', 'milliliters', 'tablespoons', 'teaspoons'])
+  })
+
+  it('also offers a food unit with a weight that converts to the pantry unit', async () => {
+    const powder: Food = { ...pork, measurements: [{ unit: 'g' }, { unit: 'scoop', gramsPerUnit: 30 }, { unit: 'slice' }] }
+    await pick(powder, 'lb')
+    fireEvent.click(document.body.querySelector('.p-dropdown') as HTMLElement)
+    await waitFor(() => expect(unitOptions().length).toBeGreaterThan(0))
+    expect(unitOptions()).toContain('scoops')
+    expect(unitOptions()).not.toContain('slices')
+  })
+
+  it('sends the pantry unit by default', async () => {
+    await pick(pork, 'lb')
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Lunch' }))
+    await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
+    expect(apiCreateFoodLogEntry).toHaveBeenCalledWith(expect.objectContaining({ pantryItemId: 20, unit: 'lb' }))
+  })
+
+  it('restores the food units when unticked, and the pantry unit when ticked again', async () => {
+    await pick(pork, 'lb')
+    const box = screen.getByRole('checkbox', { name: /Take from pantry/ })
+    fireEvent.click(box)
+    expect(unitLabel()).toBe('grams')
+    fireEvent.click(document.body.querySelector('.p-dropdown') as HTMLElement)
+    await waitFor(() => expect(unitOptions()).toEqual(['grams']))
+    fireEvent.click(document.body.querySelector('.p-dropdown') as HTMLElement)
+    fireEvent.click(box)
+    expect(unitLabel()).toBe('pounds')
+  })
+})
+
+describe('LogFoodDialog dropdown lists', () => {
+  it('open outside the dialog, so the dialog does not grow, for both the Unit and Meal slot lists', async () => {
+    answer([row({ pantryItemId: 10 })])
+    open()
+    fireEvent.click(await screen.findByText('Yogurt'))
+    for (const trigger of Array.from(document.body.querySelectorAll('.p-dropdown'))) {
+      fireEvent.click(trigger)
+      await waitFor(() => expect(document.body.querySelector('.p-dropdown-panel')).toBeTruthy())
+      expect(document.body.querySelector('.p-dialog .p-dropdown-panel')).toBeNull()
+      fireEvent.click(trigger)
+      await waitFor(() => expect(document.body.querySelector('.p-dropdown-panel')).toBeNull())
+    }
   })
 })
