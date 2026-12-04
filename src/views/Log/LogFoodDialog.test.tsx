@@ -183,7 +183,7 @@ describe('LogFoodDialog results list', () => {
 
   it('shows nothing, and no "No foods found", on open when the pantry has no foods', async () => {
     openWith([])
-    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('', expect.any(AbortSignal)))
+    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('', expect.any(AbortSignal), expect.anything()))
     await act(async () => {})
     expect(screen.queryByText(/No foods found/i)).toBeNull()
     expect(screen.queryByText('Foods')).toBeNull()

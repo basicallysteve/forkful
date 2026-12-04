@@ -52,7 +52,7 @@ describe('LogFoodDialog short-query hint (#554)', () => {
     type('m')
     expect(screen.getByText('Type to search')).toBeTruthy()
     expect(screen.queryByText('Searching…')).toBeNull()
-    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('m', expect.anything()))
+    await waitFor(() => expect(apiSearchLoggables).toHaveBeenCalledWith('m', expect.anything(), null))
     await new Promise((r) => setTimeout(r, 400))
     expect(screen.queryByText('Searching…')).toBeNull()
     expect(screen.queryByText(/No foods found/)).toBeNull()
