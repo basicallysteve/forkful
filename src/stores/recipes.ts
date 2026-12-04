@@ -9,7 +9,6 @@ type RecipeStore = {
   addRecipe: (recipe: Recipe) => void,
   updateRecipe: (updatedRecipe: Recipe) => void,
   deleteRecipe: (id: number) => void,
-  removeIngredientFromExisting: (recipeId: number, foodId: number) => void,
 }
 
 export const useRecipeStore = create<RecipeStore>((set, get) => ({
@@ -33,19 +32,6 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     deleteRecipe: (id: number) => set(state => ({
         recipes: state.recipes.filter(recipe => recipe.id !== id)
     })),
-    removeIngredientFromExisting: (recipeId: number, foodId: number) => {
-        set(state => ({
-            recipes: state.recipes.map(recipe => {
-                if (recipe.id === recipeId) {
-                    return {
-                        ...recipe,
-                        ingredients: recipe.ingredients.filter(ingredient => ingredient.food.id !== foodId),
-                    }
-                }
-                return recipe
-            }),
-        }))
-    },
 }))
 
 export const resetRecipeStore = () => {

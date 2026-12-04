@@ -16,13 +16,3 @@ export function toSlug(text: string): string {
 export function toRecipeUrl(shortId: string, name: string): string {
   return `/recipes/${shortId}/${toSlug(name)}`
 }
-
-/**
- * Finds an item in an array by its slug.
- * @param items - Array of items with name property
- * @param slug - The slug to search for
- * @returns The matching item or undefined
- */
-export function findBySlug<T extends { name: string }>(items: T[], slug: string): T | undefined {
-  return items.find(item => toSlug(item.name) === slug)
-}

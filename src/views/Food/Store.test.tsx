@@ -46,14 +46,12 @@ function renderWithProviders(
     updateFood = vi.fn(),
     deleteFood = vi.fn().mockReturnValue(true),
     isFoodUsedInRecipe = vi.fn().mockReturnValue(false),
-    getFoodByName = vi.fn(),
   }: {
     foods?: Food[]
     addFood?: (food: Omit<Food, 'id'>) => void
     updateFood?: (updatedFood: Food) => void
     deleteFood?: (id: number) => void
     isFoodUsedInRecipe?: (foodId: number, recipes: Recipe[]) => boolean
-    getFoodByName?: (name: string) => Food | undefined
   } = {}
 ) {
   resetFoodStore()
@@ -64,7 +62,6 @@ function renderWithProviders(
     updateFood: updateFood ?? state.updateFood,
     deleteFood: deleteFood ?? state.deleteFood,
     isFoodUsedInRecipe: isFoodUsedInRecipe ?? state.isFoodUsedInRecipe,
-    getFoodByName: getFoodByName ?? state.getFoodByName,
   }))
 
   return render(ui)
