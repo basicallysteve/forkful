@@ -1,20 +1,20 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Calendar, type CalendarDateTemplateEvent } from 'primereact/calendar'
 import { Carousel } from 'primereact/carousel'
 import { Toast, type ToastMessage } from 'primereact/toast'
 import { useSwipeable } from 'react-swipeable'
 import { useFoodLogStore, sumMacros } from '@/stores/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
 import { apiFetchDailyLog, apiFetchLoggedDays, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry } from '@/lib/api/foodLog'
-import { getTodayDateString, formatDateForInput, isValidLogDate, addDaysToLogDate, formatLogDay, getMonthStart, getMonthEnd, parseLogDate } from '@/utils/dateHelpers'
+import { getTodayDateString, isValidLogDate, formatLogDay } from '@/utils/dateHelpers'
 import { getUnitLabel } from '@/utils/unitConversion'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import type { FoodLogEntry, Macros } from '@/types/FoodLogEntry'
 import { groupEntriesBySlot } from '@/utils/mealSlots'
+import DateNavigator from '@/components/DateNavigator/DateNavigator'
 import LogFoodDialog from './LogFoodDialog'
 
 type MacroField = { key: keyof Macros; label: string; unit: string }
@@ -111,19 +111,6 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   const [today, setToday] = useState<string>(() => getTodayDateString())
   const viewed = urlDate ?? today
   const isToday = viewed === today
-  const [calOpen, setCalOpen] = useState(false)
-  // A month the User paged to in the calendar; it only applies to the day it was paged from.
-  const [pagedMonth, setPagedMonth] = useState<{ from: string; month: string } | null>(null)
-  // First day of the month the calendar shows, and the days in that month that have entries (for the dots).
-  const calMonth = pagedMonth?.from === viewed ? pagedMonth.month : getMonthStart(viewed)
-  // Stable Date objects: PrimeReact re-syncs its header from `value` whenever the prop's identity changes,
-  // so a fresh Date each render snapped the header back to the viewed day's year after every page.
-  const calValue = useMemo(() => parseLogDate(viewed), [viewed])
-  const calViewDate = useMemo(() => parseLogDate(calMonth), [calMonth])
-  const panelId = useId()
-  const labelRef = useRef<HTMLButtonElement | null>(null)
-  const panelRef = useRef<HTMLDivElement | null>(null)
-  const [loggedDays, setLoggedDays] = useState<Set<string>>(new Set())
   // How the fetch for a day ended; no outcome for the viewed day yet means it is still loading.
   const [outcome, setOutcome] = useState<{ day: string; status: 'ok' | 'error' | 'signin' } | null>(null)
   const settled = outcome?.day === viewed ? outcome.status : null
@@ -247,42 +234,6 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
     router.push(day === today ? '/log' : `/log?date=${day}`)
   }
 
-  useEffect(() => {
-    if (!calOpen) return
-    let stale = false
-    apiFetchLoggedDays(calMonth, getMonthEnd(calMonth))
-      .then((days) => { if (!stale) setLoggedDays(new Set(days)) })
-      .catch(() => { if (!stale) setLoggedDays(new Set()) }) // the dots are decoration; the calendar still works
-    return () => { stale = true }
-  }, [calOpen, calMonth])
-
-  // The calendar is a dropdown: Escape (focus returns to the date label) or a press outside it closes it.
-  useEffect(() => {
-    if (!calOpen) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      setCalOpen(false)
-      labelRef.current?.focus()
-    }
-    const onOutside = (event: Event) => {
-      const target = event.target as Node
-      if (!panelRef.current?.contains(target) && !labelRef.current?.contains(target)) setCalOpen(false)
-    }
-    document.addEventListener('keydown', onKey)
-    document.addEventListener('pointerdown', onOutside)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.removeEventListener('pointerdown', onOutside)
-    }
-  }, [calOpen])
-
-  // The viewed day's dot follows the live list (so a log or delete updates it at once); other days use the fetched month.
-  function calendarDay(d: CalendarDateTemplateEvent) {
-    const iso = `${d.year}-${String(d.month + 1).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
-    const has = iso === viewed && !loading ? entries.length > 0 : loggedDays.has(iso)
-    return <span className="daily-log-cal-day">{d.day}{has && <span className="daily-log-cal-dot" aria-label="Has entries" />}</span>
-  }
-
   const total = useMemo(() => sumMacros(entries), [entries])
   const groups = useMemo(() => groupEntriesBySlot(entries, mealSlots), [entries, mealSlots])
   // Logging files under the day being viewed, so off today the buttons name it.
@@ -313,43 +264,13 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
         <div className="daily-log-header">
           <p className="daily-log-label">Food Logging</p>
           <h1 className="daily-log-title">{isToday ? "Today's Log" : 'Daily Log'}</h1>
-          <div className="daily-log-date-nav">
-            <button type="button" className="daily-log-date-arrow" aria-label="Previous day" onClick={() => goToDay(addDaysToLogDate(viewed, -1))}>
-              <i className="pi pi-chevron-left" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              ref={labelRef}
-              className="daily-log-date-label"
-              aria-expanded={calOpen}
-              aria-controls={panelId}
-              onClick={() => setCalOpen((open) => !open)}
-            >
-              {formatLogDay(viewed)} <i className={`pi pi-chevron-${calOpen ? 'up' : 'down'}`} aria-hidden="true" />
-            </button>
-            <button type="button" className="daily-log-date-arrow" aria-label="Next day" onClick={() => goToDay(addDaysToLogDate(viewed, 1))}>
-              <i className="pi pi-chevron-right" aria-hidden="true" />
-            </button>
-            {calOpen && (
-              <div id={panelId} ref={panelRef} className="daily-log-calendar-panel">
-                <Calendar
-                  inline
-                  className="daily-log-calendar"
-                  value={calValue}
-                  viewDate={calViewDate}
-                  onViewDateChange={(e) => setPagedMonth({ from: viewed, month: getMonthStart(formatDateForInput(e.value as Date)) })}
-                  onChange={(e) => {
-                    if (e.value instanceof Date) {
-                      setCalOpen(false)
-                      labelRef.current?.focus()
-                      goToDay(formatDateForInput(e.value))
-                    }
-                  }}
-                  dateTemplate={(d) => calendarDay(d as CalendarDateTemplateEvent)}
-                />
-              </div>
-            )}
-          </div>
+          <DateNavigator
+            value={viewed}
+            onChange={goToDay}
+            markedDays={apiFetchLoggedDays}
+            // The viewed day's dot follows the live list (a log or delete updates it at once).
+            valueMarked={loading ? undefined : entries.length > 0}
+          />
           {!isToday && (
             <button type="button" className="daily-log-today-chip" onClick={() => goToDay(today)}>Back to today</button>
           )}

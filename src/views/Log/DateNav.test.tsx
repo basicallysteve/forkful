@@ -160,7 +160,7 @@ describe('Daily Log date navigation', () => {
   })
 })
 
-describe('Daily Log calendar', () => {
+describe('Daily Log date navigator wiring', () => {
   beforeEach(() => {
     resetFoodLogStore()
     push.mockReset()
@@ -176,102 +176,23 @@ describe('Daily Log calendar', () => {
     vi.useRealTimers()
   })
 
-  async function openCalendar() {
+  it('passes the viewed day and the /api/log/days loader to the calendar, and a pick goes to the URL', async () => {
     mount()
     await waitFor(() => expect(apiFetchDailyLog).toHaveBeenCalled())
-    expect(document.querySelector('.p-datepicker')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Tue, Dec 1$/ }))
-    await waitFor(() => expect(document.querySelector('.p-datepicker')).not.toBeNull())
-  }
-
-  it('opens an inline calendar from the date label and loads that month\'s logged days', async () => {
-    await openCalendar()
     await waitFor(() => expect(apiFetchLoggedDays).toHaveBeenCalledWith('2026-12-01', '2026-12-31'))
-  })
-
-  it('marks days that have entries with a dot, and no others', async () => {
-    await openCalendar()
-    await waitFor(() => expect(document.querySelectorAll('.daily-log-cal-dot').length).toBe(1))
-    const dotted = document.querySelector('.daily-log-cal-dot')!.closest('td')!
-    expect(dotted.textContent).toContain('10')
-  })
-
-  it('picking a day goes to that day in the URL', async () => {
-    await openCalendar()
+    await waitFor(() => expect(document.querySelectorAll('.date-navigator-dot').length).toBe(1))
     const cell = Array.from(document.querySelectorAll('.p-datepicker-calendar td:not(.p-datepicker-other-month) span'))
       .find((s) => s.textContent?.startsWith('15'))!
     fireEvent.click(cell)
     expect(push).toHaveBeenLastCalledWith('/log?date=2026-12-15')
   })
 
-  it('picking a day returns focus to the date label', async () => {
-    await openCalendar()
-    const cell = Array.from(document.querySelectorAll('.p-datepicker-calendar td:not(.p-datepicker-other-month) span'))
-      .find((s) => s.textContent?.startsWith('15'))!
-    fireEvent.click(cell)
-    expect(document.querySelector('.p-datepicker')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Tue, Dec 1$/ }))
-  })
-
-  it('fetches the new month when the calendar month changes', async () => {
-    await openCalendar()
-    fireEvent.click(document.querySelector('.p-datepicker-next')!)
-    await waitFor(() => expect(apiFetchLoggedDays).toHaveBeenCalledWith('2027-01-01', '2027-01-31'))
-  })
-
-  // Weekday column (Sunday first) of the 1st of the shown month, to prove the grid matches the header.
-  function firstOfMonthColumn() {
-    const cell = document.querySelector('.p-datepicker-calendar td:not(.p-datepicker-other-month)')!
-    return Array.from(cell.parentElement!.children).indexOf(cell)
-  }
-  const header = () => `${document.querySelector('.p-datepicker-month')!.textContent} ${document.querySelector('.p-datepicker-year')!.textContent}`
-  const next = () => fireEvent.click(document.querySelector('.p-datepicker-next')!)
-  const prev = () => fireEvent.click(document.querySelector('.p-datepicker-prev')!)
-
-  it('keeps the header year, the grid and the fetch in step going forward over a year boundary', async () => {
-    await openCalendar()
-    next()
-    await waitFor(() => expect(apiFetchLoggedDays).toHaveBeenLastCalledWith('2027-01-01', '2027-01-31'))
-    expect(header()).toBe('January 2027')
-    expect(firstOfMonthColumn()).toBe(5) // Fri, Jan 1 2027
-    prev()
-    await waitFor(() => expect(apiFetchLoggedDays).toHaveBeenLastCalledWith('2026-12-01', '2026-12-31'))
-    expect(header()).toBe('December 2026')
-    expect(firstOfMonthColumn()).toBe(2) // Tue, Dec 1 2026
-  })
-
-  it('keeps them in step paging back through a whole year and across its boundary', async () => {
-    await openCalendar()
-    for (let i = 0; i < 12; i++) prev()
-    await waitFor(() => expect(apiFetchLoggedDays).toHaveBeenLastCalledWith('2025-12-01', '2025-12-31'))
-    expect(header()).toBe('December 2025')
-    expect(firstOfMonthColumn()).toBe(1) // Mon, Dec 1 2025
-    next()
-    await waitFor(() => expect(apiFetchLoggedDays).toHaveBeenLastCalledWith('2026-01-01', '2026-01-31'))
-    expect(header()).toBe('January 2026')
-    expect(firstOfMonthColumn()).toBe(4) // Thu, Jan 1 2026
-  })
-
-  it('shows the calendar as a panel the date label controls', async () => {
-    await openCalendar()
-    const label = screen.getByRole('button', { name: /^Tue, Dec 1$/ })
-    const panel = document.getElementById(label.getAttribute('aria-controls')!)
-    expect(panel).not.toBeNull()
-    expect(panel!.querySelector('.p-datepicker')).not.toBeNull()
-  })
-
-  it('Escape closes the calendar and returns focus to the date label', async () => {
-    await openCalendar()
-    fireEvent.keyDown(document.querySelector('.p-datepicker')!, { key: 'Escape' })
-    expect(document.querySelector('.p-datepicker')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Tue, Dec 1$/ }))
-  })
-
-  it('a click outside closes the calendar, a click inside does not', async () => {
-    await openCalendar()
-    fireEvent.pointerDown(document.querySelector('.p-datepicker-title')!)
-    expect(document.querySelector('.p-datepicker')).not.toBeNull()
-    fireEvent.pointerDown(document.body)
-    expect(document.querySelector('.p-datepicker')).toBeNull()
+  it("the viewed day's dot follows the live entries", async () => {
+    apiFetchDailyLog.mockImplementation(async (d: string) => dayOf(d, [entry(1, d)]))
+    mount()
+    await screen.findByText('Food 1')
+    fireEvent.click(screen.getByRole('button', { name: /^Tue, Dec 1$/ }))
+    await waitFor(() => expect(document.querySelectorAll('.date-navigator-dot').length).toBe(2)) // Dec 1 (live) and Dec 10 (fetched)
   })
 })
