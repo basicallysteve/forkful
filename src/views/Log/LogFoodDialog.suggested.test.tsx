@@ -19,8 +19,8 @@ const bar: Product = {
   id: 90, name: 'Granola bar', calories: 120, protein: 3, carbs: 20, fat: 4, fiber: 2,
   servingSize: 1, servingUnit: 'bar', measurements: [{ unit: 'bar' }],
 }
-const oatsSuggestion: LoggableSuggestion = { name: 'Oats', food: oats, product: null, lastAmount: 40, lastUnit: 'g', lastLogDate: '2026-12-03', pantry: null }
-const barSuggestion: LoggableSuggestion = { name: 'Granola bar', food: null, product: bar, lastAmount: 2, lastUnit: 'bar', lastLogDate: '2026-12-04', pantry: null }
+const oatsSuggestion: LoggableSuggestion = { name: 'Oats', food: oats, product: null, lastAmount: 40, lastUnit: 'g', lastLogDate: '2026-12-03', pantry: null, pantryTotal: null }
+const barSuggestion: LoggableSuggestion = { name: 'Granola bar', food: null, product: bar, lastAmount: 2, lastUnit: 'bar', lastLogDate: '2026-12-04', pantry: null, pantryTotal: null }
 const yogurtRow: LoggablePantryItem = {
   pantryItemId: 10, name: 'Yogurt', amountLeft: 2, unit: 'cup', expirationDate: null, frozen: false, product: null,
   food: { id: 1, name: 'Yogurt', calories: 59, protein: 10, carbs: 4, fat: 0, fiber: 0, servingSize: 1, servingUnit: 'cup', measurements: [{ unit: 'cup' }] },
