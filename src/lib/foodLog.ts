@@ -1,5 +1,6 @@
 import { eq, and, isNull, isNotNull, asc, ilike, sql, gte, lte, inArray, notInArray } from 'drizzle-orm'
 import { db } from '@/db'
+import { MIN_CATALOG_SEARCH_LENGTH } from '@/utils/logSearch'
 import { foodLogEntries, foods, products, pantryItems } from '@/db/schema'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
@@ -234,7 +235,8 @@ const SEARCH_LIMIT = 20
  * pantry item with stock left (quantity > 0) of that exact Food or Product. A Product in the pantry does
  * not lift its linked Food. Expired and frozen items count. In-pantry rows sort first within each group,
  * then the Foods relevance order (Products: name). An empty query lists only what is in the pantry (Foods
- * and Products, by name), and nothing when the pantry has no stock.
+ * and Products, by name), and nothing when the pantry has no stock. A query of 1 or 2 characters (trimmed)
+ * returns only the pantry matches: the catalog is not searched (a trigram index cannot serve it).
  *
  * Shape (#554): the user's stocked ids are read once (a tiny, uncorrelated set), the pantry matches are
  * fetched by id, and only the remaining slots are filled from the text match with a LIMIT. The old shape
@@ -254,6 +256,9 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
   const stockedFoodIds = [...new Set(stockRows.flatMap((r) => (r.foodId == null ? [] : [r.foodId])))]
   const stockedProductIds = [...new Set(stockRows.flatMap((r) => (r.productId == null ? [] : [r.productId])))]
 
+  // 1-2 characters search the pantry only (see MIN_CATALOG_SEARCH_LENGTH).
+  const searchCatalog = phrase.length >= MIN_CATALOG_SEARCH_LENGTH
+
   const foodMatch = phrase ? buildWordAndCondition(phrase) ?? undefined : undefined
   const productMatch = phrase ? ilike(products.name, `%${phrase}%`) : undefined
   const foodOrder = phrase ? buildRelevanceOrderBy(phrase) : [asc(foods.name)]
@@ -269,7 +274,7 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
         db.select().from(foods)
           .where(and(isNull(foods.dateDeleted), foodMatch, exclude.length ? notInArray(foods.id, exclude) : undefined))
           .orderBy(...foodOrder).limit(limit),
-      hasText: Boolean(phrase),
+      hasText: searchCatalog,
     }),
     fillSearchResults({
       stockedIds: stockedProductIds,
@@ -281,7 +286,7 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
         db.select().from(products)
           .where(and(isNull(products.dateDeleted), productMatch, exclude.length ? notInArray(products.id, exclude) : undefined))
           .orderBy(asc(products.name)).limit(limit),
-      hasText: Boolean(phrase),
+      hasText: searchCatalog,
     }),
   ])
 

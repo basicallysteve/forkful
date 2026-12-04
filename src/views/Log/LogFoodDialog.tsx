@@ -9,6 +9,7 @@ import QuantityInput from '@/components/QuantityInput/QuantityInput'
 import { apiCreateFoodLogEntry, apiSearchLoggables } from '@/lib/api/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
 import { getTodayDateString } from '@/utils/dateHelpers'
+import { MIN_CATALOG_SEARCH_LENGTH } from '@/utils/logSearch'
 import { getUnitLabel, allowedUnitsForFood } from '@/utils/unitConversion'
 import { unitResolvesForFood } from '@/utils/foodNutrition'
 import type { Food } from '@/types/Food'
@@ -67,6 +68,10 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestQueryRef = useRef<string>('')
   const groupId = useId()
+  const hintId = `${groupId}-short-hint`
+  // 1-2 characters only list pantry matches (the server skips the catalog), so say why little shows.
+  const trimmedLength = query.trim().length
+  const shortQuery = trimmedLength > 0 && trimmedLength < MIN_CATALOG_SEARCH_LENGTH
   const searchRef = useRef<HTMLInputElement>(null)
   const amountWrapRef = useRef<HTMLLabelElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
@@ -228,7 +233,9 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
             autoFocus={canAutoFocus()}
             className="text-input log-food-search"
             aria-label="Search foods"
+            aria-describedby={shortQuery ? hintId : undefined}
           />
+          {shortQuery && <p id={hintId} className="log-food-short-hint">Type to search</p>}
           {searchFailed && (
             <div className="log-food-search-error" role="alert">
               <span>Could not search foods.</span>
