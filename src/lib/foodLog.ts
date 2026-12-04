@@ -234,7 +234,7 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
   const productInPantry = stocked('product_id', 'products')
 
   const foodWhere = phrase
-    ? and(isNull(foods.dateDeleted), buildWordAndCondition(phrase))
+    ? and(isNull(foods.dateDeleted), buildWordAndCondition(phrase) ?? undefined)
     : and(isNull(foods.dateDeleted), foodInPantry)
   const productWhere = phrase
     ? and(isNull(products.dateDeleted), ilike(products.name, `%${phrase}%`))
