@@ -148,7 +148,7 @@ describe('LogFoodDialog stocked suggestions', () => {
   const oatsPantry: LoggablePantryItem = {
     pantryItemId: 77, name: 'Oats', amountLeft: 3, unit: 'cup', expirationDate: null, frozen: false, product: null, food: oats,
   }
-  const stocked: LoggableSuggestion = { ...oatsSuggestion, lastAmount: 1, lastUnit: 'cup', pantry: oatsPantry }
+  const stocked: LoggableSuggestion = { ...oatsSuggestion, lastAmount: 1, lastUnit: 'cup', pantry: oatsPantry, pantryTotal: 3 }
 
   it('shows a stocked suggestion once, with what is left', async () => {
     answer({ suggested: [stocked], pantry: [yogurtRow] })
@@ -156,6 +156,13 @@ describe('LogFoodDialog stocked suggestions', () => {
     const suggested = await screen.findByRole('group', { name: 'Suggested for Breakfast' })
     expect(within(suggested).getByText(/3 cups in pantry/)).toBeTruthy()
     expect(screen.getAllByText('Oats')).toHaveLength(1)
+  })
+
+  it('shows the total across all batches, not just the soonest one', async () => {
+    answer({ suggested: [{ ...stocked, pantryTotal: 4 }] })
+    open()
+    const suggested = await screen.findByRole('group', { name: 'Suggested for Breakfast' })
+    expect(within(suggested).getByText('4 cups in pantry')).toBeTruthy()
   })
 
   it('ticks Take from pantry, takes the pantry item and prefills the last amount when picked', async () => {

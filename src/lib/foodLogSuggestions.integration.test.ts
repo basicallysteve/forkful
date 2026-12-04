@@ -311,5 +311,70 @@ describe('searchLoggables suggestions (integration)', () => {
       expect(suggested[0].pantry?.product?.id).toBe(product.id)
       expect(pantry).toEqual([])
     })
+
+    describe('pantryTotal: the stock across all stocked batches', () => {
+      it('totals two batches in the soonest batch unit and still picks the soonest', async () => {
+        const userId = await makeUser('t1')
+        const food = await makeFood('ITestLogSugg TotalTwo')
+        await log(userId, { foodId: food.id })
+        const later = await stock(userId, { foodId: food.id }, 3)
+        const sooner = await stock(userId, { foodId: food.id }, 1)
+        await updatePantryItem({ id: later.id, userId, data: { expirationDate: new Date('2031-01-01') } })
+        await updatePantryItem({ id: sooner.id, userId, data: { expirationDate: new Date('2030-01-01') } })
+
+        const { suggested } = await searchLoggables(userId, '', 'Breakfast')
+
+        expect(suggested[0].pantryTotal).toBe(4)
+        expect(suggested[0].pantry).toMatchObject({ pantryItemId: sooner.id, amountLeft: 1, unit: 'cup' })
+      })
+
+      it('converts a batch stocked in another unit into the soonest batch unit', async () => {
+        const userId = await makeUser('t2')
+        const food = await makeFood('ITestLogSugg TotalMixed')
+        await log(userId, { foodId: food.id })
+        const sooner = await stock(userId, { foodId: food.id }, 1)
+        await updatePantryItem({ id: sooner.id, userId, data: { expirationDate: new Date('2030-01-01') } })
+        await createPantryItem({
+          userId, foodId: food.id,
+          originalSizeAmount: 480, originalSizeUnit: 'ml', currentSizeAmount: 480, currentSizeUnit: 'ml',
+        })
+
+        const { suggested } = await searchLoggables(userId, '', 'Breakfast')
+
+        // 480 ml is about 2.03 cups.
+        expect(suggested[0].pantryTotal).toBeGreaterThan(3)
+        expect(suggested[0].pantryTotal).toBeLessThan(3.1)
+      })
+
+      it('leaves out a batch that cannot convert and totals the rest', async () => {
+        const userId = await makeUser('t3')
+        const food = await makeFood('ITestLogSugg TotalNoConv')
+        await log(userId, { foodId: food.id })
+        const sooner = await stock(userId, { foodId: food.id }, 2)
+        await updatePantryItem({ id: sooner.id, userId, data: { expirationDate: new Date('2030-01-01') } })
+        await createPantryItem({
+          userId, foodId: food.id,
+          originalSizeAmount: 500, originalSizeUnit: 'g', currentSizeAmount: 500, currentSizeUnit: 'g',
+        })
+
+        const { suggested } = await searchLoggables(userId, '', 'Breakfast')
+
+        expect(suggested[0].pantryTotal).toBe(2)
+      })
+
+      it('equals the one batch when there is only one, and is null with no stock', async () => {
+        const userId = await makeUser('t4')
+        const food = await makeFood('ITestLogSugg TotalOne')
+        const bare = await makeFood('ITestLogSugg TotalNone')
+        await log(userId, { foodId: food.id })
+        await log(userId, { foodId: bare.id })
+        await stock(userId, { foodId: food.id }, 3)
+
+        const { suggested } = await searchLoggables(userId, '', 'Breakfast')
+
+        expect(suggested.find((s) => s.name === 'ITestLogSugg TotalOne')?.pantryTotal).toBe(3)
+        expect(suggested.find((s) => s.name === 'ITestLogSugg TotalNone')?.pantryTotal).toBeNull()
+      })
+    })
   })
 })
