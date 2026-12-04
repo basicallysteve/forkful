@@ -337,7 +337,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                             <span className="log-food-item-name">{row.name}</span>
                             <span className="log-food-item-macros">
                               {lastNote}
-                              {row.pantry && <>{lastNote && ' · '}<span className="log-food-item-note">{pantryInText(row.pantry.amountLeft, row.pantry.unit)}</span></>}
+                              {row.pantry && <>{lastNote && ' · '}<span className="log-food-item-note">{pantryInText(row.pantryTotal ?? row.pantry.amountLeft, row.pantry.unit)}</span></>}
                             </span>
                           </button>
                         </li>

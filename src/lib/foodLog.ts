@@ -284,7 +284,7 @@ async function getSuggestions(userId: number, slot: string | undefined, phrase: 
   return rows.map((r) => {
     const product = r.product ? mapProduct(r.product) : null
     const food = product == null && r.food ? mapFood(r.food) : null
-    return { name: (product ?? food)!.name, food, product, lastAmount: Number(r.lastAmount), lastUnit: r.lastUnit, lastLogDate: r.lastLogDate, pantry: null }
+    return { name: (product ?? food)!.name, food, product, lastAmount: Number(r.lastAmount), lastUnit: r.lastUnit, lastLogDate: r.lastLogDate, pantry: null, pantryTotal: null }
   })
 }
 
@@ -292,17 +292,30 @@ type StockRow = { id: number; foodId: number | null; productId: number | null; a
 
 /**
  * Gives each suggestion its soonest-expiring stocked Pantry Item (no date last, then lowest id; the order
- * #539 uses), from the stock read searchLoggables already did. A Product matches its own items; a Food the
- * items with no Product.
+ * #539 uses), from the stock read searchLoggables already did, plus `pantryTotal`: the amount across all
+ * its stocked batches, summed in the soonest batch's unit. A batch in another unit is converted with
+ * convertFoodAmount; one that cannot convert (no Density or calibration) is left out, so the total is the
+ * convertible amount only. A Product matches its own items; a Food the items with no Product.
  */
 function attachStock(suggested: LoggableSuggestion[], stockRows: StockRow[]): LoggableSuggestion[] {
   const order = [...stockRows].sort((a, b) =>
     (a.expirationDate?.getTime() ?? Infinity) - (b.expirationDate?.getTime() ?? Infinity) || a.id - b.id)
   return suggested.map((s) => {
-    const item = order.find((r) => (s.product ? r.productId === s.product.id : r.productId == null && r.foodId === s.food!.id))
+    const matches = order.filter((r) => (s.product ? r.productId === s.product.id : r.productId == null && r.foodId === s.food!.id))
+    const item = matches[0]
     if (!item) return s
+    const unit = item.unit ?? null
+    const source = s.product ?? s.food!
+    const pantryTotal = round2(matches.reduce((sum, r) => {
+      const amount = Number(r.amount)
+      if ((r.unit ?? null) === unit) return sum + amount
+      if (!unit || !r.unit) return sum
+      const converted = convertFoodAmount(source, amount, r.unit, unit)
+      return converted === null ? sum : sum + converted
+    }, 0))
     return {
       ...s,
+      pantryTotal,
       pantry: {
         pantryItemId: item.id,
         name: s.name,
