@@ -15,7 +15,7 @@ function type(value: string) {
 
 beforeEach(() => {
   apiSearchLoggables.mockReset()
-  apiSearchLoggables.mockResolvedValue({ foods: [], products: [] })
+  apiSearchLoggables.mockResolvedValue({ pantry: [], foods: [], products: [] })
 })
 
 describe('LogFoodDialog short-query hint (#554)', () => {
