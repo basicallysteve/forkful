@@ -4,6 +4,10 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+  # Full suites weekly (Monday 06:17 UTC) and on demand; PRs stay on --changed (#480).
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 jobs:
   test-app:
     runs-on: ubuntu-latest
@@ -22,13 +26,20 @@ jobs:
         run: bunx eslint . && bun scripts/rawColors.ts
       - name: Type check
         run: bunx tsc --noEmit
-      - name: Run Vitest
+      # Pull requests run only the tests affected by the diff; main pushes, the weekly schedule and manual
+      # runs run everything so a regression in an untouched file shows up (#480).
+      - name: Choose Vitest scope
+        id: scope
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ -n "${{ github.event.pull_request.base.sha }}" ]; then
-            bunx vitest run --changed ${{ github.event.pull_request.base.sha }}
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "args=--changed $PR_BASE_SHA" >> "$GITHUB_OUTPUT"
           else
-            bunx vitest run --changed HEAD~1
+            echo "args=" >> "$GITHUB_OUTPUT"
           fi
+      - name: Run Vitest
+        run: bunx vitest run ${{ steps.scope.outputs.args }}
 
   test-integration:
     runs-on: ubuntu-latest
@@ -102,12 +113,13 @@ jobs:
           POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/forkful_test
       - name: Run Integration Tests
         run: |
-          if [ -n "${{ github.event.pull_request.base.sha }}" ]; then
-            bunx vitest run --config vitest.integration.config.ts --changed ${{ github.event.pull_request.base.sha }}
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            bunx vitest run --config vitest.integration.config.ts --changed "$PR_BASE_SHA"
           else
-            bunx vitest run --config vitest.integration.config.ts --changed HEAD~1
+            bunx vitest run --config vitest.integration.config.ts
           fi
         env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/forkful_test
           NODE_ENV: test
           JWT_SECRET: testsecret
