@@ -17,6 +17,7 @@ export default defineConfig({
     exclude: ['**/*.integration.test.ts', 'node_modules/**', '.next/**', '.claude/worktrees/**'],
     env: {
       JWT_SECRET: 'test-secret-for-unit-tests',
+      TZ: 'America/New_York',
     },
     alias: {
       'server-only': path.resolve(__dirname, './src/test/mocks/server-only.ts'),
