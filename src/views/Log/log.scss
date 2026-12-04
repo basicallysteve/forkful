@@ -293,6 +293,19 @@
       color: var(--fork-muted);
     }
 
+    // "From pantry" (D12): text plus an outline, so it never relies on colour alone.
+    .daily-log-row-source {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 0 6px;
+      border: 1px solid var(--fork-accent-text);
+      border-radius: 999px;
+      color: var(--fork-accent-text);
+      font-size: 0.7rem;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
     .daily-log-meal-add {
       align-self: flex-start;
       border-radius: 8px;
@@ -425,23 +438,27 @@
     margin-top: 4px;
   }
 
-  .log-food-item-head {
+  // "Take from pantry" checkbox on the confirm step; the label wraps on a narrow dialog.
+  .log-food-take {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-  }
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0 0;
+    font-size: 14px;
+    cursor: pointer;
 
-  // "In pantry" tag: text plus an outline, so it never relies on colour alone.
-  .log-food-tag {
-    padding: 0 6px;
-    border: 1px solid var(--fork-accent-text);
-    border-radius: 999px;
-    color: var(--fork-accent-text);
-    font-size: 0.7rem;
-    font-weight: 600;
-    line-height: 1.5;
-    white-space: nowrap;
+    input {
+      flex: 0 0 auto;
+      margin-top: 3px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--fork-accent);
+    }
+
+    span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
   }
 
   .log-food-hint,
