@@ -44,3 +44,9 @@ export type DailyLog = {
   entries: FoodLogEntry[]
   total: Macros
 }
+
+// One Log food search (#538): the Foods and Products matching a query, each flagged when the User has
+// stock of that exact Food or Product in the pantry.
+export type LoggableFood = Food & { inPantry: boolean }
+export type LoggableProduct = Product & { inPantry: boolean }
+export type LoggableSearchResult = { foods: LoggableFood[]; products: LoggableProduct[] }
