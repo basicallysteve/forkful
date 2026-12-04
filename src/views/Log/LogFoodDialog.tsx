@@ -1,19 +1,19 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { InputText } from 'primereact/inputtext'
 import { Dropdown } from 'primereact/dropdown'
 import Modal from '@/components/Modal/Modal'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
-import { apiFetchFoods } from '@/lib/api/foods'
-import { apiCreateFoodLogEntry } from '@/lib/api/foodLog'
+import { apiCreateFoodLogEntry, apiSearchLoggables } from '@/lib/api/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
 import { getTodayDateString } from '@/utils/dateHelpers'
 import { getUnitLabel, allowedUnitsForFood } from '@/utils/unitConversion'
 import { unitResolvesForFood } from '@/utils/foodNutrition'
 import type { Food } from '@/types/Food'
-import type { FoodLogEntry } from '@/types/FoodLogEntry'
+import type { Product } from '@/types/Product'
+import type { FoodLogEntry, LoggableFood, LoggableProduct } from '@/types/FoodLogEntry'
 
 interface LogFoodDialogProps {
   visible: boolean
@@ -23,9 +23,6 @@ interface LogFoodDialogProps {
   logDate?: string
   // The User's current Meal Slots, offered in the optional picker.
   mealSlots: string[]
-  // Foods already cached in the shared store, used for instant local results before the server search
-  // resolves. The dialog never eagerly fetches the whole catalog.
-  seedFoods: Food[]
   onHide: () => void
   onLogged: (entry: FoodLogEntry) => void
 }
@@ -39,6 +36,12 @@ const NO_SLOT = '\u0000no-slot'
 const MAX_RESULTS = 50
 const DISPLAY_RESULTS = 20
 
+// A Product only offers its own Measurements (its Serving Definition unit when it has none).
+function unitsForProduct(product: Product): string[] {
+  const units = product.measurements.map((m) => m.unit).filter(Boolean)
+  return units.length > 0 ? units : [product.servingUnit || 'serving']
+}
+
 // Touch devices open the keyboard on focus, which can push the dialog under the sticky header (#252),
 // so only pointer devices get the search input focused automatically.
 function canAutoFocus(): boolean {
@@ -46,13 +49,15 @@ function canAutoFocus(): boolean {
   return !window.matchMedia('(pointer: coarse)').matches
 }
 
-export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, seedFoods, onHide, onLogged }: LogFoodDialogProps) {
+export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, onHide, onLogged }: LogFoodDialogProps) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Food[]>([])
+  const [results, setResults] = useState<LoggableFood[]>([])
   const [searching, setSearching] = useState(false)
   const [searchFailed, setSearchFailed] = useState(false)
   const [searchAttempt, setSearchAttempt] = useState(0)
+  const [products, setProducts] = useState<LoggableProduct[]>([])
   const [selectedFood, setSelectedFood] = useState<Food | null>(null)
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [amount, setAmount] = useState<number | null>(1)
   const [unit, setUnit] = useState<string>('')
   // The chosen Meal Slot, or null for none (assigning a slot is always optional).
@@ -61,6 +66,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, s
   const [error, setError] = useState<string | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestQueryRef = useRef<string>('')
+  const groupId = useId()
   const searchRef = useRef<HTMLInputElement>(null)
   const amountWrapRef = useRef<HTMLLabelElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
@@ -71,8 +77,10 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, s
   useEffect(() => {
     if (!visible) return
     setQuery('')
-    setResults(seedFoods.slice(0, MAX_RESULTS))
+    setResults([])
     setSelectedFood(null)
+    setSelectedProduct(null)
+    setProducts([])
     setAmount(1)
     setUnit('')
     setSlot(mealSlot)
@@ -80,60 +88,72 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, s
     setSearchFailed(false)
     // mealSlot is read only when the dialog opens; later prop changes must not reset a half-done log.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, seedFoods])
+  }, [visible])
 
-  // Debounced fuzzy search against the foods catalog; empty query falls back to the seeded store foods.
+  // One debounced search for Foods and Products together (pantry items first, ranked by the server). An
+  // empty query lists only the user's pantry items, so nothing shows until the answer (or ever, when the
+  // pantry is empty).
   useEffect(() => {
+    if (!visible) return
     const q = query.trim()
     latestQueryRef.current = q
     if (debounceRef.current) clearTimeout(debounceRef.current)
 
-    if (!q) {
-      setResults(seedFoods.slice(0, MAX_RESULTS))
-      setSearching(false)
-      setSearchFailed(false)
-      return
-    }
-
-    // Instant local filter for snappiness, then replace with ranked server results.
-    const lq = q.toLowerCase()
-    setResults(seedFoods.filter((f) => f.name.toLowerCase().includes(lq)).slice(0, MAX_RESULTS))
+    setResults([])
+    setProducts([])
     setSearching(true)
     setSearchFailed(false)
     debounceRef.current = setTimeout(async () => {
       try {
-        const found = await apiFetchFoods({ search: q })
+        const found = await apiSearchLoggables(q)
         if (latestQueryRef.current !== q) return
-        setResults(found.slice(0, MAX_RESULTS))
+        setResults(found.foods.slice(0, MAX_RESULTS))
+        setProducts(found.products.slice(0, MAX_RESULTS))
       } catch {
-        // Keep the local results, but say the search failed so it isn't mistaken for "no matches".
+        // Say the search failed so it isn't mistaken for "no matches".
         if (latestQueryRef.current === q) setSearchFailed(true)
       } finally {
         if (latestQueryRef.current === q) setSearching(false)
       }
-    }, 300)
-  }, [query, seedFoods, searchAttempt])
+    }, q ? 300 : 0)
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [visible, query, searchAttempt])
 
-  const unitOptions = selectedFood
-    ? allowedUnitsForFood(selectedFood).map((u) => ({ label: getUnitLabel(u), value: u }))
-    : []
+  const selected = selectedFood ?? selectedProduct
+  const selectedUnits = selectedFood
+    ? allowedUnitsForFood(selectedFood)
+    : selectedProduct
+      ? unitsForProduct(selectedProduct)
+      : []
+  const unitOptions = selectedUnits.map((u) => ({ label: getUnitLabel(u), value: u }))
 
   // A stale label (the slot was renamed or removed) can't be re-picked, so it isn't offered.
   const slotOptions = [{ label: 'No slot', value: NO_SLOT }, ...mealSlots.map((s) => ({ label: s, value: s }))]
 
-  const unitHasWeight = !selectedFood || unitResolvesForFood(selectedFood, unit)
+  const unitHasWeight = !selected || unitResolvesForFood(selected, unit)
 
   function pickFood(food: Food) {
     setSelectedFood(food)
+    setSelectedProduct(null)
     setUnit(allowedUnitsForFood(food)[0])
+    setAmount(1)
+    setError(null)
+  }
+
+  function pickProduct(product: Product) {
+    setSelectedProduct(product)
+    setSelectedFood(null)
+    setUnit(unitsForProduct(product)[0])
     setAmount(1)
     setError(null)
   }
 
   // After picking a food the next thing to do is type an amount.
   useEffect(() => {
-    if (selectedFood) amountWrapRef.current?.querySelector('input')?.focus()
-  }, [selectedFood])
+    if (selected) amountWrapRef.current?.querySelector('input')?.focus()
+  }, [selected])
 
   // When a dropdown list opens: on short windows (the dialog body scrolls) bring its trigger to the top so
   // the trigger and list stay visible, with Log/Cancel reachable by scrolling; otherwise keep Log/Cancel
@@ -159,14 +179,17 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, s
   }
 
   async function confirmLog() {
-    if (!selectedFood || !unit || !amount || amount <= 0) {
+    if (!selected || !unit || !amount || amount <= 0) {
       setError('Enter an amount and unit.')
       return
     }
     setSaving(true)
     setError(null)
     try {
-      const entry = await apiCreateFoodLogEntry({ foodId: selectedFood.id, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot })
+      const source = selectedProduct
+        ? { sourceType: 'product' as const, productId: selectedProduct.id }
+        : { foodId: selectedFood!.id }
+      const entry = await apiCreateFoodLogEntry({ ...source, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot })
       onLogged(entry)
       onHide()
     } catch (err) {
@@ -177,6 +200,10 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, s
   }
 
   const shown = results.slice(0, DISPLAY_RESULTS)
+  const shownProducts = products.slice(0, DISPLAY_RESULTS)
+  // Group headers appear once a Products group sits below the Foods.
+  const showProductsGroup = shownProducts.length > 0
+  const showFoodsHeader = showProductsGroup && shown.length > 0
 
   return (
     <Modal
@@ -188,7 +215,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, s
       maskClassName="log-food-mask"
       onShow={focusSearch}
     >
-      {!selectedFood ? (
+      {!selected ? (
         <div className="log-food-picker">
           <InputText
             ref={searchRef}
@@ -207,25 +234,57 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, s
               </button>
             </div>
           )}
-          {shown.length > 0 ? (
+          {shown.length > 0 || showProductsGroup ? (
             <div className="log-food-results">
-              <ul className="log-food-list">
-                {shown.map((food) => (
-                  <li key={food.id}>
-                    <button type="button" className="log-food-item" onClick={() => pickFood(food)}>
-                      <span className="log-food-item-name">{food.name}</span>
-                      <span className="log-food-item-macros">
-                        {food.calories} cal · P {food.protein}g · C {food.carbs}g · F {food.fat}g
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {results.length > DISPLAY_RESULTS && (
-                <p className="log-food-hint">Showing the top {DISPLAY_RESULTS}. Refine your search to narrow the list.</p>
+              {shown.length > 0 && (
+                <div
+                  className="log-food-section"
+                  role={showFoodsHeader ? 'group' : undefined}
+                  aria-labelledby={showFoodsHeader ? `${groupId}-foods` : undefined}
+                >
+                  {showFoodsHeader && <div id={`${groupId}-foods`} className="log-food-group">Foods</div>}
+                  <ul className="log-food-list">
+                    {shown.map((food) => (
+                      <li key={food.id}>
+                        <button type="button" className="log-food-item" onClick={() => pickFood(food)}>
+                          <span className="log-food-item-head">
+                            <span className="log-food-item-name">{food.name}</span>
+                            {food.inPantry && <span className="log-food-tag">In pantry</span>}
+                          </span>
+                          <span className="log-food-item-macros">
+                            {food.calories} cal · P {food.protein}g · C {food.carbs}g · F {food.fat}g
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {results.length > DISPLAY_RESULTS && (
+                    <p className="log-food-hint">Showing the top {DISPLAY_RESULTS}. Refine your search to narrow the list.</p>
+                  )}
+                </div>
+              )}
+              {showProductsGroup && (
+                <div className="log-food-section" role="group" aria-labelledby={`${groupId}-products`}>
+                  <div id={`${groupId}-products`} className="log-food-group">Products</div>
+                  <ul className="log-food-list">
+                    {shownProducts.map((product) => (
+                      <li key={product.id}>
+                        <button type="button" className="log-food-item" onClick={() => pickProduct(product)}>
+                          <span className="log-food-item-head">
+                            <span className="log-food-item-name">{product.name}</span>
+                            {product.inPantry && <span className="log-food-tag">In pantry</span>}
+                          </span>
+                          <span className="log-food-item-macros">
+                            {product.calories ?? 0} cal · P {product.protein ?? 0}g · C {product.carbs ?? 0}g · F {product.fat ?? 0}g
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </div>
-          ) : searching ? (
+          ) : !query.trim() ? null : searching ? (
             <p className="log-food-empty">Searching…</p>
           ) : (
             !searchFailed && (
@@ -237,10 +296,10 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, s
         </div>
       ) : (
         <div className="log-food-confirm">
-          <button type="button" className="log-food-back" onClick={() => setSelectedFood(null)}>
+          <button type="button" className="log-food-back" onClick={() => { setSelectedFood(null); setSelectedProduct(null) }}>
             ← Back to search
           </button>
-          <p className="log-food-selected">{selectedFood.name}</p>
+          <p className="log-food-selected">{selected.name}</p>
           <div className="log-food-fields" onKeyDown={keepDialogOpenWhileListOpen}>
             <label className="log-field" ref={amountWrapRef}>
               <span>Amount</span>

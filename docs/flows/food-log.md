@@ -4,7 +4,7 @@ How a User logs a Food they ate and how the Daily Log for a day is read back. Co
 
 Last verified: 2026-12-03, against 556706e plus #132 (take from pantry)
 
-Key code: `src/views/Log/Index.tsx`, `src/views/Log/LogFoodDialog.tsx`, `src/lib/api/foodLog.ts`, `app/api/log/route.ts`, `src/lib/foodLog.ts` (`createFoodLogEntry`, `computeFrozenMacros`, `getDailyLog`), `src/utils/foodNutrition.ts` (`macrosFor`, `unitResolvesForFood`), `src/utils/mealSlots.ts` (`groupEntriesBySlot`).
+Key code: `src/views/Log/Index.tsx`, `src/views/Log/LogFoodDialog.tsx`, `src/lib/api/foodLog.ts`, `app/api/log/route.ts`, `app/api/log/search/route.ts` (`searchLoggables` in `src/lib/foodLog.ts`), `src/lib/foodLog.ts` (`createFoodLogEntry`, `computeFrozenMacros`, `getDailyLog`), `src/utils/foodNutrition.ts` (`macrosFor`, `unitResolvesForFood`), `src/utils/mealSlots.ts` (`groupEntriesBySlot`).
 
 ```mermaid
 flowchart TD
@@ -86,6 +86,29 @@ flowchart TD
     Conv -->|"Yes"| Deduct["current_size_amount =<br/>GREATEST(0, current - converted)<br/>frozen and expired items included,<br/>frozen_date untouched"]
     Deduct --> Insert["Insert the entry with pantry_item_id<br/>and full frozen macros, even if stock was short"]
     Insert --> R201["201 entry"]
+```
+
+## Searching in the dialog
+
+The Log food dialog makes one request per query. With an empty query it lists only the user's pantry items, and shows nothing (no message) when there are none; recents come later (#525).
+
+```mermaid
+flowchart TD
+    Type["User opens the dialog or types<br/>(typing waits 300 ms; an empty query runs at once)"] --> Req["GET /api/log/search?q="]
+    Req --> Auth{"Signed in?"}
+    Auth -->|"No"| R401["401 Unauthorized"]
+    Auth -->|"Yes"| Search["searchLoggables(userId, q):<br/>foods and products queried in one handler"]
+    Search --> Q{"Empty or whitespace query?"}
+    Q -->|"Yes"| Empty["Foods and products: only those in the pantry, by name.<br/>None in the pantry: empty lists"]
+    Q -->|"No"| Match["Foods: every word matches, relevance order.<br/>Products: name contains the phrase"]
+    Empty --> Flag
+    Match --> Flag["inPantry = EXISTS live pantry item of this user,<br/>quantity above 0, for that exact Food or Product<br/>(expired and frozen count; a product never lifts its food)"]
+    Flag --> Sort["Order: in pantry first, then the usual order.<br/>Each list capped at 20"]
+    Sort --> Res["200 { foods, products }"]
+    Res --> Stale{"Still the latest query?"}
+    Stale -->|"No"| Drop["Result dropped"]
+    Stale -->|"Yes"| Show["Foods group, then Products group;<br/>pantry rows tagged In pantry.<br/>Empty query and empty lists: nothing shown"]
+    Req -->|"Network or server error"| Err["One error with one Retry<br/>(Retry repeats the same single request)"]
 ```
 
 ## Notes

@@ -10,8 +10,7 @@ const { apiFetchDailyLog, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry } = vi.h
   apiDeleteFoodLogEntry: vi.fn(),
   apiRestoreFoodLogEntry: vi.fn(),
 }))
-vi.mock('@/lib/api/foodLog', () => ({ apiFetchDailyLog, apiCreateFoodLogEntry: vi.fn(), apiDeleteFoodLogEntry, apiRestoreFoodLogEntry }))
-vi.mock('@/lib/api/foods', () => ({ apiFetchFoods: vi.fn().mockResolvedValue([]) }))
+vi.mock('@/lib/api/foodLog', () => ({ apiFetchDailyLog, apiCreateFoodLogEntry: vi.fn(), apiSearchLoggables: vi.fn().mockResolvedValue({ foods: [], products: [] }), apiDeleteFoodLogEntry, apiRestoreFoodLogEntry }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useIsMobile: () => false }))
 
 const SLOTS = ['Breakfast', 'Brunch']

@@ -520,6 +520,43 @@
     }
   }
 
+  // Group header ("Foods", "Products"): the same accent label as the grouped autocompletes (#524, theme.scss
+  // `.p-autocomplete-item-group`), which only applies inside an autocomplete panel.
+  .log-food-group {
+    margin: 0;
+    padding: 8px 12px 4px;
+    color: var(--fork-accent-text);
+    border-bottom: 1px solid var(--fork-border);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+
+  }
+
+  .log-food-section + .log-food-section {
+    margin-top: 4px;
+  }
+
+  .log-food-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  // "In pantry" tag: text plus an outline, so it never relies on colour alone.
+  .log-food-tag {
+    padding: 0 6px;
+    border: 1px solid var(--fork-accent-text);
+    border-radius: 999px;
+    color: var(--fork-accent-text);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
   .log-food-hint,
   .log-food-empty {
     margin: 0;

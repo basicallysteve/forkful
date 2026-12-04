@@ -1,10 +1,11 @@
-import { eq, and, isNull, isNotNull, asc, sql, gte, lte } from 'drizzle-orm'
+import { eq, and, isNull, isNotNull, asc, desc, ilike, sql, gte, lte } from 'drizzle-orm'
 import { db } from '@/db'
 import { foodLogEntries, foods, products, pantryItems } from '@/db/schema'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
-import type { DailyLog, FoodLogEntry, Macros } from '@/types/FoodLogEntry'
+import type { DailyLog, FoodLogEntry, LoggableSearchResult, Macros } from '@/types/FoodLogEntry'
 import { mapFood, mapProduct } from '@/lib/foodMappers'
+import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
 import { allowedUnitsForFood, convertUnit } from '@/utils/unitConversion'
 import { macrosFor } from '@/utils/foodNutrition'
 import { ZERO_MACROS, sumMacros } from '@/utils/macros'
@@ -224,4 +225,56 @@ export async function restoreFoodLogEntry(id: number, userId: number): Promise<F
     ? await db.select().from(products).where(and(eq(products.id, rows[0].productId), isNull(products.dateDeleted)))
     : []
   return mapEntry(rows[0], foodRow ? mapFood(foodRow) : null, productRow ? mapProduct(productRow) : null)
+}
+
+const SEARCH_LIMIT = 20
+
+/**
+ * The Log food search: Foods and Products matching `q`, each flagged `inPantry` when the user has a live
+ * pantry item with stock left (quantity > 0) of that exact Food or Product. A Product in the pantry does
+ * not lift its linked Food. Expired and frozen items count. In-pantry rows sort first within each group,
+ * then the Foods relevance order (Products: name). An empty query lists only what is in the pantry (Foods
+ * and Products, by name), and nothing when the pantry has no stock.
+ */
+export async function searchLoggables(userId: number, q: string): Promise<LoggableSearchResult> {
+  const phrase = q.trim()
+  // Columns are written qualified: drizzle drops the table name in a single-table query, which would make
+  // the outer "id" resolve to pantry_items.id inside the subquery.
+  const stocked = (pantryColumn: 'food_id' | 'product_id', outerTable: 'foods' | 'products') =>
+    sql<boolean>`EXISTS (
+      SELECT 1 FROM pantry_items pi
+      WHERE pi.user_id = ${userId}
+        AND ${sql.raw(`pi.${pantryColumn}`)} = ${sql.raw(`"${outerTable}"."id"`)}
+        AND pi.date_deleted IS NULL
+        AND pi.current_size_amount > 0
+    )`
+  const foodInPantry = stocked('food_id', 'foods')
+  const productInPantry = stocked('product_id', 'products')
+
+  const foodWhere = phrase
+    ? and(isNull(foods.dateDeleted), buildWordAndCondition(phrase) ?? undefined)
+    : and(isNull(foods.dateDeleted), foodInPantry)
+  const productWhere = phrase
+    ? and(isNull(products.dateDeleted), ilike(products.name, `%${phrase}%`))
+    : and(isNull(products.dateDeleted), productInPantry)
+
+  const [foodRows, productRows] = await Promise.all([
+    db
+      .select({ row: foods, inPantry: foodInPantry })
+      .from(foods)
+      .where(foodWhere)
+      .orderBy(desc(foodInPantry), ...(phrase ? buildRelevanceOrderBy(phrase) : [asc(foods.name)]))
+      .limit(SEARCH_LIMIT),
+    db
+      .select({ row: products, inPantry: productInPantry })
+      .from(products)
+      .where(productWhere)
+      .orderBy(desc(productInPantry), asc(products.name))
+      .limit(SEARCH_LIMIT),
+  ])
+
+  return {
+    foods: foodRows.map(({ row, inPantry }) => ({ ...mapFood(row), inPantry })),
+    products: productRows.map(({ row, inPantry }) => ({ ...mapProduct(row), inPantry })),
+  }
 }
