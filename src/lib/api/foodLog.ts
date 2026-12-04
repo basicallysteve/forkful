@@ -63,8 +63,10 @@ export async function apiRestoreFoodLogEntry(id: number): Promise<FoodLogEntry> 
 
 // One request for the Log food dialog: Foods and Products matching `q`, pantry items first.
 // Pass a `signal` to cancel it when a newer search supersedes it (#554).
-export async function apiSearchLoggables(q: string, signal?: AbortSignal): Promise<LoggableSearchResult> {
-  const res = await fetch(`/api/log/search?q=${encodeURIComponent(q)}`, { signal })
+// `mealSlot` asks for that slot's suggestions in the same request (#525).
+export async function apiSearchLoggables(q: string, signal?: AbortSignal, mealSlot?: string | null): Promise<LoggableSearchResult> {
+  const slot = mealSlot ? `&slot=${encodeURIComponent(mealSlot)}` : ''
+  const res = await fetch(`/api/log/search?q=${encodeURIComponent(q)}${slot}`, { signal })
   assertWriteOk(res, 'Failed to search foods')
   return res.json()
 }

@@ -1,10 +1,10 @@
-import { eq, and, isNull, isNotNull, asc, ilike, sql, gte, lte, notInArray, or } from 'drizzle-orm'
+import { eq, and, isNull, isNotNull, asc, desc, ilike, sql, gte, lte, notInArray, or } from 'drizzle-orm'
 import { db } from '@/db'
 import { MIN_CATALOG_SEARCH_LENGTH } from '@/utils/logSearch'
 import { foodLogEntries, foods, products, pantryItems } from '@/db/schema'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
-import type { DailyLog, FoodLogEntry, LoggableSearchResult, Macros } from '@/types/FoodLogEntry'
+import type { DailyLog, FoodLogEntry, LoggableSearchResult, LoggableSuggestion, Macros } from '@/types/FoodLogEntry'
 import { mapFood, mapProduct } from '@/lib/foodMappers'
 import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
 import { allowedUnitsForFood } from '@/utils/unitConversion'
@@ -236,20 +236,71 @@ export async function restoreFoodLogEntry(id: number, userId: number): Promise<F
 
 const SEARCH_LIMIT = 20
 
+// Suggestions (#525): the most often logged items for a Meal Slot over the last 30 days, at most 8.
+export const SUGGESTION_WINDOW_DAYS = 30
+export const MAX_SUGGESTIONS = 8
+
+/**
+ * The user's suggested Foods and Products for one Meal Slot, most often logged first and, on a tie, the
+ * most recently logged first. One aggregate query over this user's live entries in the window (it uses the
+ * (user_id, log_date, date_deleted) index), grouped per item, with LIMIT. `last*` come from the item's
+ * newest entry. Soft-deleted entries and items and Parent Foods are left out. A non-empty `phrase` keeps
+ * only the items whose name matches, before the cap. No slot, no suggestions.
+ */
+async function getSuggestions(userId: number, slot: string | undefined, phrase: string): Promise<LoggableSuggestion[]> {
+  if (!slot) return []
+  const since = new Date()
+  since.setUTCDate(since.getUTCDate() - SUGGESTION_WINDOW_DAYS)
+  const newestFirst = sql`ORDER BY ${foodLogEntries.dateAdded} DESC, ${foodLogEntries.id} DESC`
+  const times = sql<number>`count(*)`
+  const lastLogged = sql`max(${foodLogEntries.dateAdded})`
+  const rows = await db
+    .select({
+      food: foods,
+      product: products,
+      lastAmount: sql<string>`(array_agg(${foodLogEntries.amount} ${newestFirst}))[1]`,
+      lastUnit: sql<string | null>`(array_agg(${foodLogEntries.unit} ${newestFirst}))[1]`,
+    })
+    .from(foodLogEntries)
+    .leftJoin(foods, eq(foodLogEntries.foodId, foods.id))
+    .leftJoin(products, eq(foodLogEntries.productId, products.id))
+    .where(and(
+      eq(foodLogEntries.userId, userId),
+      gte(foodLogEntries.logDate, since.toISOString().slice(0, 10)),
+      isNull(foodLogEntries.dateDeleted),
+      eq(foodLogEntries.mealSlot, slot),
+      or(
+        and(isNotNull(foodLogEntries.foodId), isNull(foods.dateDeleted), eq(foods.isParent, false), phrase ? buildWordAndCondition(phrase) ?? undefined : undefined),
+        and(isNotNull(foodLogEntries.productId), isNull(products.dateDeleted), phrase ? ilike(products.name, `%${phrase}%`) : undefined),
+      ),
+    ))
+    .groupBy(foods.id, products.id)
+    .orderBy(desc(times), desc(lastLogged))
+    .limit(MAX_SUGGESTIONS)
+  return rows.map((r) => {
+    const product = r.product ? mapProduct(r.product) : null
+    const food = product == null && r.food ? mapFood(r.food) : null
+    return { name: (product ?? food)!.name, food, product, lastAmount: Number(r.lastAmount), lastUnit: r.lastUnit }
+  })
+}
+
 /**
  * The Log food search, in three groups (#539). `pantry`: one row per live Pantry Item of this user with
  * stock left (quantity > 0) whose Food or Product matches `q`, soonest-expiring first (no date last);
  * expired and frozen items are listed. `foods` and `products`: the other matches, so a Food or Product
  * the user has in stock appears only in `pantry` (a Product in the pantry does not lift its linked Food).
- * An empty query returns only `pantry` (all stocked items), and nothing when the pantry has no stock.
+ * `suggested` (#525) comes first: see getSuggestions; it needs a `slot`.
+ * An empty query returns only `suggested` and `pantry` (all stocked items), and nothing when both are empty.
  * A query of 1 or 2 characters (trimmed) returns only the pantry matches: the catalog is not searched
  * (a trigram index cannot serve it).
  *
  * Shape (#554): one uncorrelated read of the user's stocked ids, one pantry read joined to its Food or
  * Product, and the catalog reads with a LIMIT. No per-row correlated subquery.
  */
-export async function searchLoggables(userId: number, q: string): Promise<LoggableSearchResult> {
+export async function searchLoggables(userId: number, q: string, slot?: string): Promise<LoggableSearchResult> {
   const phrase = q.trim()
+  // The suggestions run beside the stock read; they need nothing from it.
+  const suggestedPromise = getSuggestions(userId, slot, phrase)
 
   const stockWhere = and(
     eq(pantryItems.userId, userId),
@@ -260,9 +311,10 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
     .select({ foodId: pantryItems.foodId, productId: pantryItems.productId })
     .from(pantryItems)
     .where(stockWhere)
+  const suggested = await suggestedPromise
   const stockedFoodIds = [...new Set(stockRows.flatMap((r) => (r.foodId == null ? [] : [r.foodId])))]
   const stockedProductIds = [...new Set(stockRows.flatMap((r) => (r.productId == null ? [] : [r.productId])))]
-  if (stockRows.length === 0 && !phrase) return { pantry: [], foods: [], products: [] }
+  if (stockRows.length === 0 && !phrase) return { suggested, pantry: [], foods: [], products: [] }
 
   // 1-2 characters search the pantry only (see MIN_CATALOG_SEARCH_LENGTH).
   const searchCatalog = phrase.length >= MIN_CATALOG_SEARCH_LENGTH
@@ -297,7 +349,12 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
       ])
     : [[], []]
 
+  // A suggested Food or Product is listed once, in the suggestions.
+  const suggestedFoodIds = new Set(suggested.flatMap((s) => (s.food ? [s.food.id] : [])))
+  const suggestedProductIds = new Set(suggested.flatMap((s) => (s.product ? [s.product.id] : [])))
+
   return {
+    suggested,
     pantry: pantryRows.map(({ item, food, product }) => {
       const mappedProduct = item.productId != null && product ? mapProduct(product) : null
       const mappedFood = mappedProduct == null && food ? mapFood(food) : null
@@ -312,7 +369,7 @@ export async function searchLoggables(userId: number, q: string): Promise<Loggab
         frozen: item.frozenDate != null,
       }
     }),
-    foods: foodRows.map(mapFood),
-    products: productRows.map(mapProduct),
+    foods: foodRows.filter((f) => !suggestedFoodIds.has(f.id)).map(mapFood),
+    products: productRows.filter((p) => !suggestedProductIds.has(p.id)).map(mapProduct),
   }
 }

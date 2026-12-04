@@ -16,7 +16,7 @@ import { pantryExpiryNote, pantryLeftText } from '@/utils/pantryLogNote'
 import { unitResolvesForFood } from '@/utils/foodNutrition'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
-import type { FoodLogEntry, LoggablePantryItem } from '@/types/FoodLogEntry'
+import type { FoodLogEntry, LoggablePantryItem, LoggableSuggestion } from '@/types/FoodLogEntry'
 
 interface LogFoodDialogProps {
   visible: boolean
@@ -63,6 +63,7 @@ function canAutoFocus(): boolean {
 
 export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, onHide, onLogged }: LogFoodDialogProps) {
   const [query, setQuery] = useState('')
+  const [suggested, setSuggested] = useState<LoggableSuggestion[]>([])
   const [pantryRows, setPantryRows] = useState<LoggablePantryItem[]>([])
   const [results, setResults] = useState<Food[]>([])
   const [searching, setSearching] = useState(false)
@@ -96,6 +97,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     if (!visible) return
     setQuery('')
     setResults([])
+    setSuggested([])
     setPantryRows([])
     setSelectedFood(null)
     setSelectedProduct(null)
@@ -120,6 +122,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     if (debounceRef.current) clearTimeout(debounceRef.current)
 
     setResults([])
+    setSuggested([])
     setPantryRows([])
     setProducts([])
     setSearching(true)
@@ -128,8 +131,9 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     const controller = new AbortController()
     debounceRef.current = setTimeout(async () => {
       try {
-        const found = await apiSearchLoggables(q, controller.signal)
+        const found = await apiSearchLoggables(q, controller.signal, mealSlot)
         if (latestQueryRef.current !== q) return
+        setSuggested(found.suggested ?? [])
         setPantryRows(found.pantry.slice(0, MAX_RESULTS))
         setResults(found.foods.slice(0, MAX_RESULTS))
         setProducts(found.products.slice(0, MAX_RESULTS))
@@ -144,7 +148,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
       if (debounceRef.current) clearTimeout(debounceRef.current)
       controller.abort()
     }
-  }, [visible, query, searchAttempt])
+  }, [visible, query, searchAttempt, mealSlot])
 
   const selected = selectedFood ?? selectedProduct
   const allUnits = selectedFood
@@ -178,6 +182,17 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     setUnit(unitsForProduct(product)[0])
     setAmount(1)
     setError(null)
+  }
+
+  // A row from Suggested: the same pick as a Food or Product, with the last amount and unit prefilled.
+  function pickSuggestion(row: LoggableSuggestion) {
+    if (row.product) pickProduct(row.product)
+    else pickFood(row.food!)
+    const units = row.product ? unitsForProduct(row.product) : allowedUnitsForFood(row.food!)
+    if (row.lastUnit && units.includes(row.lastUnit) && row.lastAmount > 0) {
+      setUnit(row.lastUnit)
+      setAmount(row.lastAmount)
+    }
   }
 
   // A row from In your pantry: Take from pantry starts ticked (when a unit converts to the item's unit).
@@ -249,10 +264,11 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
 
   const shown = results.slice(0, DISPLAY_RESULTS)
   const shownProducts = products.slice(0, DISPLAY_RESULTS)
+  const showSuggestedGroup = suggested.length > 0
   const showPantryGroup = pantryRows.length > 0
   const showProductsGroup = shownProducts.length > 0
   // The Foods header appears once another group sits above or below it.
-  const showFoodsHeader = (showProductsGroup || showPantryGroup) && shown.length > 0
+  const showFoodsHeader = (showProductsGroup || showPantryGroup || showSuggestedGroup) && shown.length > 0
   const today = new Date()
 
   return (
@@ -286,8 +302,28 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
               </button>
             </div>
           )}
-          {shown.length > 0 || showProductsGroup || showPantryGroup ? (
+          {shown.length > 0 || showProductsGroup || showPantryGroup || showSuggestedGroup ? (
             <div className="log-food-results">
+              {showSuggestedGroup && (
+                <div className="log-food-section" role="group" aria-labelledby={`${groupId}-suggested`}>
+                  <div id={`${groupId}-suggested`} className="log-food-group">{`Suggested for ${mealSlot}`}</div>
+                  <ul className="log-food-list">
+                    {suggested.map((row) => {
+                      const source = (row.product ?? row.food)!
+                      return (
+                        <li key={`${row.product ? 'p' : 'f'}${source.id}`}>
+                          <button type="button" className="log-food-item" onClick={() => pickSuggestion(row)}>
+                            <span className="log-food-item-name">{row.name}</span>
+                            <span className="log-food-item-macros">
+                              {row.lastUnit ? `Last: ${row.lastAmount} ${getUnitLabel(row.lastUnit)}` : `${source.calories ?? 0} cal`}
+                            </span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
               {showPantryGroup && (
                 <div className="log-food-section" role="group" aria-labelledby={`${groupId}-pantry`}>
                   <div id={`${groupId}-pantry`} className="log-food-group">In your pantry</div>
