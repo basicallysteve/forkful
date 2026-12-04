@@ -33,14 +33,14 @@ describe('product search ranks by trigram distance and caps (#574)', () => {
   it('searchLoggables returns the closest product first and at most 20', async () => {
     await seed()
     const user = await signUp({ username: 'itestknn1', email: 'itestknn1@test.com', password: 'password123', cuisinePreferences: [], dietaryRestrictions: [] })
-    const { products } = await searchLoggables(Number(user.id), 'ITestKnn zzkq')
+    const { products } = await searchLoggables(Number(user.id), 'zzkq')
     expect(products.length).toBe(20)
     expect(products[0].name).toBe('ITestKnn zzkq')
   })
 
   it('getProducts returns the closest product first and at most 20', async () => {
     await seed()
-    const list = await getProducts({ search: 'ITestKnn zzkq' })
+    const list = await getProducts({ search: 'zzkq' })
     expect(list.length).toBe(20)
     expect(list[0].name).toBe('ITestKnn zzkq')
   })
