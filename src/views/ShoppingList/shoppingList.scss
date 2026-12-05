@@ -715,6 +715,22 @@
     }
   }
 
+  // Amount bought: quantity beside its unit picker.
+  .amount-bought-row {
+    display: flex;
+    gap: 8px;
+
+    .p-inputnumber {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    .p-dropdown {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+  }
+
   .price-hint {
     color: var(--fork-muted);
     font-size: 12px;

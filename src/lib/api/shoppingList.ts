@@ -104,6 +104,9 @@ export async function apiUpdateShoppingListItemStatus(
 // is sent (the per-unit ↔ total conversion happens in the entry UI). Returns the re-joined line so the
 // caller can replace its store copy with the persisted (rounded) price.
 export type UpdateShoppingListItemDetailsInput = {
+  // The amount and unit actually bought; the server overwrites the line's amount and unit with them.
+  amount?: number
+  unit?: string
   linePrice?: number | null
   expirationDate?: Date | null
 }
@@ -112,7 +115,9 @@ export async function apiUpdateShoppingListItemDetails(
   id: number,
   input: UpdateShoppingListItemDetailsInput,
 ): Promise<ShoppingListItem> {
-  const body: { linePrice?: number | null; expirationDate?: string | null } = {}
+  const body: { amount?: number; unit?: string; linePrice?: number | null; expirationDate?: string | null } = {}
+  if (input.amount !== undefined) body.amount = input.amount
+  if (input.unit !== undefined) body.unit = input.unit
   if ('linePrice' in input) body.linePrice = input.linePrice
   // Serialize the Date to an ISO string; null clears it, undefined leaves it unchanged.
   if ('expirationDate' in input) body.expirationDate = input.expirationDate ? input.expirationDate.toISOString() : null

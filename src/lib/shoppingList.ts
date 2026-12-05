@@ -592,6 +592,9 @@ export async function updateShoppingListItemStatus(
 // the whole-line total; the per-unit ↔ total conversion happens at entry (client-side), so this layer
 // only ever persists the total. Only the total is kept — per-unit cost is derived on read.
 export type UpdateShoppingListItemDetails = {
+  // The amount and unit actually bought; overwrite the line's list amount and unit (#345).
+  amount?: number
+  unit?: string
   linePrice?: number | null
   expirationDate?: Date | null
 }
@@ -608,6 +611,9 @@ export async function updateShoppingListItemDetails(
   details: UpdateShoppingListItemDetails,
 ): Promise<ShoppingListItem | null> {
   const set: Partial<typeof shoppingListItems.$inferInsert> = {}
+
+  if (details.amount !== undefined) set.amount = details.amount.toFixed(2)
+  if (details.unit !== undefined) set.unit = details.unit
 
   if ('linePrice' in details) {
     if (details.linePrice === null) {
