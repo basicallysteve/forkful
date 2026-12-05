@@ -1308,6 +1308,20 @@ describe('ShoppingListView — Shopping Trip Completion', () => {
       expect(useShoppingListStore.getState().items).toHaveLength(1)
     })
 
+    it('opens the barcode creation modal when the barcode lookup fails (non-404)', async () => {
+      const user = userEvent.setup()
+      vi.mocked(apiFetchProductByBarcode).mockRejectedValue(new Error('Barcode lookup failed'))
+
+      render(<ShoppingListView initialFoods={mockFoods} initialItems={[]} />)
+
+      const detect = await openScanner(user)
+      await user.click(detect)
+
+      expect(await screen.findByText('creation-modal:1112223334445')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(apiScanToBuyShoppingListItem).not.toHaveBeenCalled()
+    })
+
     it('surfaces an error when the scan request fails', async () => {
       const user = userEvent.setup()
       // Linked product → straight to the buy, which is what fails here.

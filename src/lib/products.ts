@@ -1,4 +1,4 @@
-import { eq, isNull, and, ilike, asc, desc, inArray, notInArray } from 'drizzle-orm'
+import { eq, isNull, and, ilike, like, or, ne, asc, desc, inArray, notInArray } from 'drizzle-orm'
 import { db } from '@/db'
 import { products, pantryItems, foodLogEntries } from '@/db/schema'
 import type { Product } from '@/types/Product'
@@ -84,10 +84,47 @@ export async function getProductByExternalId(externalId: string): Promise<Produc
   return row ? mapProduct(row) : null
 }
 
+const SLUG_RETRIES = 5
+
+function isUniqueViolation(err: unknown): boolean {
+  const code = (e: unknown) => (e as { code?: string } | null)?.code
+  return code(err) === '23505' || code((err as { cause?: unknown } | null)?.cause) === '23505'
+}
+
+// Names are not unique, but the slug is (products_slug_unique, which covers soft-deleted rows too), so the
+// first free of `base`, `base-2`, `base-3`, … is taken. `excludeId` lets a rename keep its own slug.
+async function nextFreeSlug(name: string, excludeId?: number): Promise<string> {
+  const base = toSlug(name)
+  const rows = await db
+    .select({ slug: products.slug })
+    .from(products)
+    .where(and(or(eq(products.slug, base), like(products.slug, `${base}-%`)), excludeId != null ? ne(products.id, excludeId) : undefined))
+  const taken = new Set(rows.map(r => r.slug))
+  if (!taken.has(base)) return base
+  let n = 2
+  while (taken.has(`${base}-${n}`)) n++
+  return `${base}-${n}`
+}
+
+// Retries the whole pick-and-write when a concurrent insert grabs the same slug between the lookup and the write.
+async function withFreeSlug<T>(name: string, write: (slug: string) => Promise<T>, excludeId?: number): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await write(await nextFreeSlug(name, excludeId))
+    } catch (err) {
+      if (!isUniqueViolation(err) || attempt >= SLUG_RETRIES) throw err
+    }
+  }
+}
+
 export async function createProduct(data: Omit<Product, 'id'>): Promise<Product> {
+  return withFreeSlug(data.name, slug => insertProduct(data, slug))
+}
+
+async function insertProduct(data: Omit<Product, 'id'>, slug: string): Promise<Product> {
   const [row] = await db.insert(products).values({
     name: data.name,
-    slug: toSlug(data.name),
+    slug,
     barcode: data.barcode ?? null,
     externalId: data.externalId ?? null,
     parentFoodId: data.parentFoodId ?? null,
@@ -112,7 +149,6 @@ export async function updateProduct(id: number, data: Partial<Omit<Product, 'id'
   const updates: Partial<typeof products.$inferInsert> = {}
   if (data.name !== undefined) {
     updates.name = data.name
-    updates.slug = toSlug(data.name)
   }
   if (data.barcode !== undefined) updates.barcode = data.barcode ?? null
   if (data.externalId !== undefined) updates.externalId = data.externalId ?? null
@@ -131,8 +167,11 @@ export async function updateProduct(id: number, data: Partial<Omit<Product, 'id'
   if (data.sugar !== undefined) updates.sugar = data.sugar != null ? String(data.sugar) : null
   if (data.sodium !== undefined) updates.sodium = data.sodium != null ? String(data.sodium) : null
 
-  const [row] = await db.update(products).set(updates).where(eq(products.id, id)).returning()
-  return row ? mapProduct(row) : null
+  const write = async (slug?: string) => {
+    const [row] = await db.update(products).set(slug ? { ...updates, slug } : updates).where(eq(products.id, id)).returning()
+    return row ? mapProduct(row) : null
+  }
+  return data.name !== undefined ? withFreeSlug(data.name, write, id) : write()
 }
 
 export async function deleteProduct(id: number): Promise<boolean> {
