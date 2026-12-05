@@ -59,6 +59,8 @@ describe('recipe step positions under concurrency (#583)', () => {
       await client.query('COMMIT')
       await reorder
     } finally {
+      // No-op after COMMIT; releases the lock if the assertion above failed.
+      await client.query('ROLLBACK').catch(() => undefined)
       client.release()
     }
     const steps = await getRecipeSteps(recipe.id)
