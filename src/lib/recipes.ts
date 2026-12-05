@@ -522,6 +522,8 @@ export async function deleteRecipeStep(stepId: number, recipeId: number): Promis
 export async function reorderRecipeSteps(recipeId: number, orderedIds: number[]): Promise<void> {
   if (orderedIds.length === 0) return
   await db.transaction(async (tx) => {
+    // Same recipe-row lock as createRecipeSteps so a reorder can't interleave with an add (#583).
+    await tx.select({ id: recipes.id }).from(recipes).where(eq(recipes.id, recipeId)).for('update')
     for (let i = 0; i < orderedIds.length; i++) {
       await tx
         .update(recipeSteps)

@@ -3,6 +3,8 @@ import { getRecipeByShortId, loadOwnedRecipe, getRecipeSteps, createRecipeStep, 
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 
+const MAX_BULK_STEPS = 200
+
 type Params = { params: Promise<{ id: string }> }
 
 export async function GET(_request: Request, { params }: Params) {
@@ -24,8 +26,8 @@ export async function POST(request: Request, { params }: Params) {
   const body: { title?: string; content: string; steps?: { title?: string; content: string }[] } = await request.json()
   // Bulk path: an ordered list gets positions from the array index in one transaction (#583).
   if (body.steps !== undefined) {
-    if (!Array.isArray(body.steps) || !body.steps.every((s) => s && typeof s.content === 'string')) {
-      return NextResponse.json({ error: 'steps must be an array of { content: string }' }, { status: 400 })
+    if (!Array.isArray(body.steps) || body.steps.length === 0 || body.steps.length > MAX_BULK_STEPS || !body.steps.every((s) => s && typeof s.content === 'string')) {
+      return NextResponse.json({ error: `steps must be an array of 1 to ${MAX_BULK_STEPS} { content: string } items` }, { status: 400 })
     }
     const created = await taskRunner.run(() => createRecipeSteps(recipe.id, body.steps!))
     return NextResponse.json(created, { status: 201 })
