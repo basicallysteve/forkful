@@ -7,7 +7,7 @@ import { Toast } from 'primereact/toast'
 import { Tag } from 'primereact/tag'
 import { Dropdown } from 'primereact/dropdown'
 import Autocomplete from '@/components/Autocomplete/Autocomplete'
-import RecipeStepBlock from '@/components/RecipeStepBlock/RecipeStepBlock'
+import RecipeStepList from '@/components/RecipeStepBlock/RecipeStepList'
 import { type Recipe } from '@/types/Recipe'
 import type { RecipeStep } from '@/types/RecipeStep'
 import type { Ingredient } from '@/types/Ingredient'
@@ -79,6 +79,9 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
   const [steps, setSteps] = useState<RecipeStep[]>(recipe.steps ?? [])
   const [perServing, setPerServing] = useState(true)
   const [activePanel, setActivePanel] = useState<'ingredients' | 'reviews'>('ingredients')
+  const stepSaveQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const pendingStepSavesRef = useRef(0)
+  const confirmedStepOrderRef = useRef<number[]>((recipe.steps ?? []).map((s) => s.id))
   const stepDebounceTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   // Tracks whether the lazy catalog fetch has been kicked off. A ref (not `localFoods.length`) so that
   // FoodSearch appending a picked food to `localFoods` can't re-run the effect and cancel the in-flight
@@ -338,19 +341,51 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
     }
   }
 
-  async function handleMoveStep(stepId: number, direction: 'up' | 'down') {
+  // Applies a new step order optimistically and saves it. Saves run one at a time, in drop
+  // order, so they can't commit out of order. On failure only the order is rolled back (to the
+  // last order the server confirmed), never the rest of the step data, and only once no later
+  // save is still queued (that one carries its own full order).
+  function persistStepOrder(next: RecipeStep[]) {
+    const ids = next.map((s) => s.id)
+    setSteps(next)
+    pendingStepSavesRef.current += 1
+    stepSaveQueueRef.current = stepSaveQueueRef.current.then(async () => {
+      try {
+        await apiReorderRecipeSteps(recipe.shortId, ids)
+        confirmedStepOrderRef.current = ids
+      } catch (err) {
+        console.error('Failed to reorder steps:', err)
+        toast.current?.show({ severity: 'error', summary: 'Could not reorder steps', life: 3000 })
+        if (pendingStepSavesRef.current === 1) {
+          const confirmed = confirmedStepOrderRef.current
+          const rank = (id: number) => {
+            const i = confirmed.indexOf(id)
+            return i === -1 ? confirmed.length : i
+          }
+          setSteps((prev) => [...prev].sort((x, y) => rank(x.id) - rank(y.id)))
+        }
+      } finally {
+        pendingStepSavesRef.current -= 1
+      }
+    })
+    return stepSaveQueueRef.current
+  }
+
+  function handleMoveStep(stepId: number, direction: 'up' | 'down') {
     const idx = steps.findIndex((s) => s.id === stepId)
     if (direction === 'up' && idx === 0) return
     if (direction === 'down' && idx === steps.length - 1) return
     const next = [...steps]
     const swapIdx = direction === 'up' ? idx - 1 : idx + 1
     ;[next[idx], next[swapIdx]] = [next[swapIdx], next[idx]]
-    setSteps(next)
-    try {
-      await apiReorderRecipeSteps(recipe.shortId, next.map((s) => s.id))
-    } catch (err) {
-      console.error('Failed to reorder steps:', err)
-    }
+    return persistStepOrder(next)
+  }
+
+  function handleReorderSteps(orderedIds: number[]) {
+    const byId = new Map(steps.map((s) => [s.id, s]))
+    const next = orderedIds.map((id) => byId.get(id)).filter((s): s is RecipeStep => !!s)
+    if (next.length !== steps.length) return
+    return persistStepOrder(next)
   }
 
   async function handleStepImageUpload(stepId: number, file: File) {
@@ -641,19 +676,15 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
           {steps.length === 0 && !editMode && (
             <p className="steps-empty">No steps added yet.</p>
           )}
-          {steps.map((step, idx) => (
-            <RecipeStepBlock
-              key={step.id}
-              step={step}
-              index={idx}
-              totalSteps={steps.length}
-              editMode={editMode}
-              onChange={handleStepChange}
-              onMove={handleMoveStep}
-              onDelete={handleDeleteStep}
-              onImageUpload={handleStepImageUpload}
-            />
-          ))}
+          <RecipeStepList
+            steps={steps}
+            editMode={editMode}
+            onChange={handleStepChange}
+            onMove={handleMoveStep}
+            onDelete={handleDeleteStep}
+            onImageUpload={handleStepImageUpload}
+            onReorder={handleReorderSteps}
+          />
           {editMode && (
             <button type="button" className="ghost-button add-step-button" onClick={handleAddStep}>
               + Add Step
