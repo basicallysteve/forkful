@@ -21,10 +21,11 @@ export const PRODUCT_LIST_LIMIT = 20
  * products_name_idx and stops early for a common term), collapsed to one row per name with a variant count.
  * A variant the user has used (pantry or log) represents its group; without `userId` the newest does.
  * `excludeIds` drops products (the user's stocked ones) from the pool.
+ * `hiddenNames` (lower-cased) hides whole name groups already shown elsewhere.
  */
 export async function searchProductGroups(
   term: string,
-  opts: { userId?: number; excludeIds?: number[] } = {},
+  opts: { userId?: number; excludeIds?: number[]; hiddenNames?: ReadonlySet<string> } = {},
 ): Promise<Product[]> {
   const rows = await dbSpan('products.search', () => db.select().from(products)
     .where(and(
@@ -46,7 +47,7 @@ export async function searchProductGroups(
     ])
     for (const r of [...pantry, ...logged]) if (r.id != null) used.add(r.id)
   }
-  return collapseProductVariants(pool, used)
+  return collapseProductVariants(pool, used, undefined, opts.hiddenNames)
 }
 
 export async function getProducts(options: ProductQueryOptions & { userId?: number } = {}): Promise<Product[]> {

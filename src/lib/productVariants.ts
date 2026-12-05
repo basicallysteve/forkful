@@ -22,16 +22,19 @@ function isNewer(a: Product, b: Product): boolean {
  * Collapses a name-ordered candidate pool to one row per lower-cased name (the first `limit` groups, in pool
  * order). A group is represented by a variant the user has used (`usedIds`: in their pantry or log) when there
  * is one, else the newest record; among several used variants, the newest of them. `variantCount` is the
- * number of rows in the group within the pool.
+ * number of rows in the group within the pool. Groups whose lower-cased name is in `hiddenNames`
+ * (already shown elsewhere in the dialog) are dropped before the cap, so the result refills from the pool.
  */
 export function collapseProductVariants(
   pool: Product[],
   usedIds: ReadonlySet<number>,
   limit: number = PRODUCT_GROUP_LIMIT,
+  hiddenNames: ReadonlySet<string> = new Set(),
 ): Product[] {
   const groups = new Map<string, { best: Product; count: number }>()
   for (const p of pool) {
     const key = p.name.toLowerCase()
+    if (hiddenNames.has(key)) continue
     const g = groups.get(key)
     if (!g) {
       groups.set(key, { best: p, count: 1 })

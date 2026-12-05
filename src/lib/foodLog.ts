@@ -386,12 +386,18 @@ export async function searchLoggables(userId: number, q: string, slot?: string, 
     .orderBy(sql`${pantryItems.expirationDate} ASC NULLS LAST`, asc(pantryItems.id))
     .limit(SEARCH_LIMIT))
 
+  // A name already shown under Suggested or In your pantry hides its whole group from Products (#574).
+  const shownProductNames = new Set([
+    ...suggested.flatMap((s) => (s.product ? [s.product.name.toLowerCase()] : [])),
+    ...pantryRows.flatMap(({ item, product }) => (item.productId != null && product ? [product.name.toLowerCase()] : [])),
+  ])
+
   const [foodRows, productRows] = searchCatalog
     ? await Promise.all([
         dbSpan('log.search.foods', () => db.select().from(foods)
           .where(and(isNull(foods.dateDeleted), foodMatch, stockedFoodIds.length ? notInArray(foods.id, stockedFoodIds) : undefined))
           .orderBy(...foodOrder).limit(SEARCH_LIMIT)),
-        searchProductGroups(phrase, { userId, excludeIds: stockedProductIds }),
+        searchProductGroups(phrase, { userId, excludeIds: stockedProductIds, hiddenNames: shownProductNames }),
       ])
     : [[], []]
 
@@ -418,6 +424,6 @@ export async function searchLoggables(userId: number, q: string, slot?: string, 
       }
     }),
     foods: foodRows.filter((f) => !suggestedFoodIds.has(f.id)).map(mapFood),
-    products: productRows.filter((p) => !suggestedProductIds.has(p.id)),
+    products: productRows,
   }
 }
