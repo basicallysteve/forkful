@@ -50,6 +50,24 @@ describe('Log view load failures', () => {
   })
 })
 
+describe('Log view amount and unit', () => {
+  beforeEach(() => {
+    resetFoodLogStore()
+    apiFetchDailyLog.mockReset()
+  })
+
+  it('shows the singular unit name at exactly 1 and the plural otherwise', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Milk', 'Breakfast'), amount: 1, unit: 'cup' },
+      { ...entry(2, 'Test Oats', 'Brunch'), amount: 2, unit: 'cup' },
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Milk')
+    const amounts = Array.from(document.querySelectorAll('.daily-log-row-amount')).map((el) => el.textContent?.trim())
+    expect(amounts).toEqual(['1 cup', '2 cups'])
+  })
+})
+
 describe('Log view meal slot grouping', () => {
   beforeEach(() => {
     resetFoodLogStore()
