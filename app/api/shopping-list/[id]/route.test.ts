@@ -193,4 +193,31 @@ describe('PATCH /api/shopping-list/[id] — price & expiration', () => {
 
     expect(res.status).toBe(404)
   })
+  it('passes a bought amount and unit through to the details update', async () => {
+    (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice' });
+    (updateShoppingListItemDetails as Mock).mockResolvedValue({ id: 1 })
+
+    const res = await PATCH(patchRequest({ amount: 3.5, unit: 'g' }), makeParams('1'))
+
+    expect(res.status).toBe(200)
+    expect(updateShoppingListItemDetails).toHaveBeenCalledWith(1, 42, { amount: 3.5, unit: 'g' })
+  })
+
+  it.each([
+    [{ amount: 0 }],
+    [{ amount: -1 }],
+    [{ amount: '2' }],
+    [{ amount: null }],
+    [{ unit: '' }],
+    [{ unit: 5 }],
+    [{ unit: 'x'.repeat(51) }],
+  ])('returns 400 for an invalid bought amount or unit %j', async (body) => {
+    (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice' })
+
+    const res = await PATCH(patchRequest(body), makeParams('1'))
+
+    expect(res.status).toBe(400)
+    expect(updateShoppingListItemDetails).not.toHaveBeenCalled()
+  })
+
 })
