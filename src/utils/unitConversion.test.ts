@@ -114,6 +114,17 @@ describe('formatAmountWithUnit', () => {
     expect(formatAmountWithUnit(2, 'slice')).toBe('2 slices')
   })
 
+  it('pluralises custom units that are not in the standard label map', () => {
+    expect(formatAmountWithUnit(2, 'fruit')).toBe('2 fruits')
+    expect(formatAmountWithUnit(1, 'fruit')).toBe('1 fruit')
+    expect(formatAmountWithUnit(2, 'bunch')).toBe('2 bunches')
+  })
+
+  it('leaves the Each Count Unit invariant', () => {
+    expect(formatAmountWithUnit(2, 'each')).toBe('2 each')
+    expect(formatAmountWithUnit(1, 'each')).toBe('1 each')
+  })
+
   it('returns just the amount when there is no unit', () => {
     expect(formatAmountWithUnit(3, null)).toBe('3')
     expect(formatAmountWithUnit(3, '')).toBe('3')
