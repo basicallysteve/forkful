@@ -496,11 +496,11 @@ describe('shopping list data layer (integration)', () => {
   it('a bought amount and unit overwrite the line and become the pantry item on completion', async () => {
     const user = await createTestUser('boughtAmt')
     const food = await createTestFood('ITestShopping BoughtFood')
-    const line = await createShoppingListFoodItem({ userId: user.id, foodId: food.id, amount: 0.33, unit: 'cup' })
+    const line = await createShoppingListFoodItem({ userId: user.id, foodId: food.id, amount: 2, unit: 'oz' })
 
-    const updated = await updateShoppingListItemDetails(line.id, user.id, { amount: 1, unit: 'oz' })
-    expect(updated?.amount).toBe(1)
-    expect(updated?.unit).toBe('oz')
+    const updated = await updateShoppingListItemDetails(line.id, user.id, { amount: 250, unit: 'g' })
+    expect(updated?.amount).toBe(250)
+    expect(updated?.unit).toBe('g')
 
     await updateShoppingListItemStatus(line.id, user.id, 'bought')
     await completeShoppingTrip(user.id, { keepUnbought: false })
@@ -510,10 +510,10 @@ describe('shopping list data layer (integration)', () => {
       [user.id]
     )
     expect(pantry.rowCount).toBe(1)
-    expect(Number(pantry.rows[0].original_size_amount)).toBe(1)
-    expect(pantry.rows[0].original_size_unit).toBe('oz')
-    expect(Number(pantry.rows[0].current_size_amount)).toBe(1)
-    expect(pantry.rows[0].current_size_unit).toBe('oz')
+    expect(Number(pantry.rows[0].original_size_amount)).toBe(250)
+    expect(pantry.rows[0].original_size_unit).toBe('g')
+    expect(Number(pantry.rows[0].current_size_amount)).toBe(250)
+    expect(pantry.rows[0].current_size_unit).toBe('g')
   })
 
   it('completes a trip: bought food/product lines become pantry items with carried size/expiration and provenance', async () => {
