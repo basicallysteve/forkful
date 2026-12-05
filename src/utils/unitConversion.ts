@@ -190,9 +190,11 @@ const SINGULAR_UNIT_LABELS: Record<string, string> = {
  */
 export function formatAmountWithUnit(amount: number, unit: string | null | undefined): string {
   if (!unit) return `${amount}`
-  const label = amount === 1
-    ? (SINGULAR_UNIT_LABELS[unit] ?? pluralize.singular(unit))
-    : getUnitLabel(unit)
+  const standard = SINGULAR_UNIT_LABELS[unit]
+  // Mass and volume units have spelled-out names; every other (custom) unit goes through pluralize.
+  const label = standard
+    ? (amount === 1 ? standard : getUnitLabel(unit))
+    : pluralize(unit, amount)
   return `${amount} ${label}`
 }
 
