@@ -58,7 +58,7 @@ vi.mock('@/components/FoodSearch/FoodSearch', () => ({
 
 vi.mock('@/lib/api/recipes', () => ({
   apiCreateRecipe: vi.fn(async (r) => ({ ...r, id: 99, shortId: 'test1234', nutritionComplete: false })),
-  apiCreateRecipeStep: vi.fn(async () => ({ id: 1, recipeId: 99, position: 1, content: '' })),
+  apiCreateRecipeSteps: vi.fn(async () => []),
 }))
 
 const mockChicken: Food = {
@@ -352,8 +352,8 @@ describe('MarkdownImport — preview state', () => {
     expect(screen.getByRole('button', { name: /create recipe/i })).toBeDisabled()
   })
 
-  it('calls apiCreateRecipe and apiCreateRecipeStep on confirmation', async () => {
-    const { apiCreateRecipe, apiCreateRecipeStep } = await import('@/lib/api/recipes')
+  it('calls apiCreateRecipe and apiCreateRecipeSteps on confirmation', async () => {
+    const { apiCreateRecipe, apiCreateRecipeSteps } = await import('@/lib/api/recipes')
     const resolved: ResolvedIngredient[] = [
       makeResolved({ raw: '- 500g chicken breast', quantity: 500, unit: 'g', foodName: 'chicken breast' }),
     ]
@@ -372,8 +372,12 @@ describe('MarkdownImport — preview state', () => {
           ]),
         })
       )
-      // Two steps in the template
-      expect(apiCreateRecipeStep).toHaveBeenCalledTimes(2)
+      // Steps go in one ordered request so the server assigns positions from the array index (#583)
+      expect(apiCreateRecipeSteps).toHaveBeenCalledTimes(1)
+      expect(apiCreateRecipeSteps).toHaveBeenCalledWith('test1234', [
+        { content: '<p>Cook the chicken.</p>' },
+        { content: expect.stringMatching(/^<p>.+<\/p>$/) },
+      ])
     })
   })
 })
