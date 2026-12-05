@@ -79,6 +79,9 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
   const [steps, setSteps] = useState<RecipeStep[]>(recipe.steps ?? [])
   const [perServing, setPerServing] = useState(true)
   const [activePanel, setActivePanel] = useState<'ingredients' | 'reviews'>('ingredients')
+  const stepSaveQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const pendingStepSavesRef = useRef(0)
+  const confirmedStepOrderRef = useRef<number[]>((recipe.steps ?? []).map((s) => s.id))
   const stepDebounceTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   // Tracks whether the lazy catalog fetch has been kicked off. A ref (not `localFoods.length`) so that
   // FoodSearch appending a picked food to `localFoods` can't re-run the effect and cancel the in-flight
@@ -338,18 +341,34 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
     }
   }
 
-  // Applies a new step order optimistically, saves it with one API call, and puts the
-  // previous order back if the save fails.
-  async function persistStepOrder(next: RecipeStep[]) {
-    const previous = steps
+  // Applies a new step order optimistically and saves it. Saves run one at a time, in drop
+  // order, so they can't commit out of order. On failure only the order is rolled back (to the
+  // last order the server confirmed), never the rest of the step data, and only once no later
+  // save is still queued (that one carries its own full order).
+  function persistStepOrder(next: RecipeStep[]) {
+    const ids = next.map((s) => s.id)
     setSteps(next)
-    try {
-      await apiReorderRecipeSteps(recipe.shortId, next.map((s) => s.id))
-    } catch (err) {
-      console.error('Failed to reorder steps:', err)
-      setSteps(previous)
-      toast.current?.show({ severity: 'error', summary: 'Could not reorder steps', life: 3000 })
-    }
+    pendingStepSavesRef.current += 1
+    stepSaveQueueRef.current = stepSaveQueueRef.current.then(async () => {
+      try {
+        await apiReorderRecipeSteps(recipe.shortId, ids)
+        confirmedStepOrderRef.current = ids
+      } catch (err) {
+        console.error('Failed to reorder steps:', err)
+        toast.current?.show({ severity: 'error', summary: 'Could not reorder steps', life: 3000 })
+        if (pendingStepSavesRef.current === 1) {
+          const confirmed = confirmedStepOrderRef.current
+          const rank = (id: number) => {
+            const i = confirmed.indexOf(id)
+            return i === -1 ? confirmed.length : i
+          }
+          setSteps((prev) => [...prev].sort((x, y) => rank(x.id) - rank(y.id)))
+        }
+      } finally {
+        pendingStepSavesRef.current -= 1
+      }
+    })
+    return stepSaveQueueRef.current
   }
 
   function handleMoveStep(stepId: number, direction: 'up' | 'down') {
