@@ -8,7 +8,7 @@ import { InputText } from 'primereact/inputtext'
 import { Tag } from 'primereact/tag'
 import { useRecipeStore } from '@/stores/recipes'
 import { useFoodStore } from '@/stores/food'
-import { apiCreateRecipe, apiCreateRecipeStep } from '@/lib/api/recipes'
+import { apiCreateRecipe, apiCreateRecipeSteps } from '@/lib/api/recipes'
 import { apiFetchFoods } from '@/lib/api/foods'
 import { toRecipeUrl } from '@/utils/slug'
 import { getAllowedUnits } from '@/utils/unitConversion'
@@ -141,10 +141,9 @@ export default function RecipeImportPreview({
       })
 
       if (parsed.steps.length > 0) {
-        await Promise.all(
-          parsed.steps.map((stepText) =>
-            apiCreateRecipeStep(created.shortId, { content: `<p>${stepText}</p>` })
-          )
+        await apiCreateRecipeSteps(
+          created.shortId,
+          parsed.steps.map((stepText) => ({ content: `<p>${stepText}</p>` })),
         )
       }
 
