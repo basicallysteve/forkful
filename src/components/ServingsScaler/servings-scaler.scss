@@ -1,0 +1,79 @@
+.servings-scaler {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--fork-text);
+}
+
+.servings-scaler-label {
+  font-weight: 600;
+  color: var(--fork-muted);
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.servings-scaler-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--fork-muted);
+  border-radius: 6px;
+  background: var(--fork-bg);
+  color: var(--fork-text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.servings-scaler-value {
+  min-width: 24px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.servings-scaler-base {
+  color: var(--fork-muted);
+  font-size: 13px;
+}
+
+.servings-scaler-reset {
+  border: none;
+  background: none;
+  color: var(--fork-text);
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px 6px;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+    text-decoration: none;
+  }
+}
+
+.recipe-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.recipe-scale-heading {
+  margin: 0;
+  font-size: 16px;
+  color: var(--fork-text);
+}
+
+.recipe-scale-label {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--fork-muted);
+}

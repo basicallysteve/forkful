@@ -32,6 +32,8 @@ import ReviewsTab from '@/views/Recipe/ReviewsTab'
 import PrepareMealDialog from '@/components/PrepareMealDialog/PrepareMealDialog'
 import { apiFillPantryGapFromRecipe } from '@/lib/api/shoppingList'
 import SignupWall from '@/components/SignupWall/SignupWall'
+import ServingsScaler from '@/components/ServingsScaler/ServingsScaler'
+import { scaleFactor, scaleIngredients, formatScaledQuantity, formatScaleLabel } from '@/utils/scaleIngredients'
 
 const mealOptions: Recipe["meal"][] = ["Breakfast", "Lunch", "Dinner", "Snack", "Dessert"]
 const DEFAULT_SERVING_UNIT = 'g'
@@ -78,6 +80,8 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
   const [localFoods, setLocalFoods] = useState<Food[]>(foods)
   const [steps, setSteps] = useState<RecipeStep[]>(recipe.steps ?? [])
   const [perServing, setPerServing] = useState(true)
+  // View-only servings override (null = the recipe's own). Never saved, so it resets on each visit.
+  const [scaledServings, setScaledServings] = useState<number | null>(null)
   const [activePanel, setActivePanel] = useState<'ingredients' | 'reviews'>('ingredients')
   const stepSaveQueueRef = useRef<Promise<void>>(Promise.resolve())
   const pendingStepSavesRef = useRef(0)
@@ -119,7 +123,13 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
   }
 
   const quantitiesBlocker = getQuantitiesBlocker(editedRecipe.ingredients)
-  const displayRecipe = editMode ? editedRecipe : currentRecipe
+  const baseServes = currentRecipe.serves != null && currentRecipe.serves > 0 ? currentRecipe.serves : null
+  const servings = baseServes != null ? (scaledServings ?? baseServes) : null
+  const factor = scaleFactor(servings ?? 1, baseServes)
+  const isScaled = !editMode && factor !== 1
+  const displayRecipe = editMode
+    ? editedRecipe
+    : { ...currentRecipe, ingredients: scaleIngredients(currentRecipe.ingredients, factor), serves: servings ?? currentRecipe.serves }
 
   const totalCalories = Math.round(displayRecipe.ingredients.reduce((total, ingredient) => {
     return total + (ingredient.calories || 0)
@@ -786,6 +796,12 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
                 isOwner={canEdit ?? false}
               />
             )}
+            {!editMode && baseServes != null && servings != null && activePanel !== 'reviews' && (
+              <div className="recipe-scale">
+                <ServingsScaler recipeServes={baseServes} servings={servings} onChange={setScaledServings} />
+                <h3 className="recipe-scale-heading">Ingredients{isScaled && <span className="recipe-scale-label"> {formatScaleLabel(factor)}</span>}</h3>
+              </div>
+            )}
             <div className="ingredient-list" role="list" style={activePanel === 'reviews' ? { display: 'none' } : undefined}>
               {displayRecipe.ingredients.length === 0 && (
                 <p className="ingredient-empty">No ingredients added yet.</p>
@@ -859,7 +875,7 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
                   <div key={i} className="ingredient-row" role="listitem">
                     <span className="ingredient-row-name">{ingredient.food.name}</span>
                     <span className="ingredient-row-meta">
-                      <span className="ingredient-row-qty">{ingredient.quantity} {ingredient.servingUnit}</span>
+                      <span className="ingredient-row-qty">{isScaled && ingredient.quantity > 0 ? formatScaledQuantity(ingredient.quantity, ingredient.servingUnit) : ingredient.quantity} {ingredient.servingUnit}</span>
                       <span className="ingredient-row-sep">·</span>
                       <span className="ingredient-row-cal">{Math.round(ingredient.calories ?? 0)} cal</span>
                     </span>
