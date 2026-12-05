@@ -156,6 +156,25 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     expect(products).toEqual([])
   })
 
+  it('hides a Products group whose name is already shown under In your pantry, and refills to 20 (#574)', async () => {
+    const userId = await makeUser('h')
+    const stocked = await makeProduct('ITestLogSrch Hid Alpha')
+    // Same name, own slug (products.slug is unique and createProduct derives it from the name).
+    await pool.query(
+      `INSERT INTO products (name, slug, calories, protein, carbs, fat, fiber, serving_size, serving_unit, measurements)
+       VALUES ('ITestLogSrch Hid Alpha', $1, 100, 5, 10, 2, 0, 1, 'cup', '[{"unit":"cup"}]')`,
+      [`itestlogsrch-hid-alpha-twin-${Date.now()}`],
+    )
+    for (let i = 0; i < 22; i++) await makeProduct(`ITestLogSrch Hid Zz ${String(i).padStart(2, "0")}`)
+    await stock(userId, { productId: stocked.id })
+
+    const { pantry, products } = await searchLoggables(userId, 'ITestLogSrch Hid')
+
+    expect(pantry.map((r) => r.name)).toEqual(['ITestLogSrch Hid Alpha'])
+    expect(products.map((p) => p.name.toLowerCase())).not.toContain('itestlogsrch hid alpha')
+    expect(products).toHaveLength(20)
+  })
+
   it('keeps a pantry match that ranks below the top 20 and fills foods and products from the rest (#554)', async () => {
     const userId = await makeUser('g')
     for (let i = 0; i < 22; i++) await makeFood(`ITestLogSrch Bulk ${String(i).padStart(2, '0')}`)

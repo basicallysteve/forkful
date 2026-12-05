@@ -53,4 +53,19 @@ describe('collapseProductVariants (#574)', () => {
     expect(collapseProductVariants(rows, new Set(), 20)).toHaveLength(20)
     expect(collapseProductVariants(rows, new Set())).toHaveLength(20)
   })
+
+  it('hides a whole name group when its lower-cased name is hidden, keeping other counts (#574)', () => {
+    const pool = [p(1, 'Milk', '1'), p(2, 'MILK', '2'), p(3, 'Oat milk', '3'), p(4, 'Oat milk', '4'), p(5, 'Rice', '5')]
+    const out = collapseProductVariants(pool, new Set(), 20, new Set(['milk']))
+    expect(out.map((r) => r.name)).toEqual(['Oat milk', 'Rice'])
+    expect(out.map((r) => r.variantCount)).toEqual([2, 1])
+  })
+
+  it('refills up to the limit from groups after the hidden ones (#574)', () => {
+    const pool = Array.from({ length: 30 }, (_, i) => p(i + 1, `Item ${String(i).padStart(2, '0')}`, String(i)))
+    const hidden = new Set(['item 00', 'item 01', 'item 02'])
+    const out = collapseProductVariants(pool, new Set(), 20, hidden)
+    expect(out).toHaveLength(20)
+    expect(out[0].name).toBe('Item 03')
+  })
 })
