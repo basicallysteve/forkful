@@ -29,7 +29,7 @@ async function searchWith(products: Product[]) {
 describe('LogFoodDialog product variants label (#574)', () => {
   it('shows "N variants" on a product with more than one variant', async () => {
     await searchWith([{ ...base, variantCount: 12 }])
-    expect(screen.getByText('12 variants')).toBeInTheDocument()
+    expect(screen.getByText('10 or more variants')).toBeInTheDocument()
   })
 
   it('shows nothing for a single variant or when the count is absent', async () => {

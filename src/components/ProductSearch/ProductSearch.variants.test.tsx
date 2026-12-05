@@ -37,6 +37,14 @@ describe('ProductSearch variants label (#574)', () => {
     expect(screen.getByText('5 variants')).toBeInTheDocument()
   })
 
+  it('caps the label at "10 or more variants" above 10', async () => {
+    vi.mocked(apiFetchProducts).mockResolvedValue([{ ...milk, variantCount: 11 }])
+    render(<ProductSearch value="" onChange={vi.fn()} />)
+    await userEvent.setup().type(screen.getByRole('combobox'), 'whole')
+    await screen.findByText('Whole Milk')
+    expect(screen.getByText('10 or more variants')).toBeInTheDocument()
+  })
+
   it('shows no label for a single variant', async () => {
     vi.mocked(apiFetchProducts).mockResolvedValue([{ ...milk, variantCount: 1 }])
     render(<ProductSearch value="" onChange={vi.fn()} />)
