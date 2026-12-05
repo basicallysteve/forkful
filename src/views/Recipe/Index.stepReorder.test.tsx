@@ -112,4 +112,50 @@ describe('Recipe step reordering', () => {
     expect(apiReorderRecipeSteps).toHaveBeenCalledTimes(1)
     expect(apiReorderRecipeSteps).toHaveBeenCalledWith('aaa11111', [11, 13, 12])
   })
+
+  describe('overlapping saves', () => {
+    const down = async (user: ReturnType<typeof userEvent.setup>, title: string) => {
+      const block = screen.getByDisplayValue(title).closest('.step-block') as HTMLElement
+      await user.click(within(block).getByRole('button', { name: 'Move step down' }))
+    }
+
+    it('sends saves one at a time, in order', async () => {
+      let resolveFirst!: () => void
+      vi.mocked(apiReorderRecipeSteps).mockImplementationOnce(() => new Promise<void>((r) => { resolveFirst = r }))
+      const user = userEvent.setup()
+      render(<Recipe recipe={recipe} isEditing canEdit />)
+      await down(user, 'Chop')
+      await down(user, 'Chop')
+      expect(apiReorderRecipeSteps).toHaveBeenCalledTimes(1)
+      resolveFirst()
+      await waitFor(() => expect(apiReorderRecipeSteps).toHaveBeenCalledTimes(2))
+      expect(apiReorderRecipeSteps).toHaveBeenLastCalledWith('aaa11111', [12, 13, 11])
+    })
+
+    it('keeps the later drop and in-flight title edits when the first save fails', async () => {
+      let rejectFirst!: (e: Error) => void
+      vi.mocked(apiReorderRecipeSteps).mockImplementationOnce(() => new Promise<void>((_, rej) => { rejectFirst = rej }))
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const user = userEvent.setup()
+      render(<Recipe recipe={recipe} isEditing canEdit />)
+      await down(user, 'Chop')
+      await down(user, 'Chop')
+      await user.type(screen.getByDisplayValue('Serve'), '!')
+      rejectFirst(new Error('boom'))
+      await waitFor(() => expect(apiReorderRecipeSteps).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(titles()).toEqual(['Boil', 'Serve!', 'Chop']))
+    })
+
+    it('rolls back only the order, not title edits, when the last save fails', async () => {
+      let rejectFirst!: (e: Error) => void
+      vi.mocked(apiReorderRecipeSteps).mockImplementationOnce(() => new Promise<void>((_, rej) => { rejectFirst = rej }))
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const user = userEvent.setup()
+      render(<Recipe recipe={recipe} isEditing canEdit />)
+      await down(user, 'Chop')
+      await user.type(screen.getByDisplayValue('Serve'), '!')
+      rejectFirst(new Error('boom'))
+      await waitFor(() => expect(titles()).toEqual(['Chop', 'Boil', 'Serve!']))
+    })
+  })
 })
