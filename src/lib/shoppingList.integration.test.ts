@@ -516,6 +516,36 @@ describe('shopping list data layer (integration)', () => {
     expect(pantry.rows[0].current_size_unit).toBe('g')
   })
 
+  it('validates the bought unit for food and product lines but leaves freeform text free', async () => {
+    const user = await createTestUser('boughtUnit')
+    const food = await createTestFood('ITestShopping UnitFood')
+    const foodLine = await createShoppingListFoodItem({ userId: user.id, foodId: food.id, amount: 2, unit: 'oz' })
+
+    await expect(
+      updateShoppingListItemDetails(foodLine.id, user.id, { unit: 'zzz' })
+    ).rejects.toThrow('Unit is not valid for this line')
+
+    const ok = await updateShoppingListItemDetails(foodLine.id, user.id, { unit: 'g' })
+    expect(ok?.unit).toBe('g')
+
+    const freeform = await createShoppingListFreeformItem({ userId: user.id, name: 'ITestShopping UnitFoil', amount: 1, unit: 'roll' })
+    const freeUpdated = await updateShoppingListItemDetails(freeform.id, user.id, { unit: 'anything goes' })
+    expect(freeUpdated?.unit).toBe('anything goes')
+  })
+
+  it('rejects a bought amount with more than two decimals instead of rounding it', async () => {
+    const user = await createTestUser('boughtDec')
+    const food = await createTestFood('ITestShopping DecFood')
+    const line = await createShoppingListFoodItem({ userId: user.id, foodId: food.id, amount: 2, unit: 'g' })
+
+    await expect(
+      updateShoppingListItemDetails(line.id, user.id, { amount: 1.234 })
+    ).rejects.toThrow('Amount must have at most 2 decimals')
+    await expect(
+      updateShoppingListItemDetails(line.id, user.id, { amount: 0 })
+    ).rejects.toThrow('Amount must be greater than zero')
+  })
+
   it('completes a trip: bought food/product lines become pantry items with carried size/expiration and provenance', async () => {
     const user = await createTestUser('tripA')
     const food = await createTestFood('ITestShopping TripFood')

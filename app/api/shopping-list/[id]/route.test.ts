@@ -203,11 +203,38 @@ describe('PATCH /api/shopping-list/[id] — price & expiration', () => {
     expect(updateShoppingListItemDetails).toHaveBeenCalledWith(1, 42, { amount: 3.5, unit: 'g' })
   })
 
+  it('accepts a bought amount with at most two decimals', async () => {
+    (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice' });
+    (updateShoppingListItemDetails as Mock).mockResolvedValue({ id: 1 })
+
+    const res = await PATCH(patchRequest({ amount: 2.5 }), makeParams('1'))
+
+    expect(res.status).toBe(200)
+    expect(updateShoppingListItemDetails).toHaveBeenCalledWith(1, 42, { amount: 2.5 })
+  })
+
+  it.each([
+    'Unit is not valid for this line',
+    'Amount must have at most 2 decimals',
+  ])('maps the data-layer validation error "%s" to a 400 in the { error } shape', async (message) => {
+    (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice' });
+    (updateShoppingListItemDetails as Mock).mockRejectedValue(new Error(message))
+
+    const res = await PATCH(patchRequest({ unit: 'zzz' }), makeParams('1'))
+
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: message })
+  })
+
   it.each([
     [{ amount: 0 }],
     [{ amount: -1 }],
     [{ amount: '2' }],
     [{ amount: null }],
+    [{ amount: 1.234 }],
+    [{ amount: 0.004 }],
+    [{ amount: 99999999.996 }],
+    [{ amount: 100_000_000 }],
     [{ unit: '' }],
     [{ unit: 5 }],
     [{ unit: 'x'.repeat(51) }],
