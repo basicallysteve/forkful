@@ -13,7 +13,21 @@ describe.skipIf(!isLocal)('migrations status against a throwaway Postgres', () =
   const created: string[] = []
   let admin: ReturnType<typeof postgres>
 
-  const run = async (url: string) => {
+  // Synthetic unrecorded tail, so this test does not depend on what the newest real migrations contain (#574):
+  // one entry whose change is already in the pushed schema, one whose change is not.
+  const fake = (sql: string, i: number, tag: string) => ({
+    sql: [sql],
+    bps: true,
+    folderMillis: Math.max(...migrations.map((m) => m.folderMillis)) + i * 1000,
+    hash: `fixture-${i}`,
+    tag,
+  })
+  const tail = [
+    fake('ALTER TABLE "users" ADD COLUMN "id" serial;', 1, '9998_fixture_applied'),
+    fake('ALTER TABLE "users" ADD COLUMN "itest_missing_col" text;', 2, '9999_fixture_missing'),
+  ]
+
+  const run = async (url: string, withTail = false) => {
     const out: string[] = []
     const err: string[] = []
     const code = await runStatusCli({
@@ -21,8 +35,8 @@ describe.skipIf(!isLocal)('migrations status against a throwaway Postgres', () =
       readFile: () => undefined,
       readCert: () => '',
       connect: createStatusRunner,
-      migrations,
-      tags,
+      migrations: withTail ? [...migrations, ...tail] : migrations,
+      tags: withTail ? [...tags, ...tail.map((t) => t.tag)] : tags,
       out: (m) => out.push(m),
       err: (m) => err.push(m),
     })
@@ -52,13 +66,16 @@ describe.skipIf(!isLocal)('migrations status against a throwaway Postgres', () =
   })
 
   it('lists the unrecorded tail with "already applied" hints (schema was pushed) and writes nothing', async () => {
-    const url = await makeThrowawayDb(admin, created, `${prefix}_a`, migrations.length - 3)
+    const url = await makeThrowawayDb(admin, created, `${prefix}_a`, migrations.length)
     const before = await counts(url)
-    const r = await run(url)
+    const r = await run(url, true)
     expect(r.err).toBe('')
     expect(r.code).toBe(0)
-    expect(r.out).toContain('3 pending')
-    expect(r.out).toContain('already applied')
+    expect(r.out).toContain('2 pending')
+    const [applied, missing] = r.out.split('9999_fixture_missing')
+    expect(applied).toContain('9998_fixture_applied')
+    expect(applied).toContain('already applied')
+    expect(missing).toContain('not applied (missing: ')
     expect(await counts(url)).toEqual(before)
   })
 
