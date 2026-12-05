@@ -147,19 +147,21 @@ describe('ProductSearch — barcode flow branching', () => {
     })
   })
 
-  describe('when barcode lookup fails', () => {
-    it('shows an error message', async () => {
-      vi.mocked(apiFetchProductByBarcode).mockRejectedValue(new Error('Network error'))
-      renderProductSearch()
+  describe('when barcode lookup fails (non-404 error)', () => {
+    it('opens BarcodeCreationModal with the scanned barcode instead of a dead-end error', async () => {
+      vi.mocked(apiFetchProductByBarcode).mockRejectedValue(new Error('Barcode lookup failed'))
+      const onChange = vi.fn()
+      renderProductSearch(onChange)
       const user = await switchToBarcodeTab()
 
       const input = screen.getByLabelText('Barcode number')
       await user.type(input, '000000000000')
       await user.click(screen.getByRole('button', { name: /look up/i }))
 
-      await waitFor(() =>
-        expect(screen.getByText(/barcode lookup failed/i)).toBeInTheDocument()
-      )
+      await waitFor(() => expect(screen.getByText('Add new product')).toBeInTheDocument())
+      expect(screen.getByText('000000000000')).toBeInTheDocument()
+      expect(screen.queryByText(/barcode lookup failed/i)).not.toBeInTheDocument()
+      expect(onChange).not.toHaveBeenCalled()
     })
   })
 })
