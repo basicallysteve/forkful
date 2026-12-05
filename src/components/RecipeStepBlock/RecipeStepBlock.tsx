@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { Editor } from 'primereact/editor'
 import { FileUpload, type FileUploadHandlerEvent } from 'primereact/fileupload'
 import { sanitizeRichText } from '@/lib/sanitize'
@@ -14,6 +15,8 @@ interface RecipeStepBlockProps {
   onMove: (id: number, direction: 'up' | 'down') => void
   onDelete: (id: number) => void
   onImageUpload: (id: number, file: File) => void
+  /** Drag handle rendered before the step number (edit mode only). */
+  dragHandle?: ReactNode
 }
 
 export default function RecipeStepBlock({
@@ -25,10 +28,12 @@ export default function RecipeStepBlock({
   onMove,
   onDelete,
   onImageUpload,
+  dragHandle,
 }: RecipeStepBlockProps) {
   return (
     <div className="step-block">
       <div className="step-header">
+        {dragHandle}
         <span className="step-number">{index + 1}</span>
         {editMode ? (
           <input
