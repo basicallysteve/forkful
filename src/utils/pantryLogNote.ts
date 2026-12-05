@@ -1,4 +1,4 @@
-import { getUnitLabel } from '@/utils/unitConversion'
+import { formatAmountWithUnit } from '@/utils/unitConversion'
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 
@@ -21,20 +21,14 @@ export function pantryExpiryNote(expirationDate: string | null, frozen: boolean,
   return `Expired ${-days} days ago`
 }
 
-/** An amount with its unit, e.g. "2 cups". Exactly one keeps the unit as stored ("1 cup"). */
-function amountWithUnit(amount: number, unit: string | null): string {
-  if (!unit) return `${amount}`
-  return `${amount} ${amount === 1 ? unit : getUnitLabel(unit)}`
-}
-
-/** What is left of a Pantry Item, e.g. "2 cups left". Exactly one keeps the unit as stored ("1 cup left"). */
+/** What is left of a Pantry Item, e.g. "2 cups left". Exactly one is singular ("1 cup left"). */
 export function pantryLeftText(amount: number, unit: string | null): string {
-  return `${amountWithUnit(amount, unit)} left`
+  return `${formatAmountWithUnit(amount, unit)} left`
 }
 
 /** The stock shown on a Suggested row, e.g. "3 cups in pantry". */
 export function pantryInText(amount: number, unit: string | null): string {
-  return `${amountWithUnit(amount, unit)} in pantry`
+  return `${formatAmountWithUnit(amount, unit)} in pantry`
 }
 
 function dayNumber(day: string): number {
@@ -50,5 +44,5 @@ export function lastEnteredNote(amount: number, unit: string | null, logDate: st
   if (!(amount > 0)) return null
   const days = Math.max(0, Math.round((dayNumber(today) - dayNumber(logDate)) / MS_PER_DAY))
   const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`
-  return `Last entered: ${amountWithUnit(amount, unit)} · ${when}`
+  return `Last entered: ${formatAmountWithUnit(amount, unit)} · ${when}`
 }

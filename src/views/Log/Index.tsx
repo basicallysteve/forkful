@@ -10,7 +10,7 @@ import { useFoodLogStore, sumMacros } from '@/stores/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
 import { apiFetchDailyLog, apiFetchLoggedDays, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry } from '@/lib/api/foodLog'
 import { getTodayDateString, isValidLogDate, formatLogDay } from '@/utils/dateHelpers'
-import { getUnitLabel } from '@/utils/unitConversion'
+import { formatAmountWithUnit } from '@/utils/unitConversion'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import type { FoodLogEntry, Macros } from '@/types/FoodLogEntry'
 import { groupEntriesBySlot } from '@/utils/mealSlots'
@@ -75,7 +75,7 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
       <div className="daily-log-row-content">
         <div className="daily-log-row-main">
           <span className="daily-log-row-name">{name}</span>
-          <span className="daily-log-row-amount">{entry.amount} {entry.unit ? getUnitLabel(entry.unit) : ''}</span>
+          <span className="daily-log-row-amount">{formatAmountWithUnit(entry.amount, entry.unit)}</span>
           <span className="daily-log-row-cal">{entry.calories} kcal</span>
         </div>
         {entry.pantryItemId != null && <div className="daily-log-row-source">From pantry</div>}
