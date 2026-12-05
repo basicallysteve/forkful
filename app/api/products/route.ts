@@ -14,7 +14,9 @@ export async function GET(request: Request) {
   if (search) options.search = search
   if (sortBy) options.sortBy = sortBy
   if (sortDir) options.sortDir = sortDir
-  const list = await getProducts(options)
+  // The signed-in user's used variant represents a name group (#574); signed out gets the newest.
+  const user = options.search ? await getSessionUser() : null
+  const list = await getProducts({ ...options, userId: user?.userId })
   return NextResponse.json(list)
 }
 

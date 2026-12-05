@@ -27,21 +27,19 @@ const render = (s: unknown) => dialect.sqlToQuery(s as SQL)
 
 beforeEach(() => { orderBy.mockReset(); limit.mockReset() })
 
-describe('getProducts search ordering (#574)', () => {
-  it('orders a search by trigram distance to the term (parameterized), then name', async () => {
+describe('getProducts search query shape (#574)', () => {
+  it('reads a candidate pool ordered by name then id, with no trigram distance', async () => {
     await getProducts({ search: 'milk' })
-    const [first, second] = orderBy.mock.calls[0]
-    const q = render(first)
-    expect(q.sql).toContain('<->')
-    expect(q.sql).toContain('"products"."name"')
-    expect(q.params).toEqual(['milk'])
-    expect(render(second).sql).toContain('"name"')
-    expect(render(second).sql).not.toContain('<->')
+    const cols = orderBy.mock.calls[0].map((c: unknown) => render(c).sql)
+    expect(cols).toHaveLength(2)
+    expect(cols[0]).toContain('"name"')
+    expect(cols[1]).toContain('"id"')
+    expect(cols.join(' ')).not.toContain('<->')
   })
 
-  it('caps a search at 20 rows', async () => {
+  it('caps the candidate pool at 500 rows', async () => {
     await getProducts({ search: 'milk' })
-    expect(limit).toHaveBeenCalledWith(20)
+    expect(limit).toHaveBeenCalledWith(500)
   })
 
   it('caps a listing with no search at 20 rows and keeps the requested sort', async () => {
