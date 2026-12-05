@@ -8,7 +8,7 @@ import type { ParsedRecipe } from '@/utils/recipeMarkdownParser'
 
 vi.mock('@/lib/api/recipes', () => ({
   apiCreateRecipe: vi.fn(async (r) => ({ ...r, id: 9, shortId: 'abc12345' })),
-  apiCreateRecipeStep: vi.fn(async () => ({})),
+  apiCreateRecipeSteps: vi.fn(async () => []),
 }))
 vi.mock('@/lib/api/foods', () => ({
   apiFetchFoods: vi.fn(async () => []),

@@ -466,21 +466,36 @@ export async function getRecipeSteps(recipeId: number): Promise<RecipeStep[]> {
   return rows.map(mapStep)
 }
 
-export async function createRecipeStep(recipeId: number, data: { title?: string; content: string }): Promise<RecipeStep> {
-  const [maxRow] = await db
-    .select({ maxPos: recipeSteps.position })
-    .from(recipeSteps)
-    .where(and(eq(recipeSteps.recipeId, recipeId), isNull(recipeSteps.dateDeleted)))
-    .orderBy(desc(recipeSteps.position))
-    .limit(1)
-  const nextPosition = maxRow ? maxRow.maxPos + 1 : 0
-  const [row] = await db.insert(recipeSteps).values({
-    recipeId,
-    position: nextPosition,
-    title: data.title ?? null,
-    content: sanitizeRichText(data.content),
-  }).returning()
-  return mapStep(row)
+type NewStep = { title?: string; content: string }
+
+// Appends steps in array order in one transaction. The recipe row is locked FOR UPDATE so concurrent
+// callers queue up instead of reading the same max position (#583). Positions are 0-based.
+export async function createRecipeSteps(recipeId: number, data: NewStep[]): Promise<RecipeStep[]> {
+  if (data.length === 0) return []
+  const rows = await db.transaction(async (tx) => {
+    await tx.select({ id: recipes.id }).from(recipes).where(eq(recipes.id, recipeId)).for('update')
+    const [maxRow] = await tx
+      .select({ maxPos: recipeSteps.position })
+      .from(recipeSteps)
+      .where(and(eq(recipeSteps.recipeId, recipeId), isNull(recipeSteps.dateDeleted)))
+      .orderBy(desc(recipeSteps.position))
+      .limit(1)
+    const start = maxRow ? maxRow.maxPos + 1 : 0
+    return tx.insert(recipeSteps).values(
+      data.map((step, i) => ({
+        recipeId,
+        position: start + i,
+        title: step.title ?? null,
+        content: sanitizeRichText(step.content),
+      })),
+    ).returning()
+  })
+  return rows.sort((x, y) => x.position - y.position).map(mapStep)
+}
+
+export async function createRecipeStep(recipeId: number, data: NewStep): Promise<RecipeStep> {
+  const [step] = await createRecipeSteps(recipeId, [data])
+  return step
 }
 
 export async function updateRecipeStep({ stepId, recipeId, data }: { stepId: number; recipeId: number; data: { title?: string | null; content?: string } }): Promise<RecipeStep | null> {
@@ -507,6 +522,8 @@ export async function deleteRecipeStep(stepId: number, recipeId: number): Promis
 export async function reorderRecipeSteps(recipeId: number, orderedIds: number[]): Promise<void> {
   if (orderedIds.length === 0) return
   await db.transaction(async (tx) => {
+    // Same recipe-row lock as createRecipeSteps so a reorder can't interleave with an add (#583).
+    await tx.select({ id: recipes.id }).from(recipes).where(eq(recipes.id, recipeId)).for('update')
     for (let i = 0; i < orderedIds.length; i++) {
       await tx
         .update(recipeSteps)
