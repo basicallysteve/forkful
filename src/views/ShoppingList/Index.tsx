@@ -657,15 +657,14 @@ function ScanToBuyModal({
       }
       await buyProduct(product.id)
     } catch {
-      // Only the barcode lookup can throw here (buyProduct swallows its own errors) — resume so a failed
-      // lookup can be retried without reopening the modal.
-      setError('Scan failed. Please try again.')
-      resumeScanner()
+      // Only the barcode lookup can throw here (buyProduct swallows its own errors). Any non-404 failure
+      // falls back to the add-product prompt instead of a dead-end error.
+      setPendingBarcode(code)
     } finally {
       setLoading(false)
       setDetectingCode(null)
     }
-  }, [buyProduct, resumeScanner])
+  }, [buyProduct])
 
   const footer = (
     <div className="dialog-footer">

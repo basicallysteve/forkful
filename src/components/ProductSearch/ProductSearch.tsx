@@ -81,7 +81,6 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   const list = useAutocompleteList()
   const [importing, setImporting] = useState(false)
   const [barcodeLoading, setBarcodeLoading] = useState(false)
-  const [barcodeError, setBarcodeError] = useState<string | null>(null)
   const [pendingBarcode, setPendingBarcode] = useState<string | null>(null)
   const [productPendingFoodLink, setUnlinkProduct] = useState<Product | null>(null)
   const [detectingCode, setDetectingCode] = useState<string | null>(null)
@@ -224,7 +223,6 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   const handleBarcodeDetected = useCallback(async (code: string) => {
     setBarcodeLoading(true)
     setDetectingCode(code)
-    setBarcodeError(null)
     try {
       // Single server call: checks local DB, falls back to OFF, auto-creates if needed
       const product = await apiFetchProductByBarcode(code)
@@ -238,7 +236,8 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
       }
       onChange(product)
     } catch {
-      setBarcodeError('Barcode lookup failed. Please try again.')
+      // Any non-404 lookup failure: fall back to the add-product prompt rather than a dead-end error.
+      setPendingBarcode(code)
     } finally {
       setBarcodeLoading(false)
       setDetectingCode(null)
@@ -287,7 +286,6 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
           const next = e.value as Tab
           if (!next) return
           setActiveTab(next)
-          setBarcodeError(null)
           setNoResults(false)
         }}
         options={tabOptions}
@@ -368,7 +366,6 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
 
       {activeTab === 'barcode' && (
         <div className="product-search-panel" ref={barcodePanelRef} tabIndex={-1}>
-          {barcodeError && <p className="product-search-error">{barcodeError}</p>}
           <BarcodeScanner
             onDetected={handleBarcodeDetected}
             loading={barcodeLoading}
