@@ -16,6 +16,7 @@ import { useActiveDescendant } from '@/components/Autocomplete/useActiveDescenda
 import { useAutocompleteList } from '@/components/Autocomplete/useAutocompleteList'
 import BarcodeScanner from '@/components/BarcodeScanner/BarcodeScanner'
 import BarcodeCreationModal from '@/components/BarcodeCreationModal/BarcodeCreationModal'
+import { variantLabel } from '@/lib/variantLabel'
 import LinkFoodModal from '@/components/BarcodeCreationModal/LinkFoodModal'
 import './product-search.scss'
 
@@ -254,7 +255,12 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   const itemTemplate = (item: SuggestionItem) => (
     <div className="product-search-item">
       <span className="product-search-item-name">{itemName(item)}</span>
-      <span className="product-search-item-meta">{itemMacros(item)}</span>
+      <span className="product-search-item-row">
+        <span className="product-search-item-meta">{itemMacros(item)}</span>
+        {item.kind === 'local' && variantLabel(item.product.variantCount) && (
+          <span className="product-search-item-meta">{variantLabel(item.product.variantCount)}</span>
+        )}
+      </span>
     </div>
   )
 

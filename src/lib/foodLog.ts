@@ -6,7 +6,7 @@ import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import type { DailyLog, FoodLogEntry, LoggableSearchResult, LoggableSuggestion, Macros } from '@/types/FoodLogEntry'
 import { mapFood, mapProduct } from '@/lib/foodMappers'
-import { productSearchOrder } from '@/lib/products'
+import { searchProductGroups } from '@/lib/products'
 import { dbSpan } from '@/lib/sentry/dbSpan'
 import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
 import { allowedUnitsForFood } from '@/utils/unitConversion'
@@ -386,14 +386,18 @@ export async function searchLoggables(userId: number, q: string, slot?: string, 
     .orderBy(sql`${pantryItems.expirationDate} ASC NULLS LAST`, asc(pantryItems.id))
     .limit(SEARCH_LIMIT))
 
+  // A name already shown under Suggested or In your pantry hides its whole group from Products (#574).
+  const shownProductNames = new Set([
+    ...suggested.flatMap((s) => (s.product ? [s.product.name.toLowerCase()] : [])),
+    ...pantryRows.flatMap(({ item, product }) => (item.productId != null && product ? [product.name.toLowerCase()] : [])),
+  ])
+
   const [foodRows, productRows] = searchCatalog
     ? await Promise.all([
         dbSpan('log.search.foods', () => db.select().from(foods)
           .where(and(isNull(foods.dateDeleted), foodMatch, stockedFoodIds.length ? notInArray(foods.id, stockedFoodIds) : undefined))
           .orderBy(...foodOrder).limit(SEARCH_LIMIT)),
-        dbSpan('log.search.products', () => db.select().from(products)
-          .where(and(isNull(products.dateDeleted), productMatch, stockedProductIds.length ? notInArray(products.id, stockedProductIds) : undefined))
-          .orderBy(...(phrase ? productSearchOrder(phrase) : [asc(products.name)])).limit(SEARCH_LIMIT)),
+        searchProductGroups(phrase, { userId, excludeIds: stockedProductIds, hiddenNames: shownProductNames }),
       ])
     : [[], []]
 
@@ -420,6 +424,6 @@ export async function searchLoggables(userId: number, q: string, slot?: string, 
       }
     }),
     foods: foodRows.filter((f) => !suggestedFoodIds.has(f.id)).map(mapFood),
-    products: productRows.filter((p) => !suggestedProductIds.has(p.id)).map(mapProduct),
+    products: productRows,
   }
 }

@@ -15,6 +15,7 @@ import { convertFoodAmount, unitsForPantryItem } from '@/utils/convertFoodAmount
 import { pantryExpiryNote, pantryInText, pantryLeftText, lastEnteredNote } from '@/utils/pantryLogNote'
 import { unitResolvesForFood } from '@/utils/foodNutrition'
 import type { Food } from '@/types/Food'
+import { variantLabel } from '@/lib/variantLabel'
 import type { Product } from '@/types/Product'
 import type { FoodLogEntry, LoggablePantryItem, LoggableSuggestion } from '@/types/FoodLogEntry'
 
@@ -399,8 +400,13 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                       <li key={product.id}>
                         <button type="button" className="log-food-item" onClick={() => pickProduct(product)}>
                           <span className="log-food-item-name">{product.name}</span>
-                          <span className="log-food-item-macros">
-                            {product.calories ?? 0} cal · P {product.protein ?? 0}g · C {product.carbs ?? 0}g · F {product.fat ?? 0}g
+                          <span className="log-food-item-meta">
+                            <span className="log-food-item-macros">
+                              {product.calories ?? 0} cal · P {product.protein ?? 0}g · C {product.carbs ?? 0}g · F {product.fat ?? 0}g
+                            </span>
+                            {variantLabel(product.variantCount) && (
+                              <span className="log-food-item-variants">{variantLabel(product.variantCount)}</span>
+                            )}
                           </span>
                         </button>
                       </li>
