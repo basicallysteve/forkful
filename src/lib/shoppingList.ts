@@ -12,6 +12,7 @@ import type { Food, Measurement } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import type { ArchivedShoppingList, ArchivedShoppingListSummary, ScanToBuyResult, ScanToBuyOutcome, ShoppingList, ShoppingListItem, ShoppingListItemSourceType, ShoppingTripCompletion } from '@/types/ShoppingList'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
+import { hasAtMostTwoDecimals } from '@/utils/decimals'
 
 const POSTGRES_UNIQUE_VIOLATION = '23505'
 
@@ -28,6 +29,12 @@ const AMOUNT_MAX = 99_999_999.99
 function assertAmountInRange(amount: number): void {
   if (amount <= 0) throw new Error('Amount must be greater than zero')
   if (amount > AMOUNT_MAX) throw new Error('Amount is too large')
+}
+
+// The amount column is numeric(10, 2): reject more than two decimals rather than silently rounding what
+// the shopper typed.
+function assertAmountPrecision(amount: number): void {
+  if (!hasAtMostTwoDecimals(amount)) throw new Error('Amount must have at most 2 decimals')
 }
 
 // Line Price shares the amount column's numeric(10, 2) shape, so it has the same ceiling. Unlike an
@@ -612,8 +619,25 @@ export async function updateShoppingListItemDetails(
 ): Promise<ShoppingListItem | null> {
   const set: Partial<typeof shoppingListItems.$inferInsert> = {}
 
-  if (details.amount !== undefined) set.amount = details.amount.toFixed(2)
-  if (details.unit !== undefined) set.unit = details.unit
+  if (details.amount !== undefined) {
+    assertAmountInRange(details.amount)
+    assertAmountPrecision(details.amount)
+    set.amount = details.amount.toFixed(2)
+  }
+
+  if (details.unit !== undefined) {
+    // Food and product lines are limited to their source's units (like creation); the line's current
+    // unit stays valid so an untouched legacy unit can't block an edit. Freeform lines keep free text.
+    const line = await getShoppingListItemById(id, userId)
+    if (!line) return null
+
+    const source = line.sourceType === 'food' ? line.food : line.sourceType === 'product' ? line.product : undefined
+    if (source) {
+      const allowedUnits = [...getAllowedUnits(source.measurements, source.servingUnit), ...(line.unit ? [line.unit] : [])]
+      if (!allowedUnits.includes(details.unit)) throw new Error('Unit is not valid for this line')
+    }
+    set.unit = details.unit
+  }
 
   if ('linePrice' in details) {
     if (details.linePrice === null) {

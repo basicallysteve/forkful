@@ -7,6 +7,7 @@ import {
   updateShoppingListItemStatus,
   type UpdateShoppingListItemDetails,
 } from '@/lib/shoppingList'
+import { hasAtMostTwoDecimals } from '@/utils/decimals'
 import type { ShoppingListItemStatus } from '@/types/ShoppingList'
 
 type Params = { params: Promise<{ id: string }> }
@@ -23,7 +24,14 @@ function parseId(raw: string): number | null {
 }
 
 // Data-layer price validation errors the route surfaces as 400s rather than 500s.
-const DETAIL_VALIDATION_ERRORS = ['Price must be zero or greater', 'Price is too large']
+const DETAIL_VALIDATION_ERRORS = [
+  'Price must be zero or greater',
+  'Price is too large',
+  'Amount must be greater than zero',
+  'Amount is too large',
+  'Amount must have at most 2 decimals',
+  'Unit is not valid for this line',
+]
 
 // Parse the optional Line Price / expiration payload into a details patch. Returns an `error` message
 // for a malformed field so the route can answer 400. A key that is present must be null or a value of
@@ -36,8 +44,8 @@ function parseDetailsBody(
   // The amount and unit bought (#345): a positive number that fits numeric(10, 2), and a short unit.
   if ('amount' in body) {
     const raw = body.amount
-    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0 || raw >= 100_000_000) {
-      return { error: 'amount must be a positive number' }
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0 || raw >= 100_000_000 || !hasAtMostTwoDecimals(raw)) {
+      return { error: 'amount must be a positive number below 100000000 with at most 2 decimals' }
     }
     details.amount = raw
   }
