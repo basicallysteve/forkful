@@ -1131,20 +1131,24 @@ describe('ShoppingListView — price & expiration', () => {
       return screen.findByRole('dialog')
     }
 
+    // PrimeReact's Dropdown exposes no accessible name here, so find it by the unit input's id.
+    const unitPicker = (dialog: HTMLElement) => dialog.querySelector('#amount-bought-unit')!.closest('.p-dropdown') as HTMLElement
+
     it('titles the dialog with the item name and prefills the list amount with a Needed line', async () => {
       const dialog = await checkOff()
       expect(within(dialog).getByText('Chicken Breast')).toBeInTheDocument()
       expect(within(dialog).queryByText('Price & expiration')).not.toBeInTheDocument()
       expect(within(dialog).getByText('Amount bought')).toBeInTheDocument()
       expect(within(dialog).getByRole('spinbutton', { name: 'Amount bought' })).toHaveValue('2')
-      expect(within(dialog).getByRole('combobox', { name: 'Amount bought unit' })).toHaveTextContent('oz')
+      expect(unitPicker(dialog).querySelector('.p-dropdown-label')).toHaveTextContent('oz')
       expect(within(dialog).getByText('Needed: 2 ounces')).toBeInTheDocument()
     })
 
     it('offers the food measurements plus the list unit as unit options', async () => {
       const dialog = await checkOff({}, makeItem({ id: 1, food: mockFoods[0], amount: 2, unit: 'bunch' }))
-      fireEvent.click(within(dialog).getByRole('combobox', { name: 'Amount bought unit' }))
-      const options = (await screen.findAllByRole('option')).map((o) => o.textContent)
+      fireEvent.click(unitPicker(dialog).querySelector('.p-dropdown-trigger') as HTMLElement)
+      await waitFor(() => expect(document.querySelector('.p-dropdown-panel')).toBeInTheDocument())
+      const options = [...document.querySelectorAll('.p-dropdown-panel .p-dropdown-item')].map((o) => o.textContent)
       expect(options).toEqual(expect.arrayContaining(['g', 'oz', 'bunch']))
     })
 
@@ -1172,8 +1176,10 @@ describe('ShoppingListView — price & expiration', () => {
       const amount = within(dialog).getByRole('spinbutton', { name: 'Amount bought' })
       await user.clear(amount)
       await user.type(amount, '250')
-      fireEvent.click(within(dialog).getByRole('combobox', { name: 'Amount bought unit' }))
-      await user.click(await screen.findByRole('option', { name: 'g' }))
+      fireEvent.click(unitPicker(dialog).querySelector('.p-dropdown-trigger') as HTMLElement)
+      await waitFor(() => expect(document.querySelector('.p-dropdown-panel')).toBeInTheDocument())
+      const gram = [...document.querySelectorAll('.p-dropdown-panel .p-dropdown-item')].find((o) => o.textContent === 'g') as HTMLElement
+      await user.click(gram)
       await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
       expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { amount: 250, unit: 'g', linePrice: null, expirationDate: null })
@@ -1199,7 +1205,9 @@ describe('ShoppingListView — price & expiration', () => {
       const updated = makeItem({ id: 1, food: mockFoods[0], amount: 4, unit: 'oz' })
       vi.mocked(apiUpdateShoppingListItemDetails).mockResolvedValue(updated)
       vi.mocked(apiSplitShoppingListItem).mockRejectedValue(new Error('network'))
-      const dialog = await checkOff()
+      // One portion keeps the seeded date, the other is undated, so the two are distinct groups.
+      const seededDate = new Date('2026-08-01T00:00:00.000Z')
+      const dialog = await checkOff({}, makeItem({ id: 1, food: mockFoods[0], amount: 2, unit: 'oz', expirationDate: seededDate }))
       const amount = within(dialog).getByRole('spinbutton', { name: 'Amount bought' })
       await user.clear(amount)
       await user.type(amount, '4')
@@ -1216,7 +1224,7 @@ describe('ShoppingListView — price & expiration', () => {
       expect(await within(dialog).findByRole('alert')).toHaveTextContent(/failed to save/i)
       expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { amount: 4, unit: 'oz' })
       expect(apiSplitShoppingListItem).toHaveBeenCalledWith(1, {
-        portions: [{ amount: 3, expirationDate: null }, { amount: 1, expirationDate: null }],
+        portions: [{ amount: 3, expirationDate: seededDate }, { amount: 1, expirationDate: null }],
         linePrice: null,
       })
       // The saved amount survives and the dialog is still open.
