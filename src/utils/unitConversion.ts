@@ -169,6 +169,35 @@ export function getUnitLabel(unit: string): string {
   return labels[unit] || unit
 }
 
+const SINGULAR_UNIT_LABELS: Record<string, string> = {
+  g: 'gram',
+  kg: 'kilogram',
+  oz: 'ounce',
+  lb: 'pound',
+  mg: 'milligram',
+  ml: 'milliliter',
+  l: 'liter',
+  cup: 'cup',
+  Tbs: 'tablespoon',
+  tsp: 'teaspoon',
+  'fl-oz': 'fluid ounce',
+}
+
+/**
+ * An amount with its unit spelled out, e.g. "1 cup", "2 cups", "200 grams", "1 slice". The singular
+ * name is used at exactly 1, the plural otherwise (so 0.5 is "0.5 cups"). Custom Units go through
+ * pluralize. With no unit, just the amount.
+ */
+export function formatAmountWithUnit(amount: number, unit: string | null | undefined): string {
+  if (!unit) return `${amount}`
+  const standard = SINGULAR_UNIT_LABELS[unit]
+  // Mass and volume units have spelled-out names; every other (custom) unit goes through pluralize.
+  const label = standard
+    ? (amount === 1 ? standard : getUnitLabel(unit))
+    : pluralize(unit, amount)
+  return `${amount} ${label}`
+}
+
 export function getAllUnits(): { mass: string[]; volume: string[]; custom: string[] } {
   return {
     mass: [...MASS_UNITS],
