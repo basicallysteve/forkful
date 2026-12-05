@@ -656,64 +656,6 @@
   background: var(--fork-panel-deep);
 }
 
-// Drag-to-reorder (@dnd-kit sortable). The handle is the only drag activator; on touch
-// it needs a long-press, so touch-action stays manipulation and scrolling still works.
-.step-sortable {
-  position: relative;
-
-  &.is-dragging {
-    z-index: 2;
-
-    .step-block {
-      border-color: var(--fork-accent);
-      box-shadow: 0 8px 22px var(--fork-shadow-raised);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none !important;
-  }
-}
-
-.step-drag-handle {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--fork-muted);
-  cursor: grab;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-touch-callout: none;
-
-  &:hover {
-    color: var(--fork-text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--fork-focus-ring);
-    outline-offset: 1px;
-  }
-
-  // Grow the touch target to 44x44 without making the header taller.
-  &::before {
-    content: '';
-    position: absolute;
-    inset: -7px;
-  }
-}
-
-.step-sortable.is-dragging .step-drag-handle {
-  cursor: grabbing;
-}
-
 .step-header {
   display: flex;
   align-items: center;
