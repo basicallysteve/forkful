@@ -143,8 +143,8 @@ export async function leaveOffersMarketingOptOut(token: string | undefined): Pro
  * Removes the Waitlist Entry a leave token was signed for and, when the email belongs to a
  * Waitlisted User (no Invite), deactivates that account with the usual Account Deactivation
  * (ADR-0007). With `optOutMarketing`, also turns off `marketing_email_opt_in` for the User with that
-email (case-insensitive) and changes nothing else on it. Idempotent: a valid token for an entry
-that is already gone still reports 'removed'.
+ * email (case-insensitive) and changes nothing else on it. Idempotent: a valid token for an entry
+ * that is already gone still reports 'removed'.
  */
 export async function leaveWaitlist(
   token: string | undefined,
