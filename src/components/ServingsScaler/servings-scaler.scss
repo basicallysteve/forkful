@@ -24,6 +24,10 @@
   color: var(--fork-text);
   font-size: 18px;
   line-height: 1;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 
   &:disabled {
@@ -34,6 +38,7 @@
 
 .servings-scaler-value {
   min-width: 24px;
+  line-height: 1;
   text-align: center;
   font-weight: 600;
 }
