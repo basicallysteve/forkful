@@ -113,7 +113,7 @@ describe('addContact in production', () => {
   it('throws on any other Resend error', async () => {
     get.mockResolvedValue(notFound())
     create.mockResolvedValue(fail('internal_server_error', 500, 'boom'))
-    await expect(settle(addContact({ email: EMAIL }))).rejects.toThrow('boom')
+    await expect(settle(addContact({ email: EMAIL }))).rejects.toThrow('internal_server_error')
   })
 })
 
@@ -131,7 +131,7 @@ describe('removeContact in production', () => {
 
   it('throws on any other Resend error', async () => {
     remove.mockResolvedValue(fail('internal_server_error', 500, 'boom'))
-    await expect(settle(removeContact(EMAIL))).rejects.toThrow('boom')
+    await expect(settle(removeContact(EMAIL))).rejects.toThrow('internal_server_error')
   })
 })
 
@@ -167,6 +167,17 @@ describe('rate limits', () => {
     remove.mockResolvedValue(fail('rate_limit_exceeded', 429, 'slow down', { 'retry-after': '1' }))
     await expect(settle(removeContact(EMAIL, { maxRetries: 0 }))).rejects.toThrow('slow down')
     expect(remove).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('errors carry no address', () => {
+  it('thrown errors use a fixed message plus status and code, not Resend\'s raw text', async () => {
+    remove.mockResolvedValue(fail('validation_error', 422, `Invalid contact ${EMAIL}`))
+    const err = await settle(removeContact(EMAIL)).catch((e: Error) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).not.toContain('example.com')
+    expect((err as Error).message).toContain('validation_error')
+    expect((err as Error).message).toContain('422')
   })
 })
 

@@ -51,3 +51,4 @@ export function assertSyncAllowed(args: { dryRun: boolean; env: Record<string, s
     'Refusing to sync: a real run must target production on purpose. Use `bun sync:waitlist-contacts:prod` (or add --dry-run to count only).',
   )
 }
+export function assertResendKey(_env: Record<string, string | undefined>): void {}

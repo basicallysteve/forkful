@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { mergeRecipients, runSync, assertSyncAllowed } from './waitlistContactSync'
+import { mergeRecipients, runSync, assertSyncAllowed, assertResendKey } from './waitlistContactSync'
 
 describe('mergeRecipients', () => {
   it('includes opted-in entries and opted-in users, excludes opt-in false', () => {
@@ -80,5 +80,15 @@ describe('assertSyncAllowed', () => {
 
   it('allows a real run with SYNC_ALLOW_PRODUCTION=1 and VERCEL_ENV=production', () => {
     expect(() => assertSyncAllowed({ dryRun: false, env: { SYNC_ALLOW_PRODUCTION: '1', VERCEL_ENV: 'production' } })).not.toThrow()
+  })
+})
+
+describe('assertResendKey', () => {
+  it('fails fast with a clear message when RESEND_API_KEY is missing or blank', () => {
+    expect(() => assertResendKey({})).toThrow(/RESEND_API_KEY/)
+    expect(() => assertResendKey({ RESEND_API_KEY: '  ' })).toThrow(/RESEND_API_KEY/)
+  })
+  it('passes when the key is set', () => {
+    expect(() => assertResendKey({ RESEND_API_KEY: 're_x' })).not.toThrow()
   })
 })
