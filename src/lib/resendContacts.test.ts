@@ -1,0 +1,198 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+const get = vi.fn()
+const create = vi.fn()
+const remove = vi.fn()
+const constructedWith: Array<string | undefined> = []
+vi.mock('resend', () => ({
+  Resend: class {
+    contacts = { get, create, remove }
+    constructor(key?: string) {
+      constructedWith.push(key)
+    }
+  },
+}))
+vi.mock('@/lib/logger', () => ({ logInfo: vi.fn(), logWarn: vi.fn(), captureError: vi.fn() }))
+
+import { addContact, removeContact, safeAddContact, safeRemoveContact } from '@/lib/resendContacts'
+import { logInfo, captureError } from '@/lib/logger'
+
+const EMAIL = 'sam.private@example.com'
+const ok = (data: unknown) => ({ data, error: null, headers: {} })
+const fail = (name: string, statusCode: number, message = 'nope', headers: Record<string, string> = {}) => ({
+  data: null, error: { name, statusCode, message }, headers,
+})
+const notFound = () => fail('not_found', 404, 'Contact not found')
+
+/** Run a call to completion under fake timers (the throttle sleeps). */
+async function settle<T>(p: Promise<T>): Promise<T> {
+  const guarded = p.then((v) => ({ v }), (e) => ({ e }))
+  await vi.advanceTimersByTimeAsync(10_000)
+  const r = await guarded
+  if ('e' in r) throw r.e
+  return r.v
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  get.mockReset()
+  create.mockReset()
+  remove.mockReset()
+  constructedWith.length = 0
+  vi.mocked(logInfo).mockClear()
+  vi.mocked(captureError).mockClear()
+  vi.stubEnv('VERCEL_ENV', 'production')
+  vi.stubEnv('RESEND_API_KEY', 'prod-key')
+  vi.stubEnv('RESEND_SANDBOX_API_KEY', 'sandbox-key')
+  vi.stubEnv('RESEND_WAITLIST_SEGMENT_ID', '')
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
+
+describe('contact calls outside production', () => {
+  it.each(['', 'preview', 'development', 'Production', 'unset'])(
+    'VERCEL_ENV=%j makes no Resend call (even with a sandbox key), logs and skips',
+    async (env) => {
+      if (env === 'unset') delete process.env.VERCEL_ENV
+      else vi.stubEnv('VERCEL_ENV', env)
+      expect(await settle(addContact({ email: EMAIL, name: 'Sam' }))).toBe('skipped')
+      expect(await settle(removeContact(EMAIL))).toBe('skipped')
+      expect(constructedWith).toEqual([])
+      expect(get).not.toHaveBeenCalled()
+      expect(create).not.toHaveBeenCalled()
+      expect(remove).not.toHaveBeenCalled()
+      expect(logInfo).toHaveBeenCalledTimes(2)
+      expect(JSON.stringify(vi.mocked(logInfo).mock.calls)).not.toContain('example.com')
+    },
+  )
+})
+
+describe('addContact in production', () => {
+  it('creates a missing contact, without an unsubscribed flag, with the production key', async () => {
+    get.mockResolvedValue(notFound())
+    create.mockResolvedValue(ok({ id: 'c1' }))
+    expect(await settle(addContact({ email: EMAIL, name: 'Sam' }))).toBe('added')
+    expect(constructedWith.every((k) => k === 'prod-key')).toBe(true)
+    expect(get).toHaveBeenCalledWith({ email: EMAIL })
+    expect(create).toHaveBeenCalledTimes(1)
+    const payload = create.mock.calls[0][0]
+    expect(payload).toMatchObject({ email: EMAIL, firstName: 'Sam' })
+    // Never send the flag: an upsert in a lookup/create race must not resubscribe anyone.
+    expect(payload).not.toHaveProperty('unsubscribed')
+    expect(payload).not.toHaveProperty('segments')
+  })
+
+  it('adds the contact to the segment when RESEND_WAITLIST_SEGMENT_ID is set', async () => {
+    vi.stubEnv('RESEND_WAITLIST_SEGMENT_ID', 'seg_123')
+    get.mockResolvedValue(notFound())
+    create.mockResolvedValue(ok({ id: 'c1' }))
+    await settle(addContact({ email: EMAIL }))
+    expect(create.mock.calls[0][0].segments).toEqual([{ id: 'seg_123' }])
+  })
+
+  it('leaves a subscribed existing contact alone', async () => {
+    get.mockResolvedValue(ok({ id: 'c1', email: EMAIL, unsubscribed: false }))
+    expect(await settle(addContact({ email: EMAIL }))).toBe('exists')
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('never resubscribes a contact Resend has as unsubscribed', async () => {
+    get.mockResolvedValue(ok({ id: 'c1', email: EMAIL, unsubscribed: true }))
+    expect(await settle(addContact({ email: EMAIL }))).toBe('unsubscribed')
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('treats an "already exists" error on create as success', async () => {
+    get.mockResolvedValue(notFound())
+    create.mockResolvedValue(fail('validation_error', 409, 'A contact with this email already exists'))
+    expect(await settle(addContact({ email: EMAIL }))).toBe('exists')
+  })
+
+  it('throws on any other Resend error', async () => {
+    get.mockResolvedValue(notFound())
+    create.mockResolvedValue(fail('internal_server_error', 500, 'boom'))
+    await expect(settle(addContact({ email: EMAIL }))).rejects.toThrow('internal_server_error')
+  })
+})
+
+describe('removeContact in production', () => {
+  it('removes by email', async () => {
+    remove.mockResolvedValue(ok({ object: 'contact', deleted: true, contact: 'c1' }))
+    expect(await settle(removeContact(EMAIL))).toBe('removed')
+    expect(remove).toHaveBeenCalledWith({ email: EMAIL })
+  })
+
+  it('treats a missing contact as success', async () => {
+    remove.mockResolvedValue(notFound())
+    expect(await settle(removeContact(EMAIL))).toBe('not-found')
+  })
+
+  it('throws on any other Resend error', async () => {
+    remove.mockResolvedValue(fail('internal_server_error', 500, 'boom'))
+    await expect(settle(removeContact(EMAIL))).rejects.toThrow('internal_server_error')
+  })
+})
+
+describe('rate limits', () => {
+  it('spaces requests so the team stays below 10 per second', async () => {
+    const times: number[] = []
+    remove.mockImplementation(async () => {
+      times.push(Date.now())
+      return ok({ object: 'contact', deleted: true, contact: 'c' })
+    })
+    await settle(Promise.all([removeContact('a@example.com'), removeContact('b@example.com'), removeContact('c@example.com')]))
+    expect(times).toHaveLength(3)
+    expect(times[1] - times[0]).toBeGreaterThanOrEqual(150)
+    expect(times[2] - times[1]).toBeGreaterThanOrEqual(150)
+  })
+
+  it('waits retry-after seconds on a 429, then retries', async () => {
+    const times: number[] = []
+    remove
+      .mockImplementationOnce(async () => {
+        times.push(Date.now())
+        return fail('rate_limit_exceeded', 429, 'slow down', { 'retry-after': '3' })
+      })
+      .mockImplementationOnce(async () => {
+        times.push(Date.now())
+        return ok({ object: 'contact', deleted: true, contact: 'c' })
+      })
+    expect(await settle(removeContact(EMAIL))).toBe('removed')
+    expect(times[1] - times[0]).toBeGreaterThanOrEqual(3000)
+  })
+
+  it('does not retry when maxRetries is 0 (request path): the sync retries later', async () => {
+    remove.mockResolvedValue(fail('rate_limit_exceeded', 429, 'slow down', { 'retry-after': '1' }))
+    await expect(settle(removeContact(EMAIL, { maxRetries: 0 }))).rejects.toThrow('rate_limit_exceeded')
+    expect(remove).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('errors carry no address', () => {
+  it('thrown errors use a fixed message plus status and code, not Resend\'s raw text', async () => {
+    remove.mockResolvedValue(fail('validation_error', 422, `Invalid contact ${EMAIL}`))
+    const err = await settle(removeContact(EMAIL)).catch((e: Error) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).not.toContain('example.com')
+    expect((err as Error).message).toContain('validation_error')
+    expect((err as Error).message).toContain('422')
+  })
+})
+
+describe('safe wrappers never throw', () => {
+  it('safeAddContact logs a failure and resolves', async () => {
+    get.mockResolvedValue(notFound())
+    create.mockResolvedValue(fail('internal_server_error', 500, 'boom'))
+    await expect(settle(safeAddContact({ email: EMAIL }))).resolves.toBeUndefined()
+    expect(captureError).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(vi.mocked(captureError).mock.calls[0][1])).not.toContain('example.com')
+  })
+
+  it('safeRemoveContact logs a failure and resolves', async () => {
+    remove.mockRejectedValue(new Error('network down'))
+    await expect(settle(safeRemoveContact(EMAIL))).resolves.toBeUndefined()
+    expect(captureError).toHaveBeenCalledTimes(1)
+  })
+})

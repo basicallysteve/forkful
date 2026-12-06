@@ -3,11 +3,27 @@ import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { invites, users, waitlistEntries } from '@/db/schema'
 import { taskRunner } from '@/lib/TaskRunner'
+import { after } from 'next/server'
+import { captureError } from '@/lib/logger'
 import { deactivateAccount } from '@/lib/users'
+import { safeRemoveContact } from '@/lib/resendContacts'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_EMAIL_LENGTH = 254
 const MAX_NAME_LENGTH = 100
+
+/**
+ * Removes the Resend contact after the response, so a slow or hung Resend call never delays the
+ * caller. Failures are logged by safeRemoveContact. Outside a request scope (scripts) it runs inline-detached.
+ */
+function removeContactLater(email: string): void {
+  const run = () => safeRemoveContact(email).catch(() => undefined)
+  try {
+    after(run)
+  } catch {
+    void run()
+  }
+}
 
 export type JoinWaitlistInput = {
   email: string
@@ -117,6 +133,7 @@ export async function leaveWaitlist(token: string | undefined): Promise<'removed
   )
   const userId = await findLeavingAccount(email)
   if (userId !== null) await taskRunner.run(() => deactivateAccount(userId), 'waitlist.leave-deactivate')
+  removeContactLater(email)
   return 'removed'
 }
 
@@ -170,11 +187,27 @@ export async function listWaitlist(): Promise<WaitlistAdminEntry[]> {
   return [...entries, ...detached].sort((a, b) => b.dateAdded.getTime() - a.dateAdded.getTime())
 }
 
-/** Admin removal of a Waitlist Entry. Returns false when it did not exist. Never touches a User or an Invite. */
+/**
+ * Admin removal of a Waitlist Entry. Returns false when it did not exist. Also turns off the
+ * marketing opt-in of the User with that email (case-insensitive), so the Resend sync does not
+ * add them back. Changes nothing else on the User and never touches an Invite.
+ */
 export async function deleteWaitlistEntry(id: number): Promise<boolean> {
   const removed = await taskRunner.run(
-    () => db.delete(waitlistEntries).where(eq(waitlistEntries.id, id)).returning({ id: waitlistEntries.id }),
+    () => db.delete(waitlistEntries).where(eq(waitlistEntries.id, id)).returning({ id: waitlistEntries.id, email: waitlistEntries.email }),
     'waitlist.admin-delete',
   )
-  return removed.length > 0
+  if (removed.length === 0) return false
+  try {
+    await taskRunner.run(
+      () => db.update(users).set({ marketingEmailOptIn: false })
+        .where(sql`lower(${users.email}) = lower(${removed[0].email})`),
+      'waitlist.admin-delete-opt-out',
+    )
+  } catch (error) {
+    // The entry is already deleted; keep going so the Resend contact is still removed.
+    captureError(error, { area: 'waitlist.admin-delete-opt-out' })
+  }
+  removeContactLater(removed[0].email)
+  return true
 }
