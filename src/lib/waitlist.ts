@@ -120,17 +120,48 @@ export async function leaveDeactivatesAccount(token: string | undefined): Promis
 }
 
 /**
+ * True when the leave page should offer "Also stop marketing emails": the token is valid, the
+ * email belongs to an active User that leaving will NOT deactivate (an invited User), and that
+ * User is currently opted in. Reveals nothing beyond what the signed token already allows.
+ */
+export async function leaveOffersMarketingOptOut(token: string | undefined): Promise<boolean> {
+  const email = verifyWaitlistLeaveToken(token)
+  if (!email || (await findLeavingAccount(email)) !== null) return false
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(
+      eq(sql`lower(${users.email})`, email),
+      isNull(users.dateDeleted),
+      eq(users.marketingEmailOptIn, true),
+    ))
+    .limit(1)
+  return Boolean(user)
+}
+
+/**
  * Removes the Waitlist Entry a leave token was signed for and, when the email belongs to a
  * Waitlisted User (no Invite), deactivates that account with the usual Account Deactivation
- * (ADR-0007). Idempotent: a valid token for an entry that is already gone still reports 'removed'.
+ * (ADR-0007). With `optOutMarketing`, also turns off `marketing_email_opt_in` for the User with that
+email (case-insensitive) and changes nothing else on it. Idempotent: a valid token for an entry
+that is already gone still reports 'removed'.
  */
-export async function leaveWaitlist(token: string | undefined): Promise<'removed' | 'invalid'> {
+export async function leaveWaitlist(
+  token: string | undefined,
+  options: { optOutMarketing?: boolean } = {},
+): Promise<'removed' | 'invalid'> {
   const email = verifyWaitlistLeaveToken(token)
   if (!email) return 'invalid'
   await taskRunner.run(
     () => db.delete(waitlistEntries).where(eq(sql`lower(${waitlistEntries.email})`, email)),
     'waitlist.leave',
   )
+  if (options.optOutMarketing === true) {
+    await taskRunner.run(
+      () => db.update(users).set({ marketingEmailOptIn: false }).where(eq(sql`lower(${users.email})`, email)),
+      'waitlist.leave-opt-out',
+    )
+  }
   const userId = await findLeavingAccount(email)
   if (userId !== null) await taskRunner.run(() => deactivateAccount(userId), 'waitlist.leave-deactivate')
   removeContactLater(email)

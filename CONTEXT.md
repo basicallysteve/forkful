@@ -70,7 +70,7 @@ _Avoid_: guest, anonymous user
 The list of people who have asked for access to Forkful while it is invite-only. Contains Waitlist Entries and is managed by the admin.
 
 ## Waitlist Entry
-A person's request for access: an email address, an optional name, the date they joined, and whether they opted in to Waitlist Updates. Creating one never creates a User. Joining again with the same email changes nothing, and the response never reveals whether the email was already on the Waitlist or belongs to a User. Removing an entry (by its owner via a removal link, or by the admin) deletes it. Admin removal also turns off the marketing opt-in of the User with that email (case-insensitive), so the Resend sync does not re-add them, and changes nothing else on the User.
+A person's request for access: an email address, an optional name, the date they joined, and whether they opted in to Waitlist Updates. Creating one never creates a User. Joining again with the same email changes nothing, and the response never reveals whether the email was already on the Waitlist or belongs to a User. Removing an entry (by its owner via a removal link, or by the admin) deletes it. On the removal link's confirm page, an invited User (leaving will not deactivate them) who currently has Marketing Email Opt-in on sees a checkbox, checked by default, "Also stop marketing emails from EatForkful"; leaving with it checked turns off only that User's opt-in (case-insensitive email match). Unchecked, or no account, changes nothing on a User. Admin removal also turns off the marketing opt-in of the User with that email (case-insensitive), so the Resend sync does not re-add them, and changes nothing else on the User.
 _Avoid_: signup, lead, pending user
 
 ## Invite
