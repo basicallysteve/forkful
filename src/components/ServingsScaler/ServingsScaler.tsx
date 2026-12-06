@@ -2,6 +2,8 @@
 
 import './servings-scaler.scss'
 
+const MAX_SERVINGS = 99
+
 type Props = {
   recipeServes: number
   servings: number
@@ -15,7 +17,7 @@ export default function ServingsScaler({ recipeServes, servings, onChange }: Pro
       <span className="servings-scaler-label">Serves</span>
       <button type="button" className="servings-scaler-btn" aria-label="Decrease servings" disabled={servings <= 1} onClick={() => onChange(servings - 1)}>−</button>
       <span className="servings-scaler-value">{servings}</span>
-      <button type="button" className="servings-scaler-btn" aria-label="Increase servings" onClick={() => onChange(servings + 1)}>+</button>
+      <button type="button" className="servings-scaler-btn" aria-label="Increase servings" disabled={servings >= MAX_SERVINGS} onClick={() => onChange(servings + 1)}>+</button>
       <span className="servings-scaler-base">(recipe: {recipeServes})</span>
       <button type="button" className="servings-scaler-reset" disabled={servings === recipeServes} onClick={() => onChange(recipeServes)}>↺ Reset</button>
     </div>
