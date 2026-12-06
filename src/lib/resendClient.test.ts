@@ -85,4 +85,19 @@ describe('selectResend', () => {
     expect(selectResend().mode).toBe('sandbox')
     expect(captureError).not.toHaveBeenCalled()
   })
+
+  it('requireTwin: outside production a sandbox key without a twin base URL returns no client', () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    vi.stubEnv('RESEND_SANDBOX_API_KEY', 'sandbox-key')
+    expect(selectResend({ requireTwin: true }).resend).toBeNull()
+    expect(selectResend({ requireTwin: true }).mode).toBe('none')
+    expect(constructedWith).toEqual([])
+    vi.stubEnv('RESEND_BASE_URL', 'https://resend.fetchsandbox.com/')
+    expect(selectResend({ requireTwin: true }).mode).toBe('sandbox')
+  })
+
+  it('requireTwin does not change production', () => {
+    vi.stubEnv('VERCEL_ENV', 'production')
+    expect(selectResend({ requireTwin: true }).mode).toBe('production')
+  })
 })

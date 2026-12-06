@@ -70,8 +70,9 @@ describe('contact calls outside production', () => {
     },
   )
 
-  it('with a sandbox key, calls run against the sandbox client, never the live key', async () => {
+  it('with a sandbox key and the twin base URL, calls run against the sandbox client, never the live key', async () => {
     vi.stubEnv('VERCEL_ENV', 'preview')
+    vi.stubEnv('RESEND_BASE_URL', 'https://resend.fetchsandbox.com/')
     get.mockResolvedValue(notFound())
     create.mockResolvedValue(ok({ id: 'c1' }))
     expect(await settle(addContact({ email: EMAIL, name: 'Sam' }))).toBe('added')
@@ -80,19 +81,36 @@ describe('contact calls outside production', () => {
     expect(create).toHaveBeenCalledTimes(1)
   })
 
-  it('with a sandbox key, an existing unsubscribed contact is still never resubscribed', async () => {
+  it('with a sandbox key and the twin base URL, an existing unsubscribed contact is still never resubscribed', async () => {
     vi.stubEnv('VERCEL_ENV', 'preview')
+    vi.stubEnv('RESEND_BASE_URL', 'https://resend.fetchsandbox.com/')
     get.mockResolvedValue(ok({ unsubscribed: true }))
     expect(await settle(addContact({ email: EMAIL }))).toBe('unsubscribed')
     expect(create).not.toHaveBeenCalled()
   })
 
-  it('with a sandbox key, remove runs against the sandbox client', async () => {
+  it('with a sandbox key and the twin base URL, remove runs against the sandbox client', async () => {
     vi.stubEnv('VERCEL_ENV', 'preview')
+    vi.stubEnv('RESEND_BASE_URL', 'https://resend.fetchsandbox.com/')
     remove.mockResolvedValue(ok({}))
     expect(await settle(removeContact(EMAIL))).toBe('removed')
     expect(constructedWith.every((k) => k === 'sandbox-key')).toBe(true)
   })
+})
+
+describe('contact calls with a sandbox key but no twin base URL', () => {
+  it.each(['', 'https://api.resend.com', 'https://api.resend.com/'])(
+    'RESEND_BASE_URL=%j: skipped, no client, so contacts never reach the live account',
+    async (url) => {
+      vi.stubEnv('VERCEL_ENV', 'preview')
+      vi.stubEnv('RESEND_BASE_URL', url)
+      expect(await settle(addContact({ email: EMAIL }))).toBe('skipped')
+      expect(await settle(removeContact(EMAIL))).toBe('skipped')
+      expect(constructedWith).toEqual([])
+      expect(get).not.toHaveBeenCalled()
+      expect(remove).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe('contact calls in production with a non-default RESEND_BASE_URL', () => {
