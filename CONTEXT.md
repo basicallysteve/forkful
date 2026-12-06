@@ -330,7 +330,7 @@ An "add what I'm missing" action that populates the active Shopping List from a 
 _Avoid_: missing-ingredients, restock, recipe explosion
 
 ## Shopping Trip Completion
-The action of finishing a shopping trip. Archives the active Shopping List and creates Pantry Items from every `'bought'` Food or Product line (freeform lines never transfer), each starting at Fill Level Full with original and current size equal to the amount bought. Any lines still unbought at completion — whether `'to_buy'` or `'unavailable'` — are handled together as a single group via one batch prompt: "You still have N items on your list — keep them for next time?" (default: keep). Keeping moves all remaining lines onto a fresh active Shopping List; dropping discards them with the archive. The two unbought statuses are not distinguished at this step.
+The action of finishing a shopping trip. Archives the active Shopping List and creates Pantry Items from every `'bought'` Food or Product line (freeform lines never transfer). Any lines still unbought at completion — whether `'to_buy'` or `'unavailable'` — are handled together as a single group via one batch prompt: "You still have N items on your list — keep them for next time?" (default: keep). Keeping moves all remaining lines onto a fresh active Shopping List; dropping discards them with the archive. The two unbought statuses are not distinguished at this step.
 _Avoid_: checkout, finish trip, list archival
 
 ## Status Legend
