@@ -45,6 +45,7 @@ beforeEach(() => {
   vi.stubEnv('RESEND_API_KEY', 'prod-key')
   vi.stubEnv('RESEND_SANDBOX_API_KEY', 'sandbox-key')
   vi.stubEnv('RESEND_WAITLIST_SEGMENT_ID', '')
+  vi.stubEnv('RESEND_BASE_URL', '')
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -53,10 +54,11 @@ afterEach(() => {
 
 describe('contact calls outside production', () => {
   it.each(['', 'preview', 'development', 'Production', 'unset'])(
-    'VERCEL_ENV=%j makes no Resend call (even with a sandbox key), logs and skips',
+    'VERCEL_ENV=%j without a sandbox key makes no Resend call, logs and skips',
     async (env) => {
       if (env === 'unset') delete process.env.VERCEL_ENV
       else vi.stubEnv('VERCEL_ENV', env)
+      vi.stubEnv('RESEND_SANDBOX_API_KEY', '')
       expect(await settle(addContact({ email: EMAIL, name: 'Sam' }))).toBe('skipped')
       expect(await settle(removeContact(EMAIL))).toBe('skipped')
       expect(constructedWith).toEqual([])
@@ -67,6 +69,41 @@ describe('contact calls outside production', () => {
       expect(JSON.stringify(vi.mocked(logInfo).mock.calls)).not.toContain('example.com')
     },
   )
+
+  it('with a sandbox key, calls run against the sandbox client, never the live key', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    get.mockResolvedValue(notFound())
+    create.mockResolvedValue(ok({ id: 'c1' }))
+    expect(await settle(addContact({ email: EMAIL, name: 'Sam' }))).toBe('added')
+    expect(constructedWith.length).toBeGreaterThan(0)
+    expect(constructedWith.every((k) => k === 'sandbox-key')).toBe(true)
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('with a sandbox key, an existing unsubscribed contact is still never resubscribed', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    get.mockResolvedValue(ok({ unsubscribed: true }))
+    expect(await settle(addContact({ email: EMAIL }))).toBe('unsubscribed')
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('with a sandbox key, remove runs against the sandbox client', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    remove.mockResolvedValue(ok({}))
+    expect(await settle(removeContact(EMAIL))).toBe('removed')
+    expect(constructedWith.every((k) => k === 'sandbox-key')).toBe(true)
+  })
+})
+
+describe('contact calls in production with a non-default RESEND_BASE_URL', () => {
+  it('are refused: skipped, no client, no call', async () => {
+    vi.stubEnv('RESEND_BASE_URL', 'https://resend.fetchsandbox.com/')
+    expect(await settle(addContact({ email: EMAIL }))).toBe('skipped')
+    expect(await settle(removeContact(EMAIL))).toBe('skipped')
+    expect(constructedWith).toEqual([])
+    expect(get).not.toHaveBeenCalled()
+    expect(remove).not.toHaveBeenCalled()
+  })
 })
 
 describe('addContact in production', () => {
