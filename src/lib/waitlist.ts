@@ -4,6 +4,7 @@ import { db } from '@/db'
 import { invites, users, waitlistEntries } from '@/db/schema'
 import { taskRunner } from '@/lib/TaskRunner'
 import { deactivateAccount } from '@/lib/users'
+import { safeRemoveContact } from '@/lib/resendContacts'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_EMAIL_LENGTH = 254
@@ -115,6 +116,8 @@ export async function leaveWaitlist(token: string | undefined): Promise<'removed
     () => db.delete(waitlistEntries).where(eq(sql`lower(${waitlistEntries.email})`, email)),
     'waitlist.leave',
   )
+  // Best effort: a Resend failure is logged by safeRemoveContact and never blocks leaving.
+  await safeRemoveContact(email).catch(() => undefined)
   const userId = await findLeavingAccount(email)
   if (userId !== null) await taskRunner.run(() => deactivateAccount(userId), 'waitlist.leave-deactivate')
   return 'removed'
@@ -173,8 +176,10 @@ export async function listWaitlist(): Promise<WaitlistAdminEntry[]> {
 /** Admin removal of a Waitlist Entry. Returns false when it did not exist. Never touches a User or an Invite. */
 export async function deleteWaitlistEntry(id: number): Promise<boolean> {
   const removed = await taskRunner.run(
-    () => db.delete(waitlistEntries).where(eq(waitlistEntries.id, id)).returning({ id: waitlistEntries.id }),
+    () => db.delete(waitlistEntries).where(eq(waitlistEntries.id, id)).returning({ id: waitlistEntries.id, email: waitlistEntries.email }),
     'waitlist.admin-delete',
   )
-  return removed.length > 0
+  if (removed.length === 0) return false
+  await safeRemoveContact(removed[0].email).catch(() => undefined)
+  return true
 }

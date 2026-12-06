@@ -1,20 +1,53 @@
-// Stub: the implementation lands in the next commit (tests first, #383).
 import type { ContactResult } from '@/lib/resendContacts'
 
 export type SyncRecipient = { email: string; name: string | null }
 export type SyncSummary = { total: number; added: number; exists: number; unsubscribed: number; skipped: number; failed: number }
+type Candidate = { email: string; name: string | null; marketingEmailOptIn: boolean }
 
-export function mergeRecipients(
-  _entries: Array<{ email: string; name: string | null; marketingEmailOptIn: boolean }>,
-  _users: Array<{ email: string; name: string | null; marketingEmailOptIn: boolean }>,
-): SyncRecipient[] {
-  return []
+/**
+ * Who gets a Resend contact: Waitlist Entries and Users that opted in to marketing email
+ * (ADR-0032). Opt-in false is excluded. Deduped case-insensitively; an entry's name wins.
+ */
+export function mergeRecipients(entries: Candidate[], users: Candidate[]): SyncRecipient[] {
+  const byEmail = new Map<string, SyncRecipient>()
+  for (const c of [...entries, ...users]) {
+    if (!c.marketingEmailOptIn) continue
+    const email = c.email.trim().toLowerCase()
+    if (!byEmail.has(email)) byEmail.set(email, { email, name: c.name })
+  }
+  return [...byEmail.values()]
 }
-export async function runSync(_args: {
+
+/**
+ * Adds each recipient in turn (the throttle lives in the Resend client). A dry run calls
+ * nothing and returns counts only, so no address ever reaches the output.
+ */
+export async function runSync(args: {
   recipients: SyncRecipient[]
   dryRun: boolean
   add: (r: SyncRecipient) => Promise<ContactResult>
 }): Promise<SyncSummary> {
-  return { total: 0, added: 0, exists: 0, unsubscribed: 0, skipped: 0, failed: 0 }
+  const summary: SyncSummary = { total: args.recipients.length, added: 0, exists: 0, unsubscribed: 0, skipped: 0, failed: 0 }
+  if (args.dryRun) return summary
+  for (const recipient of args.recipients) {
+    try {
+      const result = await args.add(recipient)
+      if (result === 'added') summary.added++
+      else if (result === 'exists') summary.exists++
+      else if (result === 'unsubscribed') summary.unsubscribed++
+      else summary.skipped++
+    } catch {
+      summary.failed++
+    }
+  }
+  return summary
 }
-export function assertSyncAllowed(_args: { dryRun: boolean; env: Record<string, string | undefined> }): void {}
+
+/** A real run needs the explicit production target set by `bun sync:waitlist-contacts:prod`. */
+export function assertSyncAllowed(args: { dryRun: boolean; env: Record<string, string | undefined> }): void {
+  if (args.dryRun) return
+  if (args.env.SYNC_ALLOW_PRODUCTION === '1' && args.env.VERCEL_ENV === 'production') return
+  throw new Error(
+    'Refusing to sync: a real run must target production on purpose. Use `bun sync:waitlist-contacts:prod` (or add --dry-run to count only).',
+  )
+}

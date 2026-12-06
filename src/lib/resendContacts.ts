@@ -1,12 +1,127 @@
-// Stub: the implementation lands in the next commit (tests first, #383).
-export type ContactResult = 'added' | 'exists' | 'unsubscribed' | 'removed' | 'not-found' | 'skipped'
-export type ContactCallOptions = { maxRetries?: number }
+import { Resend } from 'resend'
+import { captureError, logInfo } from '@/lib/logger'
 
-export async function addContact(_input: { email: string; name?: string | null }, _options?: ContactCallOptions): Promise<ContactResult> {
+/**
+ * Resend contacts for Waitlist Updates (#383, ADR-0032). Contacts are team-wide and the key is
+ * shared with production, so every call is gated like `deliver()` in email.ts but stricter:
+ * nothing is sent unless VERCEL_ENV === 'production' exactly. Elsewhere the call is logged
+ * (no addresses) and skipped, whether or not a sandbox key is set.
+ */
+export type ContactResult = 'added' | 'exists' | 'unsubscribed' | 'removed' | 'not-found' | 'skipped'
+export type ContactCallOptions = {
+  /** How many times to retry after a 429. The request path uses 0; the sync retries later anyway. */
+  maxRetries?: number
+}
+
+// Resend allows 10 requests per second per team; stay well below it.
+const MIN_INTERVAL_MS = 200
+const DEFAULT_MAX_RETRIES = 3
+const DEFAULT_RETRY_AFTER_SECONDS = 1
+const MAX_RETRY_AFTER_SECONDS = 60
+
+type ResendResult = {
+  data: unknown
+  error: { name: string; statusCode: number | null; message: string } | null
+  headers?: Record<string, string> | null
+}
+
+let nextAllowedAt = 0
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+/** Reserves the next request slot, so concurrent callers are spaced too. */
+async function throttle(): Promise<void> {
+  const now = Date.now()
+  const at = Math.max(now, nextAllowedAt)
+  nextAllowedAt = at + MIN_INTERVAL_MS
+  if (at > now) await sleep(at - now)
+}
+
+function retryAfterMs(headers: ResendResult['headers']): number {
+  const raw = Number(headers?.['retry-after'])
+  const seconds = Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_RETRY_AFTER_SECONDS
+  return Math.min(seconds, MAX_RETRY_AFTER_SECONDS) * 1000
+}
+
+/** Runs one Resend call through the throttle, waiting out a 429's retry-after up to maxRetries times. */
+async function request(fn: () => Promise<ResendResult>, maxRetries: number): Promise<ResendResult> {
+  for (let attempt = 0; ; attempt++) {
+    await throttle()
+    const result = await fn()
+    if (result.error?.statusCode !== 429 || attempt >= maxRetries) return result
+    const wait = retryAfterMs(result.headers)
+    nextAllowedAt = Math.max(nextAllowedAt, Date.now() + wait)
+  }
+}
+
+const isNotFound = (e: NonNullable<ResendResult['error']>) => e.name === 'not_found' || e.statusCode === 404
+const isAlreadyExists = (e: NonNullable<ResendResult['error']>) => /already exists/i.test(e.message)
+
+function skipped(action: string): ContactResult {
+  logInfo('Resend contact call skipped outside production', { action })
   return 'skipped'
 }
-export async function removeContact(_email: string, _options?: ContactCallOptions): Promise<ContactResult> {
-  return 'skipped'
+
+export async function addContact(
+  input: { email: string; name?: string | null },
+  options: ContactCallOptions = {},
+): Promise<ContactResult> {
+  if (process.env.VERCEL_ENV !== 'production') return skipped('add')
+  const retries = options.maxRetries ?? DEFAULT_MAX_RETRIES
+  const resend = new Resend(process.env.RESEND_API_KEY)
+
+  // Look first so a person who unsubscribed in Resend is never resubscribed.
+  const found = await request(() => resend.contacts.get({ email: input.email }) as Promise<ResendResult>, retries)
+  if (found.error) {
+    if (!isNotFound(found.error)) throw new Error(found.error.message)
+  } else {
+    return (found.data as { unsubscribed?: boolean } | null)?.unsubscribed ? 'unsubscribed' : 'exists'
+  }
+
+  const segmentId = process.env.RESEND_WAITLIST_SEGMENT_ID?.trim()
+  const created = await request(() => resend.contacts.create({
+    email: input.email,
+    unsubscribed: false,
+    ...(input.name ? { firstName: input.name } : {}),
+    ...(segmentId ? { segments: [{ id: segmentId }] } : {}),
+  }) as Promise<ResendResult>, retries)
+  if (created.error) {
+    if (isAlreadyExists(created.error)) return 'exists'
+    throw new Error(created.error.message)
+  }
+  return 'added'
 }
-export async function safeAddContact(_input: { email: string; name?: string | null }): Promise<void> {}
-export async function safeRemoveContact(_email: string): Promise<void> {}
+
+export async function removeContact(email: string, options: ContactCallOptions = {}): Promise<ContactResult> {
+  if (process.env.VERCEL_ENV !== 'production') return skipped('remove')
+  const resend = new Resend(process.env.RESEND_API_KEY)
+  const removed = await request(
+    () => resend.contacts.remove({ email }) as Promise<ResendResult>,
+    options.maxRetries ?? DEFAULT_MAX_RETRIES,
+  )
+  if (removed.error) {
+    if (isNotFound(removed.error)) return 'not-found'
+    throw new Error(removed.error.message)
+  }
+  return 'removed'
+}
+
+/**
+ * For request paths: a failing Resend call is logged and never thrown, and is not retried
+ * here (the one-time sync picks up what was missed).
+ */
+export async function safeAddContact(input: { email: string; name?: string | null }): Promise<void> {
+  try {
+    await addContact(input, { maxRetries: 0 })
+  } catch (error) {
+    captureError(error, { area: 'waitlist-contacts', attributes: { action: 'add' } })
+  }
+}
+
+export async function safeRemoveContact(email: string): Promise<void> {
+  try {
+    await removeContact(email, { maxRetries: 0 })
+  } catch (error) {
+    captureError(error, { area: 'waitlist-contacts', attributes: { action: 'remove' } })
+  }
+}
