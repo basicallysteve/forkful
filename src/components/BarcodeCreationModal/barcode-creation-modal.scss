@@ -13,7 +13,7 @@
     > label {
       font-size: 0.8rem;
       font-weight: 500;
-      color: var(--text-muted, #888);
+      color: var(--fork-muted);
     }
 
     input.text-input,
@@ -28,9 +28,9 @@
   align-items: center;
   gap: 6px;
   font-size: 0.8rem;
-  color: var(--text-muted, #888);
-  background: var(--surface-100, #f4f4f5);
-  border: 1px solid var(--border-color, #e4e4e7);
+  color: var(--fork-muted);
+  background: var(--surface-100);
+  border: 1px solid var(--fork-border);
   border-radius: 4px;
   padding: 4px 8px;
   align-self: flex-start;
@@ -43,7 +43,7 @@
 .bcm-food-hint {
   display: block;
   margin-top: -2px;
-  color: var(--text-muted, #888);
+  color: var(--fork-muted);
   font-size: 0.75rem;
 }
 
@@ -51,7 +51,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  border: 1px solid var(--border-color, #e4e4e7);
+  border: 1px solid var(--fork-border);
   border-radius: 6px;
   padding: 12px;
 }
@@ -89,13 +89,13 @@
 }
 
 .bcm-ocr-error {
-  color: var(--danger, #dc2626);
+  color: var(--fork-danger-text);
   font-size: 0.875rem;
   margin: 0;
 }
 
 .bcm-save-error {
-  color: var(--danger, #dc2626);
+  color: var(--fork-danger-text);
   font-size: 0.875rem;
   margin: 0;
 }

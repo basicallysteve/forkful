@@ -59,6 +59,9 @@ Next.js 15 App Router, TypeScript (strict), Drizzle ORM, Zustand, PrimeReact, SC
 ### Path alias
 `@/` resolves to `./src/`. All internal imports should use this.
 
+### Colors
+Colors come only from `--fork-*` tokens defined in `src/assets/styles/theme.scss`. `bun lint` also runs `scripts/rawColors.ts`, which fails on raw hex, `rgb()`/`hsl()` and named colors in other SCSS files (allowlist and reasons are in that script).
+
 ### Data flow — three distinct layers
 
 **1. DB schema** — `src/db/schema.ts`  

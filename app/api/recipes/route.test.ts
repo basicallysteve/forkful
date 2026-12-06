@@ -8,13 +8,30 @@ vi.mock('@/lib/TaskRunner', () => ({ taskRunner: { run: <T,>(fn: () => Promise<T
 
 import { POST } from './route'
 import { createRecipe } from '@/lib/recipes'
+import { getSessionUser } from '@/lib/auth'
 
 function post() {
   return POST(new Request('http://localhost/api/recipes', { method: 'POST', body: JSON.stringify({ name: 'Test X', ingredients: [] }) }))
 }
 
 describe('POST /api/recipes', () => {
-  beforeEach(() => { vi.mocked(createRecipe).mockReset() })
+  beforeEach(() => {
+    vi.mocked(createRecipe).mockReset()
+    vi.mocked(getSessionUser).mockReset().mockResolvedValue({ userId: 1 } as never)
+  })
+
+  it('answers 401 without a session and creates nothing', async () => {
+    vi.mocked(getSessionUser).mockResolvedValue(null)
+    const res = await post()
+    expect(res.status).toBe(401)
+    expect(createRecipe).not.toHaveBeenCalled()
+  })
+
+  it('stores the session user as the owner', async () => {
+    vi.mocked(createRecipe).mockResolvedValue({ id: 1 } as never)
+    await post()
+    expect(createRecipe).toHaveBeenCalledWith(expect.objectContaining({ userId: 1 }))
+  })
 
   it('answers 400 (not 500) when an ingredient references an unknown food', async () => {
     vi.mocked(createRecipe).mockImplementation(() => { throw Object.assign(new Error('fk violation'), { code: '23503' }) })

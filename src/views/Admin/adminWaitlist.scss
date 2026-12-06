@@ -27,8 +27,8 @@
   font-size: 13px;
   line-height: 18px;
 
-  &.is-error { color: var(--vscode-danger); }
-  &.is-note { color: var(--vscode-muted); }
+  &.is-error { color: var(--fork-danger); }
+  &.is-note { color: var(--fork-muted); }
 }
 
 .admin-waitlist-banner {
@@ -38,10 +38,10 @@
   gap: 12px;
   margin-bottom: 16px;
   padding: 12px 16px;
-  border: 1px solid var(--vscode-danger);
+  border: 1px solid var(--fork-danger);
   border-radius: 10px;
-  background: rgba(239, 68, 68, 0.1);
-  color: var(--vscode-danger);
+  background: var(--fork-danger-bg);
+  color: var(--fork-danger);
   font-size: 14px;
 }
 
@@ -60,9 +60,9 @@
   align-items: center;
   column-gap: 16px;
   padding: 14px 16px 6px;
-  border: 1px solid var(--vscode-border);
+  border: 1px solid var(--fork-border);
   border-radius: 12px;
-  background: var(--vscode-panel);
+  background: var(--fork-panel);
 
   .admin-waitlist-message {
     grid-column: 1 / -1;
@@ -83,17 +83,17 @@
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: var(--vscode-muted);
+  color: var(--fork-muted);
 }
 
 .admin-waitlist-tag {
   padding: 2px 8px;
-  border: 1px solid var(--vscode-border);
+  border: 1px solid var(--fork-border);
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
 
-  &.is-invited { border-color: var(--vscode-accent); color: var(--vscode-accent); }
+  &.is-invited { border-color: var(--fork-accent); color: var(--fork-accent); }
 }
 
 .admin-waitlist-actions {

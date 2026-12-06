@@ -64,7 +64,7 @@ export type FoodQueryOptions = {
 }
 
 // Builds a WHERE condition for a single search phrase: every word must appear (AND, order-independent)
-function buildWordAndCondition(search: string) {
+export function buildWordAndCondition(search: string) {
   const words = search.trim().split(/\s+/).filter(Boolean)
   if (words.length === 0) return null
   if (words.length === 1) return ilike(foods.name, `%${words[0]}%`)
@@ -74,7 +74,7 @@ function buildWordAndCondition(search: string) {
 // Builds ORDER BY for relevance ranking against a phrase:
 // tier 0 exact · 1 primary-name-starts · 2 name-starts · 3 contains-phrase · 4 scattered words
 // Within each tier: shorter names first, then alphabetical
-function buildRelevanceOrderBy(phrase: string) {
+export function buildRelevanceOrderBy(phrase: string) {
   return [
     sql`CASE
       WHEN ${foods.name} ILIKE ${phrase}                           THEN 0

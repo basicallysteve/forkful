@@ -18,7 +18,7 @@
     > span {
       font-size: 0.8rem;
       font-weight: 500;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
     }
 
     input.text-input {
@@ -26,9 +26,9 @@
       box-sizing: border-box;
       height: var(--control-height);
       min-width: 0;
-      border-color: var(--vscode-muted); // >= 3:1 non-text contrast against the modal body
+      border-color: var(--fork-muted); // >= 3:1 non-text contrast against the modal body
       background: var(--surface-a);
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
   }
 
@@ -41,13 +41,13 @@
   .add-food-note {
     margin: 0;
     font-size: 0.75rem;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .add-food-error {
     margin: 0;
     font-size: 0.8rem;
-    color: var(--vscode-danger-text);
+    color: var(--fork-danger-text);
   }
 
   .form-actions {
@@ -60,11 +60,11 @@
       padding: 0 16px;
       font-size: 14px;
       font-weight: 600;
-      border: 1px solid var(--vscode-muted);
+      border: 1px solid var(--fork-muted);
       border-radius: var(--border-radius);
 
       &:focus-visible {
-        outline: 2px solid var(--vscode-text);
+        outline: 2px solid var(--fork-text);
         outline-offset: 2px;
       }
 
@@ -76,11 +76,11 @@
 
     .secondary-button {
       background: transparent;
-      color: var(--vscode-text);
+      color: var(--fork-text);
 
       &:hover:not(:disabled) {
         background: var(--accent-hover-strong);
-        border-color: var(--vscode-text);
+        border-color: var(--fork-text);
       }
     }
 
@@ -92,7 +92,7 @@
 
       &:hover:not(:disabled) {
         filter: brightness(1.1);
-        border-color: var(--vscode-text);
+        border-color: var(--fork-text);
       }
     }
   }

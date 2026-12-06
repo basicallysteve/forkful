@@ -14,6 +14,7 @@ export const shoppingListItemStatusEnum = pgEnum('shopping_list_item_status', ['
 // Referent discriminator for a Food Log Entry (see ADR-0025). Only 'food' is written in the current
 // slice; 'product' / 'prepared_meal' are seeded now so later slices need no enum migration.
 export const foodLogSourceTypeEnum = pgEnum('food_log_source_type', ['food', 'product', 'prepared_meal']);
+export const foodLogNutritionStatusEnum = pgEnum('food_log_nutrition_status', ['complete', 'estimated', 'incomplete']);
 
 export const foods = pgTable('foods', {
   id: serial('id').primaryKey(),
@@ -83,7 +84,12 @@ export const products = pgTable('products', {
   dateAdded: timestamp('date_added').defaultNow(),
   dateUpdated: timestamp('date_updated'),
   dateDeleted: timestamp('date_deleted'),
-});
+}, (t) => ({
+  // Serves the Log search's ILIKE '%phrase%' match (#554); a btree cannot, so it was a full scan.
+  nameTrgmIdx: index('products_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+  // Serves ORDER BY name, id LIMIT n (the search's candidate pool): a common term walks this index and stops early (#574).
+  nameIdx: index('products_name_idx').on(t.name),
+}));
 
 export const recipes = pgTable('recipes', {
   id: serial('id').primaryKey(),
@@ -182,7 +188,10 @@ export const pantryItems = pgTable('pantry_items', {
   addedDate: timestamp('added_date').defaultNow().notNull(),
   frozenDate: timestamp('frozen_date'),
   dateDeleted: timestamp('date_deleted'),
-});
+}, (t) => ({
+  // The Log search reads a user's live pantry rows once to get their stocked food/product ids (#554, #550).
+  userLiveIdx: index('pantry_items_user_live_idx').on(t.userId).where(sql`${t.dateDeleted} IS NULL`),
+}));
 
 export const shoppingLists = pgTable('shopping_lists', {
   id: serial('id').primaryKey(),
@@ -338,6 +347,15 @@ export const foodLogEntries = pgTable('food_log_entries', {
   // Nullable + `set null` so an entry outlives soft/hard deletion of its referent Food, surviving on
   // its frozen macro snapshot (the same orphan behaviour as a Prepared Meal's recipeNameSnapshot).
   foodId: integer('food_id').references(() => foods.id, { onDelete: 'set null' }),
+  // Other referents the entry may have been logged from (ADR-0025); each is cleared, never cascaded.
+  productId: integer('product_id').references(() => products.id, { onDelete: 'set null' }),
+  recipeId: integer('recipe_id').references(() => recipes.id, { onDelete: 'set null' }),
+  pantryItemId: integer('pantry_item_id').references(() => pantryItems.id, { onDelete: 'set null' }),
+  // The referent's name at log time (#544), so a rename or soft-delete of the Food/Product never changes
+  // the logged row. Null on rows logged before this column existed (they fall back to the live join).
+  nameSnapshot: varchar('name_snapshot'),
+  // How trustworthy the frozen macros are; entries logged from a Food or Product are 'complete'.
+  nutritionStatus: foodLogNutritionStatusEnum('nutrition_status').notNull().default('complete'),
   // Resolved amount + unit at log time, retained for provenance and display. Unit is constrained to
   // the referent Food's Measurements by the write path.
   amount: numeric('amount', { precision: 10, scale: 2 }).notNull(),

@@ -12,20 +12,6 @@
   }
 }
 
-.product-search-group-label {
-  padding: 6px 12px 4px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted, #888);
-  border-top: 1px solid var(--border-color, #eee);
-
-  &:first-child {
-    border-top: none;
-  }
-}
-
 .product-search-item {
   display: flex;
   flex-direction: column;
@@ -37,20 +23,28 @@
     font-weight: 500;
   }
 
+  // Macros left, the info-only "N variants" label right (#574).
+  &-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
   &-meta {
     font-size: 0.75rem;
-    color: var(--text-muted, #888);
+    color: var(--fork-muted);
   }
 }
 
 .product-search-error {
-  color: var(--danger, #dc2626);
+  color: var(--fork-danger-text);
   font-size: 0.875rem;
   margin: 8px 0;
 }
 
 .product-search-status {
-  color: var(--text-muted, #888);
+  color: var(--fork-muted);
   font-size: 0.875rem;
   margin: 8px 0;
 }
@@ -61,7 +55,7 @@
     background: none;
     border: 0;
     padding: 0;
-    color: var(--vscode-text, #0f172a);
+    color: var(--fork-text);
     font: inherit;
     text-decoration: underline;
     cursor: pointer;

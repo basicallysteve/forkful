@@ -24,7 +24,7 @@ import type { ShoppingListItemPortionInput } from '@/lib/api/shoppingList'
 import { apiFetchProductByBarcode } from '@/lib/api/products'
 import { apiFetchFoods } from '@/lib/api/foods'
 import { apiUpdateShoppingPreferences } from '@/lib/api/users'
-import { formatUnitForAmount, preferredShoppingUnit, shoppingUnitOptions } from '@/utils/unitConversion'
+import { formatAmountWithUnit, formatUnitForAmount, preferredShoppingUnit, shoppingUnitOptions } from '@/utils/unitConversion'
 import { itemQuantityLabel } from '@/utils/shoppingListDisplay'
 import { calendarValueToUtcDate, formatUtcDateForInput, utcDateToCalendarValue } from '@/utils/dateHelpers'
 import { ceil2, round2 } from '@/utils/number'
@@ -110,9 +110,12 @@ export function groupExpirationPortions(portions: ItemExpirationPortion[]): Shop
 
 // What the details dialog hands back: a plain price/expiration edit, or — when per-item dates resolve to
 // more than one group — a split into date-grouped lines.
+// `amount`/`unit` are what was actually bought (always asked); `unit` is absent for a unit-less freeform line.
+// `details` is the price/expiration part, absent when the user skipped collecting them (#345).
+type BoughtAmount = { amount: number; unit?: string }
 export type ItemDetailsSubmit =
-  | { kind: 'details'; linePrice: number | null; expirationDate: Date | null }
-  | { kind: 'split'; linePrice: number | null; portions: ShoppingListItemPortionInput[] }
+  | ({ kind: 'details'; details: { linePrice: number | null; expirationDate: Date | null } | null } & BoughtAmount)
+  | ({ kind: 'split'; linePrice: number | null; portions: ShoppingListItemPortionInput[] } & BoughtAmount)
 
 // Plain-text rendering of the list for the clipboard. Wrapped in a friendly, marketable message so a
 // pasted list also invites the recipient to try EatForkful. One line per item as "- Name — qty" (the
@@ -280,12 +283,25 @@ function ItemDetailsForm({
   const [mode, setMode] = useState<LinePriceMode>('total')
   const [priceValue, setPriceValue] = useState<number | null>(item.linePrice)
 
+  // Amount bought: prefilled with the list amount and unit; everything below (price per unit, the
+  // per-item split) works against this quantity. Price and expiration are shown unless collecting them
+  // was off when the dialog opened (the checkbox flips the preference live without reshaping the form).
+  const [showDetails] = useState(collectionEnabled)
+  const [needed] = useState(() => formatAmountWithUnit(item.amount, item.unit))
+  const [amountBought, setAmountBought] = useState<number | null>(item.amount)
+  const [boughtUnit, setBoughtUnit] = useState(item.unit ?? '')
+  const unitOptions = useMemo(
+    () => shoppingUnitOptions([...getSourceUnits(item.food ?? item.product ?? null), ...(item.unit ? [item.unit] : [])])
+      .map((option) => ({ label: option, value: option })),
+    [item],
+  )
+
   const seededDate = item.expirationDate ? utcDateToCalendarValue(item.expirationDate) : null
   const [expirationMode, setExpirationMode] = useState<ExpirationMode>('whole')
   const [wholeDate, setWholeDate] = useState<Date | null>(seededDate)
   const [portions, setPortions] = useState<EditablePortion[]>(() => [makePortion(item.amount, seededDate)])
 
-  const quantity = item.amount
+  const quantity = amountBought ?? 0
   // Per-item dates only make sense when buying more than one of something.
   const canSplit = quantity > 1
   // The Calendar's floor: today at local midnight, so past days can't be picked.
@@ -304,6 +320,12 @@ function ItemDetailsForm({
       return next === 'per_unit' ? round2(value / quantity) : ceil2(value * quantity)
     })
     setMode(next)
+  }
+
+  // A lone portion mirrors the bought amount; with several, the user rebalances them (the tally shows it).
+  function handleAmountChange(value: number | null) {
+    setAmountBought(value)
+    setPortions((rows) => (rows.length === 1 ? [{ ...rows[0], amount: value }] : rows))
   }
 
   function updatePortion(key: number, patch: Partial<EditablePortion>) {
@@ -327,24 +349,32 @@ function ItemDetailsForm({
 
   // Per-item entry is only invalid while the portions don't add up to the line; the whole-line path is
   // always valid (price and date are both optional).
-  const canSave = expirationMode === 'whole' || !canSplit || portionsCoverLine
+  const canSave = quantity > 0 && (!showDetails || expirationMode === 'whole' || !canSplit || portionsCoverLine)
 
   function handleSave() {
+    const bought: BoughtAmount = { amount: quantity, ...(boughtUnit ? { unit: boughtUnit } : {}) }
+    if (!showDetails) {
+      onSave({ kind: 'details', details: null, ...bought })
+      return
+    }
     if (expirationMode === 'per_item' && canSplit) {
       const groups = groupExpirationPortions(portions.map((row) => ({ amount: row.amount ?? 0, date: row.date })))
       // One resolved group is just a plain edit (all items share a date, or none) — no split needed.
       if (groups.length > 1) {
-        onSave({ kind: 'split', linePrice, portions: groups })
+        onSave({ kind: 'split', linePrice, portions: groups, ...bought })
         return
       }
-      onSave({ kind: 'details', linePrice, expirationDate: groups[0]?.expirationDate ?? null })
+      onSave({ kind: 'details', details: { linePrice, expirationDate: groups[0]?.expirationDate ?? null }, ...bought })
       return
     }
     onSave({
       kind: 'details',
-      linePrice,
-      // A picked day is anchored at UTC midnight so the stored day is timezone-stable.
-      expirationDate: wholeDate ? calendarValueToUtcDate(wholeDate) : null,
+      details: {
+        linePrice,
+        // A picked day is anchored at UTC midnight so the stored day is timezone-stable.
+        expirationDate: wholeDate ? calendarValueToUtcDate(wholeDate) : null,
+      },
+      ...bought,
     })
   }
 
@@ -361,7 +391,7 @@ function ItemDetailsForm({
 
   return (
     <Modal
-      header="Price & expiration"
+      header={item.name}
       visible
       onHide={onHide}
       footer={footer}
@@ -369,6 +399,32 @@ function ItemDetailsForm({
       style={{ width: 'min(440px, 92vw)' }}
     >
       <div className="item-details-form">
+        <div className="field">
+          <span className="field-label" id="amount-bought-label">Amount bought</span>
+          <div className="amount-bought-row">
+            <InputNumber
+              inputId="amount-bought"
+              value={amountBought}
+              onValueChange={(e: InputNumberValueChangeEvent) => handleAmountChange(e.value ?? null)}
+              mode="decimal"
+              min={0}
+              minFractionDigits={0}
+              maxFractionDigits={2}
+              aria-label="Amount bought"
+            />
+            <Dropdown
+              inputId="amount-bought-unit"
+              ariaLabel="Amount bought unit"
+              value={boughtUnit}
+              onChange={(e) => setBoughtUnit(e.value)}
+              options={unitOptions}
+              placeholder="Select"
+            />
+          </div>
+          <small>Needed: {needed}</small>
+        </div>
+
+        {showDetails && (<>
         <div className="field">
           <span className="field-label" id="line-price-mode-label">Line Price</span>
           <div className="price-mode" role="group" aria-labelledby="line-price-mode-label">
@@ -478,6 +534,7 @@ function ItemDetailsForm({
           )}
           <small>Optional — carries to the pantry when you finish shopping.</small>
         </div>
+        </>)}
 
         {/* Toggles the profile preference straight away (checked = don't collect), independent of
             Save/Cancel, which only act on this line. */}
@@ -487,7 +544,7 @@ function ItemDetailsForm({
             checked={!collectionEnabled}
             onChange={(e) => onToggleCollection(!e.checked)}
           />
-          <span>Don&apos;t ask on future shopping lists</span>
+          <span>Skip price and expiration next time</span>
         </label>
 
         {error && <p className="item-details-error" role="alert">{error}</p>}
@@ -657,15 +714,14 @@ function ScanToBuyModal({
       }
       await buyProduct(product.id)
     } catch {
-      // Only the barcode lookup can throw here (buyProduct swallows its own errors) — resume so a failed
-      // lookup can be retried without reopening the modal.
-      setError('Scan failed. Please try again.')
-      resumeScanner()
+      // Only the barcode lookup can throw here (buyProduct swallows its own errors). Any non-404 failure
+      // falls back to the add-product prompt instead of a dead-end error.
+      setPendingBarcode(code)
     } finally {
       setLoading(false)
       setDetectingCode(null)
     }
-  }, [buyProduct, resumeScanner])
+  }, [buyProduct])
 
   const footer = (
     <div className="dialog-footer">
@@ -957,8 +1013,9 @@ export default function ShoppingListView({
       // Checking a line off is the moment to record what it cost and when it expires, so surface the
       // details dialog automatically — but only once the check-off has actually persisted, so a failed
       // toggle never pops a dialog. Only the to-bought transition prompts; unchecking or marking a line
-      // unavailable never does — and only when the user hasn't turned price/expiration collection off.
-      if (next === 'bought' && collectionEnabled) handleEditDetails({ ...item, status: next })
+      // unavailable never does. The amount bought is always asked; price/expiration are left out of the
+      // dialog when the user has turned their collection off (#345).
+      if (next === 'bought') handleEditDetails({ ...item, status: next })
     } catch {
       const current = useShoppingListStore.getState().items.find((entry) => entry.id === item.id)
       // Only roll back if nothing else has changed the line since this request started.
@@ -988,17 +1045,20 @@ export default function ShoppingListView({
     setDetailsSaving(true)
     setDetailsError(null)
     try {
+      // The bought amount and unit overwrite the line first; a split then re-partitions the updated line,
+      // so a failed split leaves the saved amount in place and the dialog open (#345).
+      const bought = { amount: submit.amount, ...(submit.unit ? { unit: submit.unit } : {}) }
       if (submit.kind === 'split') {
+        const saved = await apiUpdateShoppingListItemDetails(detailsItem.id, bought)
+        upsertItem(saved)
+        setDetailsItem(saved)
         const updated = await apiSplitShoppingListItem(detailsItem.id, {
           portions: submit.portions,
           linePrice: submit.linePrice,
         })
         updated.forEach(upsertItem)
       } else {
-        const updated = await apiUpdateShoppingListItemDetails(detailsItem.id, {
-          linePrice: submit.linePrice,
-          expirationDate: submit.expirationDate,
-        })
+        const updated = await apiUpdateShoppingListItemDetails(detailsItem.id, { ...bought, ...submit.details })
         upsertItem(updated)
       }
       setDetailsItem(null)

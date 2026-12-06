@@ -1,11 +1,11 @@
 .food-store {
-  color: var(--vscode-text);
+  color: var(--fork-text);
   width: 100%;
   box-sizing: border-box;
 
   .store-content {
     padding: 22px 22px 18px;
-    background: linear-gradient(180deg, var(--vscode-panel), var(--vscode-panel-strong));
+    background: linear-gradient(180deg, var(--fork-panel), var(--fork-panel-strong));
   }
 
   .store-header {
@@ -14,12 +14,12 @@
     justify-content: space-between;
     gap: 12px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--vscode-border);
+    border-bottom: 1px solid var(--fork-border);
   }
 
   .store-label {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
@@ -28,12 +28,12 @@
   .store-name {
     margin: 4px 0 0;
     font-size: 24px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .store-helper {
     margin: 8px 0 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     line-height: 1.5;
     font-size: 14px;
     max-width: 640px;
@@ -48,16 +48,16 @@
   }
 
   .p-tag {
-    color: var(--vscode-text);
+    color: var(--fork-text);
     background: var(--accent-hover-strong);
     border: 1px solid var(--accent-border);
     font-weight: 500;
   }
 
   .store-panel {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 12px;
-    background: var(--vscode-panel-deep);
+    background: var(--fork-panel-deep);
     margin-top: 18px;
   }
 
@@ -67,8 +67,8 @@
     justify-content: space-between;
     gap: 12px;
     padding: 10px 12px;
-    border-bottom: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
+    border-bottom: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
   }
 
   .toolbar-tabs {
@@ -82,15 +82,15 @@
     padding: 8px 12px;
     border-radius: 8px;
     font-size: 13px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     background: transparent;
     border: 1px solid transparent;
     transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 
     &.is-active {
-      border-color: var(--vscode-accent);
-      background: var(--vscode-panel);
-      color: var(--vscode-text);
+      border-color: var(--fork-accent);
+      background: var(--fork-panel);
+      color: var(--fork-text);
       box-shadow: 0 2px 8px var(--accent-glow);
     }
   }
@@ -120,9 +120,9 @@
     flex-direction: column;
     gap: 8px;
     padding: 12px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel);
+    background: var(--fork-panel);
   }
 
   .form-field-full {
@@ -131,7 +131,7 @@
 
   .field-label {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
@@ -139,47 +139,47 @@
 
   .field-hint {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     line-height: 1.5;
   }
 
   .field-error {
     margin: 0;
-    color: var(--vscode-danger);
+    color: var(--fork-danger);
     font-size: 12px;
     line-height: 1.5;
   }
 
   .has-error {
-    border-color: var(--vscode-danger);
+    border-color: var(--fork-danger);
   }
 
   .input-error {
-    border-color: var(--vscode-danger);
+    border-color: var(--fork-danger);
 
     &:focus {
-      border-color: var(--vscode-danger);
-      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
+      border-color: var(--fork-danger);
+      box-shadow: 0 0 0 1px var(--fork-danger-border);
     }
   }
 
   .text-input {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
     padding: 10px 12px;
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     font-size: 14px;
     transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
 
     &::placeholder {
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
     }
 
     &:focus {
       outline: none;
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
       box-shadow: var(--focus-ring);
     }
@@ -199,7 +199,7 @@
 
   .macro-label {
     font-size: 11px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     text-transform: uppercase;
     letter-spacing: 0.3px;
   }
@@ -224,11 +224,11 @@
     border: 1px solid var(--accent-border);
     border-radius: 6px;
     font-size: 12px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
 
     &.measurement-tag-warn {
-      border-color: var(--vscode-warning, #d4a017);
-      background: color-mix(in srgb, var(--vscode-warning, #d4a017) 10%, transparent);
+      border-color: var(--fork-warning);
+      background: color-mix(in srgb, var(--fork-warning) 10%, transparent);
     }
   }
 
@@ -249,30 +249,30 @@
     font-size: 11px;
     border: 1px solid var(--accent-border);
     border-radius: 4px;
-    background: var(--vscode-bg);
-    color: var(--vscode-text);
+    background: var(--fork-bg);
+    color: var(--fork-text);
 
     &::placeholder {
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
     }
   }
 
   .measurement-grams-label {
     font-size: 11px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .measurement-remove {
     background: none;
     border: none;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     cursor: pointer;
     padding: 0;
     font-size: 14px;
     line-height: 1;
 
     &:hover {
-      color: var(--vscode-danger);
+      color: var(--fork-danger);
     }
   }
 
@@ -294,10 +294,10 @@
     gap: 12px;
     padding: 12px;
     margin-top: 6px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel-strong);
-    color: var(--vscode-text);
+    background: var(--fork-panel-strong);
+    color: var(--fork-text);
     font-size: 12px;
   }
 
@@ -310,11 +310,11 @@
   .primary-button,
   .ghost-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     padding: 10px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     background: transparent;
     cursor: pointer;
   }
@@ -338,19 +338,19 @@
   }
 
   .primary-button {
-    background: var(--vscode-accent);
-    border-color: var(--vscode-accent);
-    color: #ffffff;
+    background: var(--fork-accent-solid);
+    border-color: var(--fork-accent-solid);
+    color: var(--fork-on-solid);
     box-shadow: 0 4px 12px var(--accent-glow);
 
     &:hover:not(:disabled) {
-      background: var(--vscode-accent-deep);
-      border-color: var(--vscode-accent-deep);
+      background: var(--fork-accent-solid-hover);
+      border-color: var(--fork-accent-solid-hover);
     }
   }
 
   .ghost-button:hover:not(:disabled) {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     background: var(--accent-hover);
   }
 

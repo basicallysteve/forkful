@@ -36,3 +36,4 @@ A Recipe's Per-Serving Nutrition is rewarded for closing the macros the User is 
 - The For You Section query gains a dependency on the current day's Food Log Entries (to compute remaining budget) — a coupling the Recipe Suggestion Emails do not take on.
 - Goal Fit is inert when the User has no Nutrition Goal, leaving the For You Section cuisine-driven as before — no regression for existing users.
 - Exact signal weights start roughly equal and are expected to be tuned; the floor/ceiling structure of the scorer is the stable part, the constants are not.
+- Remaining budget sums every non-deleted entry's frozen macros whatever its `nutritionStatus`; Estimated entries count as typed, and Incomplete entries count only what was computed, so remaining budget can be overstated on a day with Incomplete entries (#301).

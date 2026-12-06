@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { isCronAuthorized } from '@/lib/cron'
+import { captureError } from '@/lib/logger'
 import { getReportsSince } from '@/lib/reviews'
 import { sendReviewReportSummaryEmail } from '@/lib/email'
 import { getUser } from '@/lib/users'
@@ -6,12 +8,7 @@ import { getUser } from '@/lib/users'
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: Request) {
-  const cronSecret = process.env.CRON_SECRET
-  if (!cronSecret) {
-    return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 500 })
-  }
-  const authHeader = request.headers.get('authorization')
-  if (authHeader !== `Bearer ${cronSecret}`) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -53,7 +50,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ ok: true, sent: true, count: reports.length })
   } catch (err) {
-    console.error('[cron/review-reports/daily]', err)
+    captureError(err, { area: 'cron' })
     return NextResponse.json({ error: 'Internal error' }, { status: 500 })
   }
 }

@@ -7,7 +7,7 @@ import { Toast } from 'primereact/toast'
 import { Tag } from 'primereact/tag'
 import { Dropdown } from 'primereact/dropdown'
 import Autocomplete from '@/components/Autocomplete/Autocomplete'
-import RecipeStepBlock from '@/components/RecipeStepBlock/RecipeStepBlock'
+import RecipeStepList from '@/components/RecipeStepBlock/RecipeStepList'
 import { type Recipe } from '@/types/Recipe'
 import type { RecipeStep } from '@/types/RecipeStep'
 import type { Ingredient } from '@/types/Ingredient'
@@ -23,7 +23,7 @@ import { Editor } from 'primereact/editor'
 import FoodSearch from '@/components/FoodSearch/FoodSearch'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
 import { MAX_QUANTITY } from '@/utils/quantity'
-import { hasValidQuantities } from '@/views/Recipe/ingredientQuantities'
+import { getQuantitiesBlocker } from '@/views/Recipe/saveRequirements'
 import { getAllowedUnits } from "@/utils/unitConversion"
 import { caloriesFor, macrosFor } from "@/utils/foodNutrition"
 import { sanitizeRichText } from '@/lib/sanitize'
@@ -32,6 +32,8 @@ import ReviewsTab from '@/views/Recipe/ReviewsTab'
 import PrepareMealDialog from '@/components/PrepareMealDialog/PrepareMealDialog'
 import { apiFillPantryGapFromRecipe } from '@/lib/api/shoppingList'
 import SignupWall from '@/components/SignupWall/SignupWall'
+import ServingsScaler from '@/components/ServingsScaler/ServingsScaler'
+import { scaleFactor, scaleIngredients, formatScaledQuantity, formatScaleLabel } from '@/utils/scaleIngredients'
 
 const mealOptions: Recipe["meal"][] = ["Breakfast", "Lunch", "Dinner", "Snack", "Dessert"]
 const DEFAULT_SERVING_UNIT = 'g'
@@ -78,7 +80,12 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
   const [localFoods, setLocalFoods] = useState<Food[]>(foods)
   const [steps, setSteps] = useState<RecipeStep[]>(recipe.steps ?? [])
   const [perServing, setPerServing] = useState(true)
+  // View-only servings override (null = the recipe's own). Never saved, so it resets on each visit.
+  const [scaledServings, setScaledServings] = useState<number | null>(null)
   const [activePanel, setActivePanel] = useState<'ingredients' | 'reviews'>('ingredients')
+  const stepSaveQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const pendingStepSavesRef = useRef(0)
+  const confirmedStepOrderRef = useRef<number[]>((recipe.steps ?? []).map((s) => s.id))
   const stepDebounceTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   // Tracks whether the lazy catalog fetch has been kicked off. A ref (not `localFoods.length`) so that
   // FoodSearch appending a picked food to `localFoods` can't re-run the effect and cancel the in-flight
@@ -115,7 +122,14 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
     publishedText = daysSincePublished > 1 ? `Published ${daysSincePublished} days ago` : "Published today"
   }
 
-  const displayRecipe = editMode ? editedRecipe : currentRecipe
+  const quantitiesBlocker = getQuantitiesBlocker(editedRecipe.ingredients)
+  const baseServes = currentRecipe.serves != null && currentRecipe.serves > 0 ? currentRecipe.serves : null
+  const servings = baseServes != null ? (scaledServings ?? baseServes) : null
+  const factor = scaleFactor(servings ?? 1, baseServes)
+  const isScaled = !editMode && factor !== 1
+  const displayRecipe = editMode
+    ? editedRecipe
+    : { ...currentRecipe, ingredients: scaleIngredients(currentRecipe.ingredients, factor), serves: servings ?? currentRecipe.serves }
 
   const totalCalories = Math.round(displayRecipe.ingredients.reduce((total, ingredient) => {
     return total + (ingredient.calories || 0)
@@ -337,19 +351,51 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
     }
   }
 
-  async function handleMoveStep(stepId: number, direction: 'up' | 'down') {
+  // Applies a new step order optimistically and saves it. Saves run one at a time, in drop
+  // order, so they can't commit out of order. On failure only the order is rolled back (to the
+  // last order the server confirmed), never the rest of the step data, and only once no later
+  // save is still queued (that one carries its own full order).
+  function persistStepOrder(next: RecipeStep[]) {
+    const ids = next.map((s) => s.id)
+    setSteps(next)
+    pendingStepSavesRef.current += 1
+    stepSaveQueueRef.current = stepSaveQueueRef.current.then(async () => {
+      try {
+        await apiReorderRecipeSteps(recipe.shortId, ids)
+        confirmedStepOrderRef.current = ids
+      } catch (err) {
+        console.error('Failed to reorder steps:', err)
+        toast.current?.show({ severity: 'error', summary: 'Could not reorder steps', life: 3000 })
+        if (pendingStepSavesRef.current === 1) {
+          const confirmed = confirmedStepOrderRef.current
+          const rank = (id: number) => {
+            const i = confirmed.indexOf(id)
+            return i === -1 ? confirmed.length : i
+          }
+          setSteps((prev) => [...prev].sort((x, y) => rank(x.id) - rank(y.id)))
+        }
+      } finally {
+        pendingStepSavesRef.current -= 1
+      }
+    })
+    return stepSaveQueueRef.current
+  }
+
+  function handleMoveStep(stepId: number, direction: 'up' | 'down') {
     const idx = steps.findIndex((s) => s.id === stepId)
     if (direction === 'up' && idx === 0) return
     if (direction === 'down' && idx === steps.length - 1) return
     const next = [...steps]
     const swapIdx = direction === 'up' ? idx - 1 : idx + 1
     ;[next[idx], next[swapIdx]] = [next[swapIdx], next[idx]]
-    setSteps(next)
-    try {
-      await apiReorderRecipeSteps(recipe.shortId, next.map((s) => s.id))
-    } catch (err) {
-      console.error('Failed to reorder steps:', err)
-    }
+    return persistStepOrder(next)
+  }
+
+  function handleReorderSteps(orderedIds: number[]) {
+    const byId = new Map(steps.map((s) => [s.id, s]))
+    const next = orderedIds.map((id) => byId.get(id)).filter((s): s is RecipeStep => !!s)
+    if (next.length !== steps.length) return
+    return persistStepOrder(next)
   }
 
   async function handleStepImageUpload(stepId: number, file: File) {
@@ -640,19 +686,15 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
           {steps.length === 0 && !editMode && (
             <p className="steps-empty">No steps added yet.</p>
           )}
-          {steps.map((step, idx) => (
-            <RecipeStepBlock
-              key={step.id}
-              step={step}
-              index={idx}
-              totalSteps={steps.length}
-              editMode={editMode}
-              onChange={handleStepChange}
-              onMove={handleMoveStep}
-              onDelete={handleDeleteStep}
-              onImageUpload={handleStepImageUpload}
-            />
-          ))}
+          <RecipeStepList
+            steps={steps}
+            editMode={editMode}
+            onChange={handleStepChange}
+            onMove={handleMoveStep}
+            onDelete={handleDeleteStep}
+            onImageUpload={handleStepImageUpload}
+            onReorder={handleReorderSteps}
+          />
           {editMode && (
             <button type="button" className="ghost-button add-step-button" onClick={handleAddStep}>
               + Add Step
@@ -692,7 +734,8 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
                   <button type="button" className="ghost-button" onClick={handleCancel}>
                     Cancel
                   </button>
-                  <button type="button" className="primary-button" onClick={handleSave} disabled={!hasValidQuantities(editedRecipe.ingredients)}>
+                  {quantitiesBlocker && <span id="recipe-save-hint" className="save-hint">{quantitiesBlocker.hint}</span>}
+                  <button type="button" className="primary-button" onClick={handleSave} disabled={!!quantitiesBlocker} aria-describedby={quantitiesBlocker ? 'recipe-save-hint' : undefined}>
                     Save
                   </button>
                 </>
@@ -752,6 +795,12 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
                 isLoggedIn={isLoggedIn}
                 isOwner={canEdit ?? false}
               />
+            )}
+            {!editMode && baseServes != null && servings != null && activePanel !== 'reviews' && (
+              <div className="recipe-scale">
+                <ServingsScaler recipeServes={baseServes} servings={servings} onChange={setScaledServings} />
+                <h3 className="recipe-scale-heading">Ingredients{isScaled && <span className="recipe-scale-label"> {formatScaleLabel(factor)}</span>}</h3>
+              </div>
             )}
             <div className="ingredient-list" role="list" style={activePanel === 'reviews' ? { display: 'none' } : undefined}>
               {displayRecipe.ingredients.length === 0 && (
@@ -826,7 +875,7 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
                   <div key={i} className="ingredient-row" role="listitem">
                     <span className="ingredient-row-name">{ingredient.food.name}</span>
                     <span className="ingredient-row-meta">
-                      <span className="ingredient-row-qty">{ingredient.quantity} {ingredient.servingUnit}</span>
+                      <span className="ingredient-row-qty">{isScaled && ingredient.quantity > 0 ? formatScaledQuantity(ingredient.quantity, ingredient.servingUnit) : ingredient.quantity} {ingredient.servingUnit}</span>
                       <span className="ingredient-row-sep">·</span>
                       <span className="ingredient-row-cal">{Math.round(ingredient.calories ?? 0)} cal</span>
                     </span>

@@ -1,5 +1,6 @@
-import type { DailyLog, FoodLogEntry } from '@/types/FoodLogEntry'
+import type { DailyLog, FoodLogEntry, LoggableSearchResult } from '@/types/FoodLogEntry'
 import { assertWriteOk } from './errors'
+import { getTodayDateString } from '@/utils/dateHelpers'
 
 type RawFoodLogEntry = Omit<FoodLogEntry, 'dateAdded'> & { dateAdded: string }
 type RawDailyLog = Omit<DailyLog, 'entries'> & { entries: RawFoodLogEntry[] }
@@ -9,7 +10,12 @@ function parseEntry(raw: RawFoodLogEntry): FoodLogEntry {
 }
 
 export type CreateFoodLogEntryData = {
-  foodId: number
+  // Exactly one source: a Food (default) or a Product (sourceType 'product' with its productId).
+  sourceType?: 'food' | 'product'
+  foodId?: number
+  productId?: number
+  // Take from this Pantry Item (D2): the server deducts the converted amount, floored at 0.
+  pantryItemId?: number
   amount: number
   unit: string
   logDate: string
@@ -24,6 +30,14 @@ export async function apiFetchDailyLog(logDate: string): Promise<DailyLog> {
   return { ...raw, entries: raw.entries.map(parseEntry) }
 }
 
+// The days in [from, to] (YYYY-MM-DD) that have at least one entry, for the calendar's dots.
+export async function apiFetchLoggedDays(from: string, to: string): Promise<string[]> {
+  const res = await fetch(`/api/log/days?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
+  assertWriteOk(res, 'Failed to fetch logged days')
+  const body: { dates: string[] } = await res.json()
+  return body.dates
+}
+
 export async function apiCreateFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry> {
   const res = await fetch('/api/log', {
     method: 'POST',
@@ -33,4 +47,28 @@ export async function apiCreateFoodLogEntry(data: CreateFoodLogEntryData): Promi
   assertWriteOk(res, 'Failed to create food log entry')
   const raw: RawFoodLogEntry = await res.json()
   return parseEntry(raw)
+}
+
+export async function apiDeleteFoodLogEntry(id: number): Promise<void> {
+  const res = await fetch(`/api/log/${id}`, { method: 'DELETE' })
+  assertWriteOk(res, 'Failed to delete food log entry')
+}
+
+// Undo for a delete: brings the soft-deleted entry back and returns it.
+export async function apiRestoreFoodLogEntry(id: number): Promise<FoodLogEntry> {
+  const res = await fetch(`/api/log/${id}/restore`, { method: 'POST' })
+  assertWriteOk(res, 'Failed to restore food log entry')
+  const raw: RawFoodLogEntry = await res.json()
+  return parseEntry(raw)
+}
+
+// One request for the Log food dialog: Foods and Products matching `q`, pantry items first.
+// Pass a `signal` to cancel it when a newer search supersedes it (#554).
+// `mealSlot` asks for that slot's suggestions in the same request (#525).
+export async function apiSearchLoggables(q: string, signal?: AbortSignal, mealSlot?: string | null): Promise<LoggableSearchResult> {
+  // The user's local today, so the server counts the suggestion window in the same days as `log_date`.
+  const slot = mealSlot ? `&slot=${encodeURIComponent(mealSlot)}&today=${getTodayDateString()}` : ''
+  const res = await fetch(`/api/log/search?q=${encodeURIComponent(q)}${slot}`, { signal })
+  assertWriteOk(res, 'Failed to search foods')
+  return res.json()
 }

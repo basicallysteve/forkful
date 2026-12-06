@@ -22,4 +22,6 @@ export type Product = {
   measurements: Measurement[]
   density?: number  // g/ml — enables mass↔volume conversion
   source?: ProductSource
+  /** Search only: rows sharing this product's name; the row stands for the group (#574). */
+  variantCount?: number
 }

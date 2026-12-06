@@ -16,20 +16,6 @@
   }
 }
 
-.food-search-group-label {
-  padding: 6px 12px 4px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted, #888);
-  border-top: 1px solid var(--border-color, #eee);
-
-  &:first-child {
-    border-top: none;
-  }
-}
-
 .food-search-item {
   display: flex;
   flex-direction: column;
@@ -43,22 +29,12 @@
 
   &-meta {
     font-size: 0.75rem;
-    color: var(--text-muted, #888);
+    color: var(--fork-muted);
   }
-}
-
-.food-search-group-label--searching {
-  font-style: italic;
-  // The PrimeReact group header bar is slate (#374151) in both themes, so the muted
-  // token reads ~2.9:1 on it; this light grey is ~8.6:1.
-  color: #e5e7eb;
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: 0.8rem;
 }
 
 .food-search .add-food-error {
   margin: 4px 0 0;
   font-size: 0.8rem;
-  color: var(--vscode-danger-text);
+  color: var(--fork-danger-text);
 }

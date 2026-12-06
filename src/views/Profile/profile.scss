@@ -1,11 +1,11 @@
 .profile {
-  color: var(--vscode-text);
+  color: var(--fork-text);
   width: 100%;
   box-sizing: border-box;
 
   .profile-content {
     padding: 22px 22px 18px;
-    background: linear-gradient(180deg, var(--vscode-panel), var(--vscode-panel-strong));
+    background: linear-gradient(180deg, var(--fork-panel), var(--fork-panel-strong));
     display: flex;
     flex-direction: column;
     gap: 18px;
@@ -16,7 +16,7 @@
     align-items: center;
     gap: 16px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--vscode-border);
+    border-bottom: 1px solid var(--fork-border);
   }
 
   .profile-avatar {
@@ -24,8 +24,8 @@
     width: 52px;
     height: 52px;
     border-radius: 50%;
-    background: var(--vscode-accent);
-    color: #fff;
+    background: var(--fork-accent-solid);
+    color: var(--fork-on-solid);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -54,7 +54,7 @@
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      background: rgba(0, 0, 0, 0.5);
+      background: var(--maskbg);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -79,7 +79,7 @@
 
   .profile-label {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
@@ -88,19 +88,19 @@
   .profile-name {
     margin: 4px 0 0;
     font-size: 22px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .profile-email-display {
     margin: 2px 0 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 13px;
   }
 
   .profile-panel {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 12px;
-    background: var(--vscode-panel-deep);
+    background: var(--fork-panel-deep);
 
     &--muted {
       opacity: 0.7;
@@ -112,8 +112,8 @@
     align-items: center;
     justify-content: space-between;
     padding: 10px 12px;
-    border-bottom: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
+    border-bottom: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
     border-radius: 12px 12px 0 0;
   }
 
@@ -128,14 +128,14 @@
     padding: 8px 12px;
     border-radius: 8px;
     font-size: 13px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     background: transparent;
     border: 1px solid transparent;
 
     &.is-active {
-      border-color: var(--vscode-accent);
-      background: var(--vscode-panel);
-      color: var(--vscode-text);
+      border-color: var(--fork-accent);
+      background: var(--fork-panel);
+      color: var(--fork-text);
       box-shadow: 0 2px 8px var(--accent-glow);
     }
   }
@@ -144,9 +144,9 @@
     font-size: 11px;
     padding: 3px 8px;
     border-radius: 20px;
-    background: var(--vscode-panel);
-    border: 1px solid var(--vscode-border);
-    color: var(--vscode-muted);
+    background: var(--fork-panel);
+    border: 1px solid var(--fork-border);
+    color: var(--fork-muted);
     letter-spacing: 0.3px;
   }
 
@@ -165,7 +165,7 @@
 
   .field-hint {
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     margin: 0 0 4px;
   }
 
@@ -185,14 +185,14 @@
 
   .nutrition-goal-unit {
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     white-space: nowrap;
   }
 
   .field-label {
     font-size: 13px;
     font-weight: 500;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     display: block;
   }
 
@@ -208,22 +208,22 @@
     gap: 6px;
     padding: 6px 10px;
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
     cursor: pointer;
     font-size: 13px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     user-select: none;
     transition: border-color 120ms ease, background-color 120ms ease;
 
     &.is-active {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
-      color: var(--vscode-text);
+      color: var(--fork-text);
 
       .checkbox-indicator {
-        border-color: var(--vscode-accent);
-        background: var(--vscode-accent);
+        border-color: var(--fork-accent);
+        background: var(--fork-accent);
       }
     }
   }
@@ -232,7 +232,7 @@
     width: 8px;
     height: 8px;
     border-radius: 3px;
-    border: 2px solid var(--vscode-muted);
+    border: 2px solid var(--fork-muted);
     transition: border-color 120ms ease, background-color 120ms ease;
     flex-shrink: 0;
   }
@@ -240,7 +240,7 @@
   .field-hint {
     display: block;
     font-size: 12px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     line-height: 1.5;
   }
 
@@ -272,16 +272,16 @@
     align-items: center;
     gap: 8px;
     padding: 9px 12px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
-    background: var(--vscode-panel-strong);
+    background: var(--fork-panel-strong);
 
     position: relative;
 
     &.is-dragging {
       z-index: 1;
-      border-color: var(--vscode-accent);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+      border-color: var(--fork-accent);
+      box-shadow: 0 6px 18px var(--fork-shadow-raised);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -300,17 +300,17 @@
       border: none;
       border-radius: 6px;
       background: transparent;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
       cursor: grab;
       touch-action: none; // let the finger drag instead of scrolling the page
       user-select: none;
 
       &:hover {
-        color: var(--vscode-text);
+        color: var(--fork-text);
       }
 
       &:focus-visible {
-        outline: 2px solid var(--vscode-accent);
+        outline: 2px solid var(--fork-focus-ring);
         outline-offset: 1px;
       }
     }
@@ -330,7 +330,7 @@
       flex: 1;
       min-width: 0;
       font-size: 14px;
-      color: var(--vscode-text);
+      color: var(--fork-text);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -344,15 +344,15 @@
     width: 30px;
     height: 30px;
     border-radius: 6px;
-    border: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
-    color: var(--vscode-text);
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
+    color: var(--fork-text);
     cursor: pointer;
     font-size: 13px;
     transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 
     &:hover:not(:disabled) {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
     }
 
     &:disabled {
@@ -361,14 +361,14 @@
     }
 
     &--danger:hover:not(:disabled) {
-      border-color: var(--vscode-danger, #ef4444);
-      color: var(--vscode-danger, #ef4444);
+      border-color: var(--fork-danger);
+      color: var(--fork-danger);
     }
   }
 
   .meal-slot-empty {
     font-size: 13px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     padding: 4px 0;
     margin: 0;
   }
@@ -386,18 +386,18 @@
 
     &.has-error .p-inputtext,
     &.has-error .p-password input {
-      border-color: var(--vscode-error, #f44);
+      border-color: var(--fork-danger-text);
     }
   }
 
   .field-error {
     font-size: 12px;
-    color: var(--vscode-error, #f44747);
+    color: var(--fork-danger-text);
   }
 
   .success-text {
     font-size: 12px;
-    color: var(--vscode-success, #4caf50);
+    color: var(--fork-success);
   }
 
   .panel-footer {
@@ -410,12 +410,12 @@
 
   .primary-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-accent);
+    border: 1px solid var(--fork-accent-solid);
     padding: 9px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: #ffffff;
-    background: var(--vscode-accent);
+    color: var(--fork-on-solid);
+    background: var(--fork-accent-solid);
     cursor: pointer;
     box-shadow: 0 4px 12px var(--accent-glow);
 
@@ -429,7 +429,7 @@
     margin: 4px 0 0;
     padding-left: 18px;
     font-size: 12px;
-    color: var(--vscode-error, #f44747);
+    color: var(--fork-danger-text);
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -437,14 +437,14 @@
 
   .section-divider {
     border: none;
-    border-top: 1px solid var(--vscode-border);
+    border-top: 1px solid var(--fork-border);
     margin: 4px 0;
   }
 
   .oauth-account-note {
     margin: 0;
     padding: 16px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 13px;
     line-height: 1.5;
   }
@@ -464,7 +464,7 @@
 
   .billing-message {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 14px;
   }
 
@@ -484,24 +484,24 @@
       margin: 0 0 4px;
       font-size: 14px;
       font-weight: 500;
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
 
     &__desc {
       margin: 0;
       font-size: 13px;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
       line-height: 1.4;
     }
   }
 
   .secondary-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-accent);
+    border: 1px solid var(--fork-accent);
     padding: 9px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
     background: transparent;
     cursor: pointer;
     transition: background-color 120ms ease;
@@ -518,18 +518,18 @@
 
   .danger-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-danger, #ef4444);
+    border: 1px solid var(--fork-danger);
     padding: 9px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: var(--vscode-danger, #ef4444);
-    background: rgba(239, 68, 68, 0.1);
+    color: var(--fork-danger);
+    background: var(--fork-danger-bg);
     cursor: pointer;
     transition: background-color 120ms ease, color 120ms ease;
 
     &:hover {
-      background: var(--vscode-danger, #ef4444);
-      color: #ffffff;
+      background: var(--fork-danger-solid);
+      color: var(--fork-on-solid);
     }
 
     &:disabled {
@@ -540,17 +540,17 @@
 
   .ghost-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     padding: 9px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     background: transparent;
     cursor: pointer;
     transition: border-color 120ms ease, background-color 120ms ease;
 
     &:hover {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
     }
 
@@ -575,7 +575,7 @@
     margin: 0;
     font-size: 14px;
     line-height: 1.5;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .modal__section {
@@ -587,7 +587,7 @@
   .field-label {
     font-size: 13px;
     font-weight: 500;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     display: block;
   }
 
@@ -603,21 +603,21 @@
     gap: 6px;
     padding: 6px 10px;
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
     cursor: pointer;
     font-size: 13px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     user-select: none;
     transition: border-color 120ms ease, background-color 120ms ease;
 
     &.is-active {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
 
       .checkbox-indicator {
-        border-color: var(--vscode-accent);
-        background: var(--vscode-accent);
+        border-color: var(--fork-accent);
+        background: var(--fork-accent);
       }
     }
   }
@@ -626,7 +626,7 @@
     width: 8px;
     height: 8px;
     border-radius: 3px;
-    border: 2px solid var(--vscode-muted);
+    border: 2px solid var(--fork-muted);
     flex-shrink: 0;
     transition: border-color 120ms ease, background-color 120ms ease;
   }
@@ -635,9 +635,9 @@
     width: 100%;
     box-sizing: border-box;
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
-    color: var(--vscode-text);
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
+    color: var(--fork-text);
     font-size: 13px;
     font-family: inherit;
     padding: 8px 10px;
@@ -645,12 +645,15 @@
     outline: none;
     transition: border-color 120ms ease;
 
-    &:focus { border-color: var(--vscode-accent); }
+    &:focus {
+      border-color: var(--fork-accent);
+      box-shadow:   var(--focus-ring);
+    }
   }
 
   .field-error {
     font-size: 12px;
-    color: var(--vscode-error, #f44747);
+    color: var(--fork-danger-text);
     margin: 0;
   }
 }
@@ -664,26 +667,26 @@
 
   .ghost-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     padding: 9px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     background: transparent;
     cursor: pointer;
     transition: border-color 120ms ease, background-color 120ms ease;
 
-    &:hover { border-color: var(--vscode-accent); background: var(--accent-hover); }
+    &:hover { border-color: var(--fork-accent); background: var(--accent-hover); }
     &:disabled { cursor: not-allowed; opacity: 0.5; }
   }
 
   .secondary-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-accent);
+    border: 1px solid var(--fork-accent);
     padding: 9px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
     background: transparent;
     cursor: pointer;
     transition: background-color 120ms ease;
@@ -694,16 +697,16 @@
 
   .danger-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-danger, #ef4444);
+    border: 1px solid var(--fork-danger-text);
     padding: 9px 14px;
     font-size: 13px;
     font-family: inherit;
-    color: var(--vscode-danger, #ef4444);
-    background: rgba(239, 68, 68, 0.1);
+    color: var(--fork-danger-text);
+    background: var(--fork-danger-bg);
     cursor: pointer;
     transition: background-color 120ms ease, color 120ms ease;
 
-    &:hover { background: var(--vscode-danger, #ef4444); color: #ffffff; }
+    &:hover { background: var(--fork-danger-solid); color: var(--fork-on-solid); }
     &:disabled { cursor: not-allowed; opacity: 0.5; }
   }
 }

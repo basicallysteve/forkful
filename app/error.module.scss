@@ -49,14 +49,14 @@
 }
 
 .primaryBtn {
-  background: var(--vscode-accent);
-  color: #ffffff;
-  border-color: var(--vscode-accent);
+  background: var(--fork-accent-solid);
+  color: var(--fork-on-solid);
+  border-color: var(--fork-accent-solid);
   box-shadow: 0 4px 12px var(--accent-glow);
 
   &:hover {
-    background: var(--vscode-accent-deep);
-    border-color: var(--vscode-accent-deep);
+    background: var(--fork-accent-solid-hover);
+    border-color: var(--fork-accent-solid-hover);
   }
 }
 
@@ -66,7 +66,7 @@
   border-color: var(--surface-border);
 
   &:hover {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     color: var(--text-color);
   }
 }

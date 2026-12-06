@@ -8,6 +8,9 @@ function makeEntry(id: number, macros: Partial<FoodLogEntry>): FoodLogEntry {
     sourceType: 'food',
     foodId: id,
     food: null,
+    productId: null,
+    product: null,
+    nutritionStatus: 'complete',
     amount: 1,
     unit: 'serving',
     calories: 0,
@@ -52,5 +55,46 @@ describe('sumMacros', () => {
 
   it('returns zeros for an empty day', () => {
     expect(sumMacros([])).toEqual({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 })
+  })
+})
+
+describe('useFoodLogStore delete and restore', () => {
+  beforeEach(resetFoodLogStore)
+
+  const seed = () => {
+    const entries = [
+      makeEntry(1, { calories: 100, dateAdded: new Date(2026, 7, 19, 8) }),
+      makeEntry(2, { calories: 250, dateAdded: new Date(2026, 7, 19, 12) }),
+      makeEntry(3, { calories: 50, dateAdded: new Date(2026, 7, 19, 18) }),
+    ]
+    useFoodLogStore.getState().setDailyLog({ logDate: '2026-08-19', entries, total: sumMacros(entries) })
+    return entries
+  }
+
+  it('removeEntry drops the entry and the total falls by its calories', () => {
+    seed()
+    useFoodLogStore.getState().removeEntry(2)
+    expect(useFoodLogStore.getState().entries.map((e) => e.id)).toEqual([1, 3])
+    expect(useFoodLogStore.getState().getTotal().calories).toBe(150)
+  })
+
+  it('removeEntry ignores an unknown id', () => {
+    seed()
+    useFoodLogStore.getState().removeEntry(99)
+    expect(useFoodLogStore.getState().entries).toHaveLength(3)
+  })
+
+  it('restoreEntry puts the entry back in its original (dateAdded) position and the total returns', () => {
+    const [, e2] = seed()
+    useFoodLogStore.getState().removeEntry(2)
+    useFoodLogStore.getState().restoreEntry(e2)
+    expect(useFoodLogStore.getState().entries.map((e) => e.id)).toEqual([1, 2, 3])
+    expect(useFoodLogStore.getState().getTotal().calories).toBe(400)
+  })
+
+  it('restoreEntry does not duplicate an entry that is already present', () => {
+    const [, e2] = seed()
+    useFoodLogStore.getState().restoreEntry(e2)
+    expect(useFoodLogStore.getState().entries).toHaveLength(3)
   })
 })

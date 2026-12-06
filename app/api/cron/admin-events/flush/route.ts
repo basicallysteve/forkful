@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { isCronAuthorized } from '@/lib/cron'
 import { flushAdminEvents } from '@/lib/adminSignals'
 import { captureError } from '@/lib/logger'
 
@@ -9,11 +10,7 @@ export const dynamic = 'force-dynamic'
  * inside the 15-minute window and retries failed sends whose backoff has passed (#416).
  */
 export async function GET(request: Request) {
-  const cronSecret = process.env.CRON_SECRET
-  if (!cronSecret) {
-    return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 500 })
-  }
-  if (request.headers.get('authorization') !== `Bearer ${cronSecret}`) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

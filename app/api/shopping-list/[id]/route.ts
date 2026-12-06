@@ -7,6 +7,7 @@ import {
   updateShoppingListItemStatus,
   type UpdateShoppingListItemDetails,
 } from '@/lib/shoppingList'
+import { hasAtMostTwoDecimals } from '@/utils/decimals'
 import type { ShoppingListItemStatus } from '@/types/ShoppingList'
 
 type Params = { params: Promise<{ id: string }> }
@@ -23,15 +24,39 @@ function parseId(raw: string): number | null {
 }
 
 // Data-layer price validation errors the route surfaces as 400s rather than 500s.
-const DETAIL_VALIDATION_ERRORS = ['Price must be zero or greater', 'Price is too large']
+const DETAIL_VALIDATION_ERRORS = [
+  'Price must be zero or greater',
+  'Price is too large',
+  'Amount must be greater than zero',
+  'Amount is too large',
+  'Amount must have at most 2 decimals',
+  'Unit is not valid for this line',
+]
 
 // Parse the optional Line Price / expiration payload into a details patch. Returns an `error` message
 // for a malformed field so the route can answer 400. A key that is present must be null or a value of
 // the right type; an absent key leaves that field unchanged.
 function parseDetailsBody(
-  body: { linePrice?: unknown; expirationDate?: unknown },
+  body: { amount?: unknown; unit?: unknown; linePrice?: unknown; expirationDate?: unknown },
 ): { details: UpdateShoppingListItemDetails } | { error: string } {
   const details: UpdateShoppingListItemDetails = {}
+
+  // The amount and unit bought (#345): a positive number that fits numeric(10, 2), and a short unit.
+  if ('amount' in body) {
+    const raw = body.amount
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0 || raw >= 100_000_000 || !hasAtMostTwoDecimals(raw)) {
+      return { error: 'amount must be a positive number below 100000000 with at most 2 decimals' }
+    }
+    details.amount = raw
+  }
+
+  if ('unit' in body) {
+    const raw = body.unit
+    if (typeof raw !== 'string' || raw.trim() === '' || raw.length > 50) {
+      return { error: 'unit must be a non-empty string of at most 50 characters' }
+    }
+    details.unit = raw
+  }
 
   if ('linePrice' in body) {
     const raw = body.linePrice
@@ -90,7 +115,7 @@ export async function PATCH(request: Request, { params }: Params) {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
   }
-  const body = raw as { status?: unknown; linePrice?: unknown; expirationDate?: unknown }
+  const body = raw as { status?: unknown; amount?: unknown; unit?: unknown; linePrice?: unknown; expirationDate?: unknown }
 
   // A status flip and a details (price/expiration) edit are distinct requests. A `status` key routes to
   // the minimal status update (returns { id, status }); otherwise the body is a details patch, which

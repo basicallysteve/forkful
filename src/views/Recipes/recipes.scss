@@ -1,13 +1,14 @@
 @use '../../styles/tag';
+@use '../../styles/cta-link';
 
 .recipes-list {
-  color: var(--vscode-text);
+  color: var(--fork-text);
   width: 100%;
   box-sizing: border-box;
 
   .recipes-content {
     padding: 22px 22px 18px;
-    background: linear-gradient(180deg, var(--vscode-panel), var(--vscode-panel-strong));
+    background: linear-gradient(180deg, var(--fork-panel), var(--fork-panel-strong));
   }
 
   .recipes-header {
@@ -16,12 +17,12 @@
     justify-content: space-between;
     gap: 12px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--vscode-border);
+    border-bottom: 1px solid var(--fork-border);
   }
 
   .recipes-label {
     margin: 0;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
@@ -30,7 +31,7 @@
   .recipes-name {
     margin: 4px 0 0;
     font-size: 24px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .recipes-meta {
@@ -44,20 +45,13 @@
   @include tag.tag-theme;
 
   .add-new-link {
-    border-radius: 999px;
-    padding: 6px 10px;
-    font-size: 12px;
-    text-decoration: none;
-    color: #ffffff;
-    border: 1px solid var(--vscode-accent);
-    background: var(--vscode-accent);
-    box-shadow: 0 4px 12px var(--accent-glow);
+    @include cta-link.cta-link;
   }
 
   .recipes-panel {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 12px;
-    background: var(--vscode-panel-deep);
+    background: var(--fork-panel-deep);
     margin-top: 18px;
   }
 
@@ -67,8 +61,8 @@
     justify-content: space-between;
     gap: 12px;
     padding: 10px 12px;
-    border-bottom: 1px solid var(--vscode-border);
-    background: var(--vscode-panel-strong);
+    border-bottom: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
     flex-wrap: wrap;
   }
 
@@ -86,44 +80,44 @@
   }
 
   .filter-label {
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.4px;
   }
 
   .filter-select {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     font-size: 13px;
     cursor: pointer;
     transition: border-color 120ms ease, box-shadow 120ms ease;
 
     &:focus {
       outline: none;
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       box-shadow: var(--focus-ring);
     }
   }
 
   .filter-input {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
     padding: 8px 12px;
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     font-size: 13px;
     transition: border-color 120ms ease, box-shadow 120ms ease;
 
     &::placeholder {
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
     }
 
     &:focus {
       outline: none;
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       box-shadow: var(--focus-ring);
     }
   }
@@ -131,15 +125,15 @@
   .sort-direction-button {
     padding: 8px 12px;
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
-    background: var(--vscode-panel);
-    color: var(--vscode-text);
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel);
+    color: var(--fork-text);
     cursor: pointer;
     font-size: 14px;
     transition: border-color 120ms ease, background-color 120ms ease;
 
     &:hover {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
     }
   }
@@ -153,7 +147,7 @@
   .ghost-button,
   .danger-button {
     border-radius: 8px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     padding: 8px 12px;
     font-size: 13px;
     font-family: inherit;
@@ -162,23 +156,23 @@
   }
 
   .ghost-button {
-    color: var(--vscode-text);
+    color: var(--fork-text);
     background: transparent;
 
     &:hover {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
     }
   }
 
   .danger-button {
-    background: rgba(239, 68, 68, 0.1);
-    color: var(--vscode-danger);
-    border-color: var(--vscode-danger);
+    background: var(--fork-danger-bg);
+    color: var(--fork-danger);
+    border-color: var(--fork-danger);
 
     &:hover {
-      background: var(--vscode-danger);
-      color: #ffffff;
+      background: var(--fork-danger-solid);
+      color: var(--fork-on-solid);
     }
   }
 
@@ -193,16 +187,16 @@
   .no-recipes-text {
     margin: 0;
     padding: 24px;
-    border: 1px dashed var(--vscode-border);
+    border: 1px dashed var(--fork-border);
     border-radius: 10px;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     background: var(--accent-hover);
     text-align: center;
   }
 
   .select-all-row {
     padding: 8px 12px;
-    border-bottom: 1px solid var(--vscode-border);
+    border-bottom: 1px solid var(--fork-border);
   }
 
   .checkbox-label {
@@ -210,11 +204,11 @@
     align-items: center;
     gap: 10px;
     cursor: pointer;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 13px;
 
     &:hover {
-      color: var(--vscode-text);
+      color: var(--fork-text);
     }
   }
 

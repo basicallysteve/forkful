@@ -890,7 +890,7 @@ describe('ShoppingListView — price & expiration', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('suppresses the auto-prompt and hides the kebab entry when collection is disabled', async () => {
+  it('asks only the amount bought on check-off and hides the kebab entry when collection is disabled', async () => {
     const user = userEvent.setup()
     vi.mocked(apiUpdateShoppingListItemStatus).mockResolvedValue(undefined)
 
@@ -904,10 +904,13 @@ describe('ShoppingListView — price & expiration', () => {
     )
     const list = await screen.findByRole('listbox', { name: 'Shopping list items' })
 
-    // Checking off no longer pops the dialog.
+    // Checking off still opens the dialog, but only for the amount bought (#345).
     fireEvent.click(within(list).getByRole('option'))
     await waitFor(() => expect(useShoppingListStore.getState().items[0].status).toBe('bought'))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const skipDialog = await screen.findByRole('dialog')
+    expect(within(skipDialog).queryByRole('spinbutton', { name: 'Line price total' })).not.toBeInTheDocument()
+    fireEvent.click(within(skipDialog).getByRole('button', { name: /cancel/i }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     // And the ⋯ menu no longer offers manual entry (but still offers its other actions).
     await user.click(screen.getByRole('button', { name: 'More actions for Chicken Breast' }))
@@ -952,10 +955,10 @@ describe('ShoppingListView — price & expiration', () => {
     )
     const list = await screen.findByRole('listbox', { name: 'Shopping list items' })
 
-    // Auto-prompt opens (collection on by default); tick "Don't ask on future shopping lists".
+    // Auto-prompt opens (collection on by default); tick "Skip price and expiration next time".
     fireEvent.click(within(list).getByRole('option'))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(/don't ask on future shopping lists/i)).toBeInTheDocument()
+    expect(within(dialog).getByText("Skip price and expiration next time")).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('checkbox'))
 
     expect(apiUpdateShoppingPreferences).toHaveBeenCalledWith(7, { enableShoppingListPricingCollection: false })
@@ -976,10 +979,10 @@ describe('ShoppingListView — price & expiration', () => {
     await screen.findByRole('listbox', { name: 'Shopping list items' })
 
     const dialog = await openDetailsDialog(user)
-    await user.type(within(dialog).getByRole('spinbutton'), '4.50')
+    await user.type(within(dialog).getByRole('spinbutton', { name: 'Line price total' }), '4.50')
     await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
-    expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { linePrice: 4.5, expirationDate: null })
+    expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { amount: 2, unit: 'oz', linePrice: 4.5, expirationDate: null })
     await waitFor(() => expect(useShoppingListStore.getState().items[0].linePrice).toBe(4.5))
     expect(await screen.findByText('$4.50')).toBeInTheDocument()
   })
@@ -1001,10 +1004,10 @@ describe('ShoppingListView — price & expiration', () => {
     const dialog = await openDetailsDialog(user)
     // Switch to per-unit entry, then a $3 unit price on a 2-unit line persists a $6 total.
     await user.click(within(dialog).getByRole('button', { name: /per unit/i }))
-    await user.type(within(dialog).getByRole('spinbutton'), '3')
+    await user.type(within(dialog).getByRole('spinbutton', { name: 'Per-unit price' }), '3')
     await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
-    expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { linePrice: 6, expirationDate: null })
+    expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { amount: 2, unit: 'oz', linePrice: 6, expirationDate: null })
     await waitFor(() => expect(useShoppingListStore.getState().items[0].linePrice).toBe(6))
   })
 
@@ -1034,7 +1037,7 @@ describe('ShoppingListView — price & expiration', () => {
     // The picked day persists at UTC midnight, timezone-stable.
     const now = new Date()
     const expected = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 15))
-    expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { linePrice: null, expirationDate: expected })
+    expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { amount: 2, unit: 'oz', linePrice: null, expirationDate: expected })
     await waitFor(() => expect(useShoppingListStore.getState().items[0].expirationDate).toEqual(expected))
     expect(await screen.findByText(`Exp ${formatUtcDateForInput(expected)}`)).toBeInTheDocument()
   })
@@ -1111,12 +1114,123 @@ describe('ShoppingListView — price & expiration', () => {
 
     const dialog = await openDetailsDialog(user)
     // The dialog re-seeds from the stored total.
-    expect(within(dialog).getByRole('spinbutton')).toHaveValue('$5.00')
+    expect(within(dialog).getByRole('spinbutton', { name: 'Line price total' })).toHaveValue('$5.00')
 
     await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/failed to save/i)
     // The failed save left the stored price untouched.
     expect(useShoppingListStore.getState().items[0].linePrice).toBe(5)
+  })
+
+  describe('Amount bought (#345)', () => {
+    async function checkOff(props: Partial<React.ComponentProps<typeof ShoppingListView>> = {}, item = makeItem({ id: 1, food: mockFoods[0], amount: 2, unit: 'oz' })) {
+      vi.mocked(apiUpdateShoppingListItemStatus).mockResolvedValue(undefined)
+      render(<ShoppingListView initialFoods={mockFoods} initialItems={[item]} userId={7} {...props} />)
+      const list = await screen.findByRole('listbox', { name: 'Shopping list items' })
+      fireEvent.click(within(list).getByRole('option'))
+      return screen.findByRole('dialog')
+    }
+
+    // PrimeReact's Dropdown exposes no accessible name here, so find it by the unit input's id.
+    const unitPicker = (dialog: HTMLElement) => dialog.querySelector('#amount-bought-unit')!.closest('.p-dropdown') as HTMLElement
+
+    it('titles the dialog with the item name and prefills the list amount with a Needed line', async () => {
+      const dialog = await checkOff()
+      expect(within(dialog).getByText('Chicken Breast')).toBeInTheDocument()
+      expect(within(dialog).queryByText('Price & expiration')).not.toBeInTheDocument()
+      expect(within(dialog).getByText('Amount bought')).toBeInTheDocument()
+      expect(within(dialog).getByRole('spinbutton', { name: 'Amount bought' })).toHaveValue('2')
+      expect(unitPicker(dialog).querySelector('.p-dropdown-label')).toHaveTextContent('oz')
+      expect(within(dialog).getByText('Needed: 2 ounces')).toBeInTheDocument()
+    })
+
+    it('offers the food measurements plus the list unit as unit options', async () => {
+      const dialog = await checkOff({}, makeItem({ id: 1, food: mockFoods[0], amount: 2, unit: 'bunch' }))
+      fireEvent.click(unitPicker(dialog).querySelector('.p-dropdown-trigger') as HTMLElement)
+      await waitFor(() => expect(document.querySelector('.p-dropdown-panel')).toBeInTheDocument())
+      const options = [...document.querySelectorAll('.p-dropdown-panel .p-dropdown-item')].map((o) => o.textContent)
+      expect(options).toEqual(expect.arrayContaining(['g', 'oz', 'bunch']))
+    })
+
+    it('always asks the amount, with only Amount bought, when skip is ticked, and saves just amount and unit', async () => {
+      const user = userEvent.setup()
+      vi.mocked(apiUpdateShoppingListItemDetails).mockResolvedValue(makeItem({ id: 1, food: mockFoods[0], amount: 3, unit: 'oz' }))
+      const dialog = await checkOff({ pricingCollectionEnabled: false })
+      expect(within(dialog).queryByRole('spinbutton', { name: 'Line price total' })).not.toBeInTheDocument()
+      expect(within(dialog).queryByText('Expiration date')).not.toBeInTheDocument()
+      expect(within(dialog).getByRole('checkbox')).toBeChecked()
+
+      const amount = within(dialog).getByRole('spinbutton', { name: 'Amount bought' })
+      await user.clear(amount)
+      await user.type(amount, '3')
+      await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+
+      expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { amount: 3, unit: 'oz' })
+      await waitFor(() => expect(useShoppingListStore.getState().items[0].amount).toBe(3))
+    })
+
+    it('saves the bought amount and unit overwriting the line', async () => {
+      const user = userEvent.setup()
+      vi.mocked(apiUpdateShoppingListItemDetails).mockResolvedValue(makeItem({ id: 1, food: mockFoods[0], amount: 250, unit: 'g' }))
+      const dialog = await checkOff()
+      const amount = within(dialog).getByRole('spinbutton', { name: 'Amount bought' })
+      await user.clear(amount)
+      await user.type(amount, '250')
+      fireEvent.click(unitPicker(dialog).querySelector('.p-dropdown-trigger') as HTMLElement)
+      await waitFor(() => expect(document.querySelector('.p-dropdown-panel')).toBeInTheDocument())
+      const gram = [...document.querySelectorAll('.p-dropdown-panel .p-dropdown-item')].find((o) => o.textContent === 'g') as HTMLElement
+      await user.click(gram)
+      await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+
+      expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { amount: 250, unit: 'g', linePrice: null, expirationDate: null })
+      await waitFor(() => expect(useShoppingListStore.getState().items[0]).toMatchObject({ amount: 250, unit: 'g' }))
+    })
+
+    it('computes the per-unit price from the bought quantity, not the list amount', async () => {
+      const user = userEvent.setup()
+      vi.mocked(apiUpdateShoppingListItemDetails).mockResolvedValue(makeItem({ id: 1, food: mockFoods[0], amount: 4, unit: 'oz', linePrice: 10 }))
+      const dialog = await checkOff()
+      const amount = within(dialog).getByRole('spinbutton', { name: 'Amount bought' })
+      await user.clear(amount)
+      await user.type(amount, '4')
+      await user.click(within(dialog).getByRole('button', { name: /per unit/i }))
+      await user.type(within(dialog).getByRole('spinbutton', { name: 'Per-unit price' }), '2.5')
+      await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+
+      expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { amount: 4, unit: 'oz', linePrice: 10, expirationDate: null })
+    })
+
+    it('saves the amount first, then splits the updated line; a split failure keeps the dialog and the saved amount', async () => {
+      const user = userEvent.setup()
+      const updated = makeItem({ id: 1, food: mockFoods[0], amount: 4, unit: 'oz' })
+      vi.mocked(apiUpdateShoppingListItemDetails).mockResolvedValue(updated)
+      vi.mocked(apiSplitShoppingListItem).mockRejectedValue(new Error('network'))
+      // One portion keeps the seeded date, the other is undated, so the two are distinct groups.
+      const seededDate = new Date('2026-08-01T00:00:00.000Z')
+      const dialog = await checkOff({}, makeItem({ id: 1, food: mockFoods[0], amount: 2, unit: 'oz', expirationDate: seededDate }))
+      const amount = within(dialog).getByRole('spinbutton', { name: 'Amount bought' })
+      await user.clear(amount)
+      await user.type(amount, '4')
+      fireEvent.click(within(dialog).getByRole('button', { name: /per item/i }))
+      await user.click(within(dialog).getByRole('button', { name: /add date/i }))
+      const qty1 = within(dialog).getByRole('spinbutton', { name: /item 1 quantity/i })
+      const qty2 = within(dialog).getByRole('spinbutton', { name: /item 2 quantity/i })
+      await user.clear(qty1)
+      await user.type(qty1, '3')
+      await user.clear(qty2)
+      await user.type(qty2, '1')
+      await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(/failed to save/i)
+      expect(apiUpdateShoppingListItemDetails).toHaveBeenCalledWith(1, { amount: 4, unit: 'oz' })
+      expect(apiSplitShoppingListItem).toHaveBeenCalledWith(1, {
+        portions: [{ amount: 3, expirationDate: seededDate }, { amount: 1, expirationDate: null }],
+        linePrice: null,
+      })
+      // The saved amount survives and the dialog is still open.
+      expect(useShoppingListStore.getState().items[0].amount).toBe(4)
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
   })
 })
 
@@ -1306,6 +1420,20 @@ describe('ShoppingListView — Shopping Trip Completion', () => {
       await waitFor(() => expect(apiScanToBuyShoppingListItem).toHaveBeenCalledWith(77))
       expect(await screen.findByRole('status')).toHaveTextContent(/added new snack to your cart/i)
       expect(useShoppingListStore.getState().items).toHaveLength(1)
+    })
+
+    it('opens the barcode creation modal when the barcode lookup fails (non-404)', async () => {
+      const user = userEvent.setup()
+      vi.mocked(apiFetchProductByBarcode).mockRejectedValue(new Error('Barcode lookup failed'))
+
+      render(<ShoppingListView initialFoods={mockFoods} initialItems={[]} />)
+
+      const detect = await openScanner(user)
+      await user.click(detect)
+
+      expect(await screen.findByText('creation-modal:1112223334445')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(apiScanToBuyShoppingListItem).not.toHaveBeenCalled()
     })
 
     it('surfaces an error when the scan request fails', async () => {

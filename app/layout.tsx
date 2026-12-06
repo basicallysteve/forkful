@@ -21,6 +21,8 @@ export const metadata: Metadata = {
   description: 'Recipes worth repeating',
   icons: {
     icon: '/forkful-favicon.svg',
+    // Explicit `icons` in metadata override the apple-icon file convention, so point at it here.
+    apple: '/apple-icon.png',
   },
 }
 

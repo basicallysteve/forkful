@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   calendarValueToUtcDate,
   formatUtcDateForInput,
+  getMonthEnd,
+  getMonthStart,
   parseInputDateAsUtc,
+  parseLogDate,
   utcDateToCalendarValue,
 } from './dateHelpers'
 
@@ -39,5 +42,26 @@ describe('Calendar <-> UTC date-only bridge', () => {
   it('round-trips a stored date through the Calendar without drifting the day', () => {
     const stored = new Date('2026-08-01T00:00:00.000Z')
     expect(calendarValueToUtcDate(utcDateToCalendarValue(stored)).toISOString()).toBe(stored.toISOString())
+  })
+})
+
+describe('log month helpers', () => {
+  it('finds the first and last day of the month of a day', () => {
+    expect(getMonthStart('2026-12-17')).toBe('2026-12-01')
+    expect(getMonthEnd('2026-12-17')).toBe('2026-12-31')
+    expect(getMonthEnd('2028-02-03')).toBe('2028-02-29')
+  })
+})
+
+describe('parseLogDate', () => {
+  it('parses a Log Date as local midnight of that calendar day', () => {
+    const d = parseLogDate('2026-12-05')
+    expect([d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([2026, 11, 5])
+    expect([d.getHours(), d.getMinutes(), d.getSeconds()]).toEqual([0, 0, 0])
+  })
+
+  it('keeps leap days and the first of a year', () => {
+    expect(parseLogDate('2028-02-29').getDate()).toBe(29)
+    expect(parseLogDate('2027-01-01').getMonth()).toBe(0)
   })
 })

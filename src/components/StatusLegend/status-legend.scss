@@ -11,61 +11,61 @@ $mobile-breakpoint: 720px;
 // the indicator picks them up whether the variant class sits on an ancestor
 // (StatusDot) or on the indicator element itself (StatusLegend).
 .status-dot--good {
-  --dot-color: var(--vscode-success);
-  --dot-bg: rgba(16, 185, 129, 0.12);
-  --dot-fg: #059669;
-  --dot-border: var(--vscode-success);
+  --dot-color: var(--fork-success);
+  --dot-bg: var(--fork-success-bg);
+  --dot-fg: var(--fork-success-text);
+  --dot-border: var(--fork-success);
 }
 
 .status-dot--expiring-soon {
-  --dot-color: var(--vscode-warning);
-  --dot-bg: rgba(245, 158, 11, 0.12);
-  --dot-fg: #d97706;
-  --dot-border: var(--vscode-warning);
+  --dot-color: var(--fork-warning);
+  --dot-bg: var(--fork-warning-bg);
+  --dot-fg: var(--fork-warning-text);
+  --dot-border: var(--fork-warning);
 }
 
 .status-dot--expired {
-  --dot-color: var(--vscode-danger);
-  --dot-bg: rgba(239, 68, 68, 0.12);
-  --dot-fg: #dc2626;
-  --dot-border: var(--vscode-danger);
+  --dot-color: var(--fork-danger);
+  --dot-bg: var(--fork-danger-bg);
+  --dot-fg: var(--fork-danger-text);
+  --dot-border: var(--fork-danger);
 }
 
 .status-dot--frozen {
-  --dot-color: var(--vscode-info);
-  --dot-bg: rgba(6, 182, 212, 0.12);
-  --dot-fg: #0891b2;
-  --dot-border: var(--vscode-info);
+  --dot-color: var(--fork-info);
+  --dot-bg: var(--fork-info-bg);
+  --dot-fg: var(--fork-info-text);
+  --dot-border: var(--fork-info);
 }
 
 .status-dot--prepared {
-  // A fixed neutral slate, deliberately not green: the theme's `--vscode-muted`
+  // A neutral slate token, deliberately not green: the theme's `--fork-muted`
   // reads as green in dark mode and would be indistinguishable from the "good" dot.
-  --dot-color: #94a3b8;
-  --dot-bg: var(--vscode-panel-strong);
-  --dot-fg: var(--vscode-muted);
-  --dot-border: var(--vscode-border);
+  --dot-color: var(--fork-neutral-dot);
+  --dot-bg: var(--fork-panel-strong);
+  --dot-fg: var(--fork-muted);
+  --dot-border: var(--fork-border);
 }
 
 .status-dot--unpublished {
-  --dot-color: var(--vscode-warning);
-  --dot-bg: rgba(245, 158, 11, 0.12);
-  --dot-fg: #d97706;
-  --dot-border: var(--vscode-warning);
+  --dot-color: var(--fork-warning);
+  --dot-bg: var(--fork-warning-bg);
+  --dot-fg: var(--fork-warning-text);
+  --dot-border: var(--fork-warning);
 }
 
 .status-dot--in-use {
-  --dot-color: var(--vscode-info);
-  --dot-bg: rgba(6, 182, 212, 0.12);
-  --dot-fg: #0891b2;
-  --dot-border: var(--vscode-info);
+  --dot-color: var(--fork-info);
+  --dot-bg: var(--fork-info-bg);
+  --dot-fg: var(--fork-info-text);
+  --dot-border: var(--fork-info);
 }
 
 // Desktop: a full-text pill.
 .status-dot {
-  --dot-bg: var(--vscode-panel-strong);
-  --dot-fg: var(--vscode-muted);
-  --dot-border: var(--vscode-border);
+  --dot-bg: var(--fork-panel-strong);
+  --dot-fg: var(--fork-muted);
+  --dot-border: var(--fork-border);
 
   position: relative;
   display: inline-flex;
@@ -91,7 +91,7 @@ $mobile-breakpoint: 720px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--dot-color, var(--vscode-muted));
+  background: var(--dot-color, var(--fork-muted));
   flex-shrink: 0;
 }
 
@@ -106,7 +106,7 @@ $mobile-breakpoint: 720px;
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    background: var(--dot-color, var(--vscode-muted));
+    background: var(--dot-color, var(--fork-muted));
     animation: status-dot-pulse 1.8s ease-out infinite;
     pointer-events: none;
   }
@@ -142,8 +142,8 @@ $mobile-breakpoint: 720px;
   right: 0;
   padding: 4px 8px;
   border-radius: 6px;
-  background: var(--vscode-text);
-  color: var(--vscode-panel);
+  background: var(--fork-text);
+  color: var(--fork-panel);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: normal;
@@ -193,7 +193,7 @@ $mobile-breakpoint: 720px;
   &__label {
     font-size: 12px;
     font-weight: 500;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   @media (max-width: $mobile-breakpoint) {
@@ -203,9 +203,9 @@ $mobile-breakpoint: 720px;
     gap: 12px;
     margin: 4px 0 12px;
     padding: 10px 12px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel-strong);
+    background: var(--fork-panel-strong);
     // Stay visible while scrolling the card list. 60px clears the sticky app
     // toolbar (and the slightly shorter marketing nav) that sits above.
     position: sticky;

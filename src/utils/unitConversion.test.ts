@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CUSTOM_UNITS, EACH_UNIT, formatUnitForAmount, getUnitCategory, getUnitLabel, preferredShoppingUnit, shoppingUnitOptions } from './unitConversion'
+import { CUSTOM_UNITS, EACH_UNIT, formatAmountWithUnit, formatUnitForAmount, getUnitCategory, getUnitLabel, preferredShoppingUnit, shoppingUnitOptions } from './unitConversion'
 
 describe('formatUnitForAmount', () => {
   it('leaves standard mass and volume symbols unchanged regardless of amount', () => {
@@ -94,5 +94,40 @@ describe('more count units (#182)', () => {
     expect(getUnitLabel('punnet')).toBe('punnets')
     expect(getUnitLabel('bar')).toBe('bars')
     expect(getUnitLabel('packet')).toBe('packets')
+  })
+})
+
+describe('formatAmountWithUnit', () => {
+  it('uses the singular name at exactly 1', () => {
+    expect(formatAmountWithUnit(1, 'cup')).toBe('1 cup')
+    expect(formatAmountWithUnit(1, 'g')).toBe('1 gram')
+  })
+
+  it('uses the plural name otherwise, including fractions below 1', () => {
+    expect(formatAmountWithUnit(2, 'cup')).toBe('2 cups')
+    expect(formatAmountWithUnit(0.5, 'cup')).toBe('0.5 cups')
+    expect(formatAmountWithUnit(200, 'g')).toBe('200 grams')
+  })
+
+  it('pluralises custom units by count', () => {
+    expect(formatAmountWithUnit(1, 'slice')).toBe('1 slice')
+    expect(formatAmountWithUnit(2, 'slice')).toBe('2 slices')
+  })
+
+  it('pluralises custom units that are not in the standard label map', () => {
+    expect(formatAmountWithUnit(2, 'fruit')).toBe('2 fruits')
+    expect(formatAmountWithUnit(1, 'fruit')).toBe('1 fruit')
+    expect(formatAmountWithUnit(2, 'bunch')).toBe('2 bunches')
+  })
+
+  it('leaves the Each Count Unit invariant', () => {
+    expect(formatAmountWithUnit(2, 'each')).toBe('2 each')
+    expect(formatAmountWithUnit(1, 'each')).toBe('1 each')
+  })
+
+  it('returns just the amount when there is no unit', () => {
+    expect(formatAmountWithUnit(3, null)).toBe('3')
+    expect(formatAmountWithUnit(3, '')).toBe('3')
+    expect(formatAmountWithUnit(3, undefined)).toBe('3')
   })
 })

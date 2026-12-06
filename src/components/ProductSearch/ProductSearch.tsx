@@ -16,6 +16,7 @@ import { useActiveDescendant } from '@/components/Autocomplete/useActiveDescenda
 import { useAutocompleteList } from '@/components/Autocomplete/useAutocompleteList'
 import BarcodeScanner from '@/components/BarcodeScanner/BarcodeScanner'
 import BarcodeCreationModal from '@/components/BarcodeCreationModal/BarcodeCreationModal'
+import { variantLabel } from '@/lib/variantLabel'
 import LinkFoodModal from '@/components/BarcodeCreationModal/LinkFoodModal'
 import './product-search.scss'
 
@@ -71,6 +72,8 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   const [suggestions, setSuggestions] = useState<SuggestionGroup[]>([])
   const [noResults, setNoResults] = useState(false)
   const [searching, setSearching] = useState(false)
+  // The product search itself failed (#579); "add new" is hidden then, it could duplicate a product.
+  const [searchError, setSearchError] = useState(false)
   const [addName, setAddName] = useState<string | null>(null)
   const { status } = useSession()
   // Set when the list closes (Escape, blur, select) so the live region stops reporting it.
@@ -80,7 +83,6 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   const list = useAutocompleteList()
   const [importing, setImporting] = useState(false)
   const [barcodeLoading, setBarcodeLoading] = useState(false)
-  const [barcodeError, setBarcodeError] = useState<string | null>(null)
   const [pendingBarcode, setPendingBarcode] = useState<string | null>(null)
   const [productPendingFoodLink, setUnlinkProduct] = useState<Product | null>(null)
   const [detectingCode, setDetectingCode] = useState<string | null>(null)
@@ -104,6 +106,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   async function handleComplete(e: AutoCompleteCompleteEvent) {
     const query = e.query.trim()
     setNoResults(false)
+    setSearchError(false)
     setDismissed(false)
     if (!query) {
       latestQueryRef.current = ''
@@ -136,7 +139,14 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
 
         if (latestQueryRef.current !== query) return
 
-        const localItems = localResult.status === 'fulfilled' ? localResult.value.slice(0, 6) : []
+        if (localResult.status === 'rejected') {
+          setSuggestions([])
+          setSearchError(true)
+          setSearching(false)
+          return
+        }
+
+        const localItems = localResult.value.slice(0, 6)
         const usdaItems: USDABrandedItem[] = usdaResult.status === 'fulfilled'
           ? ((usdaResult.value.products ?? []) as USDABrandedItem[]).slice(0, 8)
           : []
@@ -179,7 +189,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
       } catch {
         if (latestQueryRef.current !== query) return
         setSuggestions([])
-        setNoResults(true)
+        setSearchError(true)
         setSearching(false)
       }
     }, 400)
@@ -223,7 +233,6 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   const handleBarcodeDetected = useCallback(async (code: string) => {
     setBarcodeLoading(true)
     setDetectingCode(code)
-    setBarcodeError(null)
     try {
       // Single server call: checks local DB, falls back to OFF, auto-creates if needed
       const product = await apiFetchProductByBarcode(code)
@@ -237,7 +246,8 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
       }
       onChange(product)
     } catch {
-      setBarcodeError('Barcode lookup failed. Please try again.')
+      // Any non-404 lookup failure: fall back to the add-product prompt rather than a dead-end error.
+      setPendingBarcode(code)
     } finally {
       setBarcodeLoading(false)
       setDetectingCode(null)
@@ -254,7 +264,12 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   const itemTemplate = (item: SuggestionItem) => (
     <div className="product-search-item">
       <span className="product-search-item-name">{itemName(item)}</span>
-      <span className="product-search-item-meta">{itemMacros(item)}</span>
+      <span className="product-search-item-row">
+        <span className="product-search-item-meta">{itemMacros(item)}</span>
+        {item.kind === 'local' && variantLabel(item.product.variantCount) && (
+          <span className="product-search-item-meta">{variantLabel(item.product.variantCount)}</span>
+        )}
+      </span>
     </div>
   )
 
@@ -281,7 +296,6 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
           const next = e.value as Tab
           if (!next) return
           setActiveTab(next)
-          setBarcodeError(null)
           setNoResults(false)
         }}
         options={tabOptions}
@@ -332,9 +346,11 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
           />
           <AutocompleteStatus
             className="product-search-empty"
-            visible={noResults}
+            visible={noResults || searchError}
             message={
-              noResults
+              searchError
+                ? "Couldn't search products."
+                : noResults
                 ? 'No products found. Try scanning a barcode.'
                 : dismissed
                   ? ''
@@ -345,24 +361,33 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
                     : ''
             }
           >
-            <button
-              type="button"
-              className="product-search-empty-action"
-              onClick={() => {
-                focusBarcodePanelRef.current = true
-                setActiveTab('barcode')
-                setNoResults(false)
-              }}
-            >
-              Scan a barcode
-            </button>
+            {searchError ? (
+              <button
+                type="button"
+                className="product-search-empty-action"
+                onClick={(e) => acRef.current?.search(e, inputValue)}
+              >
+                Try again
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="product-search-empty-action"
+                onClick={() => {
+                  focusBarcodePanelRef.current = true
+                  setActiveTab('barcode')
+                  setNoResults(false)
+                }}
+              >
+                Scan a barcode
+              </button>
+            )}
           </AutocompleteStatus>
         </div>
       )}
 
       {activeTab === 'barcode' && (
         <div className="product-search-panel" ref={barcodePanelRef} tabIndex={-1}>
-          {barcodeError && <p className="product-search-error">{barcodeError}</p>}
           <BarcodeScanner
             onDetected={handleBarcodeDetected}
             loading={barcodeLoading}

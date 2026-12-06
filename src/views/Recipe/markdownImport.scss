@@ -6,13 +6,13 @@
   gap: 12px;
 
   .mi-editor-wrap {
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
     overflow: hidden;
 
     // Override CodeMirror defaults to match app theme
     .cm-editor {
-      background: var(--vscode-panel-deep);
+      background: var(--fork-panel-deep);
       font-size: 13px;
       font-family: 'JetBrains Mono', 'Fira Mono', 'Cascadia Code', ui-monospace, monospace;
     }
@@ -27,15 +27,15 @@
 
     .cm-content {
       padding: 12px 16px;
-      caret-color: var(--vscode-accent);
+      caret-color: var(--fork-accent);
     }
 
     .cm-activeLine {
-      background: rgba(52, 211, 153, 0.04);
+      background: var(--accent-hover);
     }
 
     .cm-selectionBackground {
-      background: rgba(52, 211, 153, 0.18) !important;
+      background: var(--accent-hover-strong) !important;
     }
   }
 
@@ -44,9 +44,9 @@
     flex-direction: column;
     gap: 8px;
     padding: 12px 14px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel-strong);
+    background: var(--fork-panel-strong);
   }
 
   .mi-format-ref-title {
@@ -54,7 +54,7 @@
     font-weight: 600;
     letter-spacing: 0.4px;
     text-transform: uppercase;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .mi-format-grid {
@@ -66,7 +66,7 @@
     dt {
       font-family: 'JetBrains Mono', 'Fira Mono', ui-monospace, monospace;
       font-size: 12px;
-      color: var(--vscode-accent);
+      color: var(--fork-accent);
       white-space: nowrap;
       padding: 1px 0;
     }
@@ -74,21 +74,21 @@
     dd {
       margin: 0;
       font-size: 12px;
-      color: var(--vscode-muted);
+      color: var(--fork-muted);
       padding: 1px 0;
 
       code {
         font-family: 'JetBrains Mono', 'Fira Mono', ui-monospace, monospace;
         font-size: 11px;
-        color: var(--vscode-text);
-        background: var(--vscode-panel);
+        color: var(--fork-text);
+        background: var(--fork-panel);
         padding: 1px 4px;
         border-radius: 3px;
       }
 
       em {
         font-style: normal;
-        color: var(--vscode-text);
+        color: var(--fork-text);
       }
     }
   }
@@ -98,34 +98,34 @@
     justify-content: flex-end;
     gap: 8px;
     padding: 10px 12px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel-strong);
+    background: var(--fork-panel-strong);
   }
 
   .mi-error {
     margin: 0;
     padding: 10px 14px;
-    border: 1px solid var(--vscode-danger);
+    border: 1px solid var(--fork-danger);
     border-radius: 8px;
-    background: rgba(239, 68, 68, 0.08);
-    color: var(--vscode-danger);
+    background: var(--fork-danger-bg-subtle);
+    color: var(--fork-danger-text);
     font-size: 13px;
   }
 
   .mi-warning {
     margin: 0 0 10px;
     padding: 10px 14px;
-    border: 1px solid var(--vscode-warning);
+    border: 1px solid var(--fork-warning);
     border-radius: 8px;
-    background: rgba(245, 158, 11, 0.08);
-    color: var(--vscode-warning);
+    background: var(--fork-warning-bg-subtle);
+    color: var(--fork-warning-text);
     font-size: 13px;
   }
 
   .mi-resolving {
     margin: 0 0 10px;
-    color: var(--vscode-fg-muted, #94a3b8);
+    color: var(--fork-muted);
     font-size: 13px;
   }
 
@@ -147,7 +147,7 @@
     font-weight: 600;
     letter-spacing: 0.4px;
     text-transform: uppercase;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
   }
 
   .mi-meta-grid {
@@ -167,24 +167,24 @@
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel);
+    background: var(--fork-panel);
     flex-wrap: wrap;
 
     &--matched {
-      border-color: var(--vscode-success);
-      background: rgba(16, 185, 129, 0.04);
+      border-color: var(--fork-success);
+      background: var(--fork-success-bg-subtle);
     }
 
     &--candidates {
-      border-color: var(--vscode-warning);
-      background: rgba(245, 158, 11, 0.04);
+      border-color: var(--fork-warning);
+      background: var(--fork-warning-bg-subtle);
     }
 
     &--unresolved {
-      border-color: var(--vscode-danger);
-      background: rgba(239, 68, 68, 0.04);
+      border-color: var(--fork-danger);
+      background: var(--fork-danger-bg-subtle);
     }
 
     &--skipped {
@@ -199,16 +199,16 @@
     gap: 6px;
     min-width: 220px;
     font-size: 13px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .mi-qty {
     font-weight: 600;
-    color: var(--vscode-accent);
+    color: var(--fork-accent);
   }
 
   .mi-unit {
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
   }
 
@@ -228,7 +228,7 @@
   }
 
   .mi-food-name {
-    color: var(--vscode-text);
+    color: var(--fork-text);
   }
 
   .mi-ingredient-resolution {
@@ -248,21 +248,21 @@
   }
 
   .p-tag.p-tag-success {
-    background: rgba(16, 185, 129, 0.12);
-    border-color: var(--vscode-success);
-    color: var(--vscode-success);
+    background: var(--fork-success-bg);
+    border-color: var(--fork-success);
+    color: var(--fork-success);
   }
 
   .p-tag.p-tag-warning {
-    background: rgba(245, 158, 11, 0.12);
-    border-color: var(--vscode-warning);
-    color: var(--vscode-warning);
+    background: var(--fork-warning-bg);
+    border-color: var(--fork-warning);
+    color: var(--fork-warning-text);
   }
 
   .p-tag.p-tag-danger {
-    background: rgba(239, 68, 68, 0.12);
-    border-color: var(--vscode-danger);
-    color: var(--vscode-danger);
+    background: var(--fork-danger-bg);
+    border-color: var(--fork-danger);
+    color: var(--fork-danger-text);
   }
 
   .mi-candidates-block {
@@ -306,10 +306,10 @@
 
   .mi-candidate-btn {
     padding: 4px 10px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 6px;
-    background: var(--vscode-panel-strong);
-    color: var(--vscode-text);
+    background: var(--fork-panel-strong);
+    color: var(--fork-text);
     font-size: 12px;
     font-family: inherit;
     line-height: 1.4;
@@ -320,9 +320,9 @@
     transition: border-color 120ms ease, background 120ms ease;
 
     &:hover {
-      border-color: var(--vscode-accent);
+      border-color: var(--fork-accent);
       background: var(--accent-hover);
-      color: var(--vscode-accent);
+      color: var(--fork-accent);
     }
   }
 
@@ -337,27 +337,27 @@
   .mi-skip-btn {
     margin-left: auto;
     padding: 4px 10px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 6px;
     background: transparent;
-    color: var(--vscode-muted);
+    color: var(--fork-muted);
     font-size: 12px;
     cursor: pointer;
     white-space: nowrap;
     transition: border-color 120ms ease, color 120ms ease;
 
     &:hover {
-      border-color: var(--vscode-danger);
-      color: var(--vscode-danger);
+      border-color: var(--fork-danger);
+      color: var(--fork-danger-text);
     }
 
     &--active {
-      border-color: var(--vscode-accent);
-      color: var(--vscode-accent);
+      border-color: var(--fork-accent);
+      color: var(--fork-accent);
 
       &:hover {
-        border-color: var(--vscode-accent);
-        color: var(--vscode-accent);
+        border-color: var(--fork-accent);
+        color: var(--fork-accent);
       }
     }
   }
@@ -372,12 +372,12 @@
 
   .mi-step {
     font-size: 14px;
-    color: var(--vscode-text);
+    color: var(--fork-text);
     line-height: 1.5;
     padding: 8px 12px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 8px;
-    background: var(--vscode-panel);
+    background: var(--fork-panel);
   }
 
   .mi-preview-footer {
@@ -386,9 +386,9 @@
     justify-content: space-between;
     gap: 12px;
     padding: 12px;
-    border: 1px solid var(--vscode-border);
+    border: 1px solid var(--fork-border);
     border-radius: 10px;
-    background: var(--vscode-panel-strong);
+    background: var(--fork-panel-strong);
   }
 
   @media (max-width: 720px) {

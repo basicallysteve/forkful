@@ -8,7 +8,7 @@ Reading the diagram: types are the Postgres type; lengths and precision are in t
 
 A PR that changes `src/db/schema.ts` must update this file or say why not.
 
-Last verified: 2026-12-02, against main at `62e7660` plus the food hierarchy change (#501). All 22 tables in `src/db/schema.ts` were verified at column level (names, types, nullability, defaults, primary keys, foreign keys with ON DELETE, unique constraints). The delivery flow for `EVENTS` is in `docs/flows/admin-signals.md`. Other flows: `INVITES`, `WAITLIST_ENTRIES`, `OAUTH_ACCOUNTS` and `LOGIN_ATTEMPTS` in `docs/flows/invite-waitlist-signup.md`; `PASSWORD_RESET_TOKENS` in `docs/flows/password-reset.md`; `ACCOUNT_FEEDBACK` in `docs/flows/account-closure.md`; `REVIEWS`, `REVIEW_LIKES` and `REVIEW_REPORTS` in `docs/flows/review-moderation.md`; `FOOD_LOG_ENTRIES` in `docs/flows/food-log.md`; the `FOODS` hierarchy and `FOOD_ALTERNATIVE_NAMES` in `docs/flows/food-hierarchy.md`.
+Last verified: 2026-12-03, against main at `5cedc1d` plus the food log ledger columns (#131). All 22 tables in `src/db/schema.ts` were verified at column level (names, types, nullability, defaults, primary keys, foreign keys with ON DELETE, unique constraints). The delivery flow for `EVENTS` is in `docs/flows/admin-signals.md`. Other flows: `INVITES`, `WAITLIST_ENTRIES`, `OAUTH_ACCOUNTS` and `LOGIN_ATTEMPTS` in `docs/flows/invite-waitlist-signup.md`; `PASSWORD_RESET_TOKENS` in `docs/flows/password-reset.md`; `ACCOUNT_FEEDBACK` in `docs/flows/account-closure.md`; `REVIEWS`, `REVIEW_LIKES` and `REVIEW_REPORTS` in `docs/flows/review-moderation.md`; `FOOD_LOG_ENTRIES` in `docs/flows/food-log.md`; the `FOODS` hierarchy and `FOOD_ALTERNATIVE_NAMES` in `docs/flows/food-hierarchy.md`.
 
 ```mermaid
 erDiagram
@@ -49,7 +49,7 @@ erDiagram
 
     PRODUCTS {
         serial id PK
-        varchar name "(255)"
+        varchar name "(255), GIN trigram index products_name_trgm_idx (pg_trgm) for the Log search ILIKE"
         varchar slug UK "(255), Nullable"
         varchar barcode "(50), Nullable"
         varchar external_id "(100), Nullable"
@@ -269,7 +269,7 @@ erDiagram
     %% Pantry and food log
     PANTRY_ITEMS {
         serial id PK
-        int user_id FK "ON DELETE CASCADE"
+        int user_id FK "ON DELETE CASCADE, partial index pantry_items_user_live_idx WHERE date_deleted IS NULL"
         varchar source_type "(20), default food"
         int food_id FK "Nullable, ON DELETE CASCADE"
         int product_id FK "Nullable, ON DELETE CASCADE"
@@ -291,6 +291,11 @@ erDiagram
         int user_id FK "ON DELETE CASCADE"
         enum source_type "food_log_source_type: food, product, prepared_meal. Default food"
         int food_id FK "Nullable, ON DELETE SET NULL"
+        int product_id FK "Nullable, ON DELETE SET NULL"
+        int recipe_id FK "Nullable, ON DELETE SET NULL"
+        int pantry_item_id FK "Nullable, ON DELETE SET NULL"
+        varchar name_snapshot "Nullable, referent name at log time. Backfilled from live food/product name by migration 0044; null if referent already gone"
+        enum nutrition_status "food_log_nutrition_status: complete, estimated, incomplete. Default complete"
         numeric amount "(10,2)"
         varchar unit "(50), Nullable"
         numeric calories "(10,2), frozen snapshot, default 0"
@@ -355,6 +360,9 @@ erDiagram
 
     USERS ||--o{ FOOD_LOG_ENTRIES : "logs, CASCADE"
     FOODS |o--o{ FOOD_LOG_ENTRIES : "eats, SET NULL"
+    PRODUCTS |o--o{ FOOD_LOG_ENTRIES : "eats, SET NULL"
+    RECIPES |o--o{ FOOD_LOG_ENTRIES : "eats, SET NULL"
+    PANTRY_ITEMS |o--o{ FOOD_LOG_ENTRIES : "deducted from, SET NULL"
 
     %% PLANNED relationships (need users.family_id and pantry_items.pantry_id, not in schema yet)
     FAMILY ||--o{ USERS : "PLANNED: has many members"

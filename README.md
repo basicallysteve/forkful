@@ -119,3 +119,7 @@ src/
   utils/          # Utility functions
   views/          # Page-level client components
 ```
+
+## License
+
+Proprietary. All rights reserved. See [LICENSE](LICENSE). Contributions are welcome within the guidelines in [CONTRIBUTING.md](CONTRIBUTING.md).

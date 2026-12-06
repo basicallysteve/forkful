@@ -21,6 +21,11 @@ vi.mock('@/lib/access', () => ({
   hasAccess: vi.fn(async (userId: number) => !lockedIds.has(userId)),
 }))
 
+const getPantryStockByFood = vi.fn()
+vi.mock('@/lib/pantry', () => ({
+  getPantryStockByFood: (...a: unknown[]) => getPantryStockByFood(...a),
+}))
+
 const sendPantryReminderEmail = vi.fn()
 const sendRecipeSuggestionEmail = vi.fn()
 vi.mock('@/lib/email', () => ({
@@ -40,6 +45,8 @@ beforeEach(() => {
   lockedIds.add(waitlisted.id)
   sendPantryReminderEmail.mockReset()
   sendRecipeSuggestionEmail.mockReset()
+  getPantryStockByFood.mockReset()
+  getPantryStockByFood.mockResolvedValue(new Map())
 })
 
 describe('processPantryReminders skips locked (Waitlisted) accounts', () => {
@@ -69,5 +76,24 @@ describe('processRecipeSuggestions skips locked (Waitlisted) accounts', () => {
     expect(await processRecipeSuggestions('weekly')).toEqual({ sent: 1 })
     expect(sendRecipeSuggestionEmail).toHaveBeenCalledTimes(1)
     expect(sendRecipeSuggestionEmail.mock.calls[0][0].to).toBe(invited.email)
+  })
+})
+
+describe('processRecipeSuggestions uses the shared Pantry stock lookup (#495)', () => {
+  it('ranks a recipe whose Food is stocked (e.g. via a Product) above an unstocked one', async () => {
+    const prefs = { cuisinePreferences: [], dietaryRestrictions: [] }
+    const recipe = (id: number, name: string) => ({ id, name, description: null, cuisineType: null, dietaryTags: [], shortId: 's' + id, slug: 'r' + id })
+    results.push(
+      [{ ...invited, ...prefs }],
+      [recipe(10, 'Unstocked'), recipe(11, 'Stocked')],
+      [{ recipeId: 10, foodId: 100 }, { recipeId: 11, foodId: 101 }],
+    )
+    const entry = { pantryItemId: 1, userId: 1, name: 'Brand Flour', expirationDate: null, amount: 1, unit: 'g', measurements: [] }
+    getPantryStockByFood.mockResolvedValue(new Map([[101, [entry]]]))
+
+    await processRecipeSuggestions('weekly')
+
+    expect(getPantryStockByFood).toHaveBeenCalledWith([1], expect.arrayContaining([100, 101]))
+    expect(sendRecipeSuggestionEmail.mock.calls[0][0].recipes.map((r: { name: string }) => r.name)).toEqual(['Stocked', 'Unstocked'])
   })
 })

@@ -102,11 +102,11 @@ describe('parseTargets', () => {
 })
 
 describe('runStatusCli', () => {
-  it('with newest row = 0035, lists 0036 to 0039 with hash, created_at and a ready INSERT', async () => {
+  it('with newest row = 0035, lists 0036 to 0040 with hash, created_at and a ready INSERT', async () => {
     const { d, text } = setup(migrations[idx('0035')].folderMillis)
     expect(await runStatusCli(d)).toBe(0)
-    expect(text()).toContain('4 pending')
-    for (const prefix of ['0036', '0037', '0038', '0039']) {
+    expect(text()).toContain(`${migrations.length - 1 - idx('0035')} pending`)
+    for (const prefix of ['0036', '0037', '0038', '0039', '0040']) {
       const m = migrations[idx(prefix)]
       expect(text()).toContain(tags[idx(prefix)])
       expect(text()).toContain(m.hash)
@@ -214,7 +214,12 @@ describe('runStatusCli', () => {
     it('stays clean for entries 0036 to 0039', async () => {
       const { d, text } = setup(migrations[idx('0035')].folderMillis)
       await runStatusCli(d)
-      expect(text()).not.toContain('unchecked statements')
+      // Only 0036 to 0039: later migrations (0041 creates an extension) can carry unchecked statements.
+      for (const prefix of ['0036', '0037', '0038', '0039']) {
+        const block = text().split('\n\n').find((b) => b.startsWith(tags[idx(prefix)]))
+        expect(block, prefix).toBeDefined()
+        expect(block, prefix).not.toContain('unchecked statements')
+      }
     })
 
     it('warns for 0001, 0008, 0019 and 0027', async () => {

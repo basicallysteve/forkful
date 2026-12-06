@@ -292,7 +292,7 @@ export default function Pantry() {
           </div>
           <div className="pantry-meta">
             <Link href="/pantry/new" className="pantry-add-link">
-              <Tag value="Add Item" />
+              Add Item
             </Link>
           </div>
         </div>

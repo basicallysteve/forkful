@@ -1,9 +1,11 @@
-import { eq, isNull, and, ilike, asc, desc } from 'drizzle-orm'
+import { eq, isNull, and, ilike, like, or, ne, asc, desc, inArray, notInArray } from 'drizzle-orm'
 import { db } from '@/db'
-import { products, pantryItems } from '@/db/schema'
+import { products, pantryItems, foodLogEntries } from '@/db/schema'
 import type { Product } from '@/types/Product'
 import { toSlug } from '@/utils/slug'
 import { mapProduct } from '@/lib/foodMappers'
+import { dbSpan } from '@/lib/sentry/dbSpan'
+import { collapseProductVariants, PRODUCT_POOL_LIMIT } from '@/lib/productVariants'
 
 export type ProductQueryOptions = {
   search?: string
@@ -11,20 +13,52 @@ export type ProductQueryOptions = {
   sortDir?: 'asc' | 'desc'
 }
 
-export async function getProducts(options: ProductQueryOptions = {}): Promise<Product[]> {
-  try {
-    const where = options.search
-      ? and(isNull(products.dateDeleted), ilike(products.name, `%${options.search}%`))
-      : isNull(products.dateDeleted)
+/** Rows a product listing (no search) returns (#574). */
+export const PRODUCT_LIST_LIMIT = 20
 
-    const orderByCol = options.sortBy === 'calories' ? products.calories : products.name
-    const orderBy = options.sortDir === 'desc' ? desc(orderByCol) : asc(orderByCol)
-
-    const rows = await db.select().from(products).where(where).orderBy(orderBy)
-    return rows.map(mapProduct)
-  } catch {
-    return []
+/**
+ * Product search (#574): a pool of the first PRODUCT_POOL_LIMIT live matches in name order (Postgres walks
+ * products_name_idx and stops early for a common term), collapsed to one row per name with a variant count.
+ * A variant the user has used (pantry or log) represents its group; without `userId` the newest does.
+ * `excludeIds` drops products (the user's stocked ones) from the pool.
+ * `hiddenNames` (lower-cased) hides whole name groups already shown elsewhere.
+ */
+export async function searchProductGroups(
+  term: string,
+  opts: { userId?: number; excludeIds?: number[]; hiddenNames?: ReadonlySet<string> } = {},
+): Promise<Product[]> {
+  const rows = await dbSpan('products.search', () => db.select().from(products)
+    .where(and(
+      isNull(products.dateDeleted),
+      ilike(products.name, `%${term}%`),
+      opts.excludeIds?.length ? notInArray(products.id, opts.excludeIds) : undefined,
+    ))
+    .orderBy(asc(products.name), asc(products.id))
+    .limit(PRODUCT_POOL_LIMIT))
+  const pool = rows.map(mapProduct)
+  const used = new Set<number>()
+  if (opts.userId != null && pool.length > 1) {
+    const ids = pool.map((p) => p.id)
+    const [pantry, logged] = await Promise.all([
+      db.selectDistinct({ id: pantryItems.productId }).from(pantryItems)
+        .where(and(eq(pantryItems.userId, opts.userId), isNull(pantryItems.dateDeleted), inArray(pantryItems.productId, ids))),
+      db.selectDistinct({ id: foodLogEntries.productId }).from(foodLogEntries)
+        .where(and(eq(foodLogEntries.userId, opts.userId), inArray(foodLogEntries.productId, ids))),
+    ])
+    for (const r of [...pantry, ...logged]) if (r.id != null) used.add(r.id)
   }
+  return collapseProductVariants(pool, used, undefined, opts.hiddenNames)
+}
+
+export async function getProducts(options: ProductQueryOptions & { userId?: number } = {}): Promise<Product[]> {
+  // A database error is not an empty list (#579): let it surface so the route answers 5xx.
+  if (options.search) return searchProductGroups(options.search, { userId: options.userId })
+
+  const orderByCol = options.sortBy === 'calories' ? products.calories : products.name
+  const orderBy = options.sortDir === 'desc' ? desc(orderByCol) : asc(orderByCol)
+  const rows = await dbSpan('products.list', () =>
+    db.select().from(products).where(isNull(products.dateDeleted)).orderBy(orderBy).limit(PRODUCT_LIST_LIMIT))
+  return rows.map(mapProduct)
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
@@ -47,10 +81,47 @@ export async function getProductByExternalId(externalId: string): Promise<Produc
   return row ? mapProduct(row) : null
 }
 
+const SLUG_RETRIES = 5
+
+function isUniqueViolation(err: unknown): boolean {
+  const code = (e: unknown) => (e as { code?: string } | null)?.code
+  return code(err) === '23505' || code((err as { cause?: unknown } | null)?.cause) === '23505'
+}
+
+// Names are not unique, but the slug is (products_slug_unique, which covers soft-deleted rows too), so the
+// first free of `base`, `base-2`, `base-3`, … is taken. `excludeId` lets a rename keep its own slug.
+async function nextFreeSlug(name: string, excludeId?: number): Promise<string> {
+  const base = toSlug(name)
+  const rows = await db
+    .select({ slug: products.slug })
+    .from(products)
+    .where(and(or(eq(products.slug, base), like(products.slug, `${base}-%`)), excludeId != null ? ne(products.id, excludeId) : undefined))
+  const taken = new Set(rows.map(r => r.slug))
+  if (!taken.has(base)) return base
+  let n = 2
+  while (taken.has(`${base}-${n}`)) n++
+  return `${base}-${n}`
+}
+
+// Retries the whole pick-and-write when a concurrent insert grabs the same slug between the lookup and the write.
+async function withFreeSlug<T>(name: string, write: (slug: string) => Promise<T>, excludeId?: number): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await write(await nextFreeSlug(name, excludeId))
+    } catch (err) {
+      if (!isUniqueViolation(err) || attempt >= SLUG_RETRIES) throw err
+    }
+  }
+}
+
 export async function createProduct(data: Omit<Product, 'id'>): Promise<Product> {
+  return withFreeSlug(data.name, slug => insertProduct(data, slug))
+}
+
+async function insertProduct(data: Omit<Product, 'id'>, slug: string): Promise<Product> {
   const [row] = await db.insert(products).values({
     name: data.name,
-    slug: toSlug(data.name),
+    slug,
     barcode: data.barcode ?? null,
     externalId: data.externalId ?? null,
     parentFoodId: data.parentFoodId ?? null,
@@ -75,7 +146,6 @@ export async function updateProduct(id: number, data: Partial<Omit<Product, 'id'
   const updates: Partial<typeof products.$inferInsert> = {}
   if (data.name !== undefined) {
     updates.name = data.name
-    updates.slug = toSlug(data.name)
   }
   if (data.barcode !== undefined) updates.barcode = data.barcode ?? null
   if (data.externalId !== undefined) updates.externalId = data.externalId ?? null
@@ -94,8 +164,11 @@ export async function updateProduct(id: number, data: Partial<Omit<Product, 'id'
   if (data.sugar !== undefined) updates.sugar = data.sugar != null ? String(data.sugar) : null
   if (data.sodium !== undefined) updates.sodium = data.sodium != null ? String(data.sodium) : null
 
-  const [row] = await db.update(products).set(updates).where(eq(products.id, id)).returning()
-  return row ? mapProduct(row) : null
+  const write = async (slug?: string) => {
+    const [row] = await db.update(products).set(slug ? { ...updates, slug } : updates).where(eq(products.id, id)).returning()
+    return row ? mapProduct(row) : null
+  }
+  return data.name !== undefined ? withFreeSlug(data.name, write, id) : write()
 }
 
 export async function deleteProduct(id: number): Promise<boolean> {

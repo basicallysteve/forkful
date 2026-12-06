@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { isCronAuthorized } from '@/lib/cron'
+import { captureError } from '@/lib/logger'
 import { isNull, eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { foods } from '@/db/schema'
@@ -45,8 +47,7 @@ class RateLimiter {
 }
 
 export async function GET(request: Request) {
-  const authHeader = request.headers.get('authorization')
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -84,7 +85,7 @@ export async function GET(request: Request) {
             creditExhausted = true
             return
           }
-          console.error(`[cron/normalize-usda-names] id=${row.id} error:`, err)
+          captureError(err, { area: 'cron', attributes: { job: 'normalize-usda-names', foodId: row.id } })
           failed++
           return
         }

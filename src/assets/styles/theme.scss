@@ -5,18 +5,49 @@
 //   2. html[data-theme="dark"]              — explicit user toggle (takes precedence)
 // html[data-theme="light"] locks light even when the OS is set to dark.
 
+// Status tints (danger, warning, success, info): subtle/normal/strong backgrounds and a border, all the
+// semantic base color at a fixed alpha so they follow the same hue in both modes. Dark mode uses a little
+// more alpha because a tint is harder to see on the dark green surfaces.
+$status-tints: (
+  (danger 239 68 68),
+  (warning 245 158 11),
+  (success 16 185 129),
+  (info 6 182 212),
+);
+
+@mixin status-tint-vars($subtle, $normal, $strong, $border) {
+  @each $name, $r, $g, $b in $status-tints {
+    --fork-#{$name}-bg-subtle: rgba(#{$r}, #{$g}, #{$b}, #{$subtle});
+    --fork-#{$name}-bg:        rgba(#{$r}, #{$g}, #{$b}, #{$normal});
+    --fork-#{$name}-bg-strong: rgba(#{$r}, #{$g}, #{$b}, #{$strong});
+    --fork-#{$name}-border:    rgba(#{$r}, #{$g}, #{$b}, #{$border});
+  }
+}
+
 @mixin light-color-vars {
-  --vscode-bg:           #f8fafc;
-  --vscode-panel:        #ffffff;
-  --vscode-panel-strong: #f1f5f9;
-  --vscode-panel-deep:   #e8edf4;
-  --vscode-titlebar-bg:  #eef8f4;
-  --vscode-border:       #e2e8f0;
-  --vscode-accent:       #10b981;
-  --vscode-accent-deep:  #059669;
-  --vscode-text:         #0f172a;
-  --vscode-muted:        #5a6a80; // >= 4.5:1 on panel-strong (#f1f5f9), where modal labels sit
-  --vscode-danger-text:  #b91c1c; // error text; >= 4.5:1 on panel-strong (--vscode-danger is only ~3:1)
+  --fork-bg:           #f8fafc;
+  --fork-panel:        #ffffff;
+  --fork-panel-strong: #f1f5f9;
+  --fork-panel-deep:   #e8edf4;
+  --fork-titlebar-bg:  #eef8f4;
+  --fork-border:       #e2e8f0;
+  --fork-accent:       #10b981;
+  --fork-accent-deep:  #059669;
+  --fork-accent-text:  #047857; // green label text on panel; 5.48:1 on white (--fork-accent-deep is only 3.8:1)
+  --fork-focus-ring:   #047857; // focus outline; 5.5:1 on white, 4.7:1 on panel-strong (--fork-accent is only 2.5:1 on white)
+  --fork-text:         #0f172a;
+  --fork-muted:        #5a6a80; // >= 4.5:1 on panel-strong (#f1f5f9), where modal labels sit
+  --fork-danger-text:  #b91c1c; // error text; >= 4.5:1 on panel-strong (--fork-danger is only ~3:1)
+  --fork-warning-text: #92400e; // 5.64:1 worst case, over panel, panel-strong, page bg and all three warning tints
+  --fork-info-text:    #0e6c85; // 4.60:1 worst case over panel, panel-strong, page bg and all three info tints (4.34:1 on panel-deep, used only for large or non-body text)
+  --fork-success-text: #046c4e; // 4.94:1 worst case, over panel, panel-strong, page bg and all three success tints
+  --fork-on-solid:     #ffffff; // text/icons on any solid fill below and on fixed fills (Apple black, Google blue, camera overlay)
+  --fork-accent-solid:       #047857; // solid accent fill that carries text: white is 5.48:1 (--fork-accent #10b981 is only 2.54:1)
+  --fork-accent-solid-hover: #065f46; // hover/active of the above: white is 7.68:1
+  --fork-danger-solid:       #b91c1c; // solid danger fill that carries text: white is 6.47:1 (--fork-danger is only 3.76:1)
+  --fork-neutral-dot:  #64748b; // neutral status dot (not green); >= 4.3:1 on panel and panel-strong
+  --fork-shadow-raised: rgba(0, 0, 0, 0.25); // floating/raised elements (toasts, menus, hover glow)
+  @include status-tint-vars(0.06, 0.1, 0.2, 0.45);
 
   --accent-hover:        rgba(16, 185, 129, 0.07);
   --accent-hover-strong: rgba(16, 185, 129, 0.12);
@@ -56,7 +87,7 @@
   --text-color:           #0f172a;
   --text-color-secondary: #64748b;
 
-  --focus-ring:           0 0 0 1px rgba(16, 185, 129, 0.4);
+  --focus-ring:           0 0 0 2px var(--fork-focus-ring);
   --highlight-bg:         rgba(16, 185, 129, 0.12);
   --highlight-text-color: #065f46;
 
@@ -64,24 +95,36 @@
 }
 
 @mixin dark-color-vars {
-  --vscode-bg:           #061812;
-  --vscode-panel:        #0c2b20;
-  --vscode-panel-strong: #123629;
-  --vscode-panel-deep:   #030e08;
-  --vscode-titlebar-bg:  #092318;
-  --vscode-border:       #1c4d38;
-  --vscode-accent:       #34d399;
-  --vscode-accent-deep:  #10b981;
-  --vscode-text:         #ecfdf5;
-  --vscode-muted:        #5ab88d;
-  --vscode-danger-text:  #fca5a5; // error text; >= 4.5:1 on panel-strong
+  --fork-bg:           #061812;
+  --fork-panel:        #0c2b20;
+  --fork-panel-strong: #123629;
+  --fork-panel-deep:   #030e08;
+  --fork-titlebar-bg:  #092318;
+  --fork-border:       #1c4d38;
+  --fork-accent:       #34d399;
+  --fork-accent-deep:  #10b981;
+  --fork-accent-text:  #34d399; // green label text on panel; >= 4.5:1 on dark panel
+  --fork-focus-ring:   #34d399; // focus outline; >= 3:1 on every dark surface
+  --fork-text:         #ecfdf5;
+  --fork-muted:        #5ab88d;
+  --fork-danger-text:  #fca5a5; // error text; >= 4.5:1 on panel-strong
+  --fork-warning-text: #fbbf24; // 5.00:1 worst case, over panel, panel-strong, page bg and all three warning tints
+  --fork-info-text:    #22d3ee; // 4.62:1 worst case over panel, panel-strong, page bg and all three info tints
+  --fork-success-text: #3ddba5; // 4.76:1 worst case, over panel, panel-strong, page bg and all three success tints
+  --fork-on-solid:     #ffffff; // text/icons on any solid fill below and on fixed fills (Apple black, Google blue, camera overlay)
+  --fork-accent-solid:       #047857; // solid accent fill that carries text: white is 5.48:1 (--fork-accent #10b981 is only 2.54:1)
+  --fork-accent-solid-hover: #065f46; // hover/active of the above: white is 7.68:1
+  --fork-danger-solid:       #b91c1c; // solid danger fill that carries text: white is 6.47:1 (--fork-danger is only 3.76:1)
+  --fork-neutral-dot:  #94a3b8; // neutral status dot (not green); >= 5.1:1 on panel and panel-strong
+  --fork-shadow-raised: rgba(0, 0, 0, 0.6); // floating/raised elements (toasts, menus, hover glow)
+  @include status-tint-vars(0.1, 0.16, 0.26, 0.5);
 
   --accent-hover:        rgba(52, 211, 153, 0.12);
   --accent-hover-strong: rgba(52, 211, 153, 0.20);
   --accent-border:       rgba(52, 211, 153, 0.30);
   --accent-glow:         rgba(52, 211, 153, 0.25);
-  --toggle-active-bg:    #34d399;
-  --toggle-active-text:  #061812;
+  --toggle-active-bg:    #047857;
+  --toggle-active-text:  #ffffff;
   --info-glow:           rgba(6, 182, 212, 0.35);
   --shadow-container:    rgba(0, 0, 0, 0.45);
 
@@ -114,7 +157,7 @@
   --text-color:           #ecfdf5;
   --text-color-secondary: #5ab88d;
 
-  --focus-ring:           0 0 0 1px rgba(52, 211, 153, 0.5);
+  --focus-ring:           0 0 0 2px var(--fork-focus-ring);
   --highlight-bg:         rgba(52, 211, 153, 0.18);
   --highlight-text-color: #ffffff;
 
@@ -126,14 +169,14 @@
   @include light-color-vars;
 
   // Shared semantic tokens (same in both modes)
-  --vscode-info:    #06b6d4;
-  --vscode-warning: #f59e0b;
-  --vscode-danger:  #ef4444;
-  --vscode-success: #10b981;
+  --fork-info:    #06b6d4;
+  --fork-warning: #f59e0b;
+  --fork-danger:  #ef4444;
+  --fork-success: #10b981;
 
   // ── PrimeReact overrides ─────────────────────────────────────────────────
   --primary-color:      #10b981;
-  --primary-color-text: #ffffff;
+  --primary-color-text: var(--fork-on-solid);
 
   --border-radius:   8px;
   --content-padding: 0.75rem 1rem;
@@ -165,7 +208,7 @@ html[data-theme='light'] {
 
 .p-dialog {
   .p-dialog-header {
-    background: var(--vscode-titlebar-bg);
+    background: var(--fork-titlebar-bg);
     color:       var(--text-color);
     border-bottom: 1px solid var(--surface-border);
   }
@@ -218,13 +261,13 @@ html[data-theme='light'] {
 
   .p-button {
     background:    transparent;
-    // Unselected: --vscode-muted border (>= 3:1 non-text) and --vscode-text label (>= 4.5:1) (#228)
-    border:        1px solid var(--vscode-muted);
+    // Unselected: --fork-muted border (>= 3:1 non-text) and --fork-text label (>= 4.5:1) (#228)
+    border:        1px solid var(--fork-muted);
     border-radius: 8px !important; // override PrimeReact's square-corner buttonset default
     padding:       8px 16px;
     font-size:     13px;
     font-family:   inherit;
-    color:         var(--vscode-text);
+    color:         var(--fork-text);
     box-shadow:    none;
     transition:    border-color 120ms ease, background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 
@@ -233,21 +276,21 @@ html[data-theme='light'] {
     &:last-child,
     &:not(:first-child):not(:last-child) {
       border-radius: 8px !important;
-      border:        1px solid var(--vscode-muted);
+      border:        1px solid var(--fork-muted);
       margin:        0;
     }
 
     &:hover:not(.p-highlight):not(:disabled) {
       background:    var(--accent-hover-strong);
-      border-color:  var(--vscode-text);
-      color:         var(--vscode-text);
+      border-color:  var(--fork-text);
+      color:         var(--fork-text);
     }
 
     &:focus { outline: none; }
 
     // Same ring as the recipe tabs; visible on both unselected and selected states
     &:focus-visible {
-      outline:        2px solid var(--vscode-text);
+      outline:        2px solid var(--fork-focus-ring);
       outline-offset: 2px;
       box-shadow:     none;
     }
@@ -301,34 +344,62 @@ html[data-theme='light'] {
       border-left:  2px solid var(--primary-color);
     }
   }
+
+  // Group headers ("In your library", "From USDA", ...): accent label on the panel, no fill,
+  // thin divider underneath. One rule for every grouped autocomplete (FoodSearch, PantrySearch,
+  // ProductSearch); the label divs inside only carry the text.
+  .p-autocomplete-item-group {
+    margin:         0;
+    padding:        8px 12px 4px;
+    background:     transparent;
+    color:          var(--fork-accent-text);
+    border-bottom:  1px solid var(--fork-border);
+    font-size:      0.7rem;
+    font-weight:    700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+
+    &:not(:first-child) {
+      margin-top: 4px;
+    }
+
+    // Italic "searching..." variant keeps the same colour, sentence case.
+    [class*='group-label--searching'] {
+      font-style:     italic;
+      font-weight:    600;
+      text-transform: none;
+      letter-spacing: normal;
+      font-size:      0.8rem;
+    }
+  }
 }
 
 // Checkbox: PrimeReact paints .p-checkbox-box with a fixed dark fill in both themes. Theme it once here.
 // p-highlight can land on the root or the box across PrimeReact builds, so match both.
 .p-checkbox {
   .p-checkbox-box {
-    background:   var(--vscode-panel);
-    border:       2px solid var(--vscode-muted);
+    background:   var(--fork-panel);
+    border:       2px solid var(--fork-muted);
     transition:   background-color 0.15s, border-color 0.15s;
 
     .p-checkbox-icon {
-      color: var(--vscode-bg);
+      color: var(--fork-on-solid);
     }
   }
 
   &:not(.p-checkbox-disabled):hover .p-checkbox-box {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
   }
 
   &.p-highlight .p-checkbox-box,
   .p-checkbox-box.p-highlight {
-    background:   var(--vscode-accent);
-    border-color: var(--vscode-accent);
+    background:   var(--fork-accent-solid);
+    border-color: var(--fork-accent-solid);
   }
 
   &:has(.p-checkbox-input:focus-visible) .p-checkbox-box,
   .p-checkbox-box.p-focus {
-    outline:        2px solid var(--vscode-accent);
+    outline:        2px solid var(--fork-focus-ring);
     outline-offset: 2px;
     box-shadow:     none;
   }
@@ -339,6 +410,41 @@ html[data-theme='light'] {
     .p-checkbox-box {
       cursor: not-allowed;
     }
+  }
+}
+
+// RadioButton: same fixed dark fill as the checkbox, so unchecked radios were solid black in light mode.
+// Unchecked: panel fill + muted border. Checked: solid accent fill with a white dot.
+.p-radiobutton {
+  .p-radiobutton-box {
+    background:   var(--fork-panel);
+    border:       2px solid var(--fork-muted);
+    transition:   background-color 0.15s, border-color 0.15s;
+
+    .p-radiobutton-icon {
+      background: var(--fork-on-solid);
+    }
+  }
+
+  &:not(.p-radiobutton-disabled):hover .p-radiobutton-box {
+    border-color: var(--fork-accent);
+  }
+
+  &.p-highlight .p-radiobutton-box,
+  .p-radiobutton-box.p-highlight {
+    background:   var(--fork-accent-solid);
+    border-color: var(--fork-accent-solid);
+  }
+
+  &:has(.p-radiobutton-input:focus-visible) .p-radiobutton-box,
+  .p-radiobutton-box.p-focus {
+    outline:        2px solid var(--fork-focus-ring);
+    outline-offset: 2px;
+    box-shadow:     none;
+  }
+
+  &.p-radiobutton-disabled {
+    opacity: 0.5;
   }
 }
 
@@ -413,11 +519,11 @@ html[data-theme='light'] {
   }
 
   &:not(.p-disabled):hover {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
   }
 
   &:not(.p-disabled).p-focus {
-    border-color: var(--vscode-accent);
+    border-color: var(--fork-accent);
     box-shadow:   var(--focus-ring);
   }
 }
@@ -469,7 +575,7 @@ html[data-theme='light'] {
     border:        0;
     width:         0.75rem;
     height:        0.75rem;
-    background:    var(--vscode-muted);
+    background:    var(--fork-muted);
     border-radius: 999px;
     transition:    width 120ms ease, background-color 120ms ease;
   }
@@ -480,6 +586,76 @@ html[data-theme='light'] {
 
   &.p-highlight button {
     width:      1.75rem;
-    background: var(--vscode-accent-deep);
+    background: var(--fork-accent-deep);
   }
+}
+
+// ── Keyboard focus ────────────────────────────────────────────────────────────
+// One accent-based ring for everything focusable (replaces the browser default blue).
+// :focus-visible keeps it off mouse clicks. Components with their own ring override it.
+:focus-visible {
+  outline:        2px solid var(--fork-focus-ring);
+  outline-offset: 2px;
+}
+
+// Placeholders: one muted token that reads in both themes (PrimeReact lara-dark sets white at 60%,
+// invisible on light inputs and plain textareas).
+::placeholder {
+  color:   var(--fork-muted);
+  opacity: 1;
+}
+
+// List items sit flush inside an overflow:auto panel, so an outset ring is clipped; draw it inside.
+// The custom scrolling result lists (log food search, OFF import, nav drawer) get the same treatment.
+.p-dropdown-item:focus-visible,
+.p-autocomplete-item:focus-visible,
+.p-listbox-item:focus-visible,
+.p-multiselect-item:focus-visible,
+.log-food-results :focus-visible,
+.off-results :focus-visible,
+.drawer__body :focus-visible {
+  outline-offset: -2px;
+}
+
+// Native date input: Chromium draws its own blue (white in dark) ring on the calendar icon, and the
+// input itself isn't :focus when the icon is. Hide the icon's ring and ring the whole input instead.
+input[type='date'] {
+  &::-webkit-calendar-picker-indicator {
+    border-radius: 4px;
+    outline:       none;
+  }
+
+  // Segments: :focus-visible. Icon: the host is not :focus but is :focus-within.
+  &:focus-visible,
+  &:not(:focus):focus-within {
+    outline:        2px solid var(--fork-focus-ring);
+    outline-offset: 2px;
+    box-shadow:     none;
+  }
+
+  &:focus-within::-webkit-calendar-picker-indicator {
+    outline:    0 none;
+    box-shadow: none;
+  }
+}
+
+// Lara's blue focus glow on PrimeReact inputs; the ring above is the only indicator we want.
+.p-link:focus,
+.p-inputtext:enabled:focus,
+.p-inputtext:enabled:focus-visible,
+.p-inputnumber-input:enabled:focus,
+.p-multiselect:not(.p-disabled).p-focus,
+.p-calendar:not(.p-disabled).p-focus,
+.p-password-input:enabled:focus {
+  box-shadow: none;
+}
+
+// The actions menu list takes focus as a container; the focused item already shows an inset ring.
+.p-menu .p-menu-list:focus-visible {
+  outline: none;
+}
+
+// Lara adds a faint blue shadow on focus; the ring above is the only indicator we want.
+.p-dialog-header-icon:focus-visible {
+  box-shadow: none;
 }

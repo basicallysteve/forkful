@@ -4,21 +4,17 @@ import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { isPositiveInteger } from '@/utils/number'
 import { captureError, logInfo } from '@/lib/logger'
+import { isValidLogDate } from '@/utils/dateHelpers'
 
 type CreateBody = {
+  sourceType?: 'food' | 'product'
   foodId?: number
+  productId?: number
+  pantryItemId?: number
   amount?: number
   unit?: string
   logDate?: string
   mealSlot?: string | null
-}
-
-// A plain user-local calendar day: YYYY-MM-DD that is also a real date (rejects 2026-13-40).
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-function isValidLogDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !DATE_RE.test(value)) return false
-  const d = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(d.getTime()) && value === d.toISOString().slice(0, 10)
 }
 
 export async function GET(request: Request) {
@@ -40,8 +36,27 @@ export async function POST(request: Request) {
 
   const body: CreateBody = await request.json()
 
-  if (!isPositiveInteger(body.foodId)) {
+  // sourceType must agree with the id sent. The Log dialog omits it for Foods, so omitted means 'food'.
+  const sourceType = body.sourceType ?? 'food'
+  if (sourceType !== 'food' && sourceType !== 'product') {
+    return NextResponse.json({ error: "sourceType must be 'food' or 'product'" }, { status: 400 })
+  }
+  const isProduct = sourceType === 'product'
+  if (isProduct && body.foodId != null) {
+    return NextResponse.json({ error: "sourceType 'product' takes a productId, not a foodId" }, { status: 400 })
+  }
+  if (!isProduct && body.productId != null) {
+    return NextResponse.json({ error: "sourceType 'food' takes a foodId, not a productId" }, { status: 400 })
+  }
+  if (isProduct) {
+    if (!isPositiveInteger(body.productId)) {
+      return NextResponse.json({ error: 'productId must be a positive integer' }, { status: 400 })
+    }
+  } else if (!isPositiveInteger(body.foodId)) {
     return NextResponse.json({ error: 'foodId must be a positive integer' }, { status: 400 })
+  }
+  if (body.pantryItemId != null && !isPositiveInteger(body.pantryItemId)) {
+    return NextResponse.json({ error: 'pantryItemId must be a positive integer' }, { status: 400 })
   }
   if (typeof body.amount !== 'number' || !Number.isFinite(body.amount) || body.amount <= 0) {
     return NextResponse.json({ error: 'amount must be a positive number' }, { status: 400 })
@@ -67,21 +82,35 @@ export async function POST(request: Request) {
   try {
     const entry = await taskRunner.run(() => createFoodLogEntry({
       userId: user.userId,
-      foodId: body.foodId!,
+      foodId: isProduct ? undefined : body.foodId,
+      productId: isProduct ? body.productId : undefined,
       amount: body.amount!,
       unit: body.unit!.trim(),
       logDate: body.logDate!,
       mealSlot,
+      pantryItemId: body.pantryItemId ?? undefined,
     }), 'foodLog.create')
     // Example: constant message, IDs as attributes, no personal data.
-    logInfo('food log entry created', { foodId: body.foodId, unit: body.unit.trim() })
+    logInfo('food log entry created', { foodId: body.foodId, productId: body.productId, unit: body.unit.trim() })
     return NextResponse.json(entry, { status: 201 })
   } catch (err) {
     if (err instanceof Error && err.message === 'Food not found') {
       return NextResponse.json({ error: 'Food not found' }, { status: 404 })
     }
+    if (err instanceof Error && err.message === 'Product not found') {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 })
+    }
+    if (err instanceof Error && err.message === 'Pantry item not found') {
+      return NextResponse.json({ error: 'Pantry item not found' }, { status: 404 })
+    }
+    if (err instanceof Error && err.message === 'Pantry item does not match') {
+      return NextResponse.json({ error: 'That pantry item is not the food or product being logged' }, { status: 400 })
+    }
+    if (err instanceof Error && err.message === 'Unit not convertible to pantry item') {
+      return NextResponse.json({ error: "That unit cannot be converted to the pantry item's unit" }, { status: 400 })
+    }
     if (err instanceof Error && err.message === 'Invalid unit') {
-      return NextResponse.json({ error: 'unit is not one of the food\'s measurements' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid unit' }, { status: 400 })
     }
     // A user_id FK violation (Postgres 23503) means the session points at a user row that no longer
     // exists — a stale JWT after the account/DB was reseeded. Surface it as an auth problem with a
@@ -94,7 +123,7 @@ export async function POST(request: Request) {
       )
     }
     // Never leak the raw query/driver message to the client; log server-side and return a clean 500.
-    captureError(err, { area: 'food-log', attributes: { foodId: body.foodId } })
+    captureError(err, { area: 'food-log', attributes: { foodId: body.foodId, productId: body.productId } })
     return NextResponse.json({ error: 'Could not save the log entry. Please try again.' }, { status: 500 })
   }
 }

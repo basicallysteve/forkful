@@ -4,13 +4,15 @@ import { foods, ingredients, pantryItems, products, shoppingListItems, shoppingL
 import { getFoodById } from '@/lib/foods'
 import { getProductById } from '@/lib/products'
 import { getRecipeByShortId } from '@/lib/recipes'
+import { getPantryStockByFood } from '@/lib/pantry'
 import { EACH_UNIT } from '@/utils/unitConversion'
-import { creditPantryGapShortfall, type PantryGapStock } from '@/utils/pantryGap'
+import { creditPantryGapShortfall } from '@/utils/pantryGap'
 import { round2 } from '@/utils/number'
 import type { Food, Measurement } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import type { ArchivedShoppingList, ArchivedShoppingListSummary, ScanToBuyResult, ScanToBuyOutcome, ShoppingList, ShoppingListItem, ShoppingListItemSourceType, ShoppingTripCompletion } from '@/types/ShoppingList'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
+import { hasAtMostTwoDecimals } from '@/utils/decimals'
 
 const POSTGRES_UNIQUE_VIOLATION = '23505'
 
@@ -27,6 +29,12 @@ const AMOUNT_MAX = 99_999_999.99
 function assertAmountInRange(amount: number): void {
   if (amount <= 0) throw new Error('Amount must be greater than zero')
   if (amount > AMOUNT_MAX) throw new Error('Amount is too large')
+}
+
+// The amount column is numeric(10, 2): reject more than two decimals rather than silently rounding what
+// the shopper typed.
+function assertAmountPrecision(amount: number): void {
+  if (!hasAtMostTwoDecimals(amount)) throw new Error('Amount must have at most 2 decimals')
 }
 
 // Line Price shares the amount column's numeric(10, 2) shape, so it has the same ceiling. Unlike an
@@ -591,6 +599,9 @@ export async function updateShoppingListItemStatus(
 // the whole-line total; the per-unit ↔ total conversion happens at entry (client-side), so this layer
 // only ever persists the total. Only the total is kept — per-unit cost is derived on read.
 export type UpdateShoppingListItemDetails = {
+  // The amount and unit actually bought; overwrite the line's list amount and unit (#345).
+  amount?: number
+  unit?: string
   linePrice?: number | null
   expirationDate?: Date | null
 }
@@ -607,6 +618,26 @@ export async function updateShoppingListItemDetails(
   details: UpdateShoppingListItemDetails,
 ): Promise<ShoppingListItem | null> {
   const set: Partial<typeof shoppingListItems.$inferInsert> = {}
+
+  if (details.amount !== undefined) {
+    assertAmountInRange(details.amount)
+    assertAmountPrecision(details.amount)
+    set.amount = details.amount.toFixed(2)
+  }
+
+  if (details.unit !== undefined) {
+    // Food and product lines are limited to their source's units (like creation); the line's current
+    // unit stays valid so an untouched legacy unit can't block an edit. Freeform lines keep free text.
+    const line = await getShoppingListItemById(id, userId)
+    if (!line) return null
+
+    const source = line.sourceType === 'food' ? line.food : line.sourceType === 'product' ? line.product : undefined
+    if (source) {
+      const allowedUnits = [...getAllowedUnits(source.measurements, source.servingUnit), ...(line.unit ? [line.unit] : [])]
+      if (!allowedUnits.includes(details.unit)) throw new Error('Unit is not valid for this line')
+    }
+    set.unit = details.unit
+  }
 
   if ('linePrice' in details) {
     if (details.linePrice === null) {
@@ -850,55 +881,9 @@ export async function fillPantryGapFromRecipe(
 
   const foodIds = ingredientRows.map((r) => r.foods.id)
 
-  // Food-sourced Pantry stock matching any ingredient Food (foodId), mirroring Meal Prep Deduction.
-  const foodPantryRows = await db
-    .select()
-    .from(pantryItems)
-    .innerJoin(foods, eq(pantryItems.foodId, foods.id))
-    .where(and(
-      eq(pantryItems.userId, userId),
-      isNull(pantryItems.dateDeleted),
-      inArray(pantryItems.foodId, foodIds),
-    ))
-
-  // Product-sourced Pantry stock whose Product's parentFoodId matches any ingredient Food.
-  const productPantryRows = await db
-    .select()
-    .from(pantryItems)
-    .innerJoin(products, eq(pantryItems.productId, products.id))
-    .where(and(
-      eq(pantryItems.userId, userId),
-      isNull(pantryItems.dateDeleted),
-      isNull(products.dateDeleted),
-      inArray(products.parentFoodId, foodIds),
-    ))
-
-  // Group both stock sources by the ingredient Food they cover once, so each ingredient is an O(1)
-  // lookup below rather than a full scan of every pantry row (the loop was O(ingredients × pantryRows)).
-  const stockByFoodId = new Map<number, PantryGapStock[]>()
-  const addStock = (foodId: number, entry: PantryGapStock) => {
-    const existing = stockByFoodId.get(foodId)
-    if (existing) existing.push(entry)
-    else stockByFoodId.set(foodId, [entry])
-  }
-  for (const r of foodPantryRows) {
-    addStock(r.foods.id, {
-      amount: Number(r.pantry_items.currentSizeAmount),
-      unit: r.pantry_items.currentSizeUnit ?? r.foods.servingUnit ?? 'g',
-      density: r.foods.density != null ? Number(r.foods.density) : undefined,
-      measurements: parseMeasurements(r.foods.measurements),
-    })
-  }
-  for (const r of productPantryRows) {
-    // The query already restricts parentFoodId to foodIds, so it is non-null here; guard for the type.
-    if (r.products.parentFoodId == null) continue
-    addStock(r.products.parentFoodId, {
-      amount: Number(r.pantry_items.currentSizeAmount),
-      unit: r.pantry_items.currentSizeUnit ?? r.products.servingUnit ?? 'g',
-      density: r.products.density != null ? Number(r.products.density) : undefined,
-      measurements: parseMeasurements(r.products.measurements),
-    })
-  }
+  // Pantry stock covering any ingredient Food (food-sourced, and product-sourced via parentFoodId), already
+  // grouped by Food so each ingredient is an O(1) lookup below.
+  const stockByFoodId = await getPantryStockByFood([userId], foodIds)
 
   // Several ingredient rows can resolve to the same Food (a recipe that legitimately lists eggs twice, say).
   // Combine their required quantities per (Food, unit) first, so a single line covers each unit rather than

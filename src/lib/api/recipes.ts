@@ -105,6 +105,17 @@ export async function apiCreateRecipeStep(shortId: string, data: { title?: strin
   return res.json()
 }
 
+// One request, one transaction: positions follow the array order.
+export async function apiCreateRecipeSteps(shortId: string, steps: { title?: string; content: string }[]): Promise<RecipeStep[]> {
+  const res = await apiFetch(`/api/recipes/${shortId}/steps`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ steps }),
+  })
+  await ensureOk(res, 'Failed to create steps')
+  return res.json()
+}
+
 export async function apiUpdateRecipeStep({ shortId, stepId, data }: { shortId: string; stepId: number; data: { title?: string | null; content?: string } }): Promise<RecipeStep> {
   const res = await apiFetch(`/api/recipes/${shortId}/steps/${stepId}`, {
     method: 'PUT',

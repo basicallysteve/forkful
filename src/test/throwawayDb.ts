@@ -34,6 +34,14 @@ export async function makeThrowawayDb(admin: ReturnType<typeof postgres>, create
   }
   await admin.unsafe(`create database ${name}`)
   created.push(name)
+  // Production gets pg_trgm from migration 0041, but a fresh database has none, and push aborts at the first
+  // gin_trgm_ops index, silently skipping later ones (same cause as #562 in CI). Install it before pushing.
+  const pre = postgres(url, { prepare: false, ssl: false, max: 1 })
+  try {
+    await pre.unsafe('CREATE EXTENSION IF NOT EXISTS pg_trgm')
+  } finally {
+    await pre.end()
+  }
   const dir = mkdtempSync(join(tmpdir(), 'migrate-push-'))
   const config = join(dir, 'drizzle.config.mjs')
   writeFileSync(
@@ -49,7 +57,7 @@ export async function makeThrowawayDb(admin: ReturnType<typeof postgres>, create
     env: { PATH: process.env.PATH, HOME: dir } as unknown as NodeJS.ProcessEnv,
     encoding: 'utf8',
   })
-  if (push.status !== 0) throw new Error(`drizzle-kit push failed (exit ${push.status})`)
+  if (push.status !== 0 || /^\s*error/im.test(push.stdout ?? '')) throw new Error(`drizzle-kit push failed (exit ${push.status})`)
 
   const migrations = readMigrationFiles({ migrationsFolder: './drizzle' })
   const sql = postgres(url, { prepare: false, ssl: false })

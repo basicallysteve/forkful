@@ -1,10 +1,10 @@
 # Food log flow
 
-How a User logs a Food they ate and how the Daily Log for a day is read back. Covers `food_log_entries`. Decision record: ADR-0025 (the log is a decoupled nutrition ledger with frozen macros and a client-derived local day). Terms (Food Log Entry, Daily Log, Log Date, Meal Slot) are in `CONTEXT.md`.
+How a User logs a Food they ate and how the Daily Log for a day is read back. Covers `food_log_entries`, logged from a Food or a Product. Decision record: ADR-0025 (the log is a decoupled nutrition ledger with frozen macros and a client-derived local day). Terms (Food Log Entry, Daily Log, Log Date, Meal Slot) are in `CONTEXT.md`.
 
-Last verified: 2026-11-25, against 524861d
+Last verified: 2026-12-03, against 556706e plus #132 (take from pantry)
 
-Key code: `src/views/Log/Index.tsx`, `src/views/Log/LogFoodDialog.tsx`, `src/lib/api/foodLog.ts`, `app/api/log/route.ts`, `src/lib/foodLog.ts` (`createFoodLogEntry`, `computeFrozenMacros`, `getDailyLog`), `src/utils/foodNutrition.ts` (`macrosFor`, `unitResolvesForFood`), `src/utils/mealSlots.ts` (`groupEntriesBySlot`).
+Key code: `src/views/Log/Index.tsx`, `src/views/Log/LogFoodDialog.tsx`, `src/lib/api/foodLog.ts`, `app/api/log/route.ts`, `app/api/log/search/route.ts` (`searchLoggables` in `src/lib/foodLog.ts`), `src/lib/foodLog.ts` (`createFoodLogEntry`, `computeFrozenMacros`, `getDailyLog`), `src/utils/foodNutrition.ts` (`macrosFor`, `unitResolvesForFood`), `src/utils/mealSlots.ts` (`groupEntriesBySlot`).
 
 ```mermaid
 flowchart TD
@@ -47,9 +47,92 @@ flowchart TD
     R201 --> Read
 ```
 
+## Logging a Product
+
+A Product entry uses the same route. The body carries `sourceType: product` and `productId` instead of `foodId`; sending both is a 400. Nutrition comes from the Product's Serving Definition (anchor, Density and Measurements, ADR-0028) through the same `computeFrozenMacros`.
+
+```mermaid
+flowchart TD
+    Submit["POST /api/log<br/>sourceType product, productId, amount, unit, logDate"] --> Both{"foodId and productId both sent?"}
+    Both -->|"Yes"| R400a["400 send either foodId or productId"]
+    Both -->|"No"| Pid{"productId a positive integer?"}
+    Pid -->|"No"| R400b["400 productId must be a positive integer"]
+    Pid -->|"Yes"| Create["createFoodLogEntry (inside taskRunner)"]
+    Create --> Row{"Product exists and is not soft-deleted?"}
+    Row -->|"No"| R404["404 Product not found"]
+    Row -->|"Yes"| Unit{"Unit is one the Product offers?"}
+    Unit -->|"No"| R400c["400 Invalid unit"]
+    Unit -->|"Yes"| Freeze["computeFrozenMacros from the Product<br/>(e.g. 340 g of a 100 kcal per 170 g Product = 200 kcal)"]
+    Freeze --> Insert["Insert food_log_entries:<br/>source_type product, product_id, frozen macros,<br/>nutrition_status complete (default)"]
+    Insert --> R201["201 entry"]
+    R201 --> Read["GET /api/log?date=...<br/>left joins foods and products,<br/>entry shows the Product's name"]
+```
+
+## Taking from the pantry
+
+`POST /api/log` also takes an optional `pantryItemId` (one source id plus an optional pantry link; ADR-0025 amendment, #301). The deduction and the insert run in one transaction. The entry stores only `pantry_item_id`; the deducted amount is not stored, and deleting the entry never restores stock.
+
+```mermaid
+flowchart TD
+    Submit["POST /api/log with pantryItemId"] --> Pid{"pantryItemId a positive integer?"}
+    Pid -->|"No"| R400a["400 pantryItemId must be a positive integer"]
+    Pid -->|"Yes"| Tx["createFoodLogEntry opens a transaction<br/>(source and unit checks as above)"]
+    Tx --> Item{"Pantry Item is the User's and not soft-deleted?"}
+    Item -->|"No"| R404["404 Pantry item not found<br/>(nothing written)"]
+    Item -->|"Yes"| Match{"Item's food_id or product_id<br/>equals the logged source?"}
+    Match -->|"No"| R400b["400 pantry item is not the source<br/>(rolled back)"]
+    Match -->|"Yes"| Conv{"Logged unit converts to the item's unit?<br/>(same category, or mass to volume with Density, ADR-0009)"}
+    Conv -->|"No"| R400c["400 unit cannot convert<br/>(rolled back)"]
+    Conv -->|"Yes"| Deduct["current_size_amount =<br/>GREATEST(0, current - converted)<br/>frozen and expired items included,<br/>frozen_date untouched"]
+    Deduct --> Insert["Insert the entry with pantry_item_id<br/>and full frozen macros, even if stock was short"]
+    Insert --> R201["201 entry"]
+```
+
+## Searching in the dialog
+
+The Log food dialog makes one request per query, `GET /api/log/search?q=&slot=&today=` (the slot is the one being logged; `today` is the user's local day, which the 30-day window counts back from). The answer has four groups: **Suggested for Lunch** (the slot being logged) (#525), then **In your pantry** (one row per Pantry Item with stock left, soonest-expiring first, with what is left and an expiry note), then Foods and Products. A Food or Product the user has in stock appears only in the pantry group, and a suggested one only in Suggested; a suggested one that is also in stock shows once, in Suggested, with what is left ("3 cups in pantry"), and picking it ticks Take from pantry (soonest-expiring item) and prefills the last amount, converted into the pantry unit when needed. Each Suggested row reads "Last entered: 2 cups · yesterday" (hidden for a zero amount). With an empty query it lists Suggested and the pantry group, and shows nothing (no message) when both are empty. Typing filters Suggested by name first (matching ones stay on top), then the grouped search runs as before.
+
+```mermaid
+flowchart TD
+    Type["User opens the dialog or types<br/>(typing waits 300 ms; an empty query runs at once)"] --> Req["GET /api/log/search?q="]
+    Req --> Auth{"Signed in?"}
+    Auth -->|"No"| R401["401 Unauthorized"]
+    Auth -->|"Yes"| Search["searchLoggables(userId, q, slot)"]
+    Search --> Sugg["Suggestions (needs a slot): one aggregate query over this user's<br/>live entries for the slot in the last 30 days, grouped per Food or Product,<br/>most often logged first, ties most recent, max 8.<br/>Window counts from the client's local today.<br/>Soft-deleted entries and items and Parent Foods left out;<br/>a query keeps only name matches"]
+    Sugg --> Stock["One read: the user's stocked Food and Product ids<br/>(live pantry items, quantity above 0)"]
+    Stock --> Pantry["Pantry read joined to Food or Product, matching q:<br/>soonest-expiring first, no date last, max 20.<br/>Expired and frozen items are included"]
+    Pantry --> Q{"Empty query, or 1-2 characters?"}
+    Q -->|"Yes"| PantryOnly["foods and products: empty"]
+    Q -->|"No"| Catalog["Foods: every word matches, relevance order.<br/>Products: name contains the phrase.<br/>Stocked and suggested ids excluded, each max 20"]
+    PantryOnly --> Res
+    Catalog --> Res["200 { suggested, pantry, foods, products }"]
+    Res --> Stale{"Still the latest query?"}
+    Stale -->|"No"| Drop["Result dropped"]
+    Stale -->|"Yes"| Show["Suggested, In your pantry, Foods, Products.<br/>Empty query and empty lists: nothing shown.<br/>Picking a suggestion prefills its last amount and unit;<br/>a stocked one also ticks Take from pantry"]
+    Req -->|"Network or server error"| Err["One error with one Retry<br/>(Retry repeats the same single request)"]
+```
+
+## Taking from the pantry in the dialog
+
+Picking a row from **In your pantry** opens the confirm step with **Take from pantry** ticked, and only units convertible to the Pantry Item's unit are offered. Picking from Foods or Products shows no checkbox (the user has no stock of it). Saving with it ticked sends `pantryItemId`; the write path is the one from #132.
+
+```mermaid
+flowchart TD
+    Pick{"Picked from"} -->|"In your pantry"| Ticked["Take from pantry ticked:<br/>Yogurt, 2 cups left.<br/>Units limited to those convertible to the item's unit"]
+    Pick -->|"Foods or Products"| NoBox["No checkbox, all units"]
+    Ticked --> Untick{"User unticks?"}
+    Untick -->|"Yes"| All["All units offered, no pantryItemId sent"]
+    Untick -->|"No"| Save
+    All --> Save["POST /api/log"]
+    NoBox --> Save
+    Save --> Ok{"Saved?"}
+    Ok -->|"Yes, with pantryItemId"| Deduct["Server deducts the converted amount, floored at 0.<br/>The entry keeps pantry_item_id: its Daily Log row reads From pantry"]
+    Ok -->|"Offline or 500"| Keep["Dialog stays open with its values and shows an error"]
+```
+
 ## Notes
 
 - The macros are frozen when the entry is created and never recomputed on read, so editing a Food later does not change past totals (ADR-0025, Decision 2).
-- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code today only writes `source_type = food`, and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. ADR-0025's optional pantry link and stock deduction are not in the schema or the code yet. This diagram shows what runs today.
+- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code today writes `source_type = food` or `product`, and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. `recipe_id`, `pantry_item_id` and `nutrition_status` (`complete`, `estimated`, `incomplete`; default `complete`) exist in the schema, but only `pantry_item_id` is written today (when the request carries `pantryItemId`) and no deducted amount is stored (#301). All three are `ON DELETE SET NULL` or defaulted. This diagram shows what runs today.
 - `food_id` is `ON DELETE SET NULL` and the entry survives on its frozen macros; `user_id` cascades, so deleting an account removes its log.
 - `meal_slot` is a text snapshot, not a foreign key: renaming or removing a slot in the profile never rewrites past entries, which then show under Other.
