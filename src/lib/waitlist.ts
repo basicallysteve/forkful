@@ -186,13 +186,22 @@ export async function listWaitlist(): Promise<WaitlistAdminEntry[]> {
   return [...entries, ...detached].sort((a, b) => b.dateAdded.getTime() - a.dateAdded.getTime())
 }
 
-/** Admin removal of a Waitlist Entry. Returns false when it did not exist. Never touches a User or an Invite. */
+/**
+ * Admin removal of a Waitlist Entry. Returns false when it did not exist. Also turns off the
+ * marketing opt-in of the User with that email (case-insensitive), so the Resend sync does not
+ * add them back. Changes nothing else on the User and never touches an Invite.
+ */
 export async function deleteWaitlistEntry(id: number): Promise<boolean> {
   const removed = await taskRunner.run(
     () => db.delete(waitlistEntries).where(eq(waitlistEntries.id, id)).returning({ id: waitlistEntries.id, email: waitlistEntries.email }),
     'waitlist.admin-delete',
   )
   if (removed.length === 0) return false
+  await taskRunner.run(
+    () => db.update(users).set({ marketingEmailOptIn: false })
+      .where(sql`lower(${users.email}) = lower(${removed[0].email})`),
+    'waitlist.admin-delete-opt-out',
+  )
   removeContactLater(removed[0].email)
   return true
 }
