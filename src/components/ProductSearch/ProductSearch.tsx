@@ -72,6 +72,8 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   const [suggestions, setSuggestions] = useState<SuggestionGroup[]>([])
   const [noResults, setNoResults] = useState(false)
   const [searching, setSearching] = useState(false)
+  // The product search itself failed (#579); "add new" is hidden then, it could duplicate a product.
+  const [searchError, setSearchError] = useState(false)
   const [addName, setAddName] = useState<string | null>(null)
   const { status } = useSession()
   // Set when the list closes (Escape, blur, select) so the live region stops reporting it.
@@ -104,6 +106,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
   async function handleComplete(e: AutoCompleteCompleteEvent) {
     const query = e.query.trim()
     setNoResults(false)
+    setSearchError(false)
     setDismissed(false)
     if (!query) {
       latestQueryRef.current = ''
@@ -136,7 +139,14 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
 
         if (latestQueryRef.current !== query) return
 
-        const localItems = localResult.status === 'fulfilled' ? localResult.value.slice(0, 6) : []
+        if (localResult.status === 'rejected') {
+          setSuggestions([])
+          setSearchError(true)
+          setSearching(false)
+          return
+        }
+
+        const localItems = localResult.value.slice(0, 6)
         const usdaItems: USDABrandedItem[] = usdaResult.status === 'fulfilled'
           ? ((usdaResult.value.products ?? []) as USDABrandedItem[]).slice(0, 8)
           : []
@@ -179,7 +189,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
       } catch {
         if (latestQueryRef.current !== query) return
         setSuggestions([])
-        setNoResults(true)
+        setSearchError(true)
         setSearching(false)
       }
     }, 400)
@@ -336,9 +346,11 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
           />
           <AutocompleteStatus
             className="product-search-empty"
-            visible={noResults}
+            visible={noResults || searchError}
             message={
-              noResults
+              searchError
+                ? "Couldn't search products."
+                : noResults
                 ? 'No products found. Try scanning a barcode.'
                 : dismissed
                   ? ''
@@ -349,17 +361,27 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
                     : ''
             }
           >
-            <button
-              type="button"
-              className="product-search-empty-action"
-              onClick={() => {
-                focusBarcodePanelRef.current = true
-                setActiveTab('barcode')
-                setNoResults(false)
-              }}
-            >
-              Scan a barcode
-            </button>
+            {searchError ? (
+              <button
+                type="button"
+                className="product-search-empty-action"
+                onClick={(e) => acRef.current?.search(e, inputValue)}
+              >
+                Try again
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="product-search-empty-action"
+                onClick={() => {
+                  focusBarcodePanelRef.current = true
+                  setActiveTab('barcode')
+                  setNoResults(false)
+                }}
+              >
+                Scan a barcode
+              </button>
+            )}
           </AutocompleteStatus>
         </div>
       )}

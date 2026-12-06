@@ -51,17 +51,14 @@ export async function searchProductGroups(
 }
 
 export async function getProducts(options: ProductQueryOptions & { userId?: number } = {}): Promise<Product[]> {
-  try {
-    if (options.search) return await searchProductGroups(options.search, { userId: options.userId })
+  // A database error is not an empty list (#579): let it surface so the route answers 5xx.
+  if (options.search) return searchProductGroups(options.search, { userId: options.userId })
 
-    const orderByCol = options.sortBy === 'calories' ? products.calories : products.name
-    const orderBy = options.sortDir === 'desc' ? desc(orderByCol) : asc(orderByCol)
-    const rows = await dbSpan('products.list', () =>
-      db.select().from(products).where(isNull(products.dateDeleted)).orderBy(orderBy).limit(PRODUCT_LIST_LIMIT))
-    return rows.map(mapProduct)
-  } catch {
-    return []
-  }
+  const orderByCol = options.sortBy === 'calories' ? products.calories : products.name
+  const orderBy = options.sortDir === 'desc' ? desc(orderByCol) : asc(orderByCol)
+  const rows = await dbSpan('products.list', () =>
+    db.select().from(products).where(isNull(products.dateDeleted)).orderBy(orderBy).limit(PRODUCT_LIST_LIMIT))
+  return rows.map(mapProduct)
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
