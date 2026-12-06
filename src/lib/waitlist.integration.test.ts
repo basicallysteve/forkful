@@ -114,7 +114,7 @@ describe('waitlist integration tests', () => {
   describe('marketing opt-out when leaving', () => {
     const addInvited = async (name: string, optIn: boolean) => {
       await pool.query('INSERT INTO users (username, email, marketing_email_opt_in) VALUES ($1, $2, $3)', [`itest-lv-${name}`, `itest-lv-${name}@example.com`, optIn])
-      await pool.query('INSERT INTO invites (email, code_hash) VALUES ($1, $2)', [`itest-lv-${name}@example.com`, '0'.repeat(64)])
+      await pool.query('INSERT INTO invites (email, code_hash) VALUES ($1, $2)', [`itest-lv-${name}@example.com`, name.padEnd(64, 'f')])
     }
     const user = async (name: string) =>
       (await pool.query('SELECT marketing_email_opt_in, date_deleted, username FROM users WHERE username = $1', [`itest-lv-${name}`])).rows[0]
