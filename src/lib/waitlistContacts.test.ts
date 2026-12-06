@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const deleted: { rows: Array<{ id: number; email: string }> } = { rows: [] }
 const selectRows: { rows: unknown[] } = { rows: [] }
+const updateFailure: { error: Error | null } = { error: null }
 vi.mock('@/db', () => {
   const chain = () => {
     const c: Record<string, unknown> = {}
@@ -12,7 +13,7 @@ vi.mock('@/db', () => {
     c.then = (resolve: (v: unknown) => unknown) => resolve(deleted.rows)
     return c
   }
-  const update = () => ({ set: () => ({ where: () => Promise.resolve([]) }) })
+  const update = () => ({ set: () => ({ where: () => (updateFailure.error ? Promise.reject(updateFailure.error) : Promise.resolve([])) }) })
   return { db: { delete: chain, select: chain, update } }
 })
 vi.mock('@/lib/TaskRunner', () => ({ taskRunner: { run: (fn: () => unknown) => fn() } }))
@@ -36,6 +37,7 @@ beforeEach(() => {
   mockRemove.mockReset().mockResolvedValue(undefined)
   deleted.rows = []
   selectRows.rows = []
+  updateFailure.error = null
 })
 
 describe('leaving the waitlist removes the Resend contact', () => {
@@ -56,6 +58,14 @@ describe('leaving the waitlist removes the Resend contact', () => {
     mockRemove.mockRejectedValue(new Error('resend down'))
     expect(await leaveWaitlist(signWaitlistLeaveToken('sam@example.com'))).toBe('removed')
     await expect(flushAfter()).resolves.toBeUndefined()
+  })
+
+  it('still removes the Resend contact when the marketing opt-out update fails', async () => {
+    deleted.rows = [{ id: 7, email: 'sam@example.com' }]
+    updateFailure.error = new Error('opt-out update failed')
+    expect(await deleteWaitlistEntry(7)).toBe(true)
+    await flushAfter()
+    expect(mockRemove).toHaveBeenCalledWith('sam@example.com')
   })
 
   it('a stalled Resend call never blocks leaving or deactivating the account', async () => {
