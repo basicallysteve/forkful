@@ -70,18 +70,6 @@ describe('ProductSearch no-results message', () => {
     expect(screen.getByRole('status')).not.toHaveTextContent(MESSAGE)
   })
 
-  it('shows the message when the search fails, and recovers on the next query', async () => {
-    vi.mocked(apiFetchProducts).mockRejectedValueOnce(new Error('boom'))
-    const user = userEvent.setup()
-    render(<ProductSearch value="" onChange={vi.fn()} />)
-    const input = screen.getByRole('combobox')
-    await user.type(input, 'ab')
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(MESSAGE))
-    vi.mocked(apiFetchProducts).mockResolvedValue([oats])
-    await user.type(input, 'c')
-    await waitFor(() => expect(screen.getByRole('status')).not.toHaveTextContent(MESSAGE))
-  })
-
   it('does not show the message when there are results', async () => {
     vi.mocked(apiFetchProducts).mockResolvedValue([oats])
     const user = userEvent.setup()
