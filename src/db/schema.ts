@@ -8,6 +8,8 @@ export const productSourceEnum = pgEnum('product_source', ['manual', 'open_food_
 export const recipeSuggestionFrequencyEnum = pgEnum('recipe_suggestion_frequency', ['never', 'weekly', 'monthly']);
 export const pantryExpirationFrequencyEnum = pgEnum('pantry_expiration_frequency', ['never', 'daily', 'weekly']);
 export const accountClosureActionEnum = pgEnum('account_closure_action', ['deactivated', 'deleted']);
+// How full a Pantry Item is when tracked by eye (#347, ADR-0038). Empty is never stored: it removes the item.
+export const pantryFillLevelEnum = pgEnum('pantry_fill_level', ['full', 'partially_used', 'almost_empty']);
 export const shoppingListStatusEnum = pgEnum('shopping_list_status', ['active', 'archived']);
 export const shoppingListItemSourceTypeEnum = pgEnum('shopping_list_item_source_type', ['food', 'product', 'freeform']);
 export const shoppingListItemStatusEnum = pgEnum('shopping_list_item_status', ['to_buy', 'bought', 'unavailable']);
@@ -185,10 +187,14 @@ export const pantryItems = pgTable('pantry_items', {
   originalSizeUnit: varchar('original_size_unit', { length: 50 }),
   currentSizeAmount: numeric('current_size_amount', { precision: 10, scale: 2 }).notNull(),
   currentSizeUnit: varchar('current_size_unit', { length: 50 }),
+  // Null = Exact Tracking. When set, currentSizeAmount holds the Fill Level Estimate (ADR-0038).
+  fillLevel: pantryFillLevelEnum('fill_level'),
   addedDate: timestamp('added_date').defaultNow().notNull(),
   frozenDate: timestamp('frozen_date'),
   dateDeleted: timestamp('date_deleted'),
 }, (t) => ({
+  // Prepared Meals (source_type 'recipe') are never tracked by Fill Level (ADR-0019, ADR-0038).
+  fillLevelNotForRecipe: check('pantry_items_fill_level_not_for_recipe', sql`${t.fillLevel} IS NULL OR ${t.sourceType} <> 'recipe'`),
   // The Log search reads a user's live pantry rows once to get their stocked food/product ids (#554, #550).
   userLiveIdx: index('pantry_items_user_live_idx').on(t.userId).where(sql`${t.dateDeleted} IS NULL`),
 }));

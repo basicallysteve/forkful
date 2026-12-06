@@ -52,6 +52,7 @@ function mapPantryItem(
     addedDate: row.addedDate ? new Date(row.addedDate) : new Date(),
     status: calculatePantryStatus(expirationDate),
     frozenDate: row.frozenDate ? new Date(row.frozenDate) : null,
+    fillLevel: row.fillLevel ?? null,
   }
 }
 

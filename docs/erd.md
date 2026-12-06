@@ -281,6 +281,7 @@ erDiagram
         varchar original_size_unit "(50), Nullable"
         numeric current_size_amount "(10,2)"
         varchar current_size_unit "(50), Nullable"
+        enum fill_level "pantry_fill_level: full, partially_used, almost_empty. Nullable, null = exact tracking, CHECK null when source_type is recipe"
         timestamp added_date "default now"
         timestamp frozen_date "Nullable"
         timestamp date_deleted "Nullable, soft delete"
