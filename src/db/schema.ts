@@ -351,6 +351,9 @@ export const foodLogEntries = pgTable('food_log_entries', {
   productId: integer('product_id').references(() => products.id, { onDelete: 'set null' }),
   recipeId: integer('recipe_id').references(() => recipes.id, { onDelete: 'set null' }),
   pantryItemId: integer('pantry_item_id').references(() => pantryItems.id, { onDelete: 'set null' }),
+  // The referent's name at log time (#544), so a rename or soft-delete of the Food/Product never changes
+  // the logged row. Null on rows logged before this column existed (they fall back to the live join).
+  nameSnapshot: varchar('name_snapshot'),
   // How trustworthy the frozen macros are; entries logged from a Food or Product are 'complete'.
   nutritionStatus: foodLogNutritionStatusEnum('nutrition_status').notNull().default('complete'),
   // Resolved amount + unit at log time, retained for provenance and display. Unit is constrained to
