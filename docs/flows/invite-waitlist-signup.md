@@ -38,7 +38,7 @@ flowchart TD
 
     AdminList --> Revoke["Admin: revoke invite<br/>revokeInvite deletes the row"]
     Revoke --> Locked["hasAccess false on the user's next request<br/>(nothing is cached)"]
-    AdminList --> DelEntry["Admin: delete entry<br/>turns off the matching User&#39;s marketing opt-in only<br/>never touches an Invite"]
+    AdminList --> DelEntry["Admin: delete entry<br/>turns off the matching user's marketing opt-in only<br/>never touches an Invite"]
 ```
 
 ## Sign-up with an Invite, and the access check

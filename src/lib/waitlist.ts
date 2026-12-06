@@ -4,6 +4,7 @@ import { db } from '@/db'
 import { invites, users, waitlistEntries } from '@/db/schema'
 import { taskRunner } from '@/lib/TaskRunner'
 import { after } from 'next/server'
+import { captureError } from '@/lib/logger'
 import { deactivateAccount } from '@/lib/users'
 import { safeRemoveContact } from '@/lib/resendContacts'
 
@@ -197,11 +198,16 @@ export async function deleteWaitlistEntry(id: number): Promise<boolean> {
     'waitlist.admin-delete',
   )
   if (removed.length === 0) return false
-  await taskRunner.run(
-    () => db.update(users).set({ marketingEmailOptIn: false })
-      .where(sql`lower(${users.email}) = lower(${removed[0].email})`),
-    'waitlist.admin-delete-opt-out',
-  )
+  try {
+    await taskRunner.run(
+      () => db.update(users).set({ marketingEmailOptIn: false })
+        .where(sql`lower(${users.email}) = lower(${removed[0].email})`),
+      'waitlist.admin-delete-opt-out',
+    )
+  } catch (error) {
+    // The entry is already deleted; keep going so the Resend contact is still removed.
+    captureError(error, { area: 'waitlist.admin-delete-opt-out' })
+  }
   removeContactLater(removed[0].email)
   return true
 }
