@@ -12,7 +12,8 @@ vi.mock('@/db', () => {
     c.then = (resolve: (v: unknown) => unknown) => resolve(deleted.rows)
     return c
   }
-  return { db: { delete: chain, select: chain } }
+  const update = () => ({ set: () => ({ where: () => Promise.resolve([]) }) })
+  return { db: { delete: chain, select: chain, update } }
 })
 vi.mock('@/lib/TaskRunner', () => ({ taskRunner: { run: (fn: () => unknown) => fn() } }))
 const deactivate = vi.fn()

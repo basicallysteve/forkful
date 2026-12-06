@@ -144,4 +144,24 @@ describe('waitlist admin data layer', () => {
     expect((await pool.query("SELECT 1 FROM users WHERE email = 'itest-wl-u3@example.com'")).rowCount).toBe(1)
     expect(await inviteRows('itest-wl-u3@example.com')).toHaveLength(1)
   })
+  it('deleting an entry turns off the opt-in of the user with that email (any casing), changing nothing else', async () => {
+    await pool.query("INSERT INTO users (username, email, marketing_email_opt_in) VALUES ('itest-wl-o1', 'ITest-WL-O1@example.com', true)")
+    await pool.query("INSERT INTO users (username, email, marketing_email_opt_in) VALUES ('itest-wl-o2', 'itest-wl-o2@example.com', true)")
+    const id = await addEntry('itest-wl-o1@example.com')
+    await createInvite({ email: 'itest-wl-o1@example.com' })
+    expect(await deleteWaitlistEntry(id)).toBe(true)
+    const u1 = (await pool.query("SELECT marketing_email_opt_in, date_deleted FROM users WHERE username = 'itest-wl-o1'")).rows[0]
+    expect(u1.marketing_email_opt_in).toBe(false)
+    expect(u1.date_deleted).toBeNull()
+    const u2 = (await pool.query("SELECT marketing_email_opt_in FROM users WHERE username = 'itest-wl-o2'")).rows[0]
+    expect(u2.marketing_email_opt_in).toBe(true)
+    expect(await inviteRows('itest-wl-o1@example.com')).toHaveLength(1)
+  })
+
+  it('deleting a missing entry id changes no user opt-in', async () => {
+    await pool.query("INSERT INTO users (username, email, marketing_email_opt_in) VALUES ('itest-wl-o3', 'itest-wl-o3@example.com', true)")
+    expect(await deleteWaitlistEntry(2147483000)).toBe(false)
+    const u = (await pool.query("SELECT marketing_email_opt_in FROM users WHERE username = 'itest-wl-o3'")).rows[0]
+    expect(u.marketing_email_opt_in).toBe(true)
+  })
 })
