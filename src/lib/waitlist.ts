@@ -3,12 +3,26 @@ import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { invites, users, waitlistEntries } from '@/db/schema'
 import { taskRunner } from '@/lib/TaskRunner'
+import { after } from 'next/server'
 import { deactivateAccount } from '@/lib/users'
 import { safeRemoveContact } from '@/lib/resendContacts'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_EMAIL_LENGTH = 254
 const MAX_NAME_LENGTH = 100
+
+/**
+ * Removes the Resend contact after the response, so a slow or hung Resend call never delays the
+ * caller. Failures are logged by safeRemoveContact. Outside a request scope (scripts) it runs inline-detached.
+ */
+function removeContactLater(email: string): void {
+  const run = () => safeRemoveContact(email).catch(() => undefined)
+  try {
+    after(run)
+  } catch {
+    void run()
+  }
+}
 
 export type JoinWaitlistInput = {
   email: string
@@ -116,10 +130,9 @@ export async function leaveWaitlist(token: string | undefined): Promise<'removed
     () => db.delete(waitlistEntries).where(eq(sql`lower(${waitlistEntries.email})`, email)),
     'waitlist.leave',
   )
-  // Best effort: a Resend failure is logged by safeRemoveContact and never blocks leaving.
-  await safeRemoveContact(email).catch(() => undefined)
   const userId = await findLeavingAccount(email)
   if (userId !== null) await taskRunner.run(() => deactivateAccount(userId), 'waitlist.leave-deactivate')
+  removeContactLater(email)
   return 'removed'
 }
 
@@ -180,6 +193,6 @@ export async function deleteWaitlistEntry(id: number): Promise<boolean> {
     'waitlist.admin-delete',
   )
   if (removed.length === 0) return false
-  await safeRemoveContact(removed[0].email).catch(() => undefined)
+  removeContactLater(removed[0].email)
   return true
 }

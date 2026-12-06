@@ -15,7 +15,7 @@ import { parseArgs } from 'node:util'
 import { existsSync, readFileSync } from 'node:fs'
 import { eq, isNull, and } from 'drizzle-orm'
 import { assertSafeSeedTarget } from './seedGuard'
-import { assertSyncAllowed, mergeRecipients, runSync } from './waitlistContactSync'
+import { assertResendKey, assertSyncAllowed, mergeRecipients, runSync } from './waitlistContactSync'
 import { db } from '@/db'
 import { users, waitlistEntries } from '@/db/schema'
 import { addContact } from '@/lib/resendContacts'
@@ -31,6 +31,7 @@ const { values: args } = parseArgs({
 })
 const dryRun = args['dry-run'] ?? false
 assertSyncAllowed({ dryRun, env: process.env })
+if (!dryRun) assertResendKey(process.env)
 
 const [entries, accounts] = await Promise.all([
   db.select({ email: waitlistEntries.email, name: waitlistEntries.name, marketingEmailOptIn: waitlistEntries.marketingEmailOptIn })

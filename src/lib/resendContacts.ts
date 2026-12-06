@@ -54,6 +54,11 @@ async function request(fn: () => Promise<ResendResult>, maxRetries: number): Pro
   }
 }
 
+/** Fixed message plus status and code: Resend's own text can echo the address. */
+function resendError(action: string, e: NonNullable<ResendResult['error']>): Error {
+  return new Error(`Resend contact ${action} failed: ${e.name} (${e.statusCode ?? 'no status'})`)
+}
+
 const isNotFound = (e: NonNullable<ResendResult['error']>) => e.name === 'not_found' || e.statusCode === 404
 const isAlreadyExists = (e: NonNullable<ResendResult['error']>) => /already exists/i.test(e.message)
 
@@ -73,21 +78,21 @@ export async function addContact(
   // Look first so a person who unsubscribed in Resend is never resubscribed.
   const found = await request(() => resend.contacts.get({ email: input.email }) as Promise<ResendResult>, retries)
   if (found.error) {
-    if (!isNotFound(found.error)) throw new Error(found.error.message)
+    if (!isNotFound(found.error)) throw resendError('lookup', found.error)
   } else {
     return (found.data as { unsubscribed?: boolean } | null)?.unsubscribed ? 'unsubscribed' : 'exists'
   }
 
   const segmentId = process.env.RESEND_WAITLIST_SEGMENT_ID?.trim()
+  // No `unsubscribed` flag: if Resend upserts in a lookup/create race it must not resubscribe anyone.
   const created = await request(() => resend.contacts.create({
     email: input.email,
-    unsubscribed: false,
     ...(input.name ? { firstName: input.name } : {}),
     ...(segmentId ? { segments: [{ id: segmentId }] } : {}),
   }) as Promise<ResendResult>, retries)
   if (created.error) {
     if (isAlreadyExists(created.error)) return 'exists'
-    throw new Error(created.error.message)
+    throw resendError('create', created.error)
   }
   return 'added'
 }
@@ -101,7 +106,7 @@ export async function removeContact(email: string, options: ContactCallOptions =
   )
   if (removed.error) {
     if (isNotFound(removed.error)) return 'not-found'
-    throw new Error(removed.error.message)
+    throw resendError('remove', removed.error)
   }
   return 'removed'
 }
