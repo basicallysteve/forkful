@@ -294,7 +294,7 @@ erDiagram
         int product_id FK "Nullable, ON DELETE SET NULL"
         int recipe_id FK "Nullable, ON DELETE SET NULL"
         int pantry_item_id FK "Nullable, ON DELETE SET NULL"
-        varchar name_snapshot "Nullable, referent name at log time"
+        varchar name_snapshot "Nullable, referent name at log time. Backfilled from live food/product name by migration 0044; null if referent already gone"
         enum nutrition_status "food_log_nutrition_status: complete, estimated, incomplete. Default complete"
         numeric amount "(10,2)"
         varchar unit "(50), Nullable"
