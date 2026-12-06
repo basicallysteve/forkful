@@ -244,6 +244,24 @@ describe('Log view delete with undo', () => {
     expect(await screen.findByText('Deleted Test Granola Bar \u00b7 2 g')).toBeTruthy()
   })
 
+  it('shows the name snapshot on the row and in the Undo toast, not the live name', async () => {
+    const renamed: FoodLogEntry = { ...entry(4, 'Test Renamed Food', 'Breakfast'), nameSnapshot: 'Test Old Food' }
+    apiFetchDailyLog.mockResolvedValue(dailyLog([renamed]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Old Food')
+    expect(screen.queryByText('Test Renamed Food')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Test Old Food' }))
+    expect(await screen.findByText('Deleted Test Old Food \u00b7 2 g')).toBeTruthy()
+  })
+
+  it('shows the name snapshot when the Food has been deleted', async () => {
+    const orphan: FoodLogEntry = { ...entry(5, 'unused', 'Breakfast'), food: null, foodId: null, nameSnapshot: 'Test Gone Food' }
+    apiFetchDailyLog.mockResolvedValue(dailyLog([orphan]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Gone Food')
+    expect(screen.queryByText('Deleted food')).toBeNull()
+  })
+
   it('keeps the product name on a product entry after Undo', async () => {
     const productEntry: FoodLogEntry = {
       ...entry(3, 'unused', 'Breakfast'),

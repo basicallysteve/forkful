@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll, afterEach } from 'vitest'
 import { Pool } from 'pg'
 import { createFoodLogEntry, getDailyLog, deleteFoodLogEntry, restoreFoodLogEntry } from './foodLog'
 import { createPantryItem } from './pantry'
-import { createFood } from './foods'
+import { createFood, updateFood, deleteFood } from './foods'
 import { signUp, updateMealSlots } from './users'
 
 const connectionString = process.env.DATABASE_URL || `postgresql://${process.env.DATABASE_USER}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`
@@ -62,6 +62,24 @@ describe('food log data layer (integration)', () => {
     expect(entry.fat).toBe(16)
     expect(entry.food?.name).toBe('ITestLog Chicken')
     expect(entry.logDate).toBe('2026-08-19')
+  })
+
+  it('keeps the logged name after the Food is renamed, and after it is soft-deleted (#544)', async () => {
+    const user = await createTestUser('snap')
+    const food = await createTestFood()
+
+    const created = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
+    expect(created.nameSnapshot).toBe('ITestLog Chicken')
+
+    await updateFood(food.id, { name: 'ITestLog Renamed Chicken' })
+    const [renamed] = (await getDailyLog(user.id, '2026-08-19')).entries
+    expect(renamed.food?.name).toBe('ITestLog Renamed Chicken')
+    expect(renamed.nameSnapshot).toBe('ITestLog Chicken')
+
+    await deleteFood(food.id)
+    const [deleted] = (await getDailyLog(user.id, '2026-08-19')).entries
+    expect(deleted.food).toBeNull()
+    expect(deleted.nameSnapshot).toBe('ITestLog Chicken')
   })
 
   it('freezes macros against later changes to the referent Food', async () => {
