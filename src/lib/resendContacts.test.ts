@@ -70,7 +70,7 @@ describe('contact calls outside production', () => {
 })
 
 describe('addContact in production', () => {
-  it('creates a missing contact, subscribed, with the production key', async () => {
+  it('creates a missing contact, without an unsubscribed flag, with the production key', async () => {
     get.mockResolvedValue(notFound())
     create.mockResolvedValue(ok({ id: 'c1' }))
     expect(await settle(addContact({ email: EMAIL, name: 'Sam' }))).toBe('added')
@@ -78,7 +78,9 @@ describe('addContact in production', () => {
     expect(get).toHaveBeenCalledWith({ email: EMAIL })
     expect(create).toHaveBeenCalledTimes(1)
     const payload = create.mock.calls[0][0]
-    expect(payload).toMatchObject({ email: EMAIL, firstName: 'Sam', unsubscribed: false })
+    expect(payload).toMatchObject({ email: EMAIL, firstName: 'Sam' })
+    // Never send the flag: an upsert in a lookup/create race must not resubscribe anyone.
+    expect(payload).not.toHaveProperty('unsubscribed')
     expect(payload).not.toHaveProperty('segments')
   })
 
