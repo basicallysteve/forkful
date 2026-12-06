@@ -11,6 +11,7 @@ import { captureError } from '@/lib/logger'
  *   production email or contacts to a sandbox.
  * - Elsewhere: RESEND_SANDBOX_API_KEY, or no client when it is unset. The SDK itself reads
  *   RESEND_BASE_URL, which is how dev reaches the twin.
+ * `requireTwin` (contacts) additionally needs a non-default RESEND_BASE_URL outside production.
  * Key values are never logged.
  */
 export type ResendSelection =
@@ -25,7 +26,7 @@ function isLiveBaseUrl(raw: string | undefined): boolean {
   return url.replace(/\/+$/, '') === LIVE_BASE_URL
 }
 
-export function selectResend(): ResendSelection {
+export function selectResend(options: { requireTwin?: boolean } = {}): ResendSelection {
   if (process.env.VERCEL_ENV === 'production') {
     if (!isLiveBaseUrl(process.env.RESEND_BASE_URL)) {
       captureError(new Error('RESEND_BASE_URL is not the live Resend API in production; Resend call refused'), {
@@ -37,6 +38,8 @@ export function selectResend(): ResendSelection {
   }
   const sandboxKey = process.env.RESEND_SANDBOX_API_KEY
   if (!sandboxKey) return { mode: 'none', resend: null }
+  // Contacts are team-wide: a sandbox key alone could hit the live account, so they need the twin URL too.
+  if (options.requireTwin && !hasTwinBaseUrl(process.env)) return { mode: 'none', resend: null }
   return { mode: 'sandbox', resend: new Resend(sandboxKey) }
 }
 

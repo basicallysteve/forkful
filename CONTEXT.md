@@ -38,7 +38,7 @@ _Convention_: all modal dialogs in the app use the PrimeReact `Dialog` component
 A transactional email sent to a User upon Account Deactivation or Account Deletion. Always sent regardless of the User's Marketing Email Opt-in status. Distinct from marketing or digest emails.
 
 ## Resend Sandbox
-How email and Resend contacts behave outside production (#600). Only production (`VERCEL_ENV` exactly `production`) uses the live `RESEND_API_KEY`. Everywhere else, emails and contact calls use `RESEND_SANDBOX_API_KEY`; with no sandbox key they are logged and skipped. In dev, `RESEND_BASE_URL` points the SDK at the FetchSandbox Resend twin (`https://resend.fetchsandbox.com/`), so nothing reaches the real Resend account. In production, a `RESEND_BASE_URL` other than `https://api.resend.com` makes Forkful refuse every Resend call and report it to Sentry. The choice lives in `src/lib/resendClient.ts`.
+How email and Resend contacts behave outside production (#600). Only production (`VERCEL_ENV` exactly `production`) uses the live `RESEND_API_KEY`. Everywhere else, emails use `RESEND_SANDBOX_API_KEY`, and contact calls use it only when `RESEND_BASE_URL` also points at the twin (contacts are team-wide); otherwise they are logged and skipped. In dev, `RESEND_BASE_URL` points the SDK at the FetchSandbox Resend twin (`https://resend.fetchsandbox.com/`), so nothing reaches the real Resend account. In production, a `RESEND_BASE_URL` other than `https://api.resend.com` makes Forkful refuse every Resend call and report it to Sentry. The choice lives in `src/lib/resendClient.ts`.
 _Avoid_: test mode, dev emails
 
 ## Marketing Email Opt-in

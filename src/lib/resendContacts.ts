@@ -4,7 +4,7 @@ import { selectResend } from '@/lib/resendClient'
 /**
  * Resend contacts for Waitlist Updates (#383, ADR-0032). Contacts are team-wide, so the client
  * comes from selectResend() (#600): the live key only in production, the sandbox key elsewhere
- * (the FetchSandbox twin when RESEND_BASE_URL is set), and nothing when neither applies.
+ * and only with the FetchSandbox twin's RESEND_BASE_URL set; otherwise nothing.
  * Without a client the call is logged (no addresses) and skipped.
  */
 export type ContactResult = 'added' | 'exists' | 'unsubscribed' | 'removed' | 'not-found' | 'skipped'
@@ -71,7 +71,7 @@ export async function addContact(
   input: { email: string; name?: string | null },
   options: ContactCallOptions = {},
 ): Promise<ContactResult> {
-  const { resend } = selectResend()
+  const { resend } = selectResend({ requireTwin: true })
   if (!resend) return skipped('add')
   const retries = options.maxRetries ?? DEFAULT_MAX_RETRIES
 
@@ -98,7 +98,7 @@ export async function addContact(
 }
 
 export async function removeContact(email: string, options: ContactCallOptions = {}): Promise<ContactResult> {
-  const { resend } = selectResend()
+  const { resend } = selectResend({ requireTwin: true })
   if (!resend) return skipped('remove')
   const removed = await request(
     () => resend.contacts.remove({ email }) as Promise<ResendResult>,
