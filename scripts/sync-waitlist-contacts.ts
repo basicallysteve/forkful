@@ -4,10 +4,12 @@
  *
  * Usage:
  *   bun sync:waitlist-contacts -- --dry-run   # dev database, counts only, calls nothing
+ *   bun sync:waitlist-contacts                # dev database into the Resend sandbox twin; needs
+ *                                             # RESEND_SANDBOX_API_KEY and RESEND_BASE_URL in .env.local
  *   bun sync:waitlist-contacts:prod -- --dry-run   # production database, counts only
  *   bun sync:waitlist-contacts:prod           # deliberately syncs production (Steve runs this)
  *
- * Needs RESEND_API_KEY in .env.production; RESEND_WAITLIST_SEGMENT_ID is optional. Contacts
+ * Production needs RESEND_API_KEY in .env.production (dev uses RESEND_SANDBOX_API_KEY); RESEND_WAITLIST_SEGMENT_ID is optional. Contacts
  * Resend already has (subscribed or unsubscribed) are never changed. Throttled below 10
  * requests per second; waits out a 429's retry-after. Output is counts only, never addresses.
  */
