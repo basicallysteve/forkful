@@ -944,7 +944,7 @@ export async function fillPantryGapFromRecipe(
 
 // Finish a shopping trip (see CONTEXT.md "Shopping Trip Completion"). Archives the user's active list,
 // turns every *bought* Food/Product line into exactly one Pantry Item (originalSize = the line's
-// quantity + unit, currentSize equal, expiration carried when set, and a provenance FK back to the
+// quantity + unit, currentSize equal, fillLevel 'full', expiration carried when set, and a provenance FK back to the
 // source line), and never transfers freeform lines. Still-unbought lines (`to_buy` and `unavailable`
 // together) are handled as one group: when `keepUnbought` they move onto a fresh active list, otherwise
 // they are discarded with the archive. The Line Price stays on the archived line — it is never copied
@@ -1001,6 +1001,8 @@ export async function completeShoppingTrip(
         currentSizeAmount: line.amount,
         currentSizeUnit: line.unit,
         shoppingListItemId: line.id,
+        // Trip items are brand new, so they start Full (ADR-0038).
+        fillLevel: 'full' as const,
       })))
     }
 
