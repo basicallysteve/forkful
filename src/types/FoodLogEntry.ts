@@ -27,6 +27,8 @@ export type FoodLogEntry = Macros & {
   productId: number | null
   // The referent Product, resolved for display; null when absent or soft-deleted.
   product: Product | null
+  // The referent's name when logged (#544); null on older entries, which fall back to the live name.
+  nameSnapshot?: string | null
   nutritionStatus: NutritionStatus
   amount: number
   unit: string | null
