@@ -165,7 +165,7 @@ describe('rate limits', () => {
 
   it('does not retry when maxRetries is 0 (request path): the sync retries later', async () => {
     remove.mockResolvedValue(fail('rate_limit_exceeded', 429, 'slow down', { 'retry-after': '1' }))
-    await expect(settle(removeContact(EMAIL, { maxRetries: 0 }))).rejects.toThrow('slow down')
+    await expect(settle(removeContact(EMAIL, { maxRetries: 0 }))).rejects.toThrow('rate_limit_exceeded')
     expect(remove).toHaveBeenCalledTimes(1)
   })
 })
