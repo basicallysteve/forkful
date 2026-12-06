@@ -107,4 +107,16 @@ describe('Recipe scaling', () => {
     expect(screen.queryByText(/scaled/)).toBeNull()
     expect(within(screen.getByText('Serves', { selector: '.servings-scaler-label' }).parentElement as HTMLElement).getByText('4')).toBeTruthy()
   })
+
+  it('resets the scale when a different recipe is shown', async () => {
+    resetRecipeStore()
+    resetFoodStore()
+    const other: RecipeType = { ...recipe, id: 2, shortId: 'ttt22222', name: 'Test Other', serves: 2 }
+    const view = render(<Recipe key={recipe.shortId} recipe={recipe} foods={[flour, salt]} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Increase servings' }))
+    expect(screen.getByText('(scaled ×1.25)')).toBeTruthy()
+    view.rerender(<Recipe key={other.shortId} recipe={other} foods={[flour, salt]} />)
+    expect(screen.queryByText(/scaled/)).toBeNull()
+    expect(screen.getByText('(recipe: 2)')).toBeTruthy()
+  })
 })

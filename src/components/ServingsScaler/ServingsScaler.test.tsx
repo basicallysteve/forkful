@@ -22,6 +22,10 @@ describe('ServingsScaler', () => {
     render(<ServingsScaler recipeServes={4} servings={1} onChange={() => {}} />)
     expect((screen.getByRole('button', { name: 'Decrease servings' }) as HTMLButtonElement).disabled).toBe(true)
   })
+  it('cannot go above 99', () => {
+    render(<ServingsScaler recipeServes={4} servings={99} onChange={() => {}} />)
+    expect((screen.getByRole('button', { name: 'Increase servings' }) as HTMLButtonElement).disabled).toBe(true)
+  })
   it('resets to the recipe servings', async () => {
     const onChange = vi.fn()
     render(<ServingsScaler recipeServes={4} servings={7} onChange={onChange} />)

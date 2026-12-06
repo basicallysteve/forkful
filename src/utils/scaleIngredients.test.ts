@@ -36,8 +36,15 @@ describe('formatFraction', () => {
   it('rounds up to the next whole when closest to it', () => {
     expect(formatFraction(7.9)).toBe('8')
   })
-  it('never shows a non-zero amount as 0', () => {
-    expect(formatFraction(0.1)).toBe('¼')
+  it('shows the real decimal when a non-zero amount would round to 0', () => {
+    expect(formatFraction(0.1)).toBe('0.1')
+    expect(formatFraction(0.05)).toBe('0.05')
+  })
+  it('allows eighths when asked', () => {
+    expect(formatFraction(0.125, { eighths: true })).toBe('⅛')
+    expect(formatFraction(0.375, { eighths: true })).toBe('⅜')
+    expect(formatFraction(0.625, { eighths: true })).toBe('⅝')
+    expect(formatFraction(0.875, { eighths: true })).toBe('⅞')
   })
 })
 
@@ -51,7 +58,26 @@ describe('formatScaledQuantity', () => {
     expect(formatScaledQuantity(7.1, 'g')).toBe('7')
     expect(formatScaledQuantity(0.1, 'g')).toBe('0.5')
   })
+  it('shows up to 2 decimals, trailing zeros trimmed, for kg, l, oz, lb, ml and mg', () => {
+    expect(formatScaledQuantity(2.3, 'kg')).toBe('2.3')
+    expect(formatScaledQuantity(12.7, 'ml')).toBe('12.7')
+    expect(formatScaledQuantity(1.456, 'oz')).toBe('1.46')
+    expect(formatScaledQuantity(3, 'lb')).toBe('3')
+    expect(formatScaledQuantity(0.5, 'l')).toBe('0.5')
+    expect(formatScaledQuantity(250.004, 'mg')).toBe('250')
+  })
+  it('keeps eighths for amounts below 1 tsp or Tbs only', () => {
+    expect(formatScaledQuantity(0.125, 'tsp')).toBe('⅛')
+    expect(formatScaledQuantity(0.375, 'Tbs')).toBe('⅜')
+    expect(formatScaledQuantity(1.125, 'tsp')).toBe('1')
+    expect(formatScaledQuantity(0.125, 'cup')).toBe('0.13')
+  })
+  it('shows the decimal when a fraction unit amount would round to 0', () => {
+    expect(formatScaledQuantity(0.05, 'cup')).toBe('0.05')
+  })
   it('uses fractions for volume and count units', () => {
+    expect(formatScaledQuantity(2 / 3, 'cup')).toBe('⅔')
+    expect(formatScaledQuantity(3.25, 'fl-oz')).toBe('3¼')
     expect(formatScaledQuantity(1.5, 'cup')).toBe('1½')
     expect(formatScaledQuantity(0.75, 'tsp')).toBe('¾')
     expect(formatScaledQuantity(2.5, 'slice')).toBe('2½')
