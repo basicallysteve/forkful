@@ -118,9 +118,15 @@ jobs:
           FETCHSANDBOX_API_KEY: ${{ secrets.FETCHSANDBOX_API_KEY }}
         run: |
           if [ -z "$FETCHSANDBOX_API_KEY" ]; then echo "No FETCHSANDBOX_API_KEY; running without a Resend twin."; exit 0; fi
-          RESPONSE=$(curl -sf -X POST https://fetchsandbox.com/api/sandboxes \
+          # Print only the HTTP status on failure (never the body, which may hold the twin key).
+          CODE=$(curl -s -o "$RUNNER_TEMP/sandbox.json" -w '%{http_code}' -X POST https://fetchsandbox.com/api/sandboxes \
             -H "Authorization: Bearer $FETCHSANDBOX_API_KEY" -H "Content-Type: application/json" \
-            -d '{"service":"resend"}') || { echo "::warning::Resend sandbox provisioning failed; running without a twin."; exit 0; }
+            -d '{"service":"resend"}') || CODE=000
+          if [ "${CODE#2}" = "$CODE" ]; then
+            echo "::warning::Resend sandbox provisioning failed (HTTP $CODE); running without a twin."
+            rm -f "$RUNNER_TEMP/sandbox.json"; exit 0
+          fi
+          RESPONSE=$(cat "$RUNNER_TEMP/sandbox.json"); rm -f "$RUNNER_TEMP/sandbox.json"
           TWIN_KEY=$(echo "$RESPONSE" | jq -r '.credentials[0].api_key // empty')
           [ -n "$TWIN_KEY" ] && echo "::add-mask::$TWIN_KEY"
           SANDBOX_ID=$(echo "$RESPONSE" | jq -r '.id // empty')
