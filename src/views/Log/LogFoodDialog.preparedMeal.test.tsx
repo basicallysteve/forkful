@@ -25,9 +25,9 @@ function open() {
   render(<LogFoodDialog visible mealSlot="Dinner" mealSlots={['Dinner']} logDate="2026-12-07" onHide={() => {}} onLogged={() => {}} />)
 }
 
-async function pickMeal() {
+async function pickMeal(rowText = '250 kcal per serving · 8 servings left') {
   const group = await screen.findByRole('group', { name: 'In your pantry' })
-  expect(within(group).getByText('250 kcal per serving · 8 servings left')).toBeTruthy()
+  expect(within(group).getByText(rowText)).toBeTruthy()
   fireEvent.click(within(group).getByText('Lemon Chicken'))
 }
 
@@ -85,7 +85,7 @@ describe('LogFoodDialog with a Prepared Meal', () => {
   it('says so when the Recipe is not Nutrition Complete, with the partial calories', async () => {
     apiSearchLoggables.mockResolvedValue({ suggested: [], pantry: [meal({ nutritionStatus: 'incomplete' })], foods: [], products: [] })
     open()
-    await pickMeal()
+    await pickMeal('250 kcal per serving (partial) · 8 servings left')
 
     expect(screen.getByText('250 kcal')).toBeTruthy()
     expect(screen.getByText('Some ingredients have no calories, so this is a partial count.')).toBeTruthy()
