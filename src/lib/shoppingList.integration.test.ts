@@ -12,6 +12,7 @@ import {
   createShoppingListProductItem,
   deleteShoppingListItem,
   fillPantryGapFromRecipe,
+  type PantryGapFillResult,
   getArchivedShoppingListById,
   getArchivedShoppingLists,
   getOrCreateActiveShoppingList,
@@ -794,7 +795,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result).not.toBeNull()
       expect(result!.skippedFullyStocked).toBe(0)
@@ -830,7 +831,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result).not.toBeNull()
       expect(result!.items).toHaveLength(0)
@@ -859,7 +860,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result).not.toBeNull()
       expect(result!.items).toHaveLength(1)
@@ -902,7 +903,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result).not.toBeNull()
       expect(result!.items).toHaveLength(1)
@@ -942,7 +943,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result!.items).toHaveLength(1)
       expect(result!.items[0].amount).toBe(2)
@@ -972,7 +973,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result).not.toBeNull()
       expect(result!.items).toHaveLength(1)
