@@ -98,7 +98,7 @@ The rule that only Invited Users may use the parts of Forkful that need an accou
 A one-time transactional email telling Waitlisted Users that Forkful is invite-only for now, that they are on the Waitlist, and that their data is kept. Each Waitlisted User receives it at most once.
 
 ## Waitlist Update
-A "what's coming" email written by the admin and sent by hand to people who opted in: Waitlist Entries that opted in, plus Users with Marketing Email Opt-in. Always carries an unsubscribe link and a link to leave the Waitlist.
+A "what's coming" email written by the admin and sent by hand to people who opted in: Waitlist Entries that opted in, plus Users with Marketing Email Opt-in. Always carries an unsubscribe link and a link to leave the Waitlist. Unsubscribing in Resend turns off the opt-in of the matching Waitlist Entry and User (webhook, #384); re-subscribing in Resend does not turn it back on.
 
 ## Unlimited Recipe Access
 An entitlement to view Recipes without being subject to the Recipe View Limit. Currently held by every Invited User and denied to every Anonymous Visitor. Designed as the extension point for a future free/paid tier split: when tiers ship, only paid Users retain this entitlement and free Users fall under the limit.
