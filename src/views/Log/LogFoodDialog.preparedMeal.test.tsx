@@ -27,7 +27,7 @@ function open() {
 
 async function pickMeal() {
   const group = await screen.findByRole('group', { name: 'In your pantry' })
-  expect(within(group).getByText('8 servings left')).toBeTruthy()
+  expect(within(group).getByText('250 kcal per serving · 8 servings left')).toBeTruthy()
   fireEvent.click(within(group).getByText('Lemon Chicken'))
 }
 
@@ -38,6 +38,18 @@ beforeEach(() => {
 })
 
 describe('LogFoodDialog with a Prepared Meal', () => {
+  it('shows the per-serving kcal on the search row, and marks an incomplete Recipe as partial', async () => {
+    apiSearchLoggables.mockResolvedValue({
+      suggested: [],
+      pantry: [meal({ nutritionStatus: 'incomplete', perServing: { calories: 100, protein: 1, carbs: 1, fat: 1, fiber: 0 } })],
+      foods: [], products: [],
+    })
+    open()
+
+    const group = await screen.findByRole('group', { name: 'In your pantry' })
+    expect(within(group).getByText('100 kcal per serving (partial) · 8 servings left')).toBeTruthy()
+  })
+
   it('shows the computed calories before saving and updates them with the servings', async () => {
     open()
     await pickMeal()

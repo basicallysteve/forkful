@@ -148,6 +148,20 @@ describe('POST /api/log with a Prepared Meal (integration)', () => {
     expect((await getDailyLog(userId, LOG_DATE)).entries).toHaveLength(0)
   })
 
+  it('rejects a Prepared Meal whose servings made is 0 with a 400, instead of logging 0 kcal', async () => {
+    const userId = await signedInUser('g')
+    const { recipe } = await makeRecipe(userId)
+    const meal = await createPreparedMeal({ userId, recipeShortId: recipe.shortId, servings: 8, deductions: [] })
+    await pool.query('UPDATE pantry_items SET original_size_amount = 0 WHERE id = $1', [meal.id])
+
+    const res = await POST(postRequest({ sourceType: 'prepared_meal', pantryItemId: meal.id, amount: 1, unit: 'serving', logDate: LOG_DATE }))
+
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toContain('servings made')
+    expect(await currentAmount(meal.id)).toBe(8)
+    expect((await getDailyLog(userId, LOG_DATE)).entries).toHaveLength(0)
+  })
+
   it('logs a Recipe that is not Nutrition Complete as incomplete, with the partial macros', async () => {
     const userId = await signedInUser('e')
     const { recipe } = await makeRecipe(userId, { incomplete: true })

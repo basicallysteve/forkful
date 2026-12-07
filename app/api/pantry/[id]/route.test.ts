@@ -111,6 +111,24 @@ describe('PUT /api/pantry/[id]', () => {
     expect(res.status).toBe(404)
   })
 
+  it.each([0, -1])('returns 400 when originalSizeAmount is %s and updates nothing', async (originalSizeAmount) => {
+    (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice' })
+
+    const res = await PUT(createPutRequest({ originalSizeAmount }), makeParams('1'))
+
+    expect(res.status).toBe(400)
+    expect(updatePantryItem).not.toHaveBeenCalled()
+  })
+
+  it('still accepts a positive originalSizeAmount', async () => {
+    (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice' });
+    (updatePantryItem as Mock).mockResolvedValue(mockItem)
+
+    const res = await PUT(createPutRequest({ originalSizeAmount: 6 }), makeParams('1'))
+
+    expect(res.status).toBe(200)
+  })
+
   it('parses date strings into Date objects before calling updatePantryItem', async () => {
     (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice' });
     (getPantryItemById as Mock).mockResolvedValue(mockItem);
