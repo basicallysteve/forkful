@@ -227,7 +227,6 @@ describe('Log view Nutrition Status', () => {
       apiFetchDailyLog.mockResolvedValue(dailyLog([{ ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' }]))
       render(<Log mealSlots={SLOTS} />)
       await screen.findByText('Test Pasta')
-      await new Promise((r) => setTimeout(r, 50)) // PrimeReact binds its tooltip listeners a tick after mount
       return screen.getByRole('button', { name: /Includes estimates/ })
     }
 
@@ -261,6 +260,26 @@ describe('Log view Nutrition Status', () => {
       fireEvent.pointerDown(document.body)
 
       await waitFor(() => expect(screen.queryAllByText('Includes estimates')).toHaveLength(0))
+    })
+
+    it('keeps a tooltip that opened on mouse hover open when the mouse then clicks', async () => {
+      const icon = await renderWithEstimate()
+      fireEvent.pointerEnter(icon, { pointerType: 'mouse' })
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+
+      fireEvent.click(icon)
+
+      expect(screen.queryAllByText('Includes estimates').length).toBeGreaterThan(0)
+    })
+
+    it('opens on keyboard focus after a pointer press that never became a click', async () => {
+      const icon = await renderWithEstimate()
+      fireEvent.pointerDown(icon)
+      fireEvent.pointerUp(icon)
+
+      fireEvent.focus(icon)
+
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
     })
   })
 
