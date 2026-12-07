@@ -77,9 +77,42 @@ describe('food write routes require sign-in (integration)', () => {
       expect((await res.json()).name).toBe('ITest Route Apple')
       expect(await getFoodBySlug('itest-route-apple')).not.toBeNull()
     })
+
+    it('rounds decimal calories to a whole number (#633)', async () => {
+      vi.mocked(getSessionUser).mockResolvedValue(signedIn)
+      const res = await POST(jsonRequest('POST', { ...newFood, calories: 119.5 }))
+      expect(res.status).toBe(201)
+      expect((await getFoodBySlug('itest-route-apple'))?.calories).toBe(120)
+    })
+
+    it.each([['abc'], [-1], [1e12]])('returns 400, not 500, for calories %s (#633)', async (calories) => {
+      vi.mocked(getSessionUser).mockResolvedValue(signedIn)
+      const res = await POST(jsonRequest('POST', { ...newFood, calories }))
+      expect(res.status).toBe(400)
+      expect(typeof (await res.json()).error).toBe('string')
+      expect(await getFoodBySlug('itest-route-apple')).toBeNull()
+    })
   })
 
   describe('PUT /api/foods/[slug]', () => {
+    it('rounds decimal calories to a whole number (#633)', async () => {
+      await createFood(newFood)
+      vi.mocked(getSessionUser).mockResolvedValue(signedIn)
+      const res = await PUT(jsonRequest('PUT', { calories: 119.5 }), params('itest-route-apple'))
+      expect(res.status).toBe(200)
+      expect((await res.json()).calories).toBe(120)
+      expect((await getFoodBySlug('itest-route-apple'))?.calories).toBe(120)
+    })
+
+    it.each([['abc'], [-1], [1e12]])('returns 400, not 500, for calories %s and keeps the food (#633)', async (calories) => {
+      await createFood(newFood)
+      vi.mocked(getSessionUser).mockResolvedValue(signedIn)
+      const res = await PUT(jsonRequest('PUT', { calories }), params('itest-route-apple'))
+      expect(res.status).toBe(400)
+      expect(typeof (await res.json()).error).toBe('string')
+      expect((await getFoodBySlug('itest-route-apple'))?.calories).toBe(95)
+    })
+
     it('returns 404 and changes nothing for a soft-deleted food', async () => {
       const food = await createFood(newFood)
       await pool.query(`UPDATE foods SET date_deleted = now() WHERE id = $1`, [food.id])
