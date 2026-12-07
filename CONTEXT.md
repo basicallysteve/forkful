@@ -37,6 +37,10 @@ _Convention_: all modal dialogs in the app use the PrimeReact `Dialog` component
 ## Goodbye Email
 A transactional email sent to a User upon Account Deactivation or Account Deletion. Always sent regardless of the User's Marketing Email Opt-in status. Distinct from marketing or digest emails.
 
+## Resend Sandbox
+How email and Resend contacts behave outside production (#600). Only production (`VERCEL_ENV` exactly `production`) uses the live `RESEND_API_KEY`. Everywhere else, emails use `RESEND_SANDBOX_API_KEY`, and contact calls use it only when `RESEND_BASE_URL` also points at the twin (contacts are team-wide); otherwise they are logged and skipped. In dev, `RESEND_BASE_URL` points the SDK at the FetchSandbox Resend twin (`https://resend.fetchsandbox.com/`), so nothing reaches the real Resend account. In production, a `RESEND_BASE_URL` other than `https://api.resend.com` makes Forkful refuse every Resend call and report it to Sentry. The choice lives in `src/lib/resendClient.ts`. Twin keys are minted per sandbox: locally `bun sandbox:resend` provisions one with `FETCHSANDBOX_API_KEY` and writes the three variables into `.env.local` (`--teardown` removes it), and the `test-integration` CI job provisions and deletes its own.
+_Avoid_: test mode, dev emails
+
 ## Marketing Email Opt-in
 A boolean preference on a User indicating whether they consent to receive marketing and news emails. Defaults to false (opt-out). Must be explicitly enabled by the user. Surfaced at four points: the sign-up form (Credential Users), the Welcome Page (OAuth Users), and the profile page (all Users). Also offered as the opt-in on the Waitlist form, where it applies to the Waitlist Entry. Does not gate transactional emails (e.g. Goodbye Email, password reset).
 _Avoid_: email subscription, newsletter opt-in

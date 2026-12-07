@@ -84,11 +84,37 @@ describe('assertSyncAllowed', () => {
 })
 
 describe('assertResendKey', () => {
-  it('fails fast with a clear message when RESEND_API_KEY is missing or blank', () => {
-    expect(() => assertResendKey({})).toThrow(/RESEND_API_KEY/)
-    expect(() => assertResendKey({ RESEND_API_KEY: '  ' })).toThrow(/RESEND_API_KEY/)
+  it('production fails fast when RESEND_API_KEY is missing or blank', () => {
+    const env = { VERCEL_ENV: 'production' }
+    expect(() => assertResendKey({ ...env })).toThrow(/RESEND_API_KEY/)
+    expect(() => assertResendKey({ ...env, RESEND_API_KEY: '  ' })).toThrow(/RESEND_API_KEY/)
+    expect(() => assertResendKey({ ...env, RESEND_SANDBOX_API_KEY: 're_sandbox' })).toThrow(/RESEND_API_KEY/)
   })
-  it('passes when the key is set', () => {
-    expect(() => assertResendKey({ RESEND_API_KEY: 're_x' })).not.toThrow()
+  it('production passes when the live key is set', () => {
+    expect(() => assertResendKey({ VERCEL_ENV: 'production', RESEND_API_KEY: 're_x' })).not.toThrow()
+  })
+  it('dev needs RESEND_SANDBOX_API_KEY, and the live key alone is not enough', () => {
+    expect(() => assertResendKey({})).toThrow(/RESEND_SANDBOX_API_KEY/)
+    expect(() => assertResendKey({ RESEND_API_KEY: 're_live' })).toThrow(/RESEND_SANDBOX_API_KEY/)
+    expect(() => assertResendKey({ RESEND_SANDBOX_API_KEY: 're_sandbox' })).not.toThrow()
+  })
+})
+
+describe('assertSyncAllowed in dev', () => {
+  const twin = { RESEND_SANDBOX_API_KEY: 're_sandbox', RESEND_BASE_URL: 'https://resend.fetchsandbox.com/' }
+  it('allows a real run against the sandbox twin (sandbox key and non-default base URL)', () => {
+    expect(() => assertSyncAllowed({ dryRun: false, env: twin })).not.toThrow()
+  })
+  it('still refuses a real run with only the sandbox key (no twin base URL)', () => {
+    expect(() => assertSyncAllowed({ dryRun: false, env: { RESEND_SANDBOX_API_KEY: 're_sandbox' } })).toThrow(/Refusing/)
+    expect(() => assertSyncAllowed({
+      dryRun: false, env: { RESEND_SANDBOX_API_KEY: 're_sandbox', RESEND_BASE_URL: 'https://api.resend.com/' },
+    })).toThrow(/Refusing/)
+  })
+  it('still refuses a real run with nothing set', () => {
+    expect(() => assertSyncAllowed({ dryRun: false, env: {} })).toThrow(/Refusing/)
+  })
+  it('production with a twin base URL is not a dev run (needs the explicit prod flags)', () => {
+    expect(() => assertSyncAllowed({ dryRun: false, env: { ...twin, VERCEL_ENV: 'production' } })).toThrow(/Refusing/)
   })
 })
