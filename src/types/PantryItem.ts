@@ -1,6 +1,12 @@
 import type { Food } from './Food'
 import type { Product } from './Product'
 
+export type FillLevel = 'full' | 'partially_used' | 'almost_empty'
+
+// A Pantry Item the server removed because its size reached 0 (#555). Every write that can use an item
+// up returns a list of these as `clearedPantryItems`, so the client can offer Undo.
+export type ClearedPantryItem = { id: number; name: string }
+
 export type PantryItemStatus = 'expired' | 'expiring-soon' | 'good'
 
 type ServingSize = {
@@ -26,4 +32,5 @@ export type PantryItem = {
   addedDate: Date
   status: PantryItemStatus
   frozenDate: Date | null
+  fillLevel?: FillLevel | null // null = Exact Tracking; never set for sourceType 'recipe'
 }

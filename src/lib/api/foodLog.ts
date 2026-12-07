@@ -1,4 +1,5 @@
 import type { DailyLog, FoodLogEntry, LoggableSearchResult } from '@/types/FoodLogEntry'
+import type { ClearedPantryItem } from '@/types/PantryItem'
 import { assertWriteOk } from './errors'
 import { getTodayDateString } from '@/utils/dateHelpers'
 
@@ -38,15 +39,17 @@ export async function apiFetchLoggedDays(from: string, to: string): Promise<stri
   return body.dates
 }
 
-export async function apiCreateFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry> {
+// The entry plus the Pantry Items the log used up and removed (#555); the Log dialog strips the list off
+// before the entry reaches the store.
+export async function apiCreateFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[] }> {
   const res = await fetch('/api/log', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   })
   assertWriteOk(res, 'Failed to create food log entry')
-  const raw: RawFoodLogEntry = await res.json()
-  return parseEntry(raw)
+  const raw: RawFoodLogEntry & { clearedPantryItems?: ClearedPantryItem[] } = await res.json()
+  return { ...parseEntry(raw), clearedPantryItems: raw.clearedPantryItems ?? [] }
 }
 
 export async function apiDeleteFoodLogEntry(id: number): Promise<void> {

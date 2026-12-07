@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest'
 import { Pool } from 'pg'
-import { joinWaitlist, leaveWaitlist, leaveDeactivatesAccount, signWaitlistLeaveToken } from './waitlist'
+import { joinWaitlist, leaveWaitlist, leaveDeactivatesAccount, leaveOffersMarketingOptOut, signWaitlistLeaveToken } from './waitlist'
 
 const connectionString = process.env.DATABASE_URL || `postgresql://${process.env.DATABASE_USER}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`
 const pool = new Pool({ connectionString })
@@ -108,6 +108,60 @@ describe('waitlist integration tests', () => {
       expect(await leaveDeactivatesAccount(token.slice(0, -2) + 'xx')).toBe(false)
       expect(await leaveWaitlist(token.slice(0, -2) + 'xx')).toBe('invalid')
       expect(await deletedAt('safe')).toBeNull()
+    })
+  })
+
+  describe('marketing opt-out when leaving', () => {
+    const addInvited = async (name: string, optIn: boolean) => {
+      await pool.query('INSERT INTO users (username, email, marketing_email_opt_in) VALUES ($1, $2, $3)', [`itest-lv-${name}`, `itest-lv-${name}@example.com`, optIn])
+      await pool.query('INSERT INTO invites (email, code_hash) VALUES ($1, $2)', [`itest-lv-${name}@example.com`, name.padEnd(64, 'f')])
+    }
+    const user = async (name: string) =>
+      (await pool.query('SELECT marketing_email_opt_in, date_deleted, username FROM users WHERE username = $1', [`itest-lv-${name}`])).rows[0]
+    const tok = (name: string) => signWaitlistLeaveToken(`itest-lv-${name}@example.com`)
+
+    it('offers the opt-out only to an active, invited account that is opted in', async () => {
+      await addInvited('in', true)
+      await addInvited('out', false)
+      await pool.query("INSERT INTO users (username, email, marketing_email_opt_in) VALUES ('itest-lv-leaving', 'itest-lv-leaving@example.com', true)")
+      expect(await leaveOffersMarketingOptOut(tok('in'))).toBe(true)
+      expect(await leaveOffersMarketingOptOut(tok('out'))).toBe(false)
+      // leaving would deactivate this one, so the box is not offered
+      expect(await leaveOffersMarketingOptOut(tok('leaving'))).toBe(false)
+      // no account at all
+      expect(await leaveOffersMarketingOptOut(tok('nobody'))).toBe(false)
+      expect(await leaveOffersMarketingOptOut(tok('in').slice(0, -2) + 'xx')).toBe(false)
+    })
+
+    it('turns off only marketing_email_opt_in when optOutMarketing is true (any email casing)', async () => {
+      await addInvited('yes', true)
+      await pool.query("UPDATE users SET email = 'ITest-LV-Yes@Example.com' WHERE username = 'itest-lv-yes'")
+      const before = await user('yes')
+      expect(await leaveWaitlist(tok('yes'), { optOutMarketing: true })).toBe('removed')
+      const after = await user('yes')
+      expect(after.marketing_email_opt_in).toBe(false)
+      expect(after.date_deleted).toBeNull()
+      expect(after.username).toBe(before.username)
+    })
+
+    it('leaves the opt-in as is when the box is unchecked or no option is given', async () => {
+      await addInvited('no', true)
+      await leaveWaitlist(tok('no'), { optOutMarketing: false })
+      expect((await user('no')).marketing_email_opt_in).toBe(true)
+      await leaveWaitlist(tok('no'))
+      expect((await user('no')).marketing_email_opt_in).toBe(true)
+    })
+
+    it('does nothing to the user for a tampered token, even with optOutMarketing', async () => {
+      await addInvited('safe2', true)
+      expect(await leaveWaitlist(tok('safe2').slice(0, -2) + 'xx', { optOutMarketing: true })).toBe('invalid')
+      expect((await user('safe2')).marketing_email_opt_in).toBe(true)
+    })
+
+    it('still removes the entry and works for an email with no account', async () => {
+      await joinWaitlist({ email: 'itest-lv-nobody@example.com', name: null, marketingEmailOptIn: true })
+      expect(await leaveWaitlist(tok('nobody'), { optOutMarketing: true })).toBe('removed')
+      expect(await rows('itest-lv-nobody@example.com')).toHaveLength(0)
     })
   })
 })

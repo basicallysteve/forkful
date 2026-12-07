@@ -42,7 +42,8 @@ export async function apiFillPantryGapFromRecipe(recipeShortId: string): Promise
   const res = await apiFetch('/api/shopping-list/gap-fill', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ recipeShortId }),
+    // The Gap-Fill Check dialog is F10b (#613); until then skip check items so this keeps returning lines.
+    body: JSON.stringify({ recipeShortId, include: [] }),
   })
 
   await ensureOk(res, 'Failed to add missing ingredients to shopping list')

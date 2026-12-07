@@ -95,6 +95,42 @@ button {
   &:hover { border-color: transparent; }
 }
 
+// Toasts (PrimeReact): a solid, opaque card for every severity (#337). The default translucent
+// severity tints were unreadable over page content in light mode. Accent bar, title and icon use
+// the severity's text token (>= 4.5:1 on --fork-panel in both themes); body text stays --fork-text.
+.p-toast {
+  // PrimeReact sizes the container as calc(100% - var(--toast-indent, 0px)) but pins it 20px from the
+  // right, so on a phone it hung ~20px off the left edge. Reserve the 20px inset on both sides.
+  --toast-indent: 40px;
+}
+
+.p-toast .p-toast-message {
+  background: var(--fork-panel);
+  color: var(--fork-text);
+  backdrop-filter: none;
+  border: 1px solid var(--fork-border);
+  border-left: 6px solid var(--fork-border);
+  box-shadow: 0 4px 16px var(--fork-shadow-raised);
+
+  .p-toast-message-text,
+  .p-toast-detail { color: var(--fork-text); }
+  .p-toast-icon-close { color: var(--fork-text); }
+
+  &.p-toast-message-success { border-left-color: var(--fork-success-text); }
+  &.p-toast-message-error   { border-left-color: var(--fork-danger-text); }
+  &.p-toast-message-warn    { border-left-color: var(--fork-warning-text); }
+  &.p-toast-message-info    { border-left-color: var(--fork-info-text); }
+
+  &.p-toast-message-success .p-toast-summary,
+  &.p-toast-message-success .p-toast-message-icon { color: var(--fork-success-text); }
+  &.p-toast-message-error .p-toast-summary,
+  &.p-toast-message-error .p-toast-message-icon { color: var(--fork-danger-text); }
+  &.p-toast-message-warn .p-toast-summary,
+  &.p-toast-message-warn .p-toast-message-icon { color: var(--fork-warning-text); }
+  &.p-toast-message-info .p-toast-summary,
+  &.p-toast-message-info .p-toast-message-icon { color: var(--fork-info-text); }
+}
+
 @media (max-width: 720px) {
   .page-content { padding: 16px; }
 }

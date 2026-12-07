@@ -83,6 +83,20 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     expect(products.map((p) => p.name)).toEqual(['ITestLogSrch Oat bar'])
   })
 
+  it('returns fillLevel on each pantry row: the stored level, or null for Exact Tracking (#609)', async () => {
+    const userId = await makeUser('fl')
+    const leveled = await makeFood('ITestLogSrch Lvl oil')
+    const exact = await makeFood('ITestLogSrch Lvl rice')
+    const leveledItem = await stock(userId, { foodId: leveled.id }, 0.5)
+    await stock(userId, { foodId: exact.id }, 2)
+    await pool.query(`UPDATE pantry_items SET fill_level = 'partially_used' WHERE id = $1`, [leveledItem.id])
+
+    const { pantry } = await searchLoggables(userId, 'ITestLogSrch Lvl')
+
+    const byName = Object.fromEntries(pantry.map((p) => [p.name, p.fillLevel]))
+    expect(byName).toEqual({ 'ITestLogSrch Lvl oil': 'partially_used', 'ITestLogSrch Lvl rice': null })
+  })
+
   it('orders the pantry rows soonest-expiring first, items with no date last', async () => {
     const userId = await makeUser('b')
     const late = await makeFood('ITestLogSrch Ord late')

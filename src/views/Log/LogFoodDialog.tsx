@@ -6,6 +6,7 @@ import { InputText } from 'primereact/inputtext'
 import { Dropdown } from 'primereact/dropdown'
 import Modal from '@/components/Modal/Modal'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
+import type { ClearedPantryItem } from '@/types/PantryItem'
 import { apiCreateFoodLogEntry, apiSearchLoggables } from '@/lib/api/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
 import { getTodayDateString } from '@/utils/dateHelpers'
@@ -29,6 +30,8 @@ interface LogFoodDialogProps {
   mealSlots: string[]
   onHide: () => void
   onLogged: (entry: FoodLogEntry) => void
+  /** Pantry Items the log used up and the server removed (#555), for the screen's Undo toast. */
+  onPantryItemsCleared?: (items: ClearedPantryItem[]) => void
 }
 
 // Dropdown value for the "No slot" option. An empty string makes PrimeReact return the whole option object,
@@ -62,7 +65,7 @@ function canAutoFocus(): boolean {
   return !window.matchMedia('(pointer: coarse)').matches
 }
 
-export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, onHide, onLogged }: LogFoodDialogProps) {
+export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, onHide, onLogged, onPantryItemsCleared }: LogFoodDialogProps) {
   const [query, setQuery] = useState('')
   const [suggested, setSuggested] = useState<LoggableSuggestion[]>([])
   const [pantryRows, setPantryRows] = useState<LoggablePantryItem[]>([])
@@ -273,8 +276,9 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
         ? { sourceType: 'product' as const, productId: selectedProduct.id }
         : { foodId: selectedFood!.id }
       const taking = pantryPick && takeFromPantry ? { pantryItemId: pantryPick.pantryItemId } : {}
-      const entry = await apiCreateFoodLogEntry({ ...source, ...taking, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot })
+      const { clearedPantryItems, ...entry } = await apiCreateFoodLogEntry({ ...source, ...taking, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot })
       onLogged(entry)
+      if (clearedPantryItems.length > 0) onPantryItemsCleared?.(clearedPantryItems)
       onHide()
     } catch (err) {
       setError(isUnauthorizedError(err) ? 'Please sign in to log food.' : 'Could not log that. Please try again.')
@@ -338,7 +342,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                             <span className="log-food-item-name">{row.name}</span>
                             <span className="log-food-item-macros">
                               {lastNote}
-                              {row.pantry && <>{lastNote && ' · '}<span className="log-food-item-note">{pantryInText(row.pantryTotal ?? row.pantry.amountLeft, row.pantry.unit)}</span></>}
+                              {row.pantry && <>{lastNote && ' · '}<span className="log-food-item-note">{pantryInText(row.pantryTotal ?? row.pantry.amountLeft, row.pantry.unit, row.pantry.fillLevel)}</span></>}
                             </span>
                           </button>
                         </li>
@@ -358,7 +362,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                           <button type="button" className="log-food-item" onClick={() => pickPantryItem(row)}>
                             <span className="log-food-item-name">{row.name}</span>
                             <span className="log-food-item-macros">
-                              {pantryLeftText(row.amountLeft, row.unit)}
+                              {pantryLeftText(row.amountLeft, row.unit, row.fillLevel)}
                               {note && <> · <span className="log-food-item-note">{note}</span></>}
                             </span>
                           </button>
@@ -470,7 +474,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                 checked={takeFromPantry}
                 onChange={(e) => toggleTakeFromPantry(e.target.checked)}
               />
-              <span>{`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit)}`}</span>
+              <span>{`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit, pantryPick.fillLevel)}`}</span>
             </label>
           )}
           {!unitHasWeight && (

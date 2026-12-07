@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, afterEach } from 'vitest'
 import { Pool } from 'pg'
-import { getIngredientPantryMatches, getPantryItems, getPantryItemById, createPantryItem, updatePantryItem, deletePantryItem, deletePantryItems, getExpiringPantryItems } from './pantry'
+import { getIngredientPantryMatches, getPantryItems, getPantryItemById, createPantryItem, updatePantryItem, restorePantryItem, createPreparedMeal, deletePantryItem, deletePantryItems, getExpiringPantryItems } from './pantry'
 import { createFood } from './foods'
 import { createRecipe } from './recipes'
 import { signUp } from './users'
@@ -17,6 +17,7 @@ const pool = new Pool({ connectionString })
 
 async function cleanup() {
   await pool.query(`DELETE FROM pantry_items WHERE food_id IN (SELECT id FROM foods WHERE name LIKE 'ITestPantry%')`)
+  await pool.query(`DELETE FROM pantry_items WHERE recipe_id IN (SELECT id FROM recipes WHERE name LIKE 'ITestPantry%')`)
   await pool.query(`DELETE FROM recipes WHERE name LIKE 'ITestPantry%'`)
   await pool.query(`DELETE FROM foods WHERE name LIKE 'ITestPantry%'`)
   await pool.query(`DELETE FROM users WHERE username LIKE 'itestpantry%'`)
@@ -415,6 +416,84 @@ describe('pantry data layer (integration)', () => {
       const match = matches![0].pantryMatches[0]
       expect(match.canAutoConvert).toBe(false)
       expect(match.suggestedDeductAmount).toBeNull()
+    })
+  })
+  describe('remove at zero (#555)', () => {
+    async function liveRow(id: number) {
+      return (await pool.query(`SELECT current_size_amount, date_deleted FROM pantry_items WHERE id = $1`, [id])).rows[0]
+    }
+
+    it('editing the size to 0 soft-deletes the item and reports it as cleared', async () => {
+      const user = await createTestUser('z1')
+      const food = await createTestFood()
+      const item = await createPantryItem({ userId: user.id, foodId: food.id, originalSizeAmount: 10, currentSizeAmount: 4, currentSizeUnit: 'g' })
+
+      const updated = await updatePantryItem({ id: item.id, userId: user.id, data: { currentSizeAmount: 0 } })
+
+      expect(updated?.clearedPantryItems).toEqual([{ id: item.id, name: 'ITestPantry Chicken' }])
+      expect(await getPantryItemById(item.id, user.id)).toBeNull()
+      const row = await liveRow(item.id)
+      expect(row.date_deleted).not.toBeNull()
+      expect(Number(row.current_size_amount)).toBe(0)
+    })
+
+    it('editing the size to a non-zero amount keeps the item', async () => {
+      const user = await createTestUser('z2')
+      const food = await createTestFood()
+      const item = await createPantryItem({ userId: user.id, foodId: food.id, originalSizeAmount: 10, currentSizeAmount: 4, currentSizeUnit: 'g' })
+
+      const updated = await updatePantryItem({ id: item.id, userId: user.id, data: { currentSizeAmount: 1 } })
+
+      expect(updated?.clearedPantryItems).toEqual([])
+      expect((await getPantryItemById(item.id, user.id))?.currentSize.size).toBe(1)
+    })
+
+    it('a Meal Preparation Deduction that takes the rest soft-deletes the item', async () => {
+      const user = await createTestUser('z3')
+      const food = await createTestFood()
+      const stock = await createPantryItem({ userId: user.id, foodId: food.id, originalSizeAmount: 100, currentSizeAmount: 30, currentSizeUnit: 'g' })
+      const recipe = await createRecipe({
+        name: 'ITestPantry Stew', meal: 'Dinner', description: '',
+        ingredients: [{ food, quantity: 30, calories: 0, servingUnit: 'g' }],
+        date_published: null, isPublic: false, userId: user.id,
+      })
+
+      const meal = await createPreparedMeal({ userId: user.id, recipeShortId: recipe.shortId, servings: 2, deductions: [{ pantryItemId: stock.id, amount: 50 }] })
+
+      expect(meal.clearedPantryItems).toEqual([{ id: stock.id, name: 'ITestPantry Chicken' }])
+      expect(await getPantryItemById(stock.id, user.id)).toBeNull()
+      expect(await getPantryItemById(meal.id, user.id)).not.toBeNull()
+    })
+
+    it('a partial Meal Preparation Deduction keeps the item', async () => {
+      const user = await createTestUser('z4')
+      const food = await createTestFood()
+      const stock = await createPantryItem({ userId: user.id, foodId: food.id, originalSizeAmount: 100, currentSizeAmount: 30, currentSizeUnit: 'g' })
+      const recipe = await createRecipe({
+        name: 'ITestPantry Soup', meal: 'Dinner', description: '',
+        ingredients: [{ food, quantity: 10, calories: 0, servingUnit: 'g' }],
+        date_published: null, isPublic: false, userId: user.id,
+      })
+
+      const meal = await createPreparedMeal({ userId: user.id, recipeShortId: recipe.shortId, servings: 2, deductions: [{ pantryItemId: stock.id, amount: 10 }] })
+
+      expect(meal.clearedPantryItems).toEqual([])
+      expect((await getPantryItemById(stock.id, user.id))?.currentSize.size).toBe(20)
+    })
+
+    it('restorePantryItem brings a used-up item back at size 0, and only for its owner', async () => {
+      const user = await createTestUser('z5')
+      const other = await createTestUser('z6')
+      const food = await createTestFood()
+      const item = await createPantryItem({ userId: user.id, foodId: food.id, originalSizeAmount: 10, currentSizeAmount: 4, currentSizeUnit: 'g' })
+      await updatePantryItem({ id: item.id, userId: user.id, data: { currentSizeAmount: 0 } })
+
+      expect(await restorePantryItem(item.id, other.id)).toBeNull()
+      const restored = await restorePantryItem(item.id, user.id)
+
+      expect(restored?.id).toBe(item.id)
+      expect(restored?.currentSize.size).toBe(0)
+      expect((await liveRow(item.id)).date_deleted).toBeNull()
     })
   })
 })

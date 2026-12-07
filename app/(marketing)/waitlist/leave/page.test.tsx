@@ -4,10 +4,12 @@ import { render, screen } from '@testing-library/react'
 const mockLeave = vi.fn()
 const mockVerify = vi.fn()
 const mockDeactivates = vi.fn()
+const mockOffers = vi.fn()
 vi.mock('@/lib/waitlist', () => ({
   leaveWaitlist: (...a: unknown[]) => mockLeave(...a),
   verifyWaitlistLeaveToken: (...a: unknown[]) => mockVerify(...a),
   leaveDeactivatesAccount: (...a: unknown[]) => mockDeactivates(...a),
+  leaveOffersMarketingOptOut: (...a: unknown[]) => mockOffers(...a),
 }))
 
 import WaitlistLeavePage from './page'
@@ -16,6 +18,7 @@ beforeEach(() => {
   mockLeave.mockReset()
   mockVerify.mockReset()
   mockDeactivates.mockReset().mockResolvedValue(false)
+  mockOffers.mockReset().mockResolvedValue(false)
 })
 
 async function renderPage(token?: string) {
@@ -59,5 +62,24 @@ describe('GET /waitlist/leave', () => {
     mockVerify.mockReturnValue(null)
     await renderPage('bad-token')
     expect(mockDeactivates).not.toHaveBeenCalled()
+  })
+
+  it('offers the marketing opt-out checkbox (checked) when the lib says the account qualifies', async () => {
+    mockVerify.mockReturnValue('sam@example.com')
+    mockOffers.mockResolvedValue(true)
+    await renderPage('good-token')
+    expect(screen.getByRole('checkbox', { name: 'Also stop marketing emails from EatForkful' })).toBeChecked()
+  })
+
+  it('shows no checkbox when the account does not qualify (no account or already opted out)', async () => {
+    mockVerify.mockReturnValue('sam@example.com')
+    await renderPage('good-token')
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('does not look up the opt-out offer for an invalid token', async () => {
+    mockVerify.mockReturnValue(null)
+    await renderPage('bad-token')
+    expect(mockOffers).not.toHaveBeenCalled()
   })
 })

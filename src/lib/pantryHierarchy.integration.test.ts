@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll, afterEach } from 'vitest'
 import { Pool } from 'pg'
 import { createPantryItem, getPantryStockByFood, getIngredientPantryMatches } from './pantry'
-import { fillPantryGapFromRecipe } from './shoppingList'
+import { fillPantryGapFromRecipe, type PantryGapFillResult } from './shoppingList'
 import { createFood } from './foods'
 import { createProduct } from './products'
 import { createRecipe } from './recipes'
@@ -180,7 +180,7 @@ describe('Hierarchy Match reaches Prepare Meal and gap-fill (integration, #508)'
     })
     await stock(u.id, thigh.id, 1, 'lb')
 
-    const result = await fillPantryGapFromRecipe(u.id, recipe.shortId)
+    const result = (await fillPantryGapFromRecipe(u.id, recipe.shortId)) as PantryGapFillResult | null
 
     expect(result!.items).toHaveLength(0)
     expect(result!.skippedFullyStocked).toBe(1)

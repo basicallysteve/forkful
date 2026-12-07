@@ -12,6 +12,7 @@ import {
   createShoppingListProductItem,
   deleteShoppingListItem,
   fillPantryGapFromRecipe,
+  type PantryGapFillResult,
   getArchivedShoppingListById,
   getArchivedShoppingLists,
   getOrCreateActiveShoppingList,
@@ -594,6 +595,55 @@ describe('shopping list data layer (integration)', () => {
     expect(productPantry.shopping_list_item_id).toBe(productLine.id)
   })
 
+  it('creates trip pantry items at fill level full, sized at the amount bought, leaving existing items untouched', async () => {
+    const user = await createTestUser('tripFull')
+    const rice = await createTestFood('ITestShopping TripRice')
+    const oats = await createTestFood('ITestShopping TripOats')
+    const product = await createTestProduct('ITestShopping TripFullProduct')
+
+    // An item already in the pantry (not from a trip) must keep its null fill level.
+    const existing = await pool.query(
+      `INSERT INTO pantry_items (user_id, source_type, food_id, original_size_amount, original_size_unit, current_size_amount, current_size_unit)
+       VALUES ($1, 'food', $2, 5, 'oz', 3, 'oz') RETURNING id`,
+      [user.id, oats.id]
+    )
+
+    const riceLine = await createShoppingListFoodItem({ userId: user.id, foodId: rice.id, amount: 2, unit: 'oz' })
+    const productLine = await createShoppingListProductItem({ userId: user.id, productId: product.id, amount: 1, unit: 'box' })
+    const freeform = await createShoppingListFreeformItem({ userId: user.id, name: 'ITestShopping TripFullFoil', amount: 1, unit: 'roll' })
+    await updateShoppingListItemStatus(riceLine.id, user.id, 'bought')
+    await updateShoppingListItemStatus(productLine.id, user.id, 'bought')
+    await updateShoppingListItemStatus(freeform.id, user.id, 'bought')
+
+    const result = await completeShoppingTrip(user.id, { keepUnbought: false })
+    expect(result?.pantryItemsCreated).toBe(2)
+
+    const tripItems = await pool.query(
+      `SELECT food_id, product_id, fill_level, original_size_amount, original_size_unit, current_size_amount, current_size_unit
+         FROM pantry_items WHERE user_id = $1 AND shopping_list_item_id IS NOT NULL ORDER BY id`,
+      [user.id]
+    )
+    expect(tripItems.rowCount).toBe(2)
+    expect(tripItems.rows.every((row) => row.fill_level === 'full')).toBe(true)
+
+    const riceItem = tripItems.rows.find((row) => row.food_id === rice.id)
+    expect(Number(riceItem.original_size_amount)).toBe(2)
+    expect(riceItem.original_size_unit).toBe('oz')
+    expect(Number(riceItem.current_size_amount)).toBe(2)
+    expect(riceItem.current_size_unit).toBe('oz')
+
+    // The freeform line was not transferred.
+    const all = await pool.query(`SELECT id FROM pantry_items WHERE user_id = $1`, [user.id])
+    expect(all.rowCount).toBe(3)
+
+    const untouched = await pool.query(
+      `SELECT fill_level, current_size_amount FROM pantry_items WHERE id = $1`,
+      [existing.rows[0].id]
+    )
+    expect(untouched.rows[0].fill_level).toBeNull()
+    expect(Number(untouched.rows[0].current_size_amount)).toBe(3)
+  })
+
   it('does not transfer a bought line whose product was soft-deleted since it was added', async () => {
     const user = await createTestUser('tripSoftDel')
     const product = await createTestProduct('ITestShopping TripSoftDeleted')
@@ -745,7 +795,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result).not.toBeNull()
       expect(result!.skippedFullyStocked).toBe(0)
@@ -781,7 +831,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result).not.toBeNull()
       expect(result!.items).toHaveLength(0)
@@ -810,7 +860,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result).not.toBeNull()
       expect(result!.items).toHaveLength(1)
@@ -853,7 +903,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result).not.toBeNull()
       expect(result!.items).toHaveLength(1)
@@ -893,7 +943,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result!.items).toHaveLength(1)
       expect(result!.items[0].amount).toBe(2)
@@ -923,7 +973,7 @@ describe('shopping list data layer (integration)', () => {
         currentSizeUnit: 'g',
       })
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+      const result = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as PantryGapFillResult | null
 
       expect(result).not.toBeNull()
       expect(result!.items).toHaveLength(1)
@@ -940,6 +990,157 @@ describe('shopping list data layer (integration)', () => {
       const user = await createTestUser('gapD')
       const result = await fillPantryGapFromRecipe(user.id, 'n/ a-none')
       expect(result).toBeNull()
+    })
+  })
+
+  describe('Gap-Fill Check', () => {
+    async function setLevel(pantryItemId: number, level: 'full' | 'partially_used' | 'almost_empty') {
+      await pool.query(`UPDATE pantry_items SET fill_level = $1 WHERE id = $2`, [level, pantryItemId])
+    }
+
+    const itemsOf = (result: unknown) =>
+      result && typeof result === 'object' && 'items' in result ? (result as { items: { amount: number }[] }).items : []
+
+    async function riceRecipe(suffix: string, missing = 4) {
+      const user = await createTestUser(suffix)
+      const rice = await createTestFood(`ITestShopping Rice ${suffix}`)
+      const others = []
+      for (let i = 0; i < missing; i++) others.push(await createTestFood(`ITestShopping Missing ${suffix}${i}`))
+      const recipe = await createRecipe({
+        name: `ITestShopping Pilaf ${suffix}`,
+        meal: 'Dinner',
+        description: '',
+        ingredients: [
+          { food: rice, quantity: 0.5, calories: 0, servingUnit: 'lb' },
+          ...others.map((food) => ({ food, quantity: 10, calories: 0, servingUnit: 'g' })),
+        ],
+        date_published: null,
+        isPublic: false,
+        userId: user.id,
+      })
+      const pantry = await createPantryItem({
+        userId: user.id,
+        foodId: rice.id,
+        originalSizeAmount: 2,
+        currentSizeAmount: 0.3,
+        currentSizeUnit: 'lb',
+      })
+      await setLevel(Number(pantry.id), 'almost_empty')
+      return { user, rice, recipe }
+    }
+
+    it('returns the check list and writes nothing when include is absent', async () => {
+      const { user, rice, recipe } = await riceRecipe('chkA')
+
+      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+
+      expect(result).toEqual({
+        needsCheck: true,
+        missingCount: 4,
+        check: [{ foodId: rice.id, name: rice.name, amount: 0.5, unit: 'lb', fillLevel: 'almost_empty' }],
+      })
+      expect(await getShoppingListItems(user.id)).toHaveLength(0)
+    })
+
+    it('adds the included check line with the missing lines', async () => {
+      const { user, rice, recipe } = await riceRecipe('chkB')
+
+      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId, { include: [rice.id] })
+
+      expect(itemsOf(result)).toHaveLength(5)
+      expect(await getShoppingListItems(user.id)).toHaveLength(5)
+    })
+
+    it('adds only the clearly missing lines when include is empty (Skip)', async () => {
+      const { user, recipe } = await riceRecipe('chkC')
+
+      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId, { include: [] })
+
+      expect(itemsOf(result)).toHaveLength(4)
+      expect(await getShoppingListItems(user.id)).toHaveLength(4)
+    })
+
+    it('ignores an unknown id in include', async () => {
+      const { user, recipe } = await riceRecipe('chkD')
+
+      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId, { include: [999999999] })
+
+      expect(itemsOf(result)).toHaveLength(4)
+    })
+
+    it('puts a Partially used match with a unit that does not convert in the check list', async () => {
+      const user = await createTestUser('chkE')
+      const oil = await createTestFood('ITestShopping Oil chkE')
+      const recipe = await createRecipe({
+        name: 'ITestShopping Dressing chkE',
+        meal: 'Dinner',
+        description: '',
+        ingredients: [{ food: oil, quantity: 2, calories: 0, servingUnit: 'Tbs' }],
+        date_published: null,
+        isPublic: false,
+        userId: user.id,
+      })
+      const pantry = await createPantryItem({
+        userId: user.id,
+        foodId: oil.id,
+        originalSizeAmount: 32,
+        currentSizeAmount: 16,
+        currentSizeUnit: 'oz',
+      })
+      await setLevel(Number(pantry.id), 'partially_used')
+
+      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+
+      expect(result).toEqual({
+        needsCheck: true,
+        missingCount: 0,
+        check: [{ foodId: oil.id, name: oil.name, amount: 2, unit: 'Tbs', fillLevel: 'partially_used' }],
+      })
+    })
+
+    it('shows the amount still needed after Exact stock on a mixed-stock ingredient', async () => {
+      const user = await createTestUser('chkF')
+      const flour = await createTestFood('ITestShopping Flour chkF')
+      const recipe = await createRecipe({
+        name: 'ITestShopping Bread chkF',
+        meal: 'Dinner',
+        description: '',
+        ingredients: [{ food: flour, quantity: 500, calories: 0, servingUnit: 'g' }],
+        date_published: null,
+        isPublic: false,
+        userId: user.id,
+      })
+      await createPantryItem({ userId: user.id, foodId: flour.id, originalSizeAmount: 200, currentSizeAmount: 200, currentSizeUnit: 'g' })
+      const almost = await createPantryItem({ userId: user.id, foodId: flour.id, originalSizeAmount: 1000, currentSizeAmount: 100, currentSizeUnit: 'g' })
+      await setLevel(Number(almost.id), 'almost_empty')
+
+      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+
+      expect(result).toEqual({
+        needsCheck: true,
+        missingCount: 0,
+        check: [{ foodId: flour.id, name: flour.name, amount: 300, unit: 'g', fillLevel: 'almost_empty' }],
+      })
+    })
+
+    it('writes lines as today when only Full or Exact stock matches', async () => {
+      const user = await createTestUser('chkG')
+      const sugar = await createTestFood('ITestShopping Sugar chkG')
+      const recipe = await createRecipe({
+        name: 'ITestShopping Cake chkG',
+        meal: 'Dinner',
+        description: '',
+        ingredients: [{ food: sugar, quantity: 200, calories: 0, servingUnit: 'g' }],
+        date_published: null,
+        isPublic: false,
+        userId: user.id,
+      })
+      const full = await createPantryItem({ userId: user.id, foodId: sugar.id, originalSizeAmount: 120, currentSizeAmount: 120, currentSizeUnit: 'g' })
+      await setLevel(Number(full.id), 'full')
+
+      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId)
+
+      expect(itemsOf(result).map((i) => i.amount)).toEqual([80])
     })
   })
 

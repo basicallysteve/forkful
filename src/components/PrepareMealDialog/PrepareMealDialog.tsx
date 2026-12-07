@@ -9,13 +9,14 @@ import type { Recipe } from '@/types/Recipe'
 import type { IngredientMatch, PantryMatchOption } from '@/lib/pantry'
 import { apiFetchIngredientPantryMatches, apiPrepareMeal } from '@/lib/api/pantry'
 import { apiLinkProductToFood } from '@/lib/api/products'
-import type { PantryItem } from '@/types/PantryItem'
+import type { PantryItem, ClearedPantryItem } from '@/types/PantryItem'
+import { fillLevelLabel } from '@/utils/fillLevel'
 
 interface Props {
   recipe: Recipe
   visible: boolean
   onHide: () => void
-  onCreated: (item: PantryItem) => void
+  onCreated: (item: PantryItem & { clearedPantryItems: ClearedPantryItem[] }) => void
 }
 
 type SubstituteState = {
@@ -384,7 +385,7 @@ export default function PrepareMealDialog({ recipe, visible, onHide, onCreated }
                               )}
                             </span>
                             <span className="deduction-option-stock">
-                              {opt.currentSize.size.toFixed(2)} {opt.currentSize.unit} available
+                              {opt.fillLevel ? fillLevelLabel(opt.fillLevel) : `${opt.currentSize.size.toFixed(2)} ${opt.currentSize.unit} available`}
                             </span>
                           </div>
                         </label>

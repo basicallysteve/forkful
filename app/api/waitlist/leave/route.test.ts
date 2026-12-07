@@ -19,9 +19,22 @@ describe('POST /api/waitlist/leave', () => {
   it('removes the entry for a valid token', async () => {
     mockLeave.mockResolvedValue('removed')
     const res = await POST(req({ token: 'good' }))
-    expect(mockLeave).toHaveBeenCalledWith('good')
+    expect(mockLeave).toHaveBeenCalledWith('good', { optOutMarketing: false })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true })
+  })
+
+  it('passes the marketing opt-out through when optOutMarketing is true', async () => {
+    mockLeave.mockResolvedValue('removed')
+    const res = await POST(req({ token: 'good', optOutMarketing: true }))
+    expect(mockLeave).toHaveBeenCalledWith('good', { optOutMarketing: true })
+    expect(res.status).toBe(200)
+  })
+
+  it.each([[false], ['true'], [1], [null]])('ignores optOutMarketing %j (only boolean true opts out)', async (value) => {
+    mockLeave.mockResolvedValue('removed')
+    await POST(req({ token: 'good', optOutMarketing: value }))
+    expect(mockLeave).toHaveBeenCalledWith('good', { optOutMarketing: false })
   })
 
   it('answers 400 "This link is invalid" for a tampered token', async () => {

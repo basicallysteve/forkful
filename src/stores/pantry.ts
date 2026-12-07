@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { PantryItem, PantryItemStatus } from '@/types/PantryItem'
+import type { PantryItem, PantryItemStatus, ClearedPantryItem } from '@/types/PantryItem'
 import { calculatePantryStatus } from '@/utils/pantryStatus'
 
 type PantryStore = {
@@ -8,6 +8,9 @@ type PantryStore = {
   addItem: (item: PantryItem) => void
   updateItem: (updatedItem: PantryItem) => void
   deleteItem: (id: number) => void
+  // Items the edit page just used up (size set to 0); the Pantry page shows their Undo toast on arrival (#555).
+  usedUpNotice: ClearedPantryItem[]
+  setUsedUpNotice: (items: ClearedPantryItem[]) => void
   calculateItemStatus: (expirationDate: Date | null) => PantryItemStatus
 }
 
@@ -41,11 +44,13 @@ export const usePantryStore = create<PantryStore>((set) => ({
   deleteItem: (id: number) => set(state => ({
     items: state.items.filter(item => item.id !== id)
   })),
+  usedUpNotice: [],
+  setUsedUpNotice: (items) => set({ usedUpNotice: items }),
   calculateItemStatus: (expirationDate: Date | null) => {
     return calculatePantryStatus(expirationDate)
   }
 }))
 
 export const resetPantryStore = () => {
-  usePantryStore.setState({ items: [] })
+  usePantryStore.setState({ items: [], usedUpNotice: [] })
 }

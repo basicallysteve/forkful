@@ -1,0 +1,41 @@
+import type { FillLevel } from '@/types/PantryItem'
+
+// Fill Level rules (CONTEXT.md, ADR-0038). 'empty' is a suggestion only: it is never stored.
+export type SuggestedLevel = FillLevel | 'empty'
+
+const SHARE: Record<FillLevel, number> = {
+  full: 1,
+  partially_used: 0.5,
+  almost_empty: 0.15,
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+const LABEL: Record<FillLevel, string> = {
+  full: 'Full',
+  partially_used: 'Partially used',
+  almost_empty: 'Almost empty',
+}
+
+/** The words a screen shows for a level, instead of the estimated amount (ADR-0038). */
+export function fillLevelLabel(level: FillLevel): string {
+  return LABEL[level]
+}
+
+/** The Fill Level Estimate: the level's share of the original size. */
+export function estimateForLevel(originalAmount: number, level: FillLevel): number {
+  return round2(originalAmount * SHARE[level])
+}
+
+/** Suggested level from the remaining share: over 25% partially used, 0-25% almost empty, 0 or less empty. */
+export function suggestLevel(currentAmount: number, originalAmount: number): SuggestedLevel {
+  if (currentAmount <= 0) return 'empty'
+  if (currentAmount / originalAmount > 0.25) return 'partially_used'
+  return 'almost_empty'
+}
+
+/** Level after a use. A Full item drops exactly one step; otherwise the suggestion applies. */
+export function levelAfterUse(level: FillLevel, currentAfterUse: number, originalAmount: number): SuggestedLevel {
+  if (level === 'full') return currentAfterUse <= 0 ? 'empty' : 'partially_used'
+  return suggestLevel(currentAfterUse, originalAmount)
+}

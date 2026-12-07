@@ -248,6 +248,42 @@ describe('deleting and restoring a log entry (integration)', () => {
     await restoreFoodLogEntry(e.id, user.id)
     expect(await stock()).toEqual(before)
   })
+  describe('remove at zero (#555)', () => {
+    it('logging the rest of a Pantry Item soft-deletes it, keeps the entry linked, and reports it', async () => {
+      const user = await createTestUser('z1')
+      const food = await createTestFood()
+      const item = await createPantryItem({ userId: user.id, foodId: food.id, originalSizeAmount: 100, currentSizeAmount: 40, currentSizeUnit: 'g' })
+
+      const entry = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 50, unit: 'g', logDate: '2026-12-03', pantryItemId: item.id })
+
+      expect(entry.clearedPantryItems).toEqual([{ id: item.id, name: 'ITestLog Chicken' }])
+      const row = (await pool.query(`SELECT current_size_amount, date_deleted FROM pantry_items WHERE id = $1`, [item.id])).rows[0]
+      expect(row.date_deleted).not.toBeNull()
+      expect(Number(row.current_size_amount)).toBe(0)
+      const logged = (await pool.query(`SELECT pantry_item_id FROM food_log_entries WHERE id = $1`, [entry.id])).rows[0]
+      expect(logged.pantry_item_id).toBe(item.id)
+    })
+
+    it('a partial take keeps the Pantry Item', async () => {
+      const user = await createTestUser('z2')
+      const food = await createTestFood()
+      const item = await createPantryItem({ userId: user.id, foodId: food.id, originalSizeAmount: 100, currentSizeAmount: 40, currentSizeUnit: 'g' })
+
+      const entry = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 10, unit: 'g', logDate: '2026-12-03', pantryItemId: item.id })
+
+      expect(entry.clearedPantryItems).toEqual([])
+      const row = (await pool.query(`SELECT current_size_amount, date_deleted FROM pantry_items WHERE id = $1`, [item.id])).rows[0]
+      expect(row.date_deleted).toBeNull()
+      expect(Number(row.current_size_amount)).toBe(30)
+    })
+
+    it('a log with no pantry item clears nothing', async () => {
+      const user = await createTestUser('z3')
+      const food = await createTestFood()
+      const entry = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 10, unit: 'g', logDate: '2026-12-03' })
+      expect(entry.clearedPantryItems).toEqual([])
+    })
+  })
 })
 
 afterAll(() => pool.end())

@@ -57,6 +57,38 @@
   }
 }
 
+.optOut {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  font-size: 0.95rem;
+  color: var(--text-color-secondary);
+  cursor: pointer;
+  margin: 0 0 1.5rem;
+
+  label {
+    cursor: pointer;
+
+    // Stretch the label over the whole row so tapping anywhere toggles the box.
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+  }
+
+  input {
+    flex-shrink: 0;
+  }
+}
+
+.optOutHint {
+  display: block;
+  font-size: 0.85rem;
+}
+
 .error {
   margin: 0;
   font-size: 0.9rem;

@@ -18,6 +18,7 @@ import { Dropdown } from 'primereact/dropdown'
 import { Checkbox } from 'primereact/checkbox'
 import PantryRowActions from './PantryRowActions'
 import { Toast, type ToastMessage } from 'primereact/toast'
+import { useUsedUpToast } from '@/hooks/useUsedUpToast'
 import StatusDot from '@/components/StatusLegend/StatusDot'
 import StatusLegend from '@/components/StatusLegend/StatusLegend'
 
@@ -48,6 +49,7 @@ export default function Pantry() {
   const setItems = usePantryStore((state) => state.setItems)
   const deleteItem = usePantryStore((state) => state.deleteItem)
   const updateItem = usePantryStore((state) => state.updateItem)
+  const addItem = usePantryStore((state) => state.addItem)
   const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set())
   const [sortBy, setSortBy] = useState<SortOption>('expirationDate')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
@@ -64,6 +66,7 @@ export default function Pantry() {
   const nextKey = useRef(0)
   const deleteLocked = useRef(false)
   const toast = useRef<Toast>(null)
+  const { showUsedUp } = useUsedUpToast({ onRestored: addItem, toast })
   const toastMessages = useRef(new Map<number, ToastMessage>())
 
   // Rows with a delete waiting out its undo window stay in the store but are hidden from the view,
@@ -72,6 +75,15 @@ export default function Pantry() {
     const hidden = new Set(pending.flatMap((entry) => entry.ids))
     return hidden.size === 0 ? allItems : allItems.filter((item) => !hidden.has(item.id))
   }, [allItems, pending])
+
+  // Arriving from the edit page after it set an item's size to 0 (#555): show its Undo toast once.
+  // Read and clear in one step so a strict-mode double effect can't show it twice.
+  useEffect(() => {
+    const notice = usePantryStore.getState().usedUpNotice
+    if (notice.length === 0) return
+    usePantryStore.getState().setUsedUpNotice([])
+    showUsedUp(notice)
+  }, [showUsedUp])
 
   const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)
 

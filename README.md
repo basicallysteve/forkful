@@ -84,6 +84,8 @@ bun db:generate      # Generate Drizzle migration from schema changes
 bun db:push          # Push schema to DB
 bun db:studio        # Open Drizzle Studio UI
 
+bun sandbox:resend   # Provision a FetchSandbox Resend twin into .env.local (--teardown to delete it)
+
 bun seed:usda        # Seed USDA foods into the database in .env.local (dev)
 bun seed:usda:prod   # Deliberately seed production (.env.production)
 bun seed:usda-branded       # Import USDA Branded products into the database in .env.local (dev)

@@ -1,5 +1,5 @@
 import { apiFetch, ensureOk } from './errors'
-import type { PantryItem } from '@/types/PantryItem'
+import type { PantryItem, ClearedPantryItem } from '@/types/PantryItem'
 import type { PantryQueryOptions, IngredientMatch, PantryMatchOption, PreparedMealDeduction } from '@/lib/pantry'
 
 type RawPantryItem = Omit<PantryItem, 'expirationDate' | 'addedDate' | 'frozenDate'> & {
@@ -64,13 +64,31 @@ export async function apiCreatePantryItem(data: CreatePantryItemData): Promise<P
   return parsePantryItem(raw)
 }
 
-export async function apiUpdatePantryItem(id: number, data: UpdatePantryItemData): Promise<PantryItem> {
+// The server answers every write that can use an item up with `clearedPantryItems` (#555). It is split
+// off here so it never ends up inside a store item.
+function splitCleared(raw: RawPantryItem & { clearedPantryItems?: ClearedPantryItem[] }) {
+  const { clearedPantryItems = [], ...rest } = raw
+  return { item: parsePantryItem(rest), clearedPantryItems }
+}
+
+export async function apiUpdatePantryItemWithCleared(id: number, data: UpdatePantryItemData): Promise<{ item: PantryItem; clearedPantryItems: ClearedPantryItem[] }> {
   const res = await apiFetch(`/api/pantry/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   })
   await ensureOk(res, 'Failed to update pantry item')
+  return splitCleared(await res.json())
+}
+
+export async function apiUpdatePantryItem(id: number, data: UpdatePantryItemData): Promise<PantryItem> {
+  return (await apiUpdatePantryItemWithCleared(id, data)).item
+}
+
+// Undo for a used-up removal: brings the item back at the size it was left with.
+export async function apiRestorePantryItem(id: number): Promise<PantryItem> {
+  const res = await apiFetch(`/api/pantry/${id}/restore`, { method: 'POST' })
+  await ensureOk(res, 'Failed to restore pantry item')
   const raw: RawPantryItem = await res.json()
   return parsePantryItem(raw)
 }
@@ -116,18 +134,13 @@ export type PrepareMealData = {
   deductions: PreparedMealDeduction[]
 }
 
-export async function apiPrepareMeal(data: PrepareMealData): Promise<PantryItem> {
+export async function apiPrepareMeal(data: PrepareMealData): Promise<PantryItem & { clearedPantryItems: ClearedPantryItem[] }> {
   const res = await apiFetch('/api/pantry/prepare', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   })
   await ensureOk(res, 'Failed to create prepared meal')
-  const raw = await res.json()
-  return {
-    ...raw,
-    expirationDate: raw.expirationDate ? new Date(raw.expirationDate) : null,
-    addedDate: new Date(raw.addedDate),
-    frozenDate: raw.frozenDate ? new Date(raw.frozenDate) : null,
-  }
+  const { item, clearedPantryItems } = splitCleared(await res.json())
+  return { ...item, clearedPantryItems }
 }
