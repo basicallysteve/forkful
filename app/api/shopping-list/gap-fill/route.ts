@@ -5,6 +5,7 @@ import { fillPantryGapFromRecipe } from '@/lib/shoppingList'
 
 type GapFillBody = {
   recipeShortId?: string
+  include?: unknown
 }
 
 // Amount range errors the data layer may raise once a shortfall is turned into a line; surfaced as a
@@ -27,12 +28,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'recipeShortId is required' }, { status: 400 })
   }
 
+  const { include } = body
+  if (include !== undefined && !(Array.isArray(include) && include.every((id) => Number.isInteger(id)))) {
+    return NextResponse.json({ error: 'include must be an array of food ids' }, { status: 400 })
+  }
+
   try {
     const result = await taskRunner.run(() =>
-      fillPantryGapFromRecipe(user.userId, (body.recipeShortId as string).trim())
+      fillPantryGapFromRecipe(user.userId, (body.recipeShortId as string).trim(), { include })
     )
 
     if (result === null) return NextResponse.json({ error: 'Recipe not found' }, { status: 404 })
+
+    // Gap-Fill Check: nothing was written, the client chooses which check lines to add and calls again.
+    if ('needsCheck' in result) return NextResponse.json(result, { status: 200 })
 
     return NextResponse.json(result, { status: 201 })
   } catch (error) {
