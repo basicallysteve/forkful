@@ -40,6 +40,10 @@ bun db:migrations:status # Read-only: list pending migrations and baselining hin
 bun db:migrate:prod  # Apply migrations to production (Steve only; recovery)
 bun db:studio        # Open Drizzle Studio UI
 
+# Resend sandbox (dev): provision/tear down a FetchSandbox Resend twin in .env.local
+bun sandbox:resend             # needs FETCHSANDBOX_API_KEY in .env.local
+bun sandbox:resend --teardown
+
 # USDA food seeding
 bun seed:usda        # Seed foods into the database in .env.local (dev)
 bun seed:usda:prod   # Deliberately seed production (.env.production); the script refuses the prod URL otherwise
