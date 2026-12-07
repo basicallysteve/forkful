@@ -272,6 +272,20 @@ describe('Log view Nutrition Status', () => {
       expect(screen.queryAllByText('Includes estimates').length).toBeGreaterThan(0)
     })
 
+    it('opens on a touch tap (pointerdown, pointerup, focus, click) and closes on the next tap', async () => {
+      const icon = await renderWithEstimate()
+      // The real touch order: the focus event arrives after pointerup, just before the click.
+      fireEvent.pointerDown(icon, { pointerType: 'touch' })
+      fireEvent.pointerUp(icon, { pointerType: 'touch' })
+      fireEvent.focus(icon)
+      fireEvent.click(icon)
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+
+      fireEvent.click(icon)
+
+      await waitFor(() => expect(screen.queryAllByText('Includes estimates')).toHaveLength(0))
+    })
+
     it('opens on keyboard focus after a pointer press that never became a click', async () => {
       const icon = await renderWithEstimate()
       fireEvent.pointerDown(icon)
