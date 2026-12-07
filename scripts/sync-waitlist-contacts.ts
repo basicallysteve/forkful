@@ -11,7 +11,9 @@
  *
  * Production needs RESEND_API_KEY in .env.production (dev uses RESEND_SANDBOX_API_KEY).
  * RESEND_WAITLIST_SEGMENT_ID is optional. Contacts Resend already has (subscribed or
- * unsubscribed) are never changed. Throttled below 10 requests per second; waits out a
+ * unsubscribed) keep their subscription state; only their `leave_url` property (the broadcast
+ * "remove me" link, #628) is set or refreshed, and only when it differs, so re-running is
+ * idempotent and backfills it. Throttled below 10 requests per second; waits out a
  * 429's retry-after. Output is counts only, never addresses.
  */
 import { parseArgs } from 'node:util'

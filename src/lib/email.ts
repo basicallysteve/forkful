@@ -15,8 +15,7 @@ import { ADMIN_SIGNAL_PATH, adminSignalSubject, adminSignalText, earliestEventTi
 import type { AdminSignalEvent } from '@/lib/adminEventKinds'
 import { buildInviteLink } from '@/lib/inviteLink'
 import { WaitlistNoticeEmail, waitlistNoticeText } from '@/emails/WaitlistNoticeEmail'
-import { absoluteUrl } from '@/lib/seo'
-import { signWaitlistLeaveToken } from '@/lib/waitlist'
+import { waitlistLeaveUrl } from '@/lib/waitlistLeaveLink'
 import { logInfo } from '@/lib/logger'
 import { selectResend } from '@/lib/resendClient'
 
@@ -166,7 +165,7 @@ export async function sendWaitlistNotificationEmail(entry: { email: string; name
 
 /** The leave link carries a signed token; the address and username stay out of logs. */
 export async function sendWaitlistNoticeEmail({ to, username }: { to: string; username: string }): Promise<void> {
-  const leaveUrl = absoluteUrl(`/waitlist/leave?${new URLSearchParams({ token: signWaitlistLeaveToken(to) })}`)
+  const leaveUrl = waitlistLeaveUrl(to)
   const result = await deliver('waitlist-notice', {
     from: process.env.RESEND_FROM_EMAIL ?? 'EatForkful <noreply@eatforkful.com>',
     to,

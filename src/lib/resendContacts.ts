@@ -1,5 +1,7 @@
 import { captureError, logInfo } from '@/lib/logger'
 import { selectResend } from '@/lib/resendClient'
+import { absoluteUrl } from '@/lib/seo'
+import { waitlistLeaveUrl } from '@/lib/waitlistLeaveLink'
 
 /**
  * Resend contacts for Waitlist Updates (#383, ADR-0032). Contacts are team-wide, so the client
@@ -67,6 +69,50 @@ function skipped(action: string): ContactResult {
   return 'skipped'
 }
 
+const LEAVE_URL_KEY = 'leave_url'
+let leaveUrlPropertyReady = false
+let leaveUrlPropertyPending: Promise<void> | null = null
+
+/** For tests: forget that the leave_url property was ensured, and the throttle slot (fake clocks restart per test). */
+export function resetLeaveUrlPropertyCache(): void {
+  nextAllowedAt = 0
+  leaveUrlPropertyReady = false
+  leaveUrlPropertyPending = null
+}
+
+type Client = NonNullable<ReturnType<typeof selectResend>['resend']>
+
+/**
+ * Makes sure the `leave_url` contact property exists in Resend (#628), creating it with the site
+ * home page as the fallback value (so a template tag never renders empty or broken). Runs once per
+ * process once it succeeds; "already exists" races count as success. A failure is logged and
+ * never thrown: the contact call carries on, and the next call tries again.
+ */
+async function ensureLeaveUrlProperty(resend: Client, retries: number): Promise<void> {
+  if (leaveUrlPropertyReady) return
+  leaveUrlPropertyPending ??= (async () => {
+    try {
+      const listed = await request(() => resend.contactProperties.list() as Promise<ResendResult>, retries)
+      if (listed.error) throw resendError('property lookup', listed.error)
+      const rows = (listed.data as { data?: Array<{ key?: string }> } | null)?.data ?? []
+      if (!rows.some((p) => p.key === LEAVE_URL_KEY)) {
+        const created = await request(() => resend.contactProperties.create({
+          key: LEAVE_URL_KEY,
+          type: 'string',
+          fallbackValue: absoluteUrl('/'),
+        }) as Promise<ResendResult>, retries)
+        if (created.error && !isAlreadyExists(created.error)) throw resendError('property create', created.error)
+      }
+      leaveUrlPropertyReady = true
+    } catch (error) {
+      captureError(error, { area: 'waitlist-contacts', attributes: { action: 'ensure-property' } })
+    } finally {
+      leaveUrlPropertyPending = null
+    }
+  })()
+  await leaveUrlPropertyPending
+}
+
 export async function addContact(
   input: { email: string; name?: string | null },
   options: ContactCallOptions = {},
@@ -75,19 +121,33 @@ export async function addContact(
   if (!resend) return skipped('add')
   const retries = options.maxRetries ?? DEFAULT_MAX_RETRIES
 
+  const leaveUrl = waitlistLeaveUrl(input.email)
   // Look first so a person who unsubscribed in Resend is never resubscribed.
   const found = await request(() => resend.contacts.get({ email: input.email }) as Promise<ResendResult>, retries)
   if (found.error) {
     if (!isNotFound(found.error)) throw resendError('lookup', found.error)
   } else {
-    return (found.data as { unsubscribed?: boolean } | null)?.unsubscribed ? 'unsubscribed' : 'exists'
+    // Refresh leave_url only; `unsubscribed` is never sent, so nobody is resubscribed. An
+    // unsubscribed contact still gets it: removing yourself from the waitlist is always allowed.
+    const existing = found.data as { unsubscribed?: boolean; properties?: Record<string, unknown> } | null
+    if (existing?.properties?.[LEAVE_URL_KEY] !== leaveUrl) {
+      await ensureLeaveUrlProperty(resend, retries)
+      const updated = await request(() => resend.contacts.update({
+        email: input.email,
+        properties: { [LEAVE_URL_KEY]: leaveUrl },
+      }) as Promise<ResendResult>, retries)
+      if (updated.error) throw resendError('update', updated.error)
+    }
+    return existing?.unsubscribed ? 'unsubscribed' : 'exists'
   }
 
+  await ensureLeaveUrlProperty(resend, retries)
   const segmentId = process.env.RESEND_WAITLIST_SEGMENT_ID?.trim()
   // No `unsubscribed` flag: if Resend upserts in a lookup/create race it must not resubscribe anyone.
   const created = await request(() => resend.contacts.create({
     email: input.email,
     ...(input.name ? { firstName: input.name } : {}),
+    properties: { [LEAVE_URL_KEY]: leaveUrl },
     ...(segmentId ? { segments: [{ id: segmentId }] } : {}),
   }) as Promise<ResendResult>, retries)
   if (created.error) {
@@ -130,6 +190,3 @@ export async function safeRemoveContact(email: string): Promise<void> {
     captureError(error, { area: 'waitlist-contacts', attributes: { action: 'remove' } })
   }
 }
-
-// Stub so the failing tests fail on assertions; the implementation follows in the next commit.
-export function resetLeaveUrlPropertyCache(): void {}
