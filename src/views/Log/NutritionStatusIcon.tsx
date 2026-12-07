@@ -18,8 +18,8 @@ export default function NutritionStatusIcon({ hasEstimates, hasMissing }: Nutrit
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
-  const pointerFocus = useRef(false) // focus caused by a click or tap must not open before the click toggles
-  const hoverOpened = useRef(false) // open because the mouse is over it: a click then keeps it open
+  const pressing = useRef(false) // a pointer press is in progress, so a focus that follows belongs to the same click or tap
+  const justOpened = useRef(false) // hover or the press's own focus opened it: that click keeps it open instead of toggling
   const tipId = useId()
   const lines = [hasEstimates ? 'Includes estimates' : null, hasMissing ? 'Some entries are missing nutrition' : null].filter(
     (l): l is string => l !== null,
@@ -66,34 +66,37 @@ export default function NutritionStatusIcon({ hasEstimates, hasMissing }: Nutrit
         aria-label={lines.join('. ')}
         aria-describedby={open ? tipId : undefined}
         onPointerDown={() => {
-          pointerFocus.current = true
-        }}
-        onPointerUp={() => {
-          pointerFocus.current = false
+          pressing.current = true
         }}
         onPointerCancel={() => {
-          pointerFocus.current = false
+          pressing.current = false
         }}
         onPointerEnter={(e) => {
           if (e.pointerType !== 'mouse') return
-          hoverOpened.current = true
+          justOpened.current = true
           setOpen(true)
         }}
         onPointerLeave={(e) => {
           if (e.pointerType !== 'mouse') return
-          hoverOpened.current = false
+          justOpened.current = false
           setOpen(false)
         }}
         onFocus={() => {
-          if (!pointerFocus.current) setOpen(true)
+          justOpened.current = pressing.current
+          setOpen(true)
         }}
         onBlur={() => {
-          pointerFocus.current = false
+          pressing.current = false
+          justOpened.current = false
           setOpen(false)
         }}
+        onKeyDown={() => {
+          justOpened.current = false
+        }}
         onClick={() => {
-          if (hoverOpened.current) {
-            hoverOpened.current = false // the click pins the hover-opened tooltip; a later click toggles it
+          pressing.current = false
+          if (justOpened.current) {
+            justOpened.current = false // this click or tap opened it; a later one toggles it closed
             return
           }
           setOpen((o) => !o)
