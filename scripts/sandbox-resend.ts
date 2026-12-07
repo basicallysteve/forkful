@@ -34,7 +34,7 @@ if (process.argv.includes('--teardown')) {
   const res = await fetch(API, {
     method: 'POST',
     headers: { ...auth, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ service: 'resend' }),
+    body: JSON.stringify({ spec_id: 'resend' }),
   })
   if (!res.ok) throw new Error(`Provisioning failed (HTTP ${res.status}).`)
   const body = (await res.json()) as { id?: string; base_url?: string; credentials?: Array<{ api_key?: string }> }

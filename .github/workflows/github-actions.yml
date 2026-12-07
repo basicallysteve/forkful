@@ -121,7 +121,7 @@ jobs:
           # Print only the HTTP status on failure (never the body, which may hold the twin key).
           CODE=$(curl -s -o "$RUNNER_TEMP/sandbox.json" -w '%{http_code}' -X POST https://fetchsandbox.com/api/sandboxes \
             -H "Authorization: Bearer $FETCHSANDBOX_API_KEY" -H "Content-Type: application/json" \
-            -d '{"service":"resend"}') || CODE=000
+            -d '{"spec_id":"resend"}') || CODE=000
           if [ "${CODE#2}" = "$CODE" ]; then
             echo "::warning::Resend sandbox provisioning failed (HTTP $CODE); running without a twin."
             rm -f "$RUNNER_TEMP/sandbox.json"; exit 0
