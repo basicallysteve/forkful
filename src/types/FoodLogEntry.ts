@@ -1,5 +1,6 @@
 import type { Food } from './Food'
 import type { Product } from './Product'
+import type { FillLevel } from './PantryItem'
 
 // The referent discriminator. Only 'food' is produced in the current slice; the wider union matches
 // the DB enum so later slices (Product, Prepared Meal) need no type change here.
@@ -58,6 +59,7 @@ export type LoggablePantryItem = {
   product: Product | null
   amountLeft: number
   unit: string | null
+  fillLevel?: FillLevel | null // set for a Fill Level item: shown instead of amountLeft (ADR-0038)
   expirationDate: string | null
   frozen: boolean
 }

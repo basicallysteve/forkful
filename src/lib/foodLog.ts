@@ -8,7 +8,7 @@ import type { DailyLog, FoodLogEntry, LoggableSearchResult, LoggableSuggestion, 
 import { mapFood, mapProduct } from '@/lib/foodMappers'
 import { searchProductGroups } from '@/lib/products'
 import { clearUsedUpPantryItems } from '@/lib/pantry'
-import type { ClearedPantryItem } from '@/types/PantryItem'
+import type { ClearedPantryItem, FillLevel } from '@/types/PantryItem'
 import { dbSpan } from '@/lib/sentry/dbSpan'
 import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
 import { allowedUnitsForFood } from '@/utils/unitConversion'
@@ -298,7 +298,7 @@ async function getSuggestions(userId: number, slot: string | undefined, phrase: 
   })
 }
 
-type StockRow = { id: number; foodId: number | null; productId: number | null; amount: string | number; unit: string | null; expirationDate: Date | null; frozenDate: Date | null }
+type StockRow = { id: number; foodId: number | null; productId: number | null; amount: string | number; unit: string | null; fillLevel: FillLevel | null; expirationDate: Date | null; frozenDate: Date | null }
 
 /**
  * Gives each suggestion its soonest-expiring stocked Pantry Item (no date last, then lowest id; the order
@@ -333,6 +333,7 @@ function attachStock(suggested: LoggableSuggestion[], stockRows: StockRow[]): Lo
         product: s.product,
         amountLeft: Number(item.amount),
         unit: item.unit ?? null,
+        fillLevel: item.fillLevel ?? null,
         expirationDate: item.expirationDate ? item.expirationDate.toISOString() : null,
         frozen: item.frozenDate != null,
       },
@@ -364,7 +365,7 @@ export async function searchLoggables(userId: number, q: string, slot?: string, 
     sql`${pantryItems.currentSizeAmount} > 0`,
   )
   const stockRows = await dbSpan('log.search.stock', () => db
-    .select({ id: pantryItems.id, foodId: pantryItems.foodId, productId: pantryItems.productId, amount: pantryItems.currentSizeAmount, unit: pantryItems.currentSizeUnit, expirationDate: pantryItems.expirationDate, frozenDate: pantryItems.frozenDate })
+    .select({ id: pantryItems.id, foodId: pantryItems.foodId, productId: pantryItems.productId, amount: pantryItems.currentSizeAmount, unit: pantryItems.currentSizeUnit, fillLevel: pantryItems.fillLevel, expirationDate: pantryItems.expirationDate, frozenDate: pantryItems.frozenDate })
     .from(pantryItems)
     .where(stockWhere))
   const suggested = attachStock(await suggestedPromise, stockRows)
@@ -427,6 +428,7 @@ export async function searchLoggables(userId: number, q: string, slot?: string, 
         product: mappedProduct,
         amountLeft: Number(item.currentSizeAmount),
         unit: item.currentSizeUnit ?? null,
+        fillLevel: item.fillLevel ?? null,
         expirationDate: item.expirationDate ? item.expirationDate.toISOString() : null,
         frozen: item.frozenDate != null,
       }

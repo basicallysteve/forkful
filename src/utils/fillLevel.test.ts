@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { estimateForLevel, suggestLevel, levelAfterUse } from './fillLevel'
+import { estimateForLevel, suggestLevel, levelAfterUse, fillLevelLabel } from './fillLevel'
+
+describe('fillLevelLabel (#609)', () => {
+  it('names each level for display', () => {
+    expect(fillLevelLabel('full')).toBe('Full')
+    expect(fillLevelLabel('partially_used')).toBe('Partially used')
+    expect(fillLevelLabel('almost_empty')).toBe('Almost empty')
+  })
+})
 
 describe('estimateForLevel', () => {
   it('returns the share of the original size for each level', () => {

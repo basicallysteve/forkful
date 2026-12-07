@@ -311,6 +311,7 @@ export type PantryMatchOption = {
   pantryItemId: number
   itemName: string
   currentSize: { size: number; unit: string }
+  fillLevel?: FillLevel | null // set for a Fill Level item: shown instead of currentSize
   expirationDate: Date | null
   isExpiringSoon: boolean
   canAutoConvert: boolean
@@ -486,6 +487,7 @@ export async function getIngredientPantryMatches(
         pantryItemId: entry.pantryItemId,
         itemName: entry.name,
         currentSize: { size: currentSizeAmount, unit: entry.unit },
+        fillLevel: entry.fillLevel,
         expirationDate: exp,
         isExpiringSoon,
         canAutoConvert,

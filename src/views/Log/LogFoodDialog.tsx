@@ -342,7 +342,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                             <span className="log-food-item-name">{row.name}</span>
                             <span className="log-food-item-macros">
                               {lastNote}
-                              {row.pantry && <>{lastNote && ' · '}<span className="log-food-item-note">{pantryInText(row.pantryTotal ?? row.pantry.amountLeft, row.pantry.unit)}</span></>}
+                              {row.pantry && <>{lastNote && ' · '}<span className="log-food-item-note">{pantryInText(row.pantryTotal ?? row.pantry.amountLeft, row.pantry.unit, row.pantry.fillLevel)}</span></>}
                             </span>
                           </button>
                         </li>
@@ -362,7 +362,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                           <button type="button" className="log-food-item" onClick={() => pickPantryItem(row)}>
                             <span className="log-food-item-name">{row.name}</span>
                             <span className="log-food-item-macros">
-                              {pantryLeftText(row.amountLeft, row.unit)}
+                              {pantryLeftText(row.amountLeft, row.unit, row.fillLevel)}
                               {note && <> · <span className="log-food-item-note">{note}</span></>}
                             </span>
                           </button>
@@ -474,7 +474,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                 checked={takeFromPantry}
                 onChange={(e) => toggleTakeFromPantry(e.target.checked)}
               />
-              <span>{`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit)}`}</span>
+              <span>{`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit, pantryPick.fillLevel)}`}</span>
             </label>
           )}
           {!unitHasWeight && (

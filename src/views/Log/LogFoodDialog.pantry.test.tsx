@@ -111,6 +111,30 @@ describe('LogFoodDialog Take from pantry', () => {
     expect(box.checked).toBe(true)
   })
 
+  it('names the level, not an amount, for a Fill Level item (#609)', async () => {
+    answer([row({ pantryItemId: 11, name: 'Olive Oil', unit: 'oz', amountLeft: 8, fillLevel: 'partially_used' })], [oats])
+    open()
+    const group = await screen.findByRole('group', { name: 'In your pantry' })
+    expect(within(group).getByText('Partially used')).toBeTruthy()
+    expect(within(group).queryByText('8 oz left')).toBeNull()
+    fireEvent.click(within(group).getByText('Olive Oil'))
+    expect(screen.getByRole('checkbox', { name: 'Take from pantry: Olive Oil, Partially used' })).toBeTruthy()
+  })
+
+  it('names the level on a Suggested row that has Fill Level stock (#609)', async () => {
+    const pantry = row({ pantryItemId: 12, name: 'Olive Oil', unit: 'oz', amountLeft: 8, fillLevel: 'almost_empty' })
+    apiSearchLoggables.mockResolvedValue({
+      suggested: [{
+        name: 'Olive Oil', food: yogurt, product: null, lastAmount: 1, lastUnit: 'oz', lastLogDate: '2026-12-03',
+        pantry, pantryTotal: 8,
+      }],
+      pantry: [], foods: [], products: [],
+    })
+    open()
+    expect(await screen.findByText('Almost empty')).toBeTruthy()
+    expect(screen.queryByText('8 oz in pantry')).toBeNull()
+  })
+
   it('sends pantryItemId when ticked', async () => {
     await pickYogurt()
     fireEvent.click(screen.getByRole('button', { name: 'Log to Lunch' }))

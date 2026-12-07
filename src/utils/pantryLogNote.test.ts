@@ -1,6 +1,21 @@
 import { describe, it, expect } from 'vitest'
 import { pantryExpiryNote, pantryLeftText, lastEnteredNote, pantryInText } from './pantryLogNote'
 
+describe('Fill Level wording (#609)', () => {
+  it('shows the level label instead of an amount for a Fill Level item', () => {
+    expect(pantryLeftText(8, 'oz', 'partially_used')).toBe('Partially used')
+    expect(pantryLeftText(8, 'oz', 'full')).toBe('Full')
+    expect(pantryLeftText(1.2, 'oz', 'almost_empty')).toBe('Almost empty')
+    expect(pantryInText(8, 'oz', 'partially_used')).toBe('Partially used')
+  })
+
+  it('keeps the amount for an Exact item (null or no level)', () => {
+    expect(pantryLeftText(2, 'cup', null)).toBe('2 cups left')
+    expect(pantryLeftText(2, 'cup')).toBe('2 cups left')
+    expect(pantryInText(3, 'cup', null)).toBe('3 cups in pantry')
+  })
+})
+
 // Local noon on 2026-12-04, so the day does not change across time zones.
 const TODAY = new Date(2026, 11, 4, 12, 0, 0)
 
