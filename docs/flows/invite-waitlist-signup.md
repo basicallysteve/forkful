@@ -126,3 +126,24 @@ flowchart TD
 - The sign-up route decides "no Invite" before it looks at the username or password, so an uninvited email always gets the waitlist response.
 - A "leave the waitlist" link (`/waitlist/leave`, `app/api/waitlist/leave`) deletes the entry and deactivates a Waitlisted User with no Invite; drawn above. An invited User who is opted in is offered "Also stop marketing emails" (checked by default); pressing the button with it checked turns off only `marketing_email_opt_in`.
 - `login_attempts` also records password-reset requests (rows with `successful` 1 and no user); see `password-reset.md`.
+
+## Unsubscribing in a Resend email
+
+A person who clicks Unsubscribe in a Resend broadcast gets `unsubscribed: true` on their contact (global; the topic subscription stays `opt_in`). Resend then sends a `contact.updated` webhook to `POST /api/webhooks/resend` (`app/api/webhooks/resend/route.ts`, `src/lib/waitlistUnsubscribe.ts`), signed with Svix headers and checked against `RESEND_WEBHOOK_SECRET`.
+
+```mermaid
+flowchart TD
+    Click([Person clicks Unsubscribe in a Resend email]) --> Flag["Resend sets contact.unsubscribed = true"]
+    Flag --> Hook["Resend POSTs contact.updated<br/>to /api/webhooks/resend"]
+    Hook --> Sig{"Secret set and<br/>svix signature and<br/>timestamp valid?"}
+    Sig -->|"No"| R401["401, nothing changes"]
+    Sig -->|"Yes"| Type{"contact.updated with<br/>unsubscribed true?"}
+    Type -->|"No: other type, contact.deleted,<br/>or re-subscribe (false)"| R200a["200, ignored"]
+    Type -->|"Yes"| Opt["optOutMarketingByEmail(lowercased email)"]
+    Opt --> Rows["Set marketing_email_opt_in = false on<br/>waitlist_entries and users with that email<br/>(only rows that are currently true)"]
+    Rows --> R200b["200 either way: an unknown email<br/>or a repeat changes nothing and looks the same"]
+```
+
+- Re-subscribing in Resend (`unsubscribed: false`) never turns opt-in back on; consent comes only from our own UI.
+- `contact.deleted` is ignored on purpose: our own leave flow deletes the contact, and that must not change a User's opt-in.
+- A person who opts in again in our app is not re-subscribed in Resend: `addContact` looks the contact up first and leaves an unsubscribed one alone (the sync script does the same), so they stay unsubscribed there until they resubscribe through Resend.
