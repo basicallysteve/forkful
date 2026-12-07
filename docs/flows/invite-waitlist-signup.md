@@ -146,6 +146,8 @@ flowchart TD
 
 - Re-subscribing in Resend (`unsubscribed: false`) never turns opt-in back on; consent comes only from our own UI.
 - `contact.deleted` is ignored on purpose: our own leave flow deletes the contact, and that must not change a User's opt-in.
+- A person who opts in again in our app is not re-subscribed in Resend: `addContact` looks the contact up first and leaves an unsubscribed one alone (the sync script does the same), so they stay unsubscribed there until they resubscribe through Resend.
+
 ## "Remove me" link in broadcasts (#628)
 
 Each contact carries a `leave_url` property: the same signed link the waitlist notice email uses (`waitlistLeaveUrl` in `src/lib/waitlistLeaveLink.ts`). The broadcast template footer links to it, so the leave page above opens from a broadcast.
@@ -165,5 +167,4 @@ flowchart TD
     Footer(["Broadcast footer: Remove me from the waitlist<br/>links to the contact's leave_url"]) --> Link["Leave flow above"]
 ```
 
-- If the property can't be created, the waitlist join and leave flows still succeed; the failure goes to Sentry (no address or link) and the next call tries again. Re-running the sync backfills contacts that missed it.
-- A person who opts in again in our app is not re-subscribed in Resend: `addContact` looks the contact up first and leaves an unsubscribed one alone (the sync script does the same), so they stay unsubscribed there until they resubscribe through Resend.
+- If the property can't be created, the waitlist join and leave flows still succeed; the failure goes to Sentry (no address or link) and if Resend rejects the create because of it, the contact is created without the property; the next call tries again. Re-running the sync backfills contacts that missed it.
