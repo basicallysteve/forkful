@@ -21,7 +21,7 @@ export default function NutritionStatusIcon({ hasEstimates, hasMissing }: Nutrit
       <button type="button" ref={ref} className="macro-stat-status" aria-label={lines.join('. ')}>
         <i className="pi pi-exclamation-circle" aria-hidden="true" />
       </button>
-      <Tooltip target={ref as RefObject<HTMLElement>} event="both" position="bottom">
+      <Tooltip target={ref as RefObject<HTMLElement>} event="both" position="bottom" className="fork-tooltip">
         {lines.map((l) => (
           <div key={l}>{l}</div>
         ))}

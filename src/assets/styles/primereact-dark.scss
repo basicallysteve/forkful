@@ -275,3 +275,22 @@ html[data-theme='light'] { @include quill-light; }
     }
   }
 }
+
+// Shared tooltip look (pass className="fork-tooltip" to a PrimeReact Tooltip): matches our menus
+// and popovers. PrimeReact renders it in a portal, so this is not nested under a view.
+.p-tooltip.fork-tooltip {
+  .p-tooltip-text {
+    background: var(--fork-panel);
+    color: var(--fork-text);
+    border: 1px solid var(--fork-border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    box-shadow: 0 4px 16px var(--fork-shadow-raised);
+  }
+
+  .p-tooltip-arrow {
+    display: none;
+  }
+}
