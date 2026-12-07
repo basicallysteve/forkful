@@ -1322,3 +1322,11 @@
   color: var(--fork-muted);
   opacity: 0.8;
 }
+
+// Recipe page toasts (Saved to pantry, used-up Undo) stack in this bottom-right corner. PrimeReact's
+// 25rem default is wider than a phone and pushes the stack off the left edge, so cap it to the screen.
+.p-toast.recipe-toast.p-toast-bottom-right {
+  width: 25rem;
+  max-width: calc(100vw - 32px);
+  right: 16px;
+}

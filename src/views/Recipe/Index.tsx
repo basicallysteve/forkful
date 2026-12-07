@@ -542,7 +542,7 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
 
   return (
     <div className="recipe-view">
-      <Toast ref={toast} position="bottom-right" />
+      <Toast ref={toast} position="bottom-right" className="recipe-toast" />
       <div className="recipe-content">
         <header className="recipe-header">
           <div className="recipe-header-container">
