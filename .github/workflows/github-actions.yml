@@ -151,4 +151,6 @@ jobs:
         env:
           FETCHSANDBOX_API_KEY: ${{ secrets.FETCHSANDBOX_API_KEY }}
           SANDBOX_ID: ${{ steps.sandbox.outputs.sandbox_id }}
-        run: curl -sf -X DELETE "https://fetchsandbox.com/api/sandboxes/$SANDBOX_ID" -H "Authorization: Bearer $FETCHSANDBOX_API_KEY" || echo "::warning::Sandbox teardown failed"
+        run: |
+          curl -sf -X DELETE "https://fetchsandbox.com/api/sandboxes/$SANDBOX_ID" \
+            -H "Authorization: Bearer $FETCHSANDBOX_API_KEY" || echo "::warning::Sandbox teardown failed"
