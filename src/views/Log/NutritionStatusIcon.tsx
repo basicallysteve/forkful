@@ -19,6 +19,7 @@ export default function NutritionStatusIcon({ hasEstimates, hasMissing }: Nutrit
   const buttonRef = useRef<HTMLButtonElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
   const pointerFocus = useRef(false) // focus caused by a click or tap must not open before the click toggles
+  const hoverOpened = useRef(false) // open because the mouse is over it: a click then keeps it open
   const tipId = useId()
   const lines = [hasEstimates ? 'Includes estimates' : null, hasMissing ? 'Some entries are missing nutrition' : null].filter(
     (l): l is string => l !== null,
@@ -67,18 +68,34 @@ export default function NutritionStatusIcon({ hasEstimates, hasMissing }: Nutrit
         onPointerDown={() => {
           pointerFocus.current = true
         }}
+        onPointerUp={() => {
+          pointerFocus.current = false
+        }}
+        onPointerCancel={() => {
+          pointerFocus.current = false
+        }}
         onPointerEnter={(e) => {
-          if (e.pointerType === 'mouse') setOpen(true)
+          if (e.pointerType !== 'mouse') return
+          hoverOpened.current = true
+          setOpen(true)
         }}
         onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse') setOpen(false)
+          if (e.pointerType !== 'mouse') return
+          hoverOpened.current = false
+          setOpen(false)
         }}
         onFocus={() => {
           if (!pointerFocus.current) setOpen(true)
         }}
-        onBlur={() => setOpen(false)}
-        onClick={() => {
+        onBlur={() => {
           pointerFocus.current = false
+          setOpen(false)
+        }}
+        onClick={() => {
+          if (hoverOpened.current) {
+            hoverOpened.current = false // the click pins the hover-opened tooltip; a later click toggles it
+            return
+          }
           setOpen((o) => !o)
         }}
       >
