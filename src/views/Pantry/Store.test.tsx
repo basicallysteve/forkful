@@ -288,6 +288,32 @@ describe('Pantry Store Page', () => {
       await waitFor(() => expect(usePantryStore.getState().items[0].currentSize.size).toBe(1.5))
     })
 
+    it('shows an item at size 0 as 0, not its original size', () => {
+      const existingItem = createPantryItem({
+        id: 1, food: mockFoods[0],
+        originalSize: { size: 3, unit: 'oz' }, currentSize: { size: 0, unit: 'oz' }, status: 'good',
+      })
+      renderWithProviders(<PantryStore existingItem={existingItem} />, { items: [existingItem] })
+      expect((screen.getByLabelText(/current size\s*\*/i) as HTMLInputElement).value).toBe('0')
+    })
+
+    it('saving another field of an item at 0 does not write its size, so it stays listed', async () => {
+      const user = userEvent.setup()
+      const existingItem = createPantryItem({
+        id: 1, food: mockFoods[0],
+        originalSize: { size: 3, unit: 'oz' }, currentSize: { size: 0, unit: 'oz' }, status: 'good',
+      })
+      vi.mocked(apiUpdatePantryItemWithCleared).mockResolvedValue({ item: existingItem, clearedPantryItems: [] })
+      renderWithProviders(<PantryStore existingItem={existingItem} />, { items: [existingItem] })
+      await user.type(screen.getByLabelText(/expiration date/i), '2030-01-01')
+      await user.click(screen.getByRole('button', { name: /update item/i }))
+      await waitFor(() => expect(apiUpdatePantryItemWithCleared).toHaveBeenCalled())
+      const sent = vi.mocked(apiUpdatePantryItemWithCleared).mock.calls[0][1]
+      expect(sent).not.toHaveProperty('currentSizeAmount')
+      expect(sent).toHaveProperty('expirationDate', '2030-01-01')
+      expect(usePantryStore.getState().items).toHaveLength(1)
+    })
+
     it('removes the item from the store and queues the used-up notice when the size is set to 0 (#555)', async () => {
       const user = userEvent.setup()
       const existingItem = createPantryItem({

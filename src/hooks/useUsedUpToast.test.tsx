@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { useRef } from 'react'
+import { Toast } from 'primereact/toast'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { useUsedUpToast } from './useUsedUpToast'
 import { apiRestorePantryItem } from '@/lib/api/pantry'
@@ -51,5 +53,54 @@ describe('useUsedUpToast', () => {
     await waitFor(() => expect(onRestored).toHaveBeenCalledWith(1))
     // PrimeReact plays an exit transition before it unmounts the message.
     await waitFor(() => expect(screen.queryByText('Test Flour used up, removed from pantry.')).toBeNull())
+  })
+
+  it('a second click on Undo while the restore is in flight sends no second request', async () => {
+    let resolve!: (v: unknown) => void
+    ;(apiRestorePantryItem as ReturnType<typeof vi.fn>).mockReturnValue(new Promise((r) => { resolve = r }))
+    render(<Host />)
+    show([{ id: 1, name: 'Test Flour' }])
+    const undo = await screen.findByRole('button', { name: 'Undo' })
+    fireEvent.click(undo)
+    fireEvent.click(undo)
+    resolve({ id: 1 })
+    await waitFor(() => expect(apiRestorePantryItem).toHaveBeenCalledTimes(1))
+  })
+
+  it('a 404 from restore (already restored) shows no error toast', async () => {
+    (apiRestorePantryItem as ReturnType<typeof vi.fn>).mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
+    render(<Host />)
+    show([{ id: 1, name: 'Test Flour' }])
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(apiRestorePantryItem).toHaveBeenCalledTimes(1))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByText(/Could not restore/)).toBeNull()
+  })
+
+  it('a real failure still shows the error toast', async () => {
+    (apiRestorePantryItem as ReturnType<typeof vi.fn>).mockRejectedValue(Object.assign(new Error('boom'), { status: 500 }))
+    render(<Host />)
+    show([{ id: 1, name: 'Test Flour' }])
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('Could not restore Test Flour')).toBeTruthy()
+  })
+
+  it("uses the screen's own Toast when given one, so messages stack in one container", async () => {
+    function Shared() {
+      const page = useRef<Toast>(null)
+      const { usedUpToast, showUsedUp } = useUsedUpToast({ toast: page })
+      return (
+        <div>
+          <Toast ref={page} position="bottom-right" />
+          <button type="button" onClick={() => { page.current?.show({ severity: 'success', summary: 'Saved to pantry' }); showUsedUp([{ id: 1, name: 'Test Flour' }]) }}>both</button>
+          {usedUpToast}
+        </div>
+      )
+    }
+    render(<Shared />)
+    fireEvent.click(screen.getByRole('button', { name: 'both' }))
+    expect(await screen.findByText('Test Flour used up, removed from pantry.')).toBeTruthy()
+    expect(screen.getByText('Saved to pantry')).toBeTruthy()
+    expect(document.querySelectorAll('.p-toast').length).toBe(1)
   })
 })
