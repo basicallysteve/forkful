@@ -155,6 +155,25 @@ describe('Log view Nutrition Status', () => {
     expect(within(rowFor('Test Banana')).queryByText('Nutrition incomplete')).toBeNull()
   })
 
+  it('shows an Incomplete row with partial calories as its kcal, and one with nothing computed as a dash', async () => {
+    const zero = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Partial', 'Breakfast'), nutritionStatus: 'incomplete', calories: 500 },
+      { ...entry(2, 'Test Pinch', 'Breakfast'), nutritionStatus: 'incomplete', ...zero },
+      { ...entry(3, 'Test Water', 'Breakfast'), nutritionStatus: 'complete', ...zero },
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Partial')
+
+    expect(within(rowFor('Test Partial')).getByText('500 kcal')).toBeTruthy()
+    const pinch = rowFor('Test Pinch')
+    expect(within(pinch).getByText('—')).toBeTruthy()
+    expect(within(pinch).queryByText('0 kcal')).toBeNull()
+    expect(within(pinch).getByText('Nutrition incomplete')).toBeTruthy()
+    expect(within(pinch).queryByText(/Protein 0g/)).toBeNull()
+    expect(within(rowFor('Test Water')).getByText('0 kcal')).toBeTruthy()
+  })
+
   it('says the day total includes estimates when any Estimated row exists', async () => {
     apiFetchDailyLog.mockResolvedValue(dailyLog([
       { ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' },
