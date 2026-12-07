@@ -305,7 +305,7 @@ describe('Pantry Store Page', () => {
       })
       vi.mocked(apiUpdatePantryItemWithCleared).mockResolvedValue({ item: existingItem, clearedPantryItems: [] })
       renderWithProviders(<PantryStore existingItem={existingItem} />, { items: [existingItem] })
-      await user.type(screen.getByLabelText(/expiration date/i), '2030-01-01')
+      fireEvent.change(screen.getByLabelText(/expiration date/i), { target: { value: '2030-01-01' } })
       await user.click(screen.getByRole('button', { name: /update item/i }))
       await waitFor(() => expect(apiUpdatePantryItemWithCleared).toHaveBeenCalled())
       const sent = vi.mocked(apiUpdatePantryItemWithCleared).mock.calls[0][1]
