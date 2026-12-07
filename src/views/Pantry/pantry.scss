@@ -369,6 +369,7 @@
       transition: all 120ms ease;
       text-decoration: none;
       display: inline-block;
+      white-space: nowrap;
 
       &.btn-secondary {
         background: var(--fork-panel);
