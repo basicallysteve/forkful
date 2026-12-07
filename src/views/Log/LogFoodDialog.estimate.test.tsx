@@ -1,0 +1,117 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import LogFoodDialog from './LogFoodDialog'
+import type { LoggablePantryItem } from '@/types/FoodLogEntry'
+import type { Food } from '@/types/Food'
+
+const { apiCreateFoodLogEntry, apiSearchLoggables } = vi.hoisted(() => ({
+  apiCreateFoodLogEntry: vi.fn(),
+  apiSearchLoggables: vi.fn(),
+}))
+vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
+
+function meal(status: 'complete' | 'incomplete'): LoggablePantryItem {
+  return {
+    pantryItemId: 77, name: 'Lemon Chicken', food: null, product: null, amountLeft: 8, unit: 'serving',
+    expirationDate: null, frozen: false,
+    preparedMeal: { recipeId: 5, nutritionStatus: status, perServing: { calories: 250, protein: 10, carbs: 20, fat: 5, fiber: 2 } },
+  }
+}
+
+// 1 pinch has no weight or volume: its calories cannot be computed.
+const pinchFood = {
+  id: 9, name: 'Test Salt', calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0,
+  servingSize: 1, servingUnit: 'g', measurements: [{ unit: 'g' }, { unit: 'pinch' }],
+} as unknown as Food
+
+function open() {
+  render(<LogFoodDialog visible mealSlot="Dinner" mealSlots={['Dinner']} logDate="2026-12-07" onHide={() => {}} onLogged={() => {}} />)
+}
+
+async function pickMeal() {
+  const group = await screen.findByRole('group', { name: 'In your pantry' })
+  fireEvent.click(within(group).getByText('Lemon Chicken'))
+}
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+  apiCreateFoodLogEntry.mockReset().mockResolvedValue({ id: 1, clearedPantryItems: [] })
+  apiSearchLoggables.mockReset().mockResolvedValue({ suggested: [], pantry: [meal('incomplete')], foods: [], products: [] })
+})
+
+describe('LogFoodDialog Estimate nutrition', () => {
+  it('offers Estimate nutrition for an incomplete Prepared Meal, prefilled with the partial macros for the amount', async () => {
+    open()
+    await pickMeal()
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Estimate nutrition' }))
+
+    expect((screen.getByLabelText('Calories') as HTMLInputElement).value).toBe('500')
+    expect((screen.getByLabelText('Protein (g)') as HTMLInputElement).value).toBe('20')
+    expect((screen.getByLabelText('Carbs (g)') as HTMLInputElement).value).toBe('40')
+    expect((screen.getByLabelText('Fat (g)') as HTMLInputElement).value).toBe('10')
+    expect((screen.getByLabelText('Fiber (g)') as HTMLInputElement).value).toBe('4')
+  })
+
+  it('does not offer it for a Prepared Meal whose nutrition is complete', async () => {
+    apiSearchLoggables.mockResolvedValue({ suggested: [], pantry: [meal('complete')], foods: [], products: [] })
+    open()
+    await pickMeal()
+
+    expect(screen.queryByRole('button', { name: 'Estimate nutrition' })).toBeNull()
+  })
+
+  it('logs the typed 450 kcal as estimatedMacros, with blank macros sent as 0', async () => {
+    open()
+    await pickMeal()
+    fireEvent.click(screen.getByRole('button', { name: 'Estimate nutrition' }))
+    fireEvent.change(screen.getByLabelText('Calories'), { target: { value: '450' } })
+    fireEvent.change(screen.getByLabelText('Protein (g)'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Dinner' }))
+
+    await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalledTimes(1))
+    expect(apiCreateFoodLogEntry).toHaveBeenCalledWith(expect.objectContaining({
+      sourceType: 'prepared_meal', pantryItemId: 77,
+      estimatedMacros: { calories: 450, protein: 0, carbs: 20, fat: 5, fiber: 2 },
+    }))
+  })
+
+  it('disables Log while calories are cleared', async () => {
+    open()
+    await pickMeal()
+    fireEvent.click(screen.getByRole('button', { name: 'Estimate nutrition' }))
+    fireEvent.change(screen.getByLabelText('Calories'), { target: { value: '' } })
+
+    expect((screen.getByRole('button', { name: 'Log to Dinner' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('skipping the estimate logs without estimatedMacros (the server records Incomplete)', async () => {
+    open()
+    await pickMeal()
+    fireEvent.click(screen.getByRole('button', { name: 'Estimate nutrition' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skip estimate' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Dinner' }))
+
+    await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalledTimes(1))
+    expect(apiCreateFoodLogEntry.mock.calls[0][0]).not.toHaveProperty('estimatedMacros')
+  })
+
+  it('offers it for a Food in a unit with no weight, with calories blank, and Log waits for calories', async () => {
+    apiSearchLoggables.mockResolvedValue({ suggested: [], pantry: [], foods: [pinchFood], products: [] })
+    open()
+    fireEvent.click(await screen.findByText('Test Salt'))
+    fireEvent.mouseDown(screen.getByLabelText('Unit'))
+    fireEvent.click(await screen.findByText('pinch'))
+    fireEvent.click(screen.getByRole('button', { name: 'Estimate nutrition' }))
+
+    expect((screen.getByLabelText('Calories') as HTMLInputElement).value).toBe('')
+    expect((screen.getByRole('button', { name: 'Log to Dinner' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Calories'), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Dinner' }))
+
+    await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalledTimes(1))
+    expect(apiCreateFoodLogEntry).toHaveBeenCalledWith(expect.objectContaining({
+      foodId: 9, estimatedMacros: { calories: 5, protein: 0, carbs: 0, fat: 0, fiber: 0 },
+    }))
+  })
+})

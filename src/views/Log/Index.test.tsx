@@ -130,6 +130,62 @@ describe('Log view meal slot grouping', () => {
   })
 })
 
+describe('Log view Nutrition Status', () => {
+  beforeEach(() => {
+    resetFoodLogStore()
+    apiFetchDailyLog.mockReset()
+  })
+
+  function rowFor(name: string) {
+    return screen.getByText(name).closest('.daily-log-row') as HTMLElement
+  }
+
+  it('tags an Estimated row "Est." and an Incomplete row "Nutrition incomplete", and leaves Complete rows plain', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' },
+      { ...entry(2, 'Test Soup', 'Breakfast'), nutritionStatus: 'incomplete' },
+      entry(3, 'Test Banana', 'Breakfast'),
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Pasta')
+
+    expect(within(rowFor('Test Pasta')).getByText('Est.')).toBeTruthy()
+    expect(within(rowFor('Test Soup')).getByText('Nutrition incomplete')).toBeTruthy()
+    expect(within(rowFor('Test Banana')).queryByText('Est.')).toBeNull()
+    expect(within(rowFor('Test Banana')).queryByText('Nutrition incomplete')).toBeNull()
+  })
+
+  it('says the day total includes estimates when any Estimated row exists', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' },
+      entry(3, 'Test Banana', 'Breakfast'),
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Pasta')
+
+    expect(screen.getByText('includes estimates')).toBeTruthy()
+  })
+
+  it('says the day total is incomplete when any Incomplete row exists, and both when both do', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' },
+      { ...entry(2, 'Test Soup', 'Breakfast'), nutritionStatus: 'incomplete' },
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Pasta')
+
+    expect(screen.getByText('includes estimates · incomplete')).toBeTruthy()
+  })
+
+  it('shows no total note when every row is Complete', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([entry(3, 'Test Banana', 'Breakfast')]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Banana')
+
+    expect(screen.queryByText(/includes estimates|incomplete/)).toBeNull()
+  })
+})
+
 describe('Log view section state', () => {
   beforeEach(() => {
     resetFoodLogStore()
