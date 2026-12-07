@@ -4,6 +4,7 @@ import { describeSaveFailure } from '@/lib/api/errors'
 import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { Toast } from 'primereact/toast'
+import { useUsedUpToast } from '@/hooks/useUsedUpToast'
 import { Tag } from 'primereact/tag'
 import { Dropdown } from 'primereact/dropdown'
 import Autocomplete from '@/components/Autocomplete/Autocomplete'
@@ -69,6 +70,7 @@ interface RecipeProps {
 export default function Recipe({ recipe, foods = [], isEditing = false, canEdit = true, canSave = false, initialSaved = false, isLoggedIn = false, gated = false }: RecipeProps) {
   const updateRecipeInStore = useRecipeStore((state) => state.updateRecipe)
   const toast = useRef<Toast>(null)
+  const { showUsedUp } = useUsedUpToast({ toast })
 
   const [editMode, setEditMode] = useState(isEditing && canEdit)
   const [saved, setSaved] = useState(initialSaved)
@@ -540,7 +542,7 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
 
   return (
     <div className="recipe-view">
-      <Toast ref={toast} position="bottom-right" />
+      <Toast ref={toast} position="bottom-right" className="recipe-toast" />
       <div className="recipe-content">
         <header className="recipe-header">
           <div className="recipe-header-container">
@@ -948,8 +950,9 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
           recipe={currentRecipe}
           visible={prepareMealVisible}
           onHide={() => setPrepareMealVisible(false)}
-          onCreated={() => {
+          onCreated={(item) => {
             toast.current?.show({ severity: 'success', summary: 'Saved to pantry', detail: 'Prepared meal added to your pantry.', life: 3000 })
+            showUsedUp(item.clearedPantryItems)
           }}
         />
       )}

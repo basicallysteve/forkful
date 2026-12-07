@@ -6,6 +6,9 @@ import {
   apiUpdatePantryItem,
   apiDeletePantryItem,
   apiDeletePantryItems,
+  apiUpdatePantryItemWithCleared,
+  apiPrepareMeal,
+  apiRestorePantryItem,
 } from './pantry'
 import type { PantryItem } from '@/types/PantryItem'
 
@@ -147,5 +150,38 @@ describe('apiDeletePantryItems', () => {
       body: JSON.stringify({ ids: [1, 2] }),
       keepalive: true,
     })
+  })
+})
+
+describe('remove at zero (#555) client wrappers', () => {
+  const cleared = [{ id: 1, name: 'Chicken Breast' }]
+
+  it('apiUpdatePantryItemWithCleared returns the item and the cleared list, without leaking the list into the item', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ ...mockRawItem, clearedPantryItems: cleared }), { status: 200 }))
+    const result = await apiUpdatePantryItemWithCleared(1, { currentSizeAmount: 0 })
+    expect(result.clearedPantryItems).toEqual(cleared)
+    expect(result.item.id).toBe(1)
+    expect(result.item).not.toHaveProperty('clearedPantryItems')
+  })
+
+  it('apiUpdatePantryItem still returns a plain item', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ ...mockRawItem, clearedPantryItems: [] }), { status: 200 }))
+    const item = await apiUpdatePantryItem(1, { frozenDate: null })
+    expect(item).not.toHaveProperty('clearedPantryItems')
+  })
+
+  it('apiPrepareMeal returns the cleared list', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ ...mockRawItem, clearedPantryItems: cleared }), { status: 201 }))
+    const meal = await apiPrepareMeal({ recipeShortId: 'abc', servings: 2, skipDeduction: false, deductions: [] })
+    expect(meal.clearedPantryItems).toEqual(cleared)
+  })
+
+  it('apiRestorePantryItem posts to the restore route and parses the item', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(mockRawItem), { status: 200 }))
+    const item = await apiRestorePantryItem(1)
+    const [url, init] = vi.mocked(fetch).mock.calls.at(-1)!
+    expect(url).toBe('/api/pantry/1/restore')
+    expect(init?.method).toBe('POST')
+    expect(item.addedDate).toEqual(new Date('2026-01-01T00:00:00.000Z'))
   })
 })
