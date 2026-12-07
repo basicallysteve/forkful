@@ -130,6 +130,182 @@ describe('Log view meal slot grouping', () => {
   })
 })
 
+describe('Log view Nutrition Status', () => {
+  beforeEach(() => {
+    resetFoodLogStore()
+    apiFetchDailyLog.mockReset()
+  })
+
+  function rowFor(name: string) {
+    return screen.getByText(name).closest('.daily-log-row') as HTMLElement
+  }
+
+  it('tags an Estimated row "Est." and an Incomplete row "Nutrition incomplete", and leaves Complete rows plain', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' },
+      { ...entry(2, 'Test Soup', 'Breakfast'), nutritionStatus: 'incomplete' },
+      entry(3, 'Test Banana', 'Breakfast'),
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Pasta')
+
+    expect(within(rowFor('Test Pasta')).getByText('Est.')).toBeTruthy()
+    expect(within(rowFor('Test Soup')).getByText('Nutrition incomplete')).toBeTruthy()
+    expect(within(rowFor('Test Banana')).queryByText('Est.')).toBeNull()
+    expect(within(rowFor('Test Banana')).queryByText('Nutrition incomplete')).toBeNull()
+  })
+
+  it('shows an Incomplete row with partial calories as its kcal, and one with nothing computed as a dash', async () => {
+    const zero = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Partial', 'Breakfast'), nutritionStatus: 'incomplete', calories: 500 },
+      { ...entry(2, 'Test Pinch', 'Breakfast'), nutritionStatus: 'incomplete', ...zero },
+      { ...entry(3, 'Test Water', 'Breakfast'), nutritionStatus: 'complete', ...zero },
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Partial')
+
+    expect(within(rowFor('Test Partial')).getByText('500 kcal')).toBeTruthy()
+    const pinch = rowFor('Test Pinch')
+    expect(within(pinch).getByText('—')).toBeTruthy()
+    expect(within(pinch).queryByText('0 kcal')).toBeNull()
+    expect(within(pinch).getByText('Nutrition incomplete')).toBeTruthy()
+    expect(within(pinch).queryByText(/Protein 0g/)).toBeNull()
+    expect(within(rowFor('Test Water')).getByText('0 kcal')).toBeTruthy()
+  })
+
+  it('says the day total includes estimates when any Estimated row exists', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' },
+      entry(3, 'Test Banana', 'Breakfast'),
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Pasta')
+
+    expect(screen.getByRole('button', { name: 'Includes estimates' })).toBeTruthy()
+    expect(screen.queryByText('includes estimates')).toBeNull()
+  })
+
+  it('says the day total is incomplete when any Incomplete row exists, and both when both do', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' },
+      { ...entry(2, 'Test Soup', 'Breakfast'), nutritionStatus: 'incomplete' },
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Pasta')
+
+    expect(screen.getByRole('button', { name: 'Includes estimates. Some entries are missing nutrition' })).toBeTruthy()
+    expect(screen.queryByText('includes estimates · incomplete')).toBeNull()
+  })
+
+  it('names only the missing-nutrition reason when a day has only Incomplete rows', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([{ ...entry(2, 'Test Soup', 'Breakfast'), nutritionStatus: 'incomplete' }]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Soup')
+
+    expect(screen.getByRole('button', { name: 'Some entries are missing nutrition' })).toBeTruthy()
+  })
+
+  it('shows the tooltip lines on the icon when it gets keyboard focus', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' },
+      { ...entry(2, 'Test Soup', 'Breakfast'), nutritionStatus: 'incomplete' },
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Pasta')
+
+    // PrimeReact binds the tooltip listeners a tick after mount; a person cannot focus sooner.
+    await new Promise((r) => setTimeout(r, 50))
+    fireEvent.focus(screen.getByRole('button', { name: /Includes estimates/ }))
+
+    expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Some entries are missing nutrition')).length).toBeGreaterThan(0)
+  })
+
+  describe('status icon tooltip', () => {
+    const renderWithEstimate = async () => {
+      apiFetchDailyLog.mockResolvedValue(dailyLog([{ ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' }]))
+      render(<Log mealSlots={SLOTS} />)
+      await screen.findByText('Test Pasta')
+      return screen.getByRole('button', { name: /Includes estimates/ })
+    }
+
+    it('hides the open tooltip on Escape and leaves focus on the icon', async () => {
+      const icon = await renderWithEstimate()
+      icon.focus()
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+
+      await waitFor(() => expect(screen.queryAllByText('Includes estimates')).toHaveLength(0))
+      expect(document.activeElement).toBe(icon)
+    })
+
+    it('toggles the tooltip on click: shows it when hidden, hides it when shown', async () => {
+      const icon = await renderWithEstimate()
+      expect(screen.queryAllByText('Includes estimates')).toHaveLength(0)
+
+      fireEvent.click(icon)
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+
+      fireEvent.click(icon)
+      await waitFor(() => expect(screen.queryAllByText('Includes estimates')).toHaveLength(0))
+    })
+
+    it('closes the open tooltip when the page is tapped elsewhere', async () => {
+      const icon = await renderWithEstimate()
+      fireEvent.click(icon)
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+
+      fireEvent.pointerDown(document.body)
+
+      await waitFor(() => expect(screen.queryAllByText('Includes estimates')).toHaveLength(0))
+    })
+
+    it('keeps a tooltip that opened on mouse hover open when the mouse then clicks', async () => {
+      const icon = await renderWithEstimate()
+      fireEvent.pointerEnter(icon, { pointerType: 'mouse' })
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+
+      fireEvent.click(icon)
+
+      expect(screen.queryAllByText('Includes estimates').length).toBeGreaterThan(0)
+    })
+
+    it('opens on a touch tap (pointerdown, pointerup, focus, click) and closes on the next tap', async () => {
+      const icon = await renderWithEstimate()
+      // The real touch order: the focus event arrives after pointerup, just before the click.
+      fireEvent.pointerDown(icon, { pointerType: 'touch' })
+      fireEvent.pointerUp(icon, { pointerType: 'touch' })
+      fireEvent.focus(icon)
+      fireEvent.click(icon)
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+
+      fireEvent.click(icon)
+
+      await waitFor(() => expect(screen.queryAllByText('Includes estimates')).toHaveLength(0))
+    })
+
+    it('opens on keyboard focus after a pointer press that never became a click', async () => {
+      const icon = await renderWithEstimate()
+      fireEvent.pointerDown(icon)
+      fireEvent.pointerUp(icon)
+
+      fireEvent.focus(icon)
+
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+    })
+  })
+
+  it('shows no total note when every row is Complete', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([entry(3, 'Test Banana', 'Breakfast')]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Banana')
+
+    expect(screen.queryByRole('button', { name: /Includes estimates|missing nutrition/ })).toBeNull()
+  })
+})
+
 describe('Log view section state', () => {
   beforeEach(() => {
     resetFoodLogStore()

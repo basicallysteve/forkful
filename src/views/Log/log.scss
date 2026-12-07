@@ -73,6 +73,27 @@
     border-radius: 10px;
     border: 1px solid var(--fork-border);
     background: var(--fork-panel);
+    position: relative; // anchors the Calories status icon in the corner, so it never shifts the layout
+  }
+
+  // The Calories card's "includes estimates / missing nutrition" icon (D12).
+  .macro-stat-status {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: var(--fork-warning-text);
+    font-size: 16px;
+    line-height: 1;
+    cursor: help;
+
+    &:focus-visible {
+      outline: 2px solid var(--fork-accent);
+      outline-offset: 1px;
+      border-radius: 50%;
+    }
   }
 
   .macro-stat-value {
@@ -304,6 +325,30 @@
       font-size: 0.7rem;
       font-weight: 600;
       line-height: 1.5;
+    }
+
+    // Nutrition Status tags (D12) beside the name: text plus an outline, never colour alone.
+    .daily-log-row-status {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 0 6px;
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      line-height: 1.5;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .daily-log-row-status--estimated {
+      color: var(--fork-warning-text);
+      background: color-mix(in srgb, var(--fork-warning) 14%, transparent);
+    }
+
+    .daily-log-row-status--incomplete {
+      color: var(--fork-danger-text);
+      background: color-mix(in srgb, var(--fork-danger) 12%, transparent);
     }
 
     .daily-log-meal-add {
@@ -595,6 +640,66 @@
     background: color-mix(in srgb, var(--fork-warning) 12%, transparent);
     color: var(--fork-text);
     font-size: 14px;
+  }
+
+  // Estimate nutrition (ADR-0025 amendment): the entry's own macros, typed when they cannot be computed.
+  .log-food-estimate-button {
+    align-self: flex-start;
+    border: 1px solid var(--fork-accent);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--fork-accent);
+    padding: 8px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .log-food-estimate {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 12px;
+    min-width: 0;
+    border: 1px solid var(--fork-border);
+    border-radius: 8px;
+
+    legend {
+      padding: 0 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--fork-text);
+    }
+
+    .log-food-estimate-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+      gap: 10px;
+    }
+
+    .log-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+
+      span {
+        font-size: 12px;
+        color: var(--fork-muted);
+      }
+
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 12px;
+        font-size: 14px;
+      }
+    }
+
+    .log-food-take-note {
+      margin: 0;
+    }
   }
 
   .log-food-back {

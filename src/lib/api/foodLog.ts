@@ -1,4 +1,4 @@
-import type { DailyLog, FoodLogEntry, LoggableSearchResult } from '@/types/FoodLogEntry'
+import type { DailyLog, FoodLogEntry, LoggableSearchResult, Macros } from '@/types/FoodLogEntry'
 import type { ClearedPantryItem } from '@/types/PantryItem'
 import { assertWriteOk } from './errors'
 import { getTodayDateString } from '@/utils/dateHelpers'
@@ -22,6 +22,8 @@ export type CreateFoodLogEntryData = {
   unit: string
   logDate: string
   mealSlot?: string | null
+  // Estimated Nutrition for this entry only; allowed only when its nutrition could not be computed.
+  estimatedMacros?: Macros
 }
 
 // Fetch the Daily Log for a user-local day. `logDate` is the client-derived YYYY-MM-DD (never UTC).

@@ -76,6 +76,8 @@ export type CreateFoodLogEntryData = {
   // Optional Pantry Item to take from (D2/D11, ADR-0025 amendment). The converted amount is deducted in
   // the same transaction as the insert; nothing about the deduction is stored on the entry.
   pantryItemId?: number
+  // Estimated Nutrition typed for this entry only (D7/D9); valid only when the macros cannot be computed.
+  estimatedMacros?: Macros
 }
 
 export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[] }> {
@@ -107,7 +109,11 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
     throw new Error('Invalid unit')
   }
 
-  const macros = computeFrozenMacros(source, data.amount, data.unit)
+  // Complete when the amount resolves to the source's serving unit; an estimate is only for the rest.
+  const computable = macrosFor(source, data.amount, data.unit) !== null
+  if (data.estimatedMacros && computable) throw new Error('Estimate not allowed')
+  const macros = data.estimatedMacros ?? computeFrozenMacros(source, data.amount, data.unit)
+  const nutritionStatus = computable ? 'complete' : data.estimatedMacros ? 'estimated' : 'incomplete'
 
   let clearedPantryItems: ClearedPantryItem[] = []
   const row = await db.transaction(async (tx) => {
@@ -151,6 +157,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
         foodId: food ? food.id : null,
         productId: product ? product.id : null,
         nameSnapshot: source.name,
+        nutritionStatus,
         amount: String(data.amount),
         unit: data.unit,
         calories: String(macros.calories),
@@ -176,6 +183,8 @@ export type CreatePreparedMealLogEntryData = {
   unit: string
   logDate: string
   mealSlot?: string | null
+  // Estimated Nutrition for the whole amount logged; valid only for a Recipe that is not Nutrition Complete.
+  estimatedMacros?: Macros
 }
 
 /**
@@ -205,7 +214,8 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
     const totals = await loadRecipeTotals([item.recipeId])
     const recipeTotal = totals.get(item.recipeId)
     if (!recipeTotal) throw new Error('Recipe not found')
-    const macros = preparedMealServingMacros(recipeTotal.total, Number(item.originalSizeAmount), data.amount)
+    if (data.estimatedMacros && recipeTotal.nutritionComplete) throw new Error('Estimate not allowed')
+    const macros = data.estimatedMacros ?? preparedMealServingMacros(recipeTotal.total, Number(item.originalSizeAmount), data.amount)
 
     await tx
       .update(pantryItems)
@@ -221,7 +231,7 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
         recipeId: item.recipeId,
         pantryItemId: item.id,
         nameSnapshot: item.recipeNameSnapshot,
-        nutritionStatus: recipeTotal.nutritionComplete ? 'complete' : 'incomplete',
+        nutritionStatus: recipeTotal.nutritionComplete ? 'complete' : data.estimatedMacros ? 'estimated' : 'incomplete',
         amount: String(data.amount),
         unit: 'serving',
         calories: String(macros.calories),

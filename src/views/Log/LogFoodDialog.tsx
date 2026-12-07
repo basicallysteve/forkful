@@ -19,7 +19,9 @@ import { round2 } from '@/utils/number'
 import type { Food } from '@/types/Food'
 import { variantLabel } from '@/lib/variantLabel'
 import type { Product } from '@/types/Product'
-import type { FoodLogEntry, LoggablePantryItem, LoggableSuggestion } from '@/types/FoodLogEntry'
+import type { FoodLogEntry, LoggablePantryItem, LoggableSuggestion, Macros } from '@/types/FoodLogEntry'
+import { estimateFromInputs, toInputs } from '@/utils/estimatedMacros'
+import EstimateNutritionForm from './EstimateNutritionForm'
 
 interface LogFoodDialogProps {
   visible: boolean
@@ -98,6 +100,11 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const trimmedLength = query.trim().length
   const shortQuery = trimmedLength > 0 && trimmedLength < MIN_CATALOG_SEARCH_LENGTH
   const searchRef = useRef<HTMLInputElement>(null)
+  // Estimate nutrition (ADR-0025 amendment): whether the form is open, and its text fields.
+  const [estimating, setEstimating] = useState(false)
+  const [estimateValues, setEstimateValues] = useState<Record<keyof Macros, string>>(toInputs(null))
+  // Fields the user typed in; the prefill re-scales with the amount only for the others.
+  const [editedEstimateKeys, setEditedEstimateKeys] = useState<ReadonlySet<keyof Macros>>(new Set())
   const amountWrapRef = useRef<HTMLLabelElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
 
@@ -176,6 +183,43 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const slotOptions = [{ label: 'No slot', value: NO_SLOT }, ...mealSlots.map((s) => ({ label: s, value: s }))]
 
   const unitHasWeight = !selected || unitResolvesForFood(selected, unit)
+  // Nutrition that cannot be fully computed offers Estimate nutrition: a Prepared Meal whose Recipe is not
+  // Nutrition Complete, or a Food or Product in a unit with no weight or volume.
+  const needsEstimate = preparedPick ? preparedPick.preparedMeal?.nutritionStatus === 'incomplete' : !!selected && !unitHasWeight
+  const estimate = estimating ? estimateFromInputs(estimateValues) : null
+
+  // A different pick, or a unit that computes after all, closes the form.
+  useEffect(() => {
+    setEstimating(false)
+  }, [selected, preparedPick, needsEstimate])
+
+  // A Prepared Meal's partial macros for the current amount; blank when there is none or no amount.
+  function prefillFor(): Record<keyof Macros, string> {
+    const partial = preparedPick?.preparedMeal?.perServing
+    if (!partial || amount === null) return toInputs(null)
+    return toInputs({
+      calories: partial.calories * amount, protein: partial.protein * amount, carbs: partial.carbs * amount,
+      fat: partial.fat * amount, fiber: partial.fiber * amount,
+    })
+  }
+
+  function startEstimate() {
+    setEditedEstimateKeys(new Set())
+    setEstimateValues(prefillFor())
+    setEstimating(true)
+  }
+
+  // Changing the amount re-scales the prefill, except for fields the user already edited.
+  useEffect(() => {
+    if (!estimating) return
+    const fresh = prefillFor()
+    setEstimateValues((prev) => {
+      const next = { ...fresh }
+      for (const key of editedEstimateKeys) next[key] = prev[key]
+      return next
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amount])
 
   function pickFood(food: Food) {
     setPreparedPick(null)
@@ -299,7 +343,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
       const taking = preparedPick
         ? { pantryItemId: preparedPick.pantryItemId }
         : pantryPick && takeFromPantry ? { pantryItemId: pantryPick.pantryItemId } : {}
-      const { clearedPantryItems, ...entry } = await apiCreateFoodLogEntry({ ...source, ...taking, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot })
+      const { clearedPantryItems, ...entry } = await apiCreateFoodLogEntry({ ...source, ...taking, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot, ...(estimate ? { estimatedMacros: estimate } : {}) })
       onLogged(entry)
       if (clearedPantryItems.length > 0) onPantryItemsCleared?.(clearedPantryItems)
       onHide()
@@ -524,12 +568,27 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
               We cannot calculate calories for this unit.
             </p>
           )}
+          {needsEstimate && !estimating && (
+            <button type="button" className="log-food-estimate-button" onClick={startEstimate}>
+              Estimate nutrition
+            </button>
+          )}
+          {needsEstimate && estimating && (
+            <EstimateNutritionForm
+              values={estimateValues}
+              onChange={(key, value) => {
+                setEditedEstimateKeys((prev) => new Set(prev).add(key))
+                setEstimateValues((prev) => ({ ...prev, [key]: value }))
+              }}
+              onSkip={() => setEstimating(false)}
+            />
+          )}
           {error && <p className="daily-log-error" role="alert">{error}</p>}
           <div className="log-food-actions" ref={actionsRef}>
             <button type="button" className="log-food-cancel" onClick={onHide} disabled={saving}>
               Cancel
             </button>
-            <button type="button" className="log-food-submit" onClick={confirmLog} disabled={saving}>
+            <button type="button" className="log-food-submit" onClick={confirmLog} disabled={saving || (estimating && estimate === null)}>
               {saving ? 'Logging…' : slot ? `Log to ${slot}` : 'Log food'}
             </button>
           </div>

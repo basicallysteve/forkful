@@ -152,6 +152,25 @@ flowchart TD
     Tx --> R201["201 entry plus clearedPantryItems.<br/>Raw ingredient Pantry Items are never touched"]
 ```
 
+## Estimating nutrition
+
+When an entry's nutrition cannot be fully computed, the confirm step offers **Estimate nutrition** (ADR-0025 amendment, D7/D9). That is a Prepared Meal whose Recipe is not Nutrition Complete, or a Food or Product logged in a unit with no weight or volume. The five macros are prefilled with what could be computed; calories are required, the others are optional (blank is 0), and none may be negative. The estimate is for the whole amount logged, applies to that entry only, and is never written back to the Recipe, Food or Product. Remaining-budget sums count every entry's frozen macros whatever its status (ADR-0026).
+
+```mermaid
+flowchart TD
+    Pick["Confirm step knows nutrition is incomplete"] --> Offer["Estimate nutrition button"]
+    Offer -->|"Skip, or never opened"| Plain["POST /api/log without estimatedMacros"]
+    Offer -->|"Opened: five macros prefilled,<br/>Log disabled while calories blank"| Typed["POST /api/log with estimatedMacros"]
+    Plain --> Inc["Entry saved with nutrition_status incomplete<br/>and the partial macros"]
+    Typed --> Valid{"calories present, no negatives?"}
+    Valid -->|"No"| R400["400, nothing logged"]
+    Valid -->|"Yes"| Comp{"Source's macros can be computed?"}
+    Comp -->|"Yes (Complete source)"| R400b["400, nothing logged"]
+    Comp -->|"No"| Est["Entry saved with nutrition_status estimated<br/>and the typed macros; Recipe, Food and Product unchanged"]
+    Inc --> Rows["Daily Log row tagged Nutrition incomplete;<br/>day total says incomplete"]
+    Est --> Rows2["Daily Log row tagged Est.;<br/>day total says includes estimates"]
+```
+
 ## Notes
 
 - The macros are frozen when the entry is created and never recomputed on read, so editing a Food later does not change past totals (ADR-0025, Decision 2).

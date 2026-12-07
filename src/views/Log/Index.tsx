@@ -14,8 +14,10 @@ import { formatAmountWithUnit } from '@/utils/unitConversion'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import type { FoodLogEntry, Macros } from '@/types/FoodLogEntry'
 import { groupEntriesBySlot } from '@/utils/mealSlots'
+import { hasNoComputedNutrition } from '@/utils/nutritionStatus'
 import DateNavigator from '@/components/DateNavigator/DateNavigator'
 import LogFoodDialog from './LogFoodDialog'
+import NutritionStatusIcon from './NutritionStatusIcon'
 import { useUsedUpToast } from '@/hooks/useUsedUpToast'
 
 type MacroField = { key: keyof Macros; label: string; unit: string }
@@ -58,6 +60,7 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
   })
   const { ref: swipeRef, ...swipeHandlers } = swipe
   const name = entry.nameSnapshot ?? entry.food?.name ?? entry.product?.name ?? 'Deleted food'
+  const noNutrition = hasNoComputedNutrition(entry)
   return (
     <li
       className={`daily-log-row${open ? ' is-open' : ''}`}
@@ -75,12 +78,16 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
     >
       <div className="daily-log-row-content">
         <div className="daily-log-row-main">
-          <span className="daily-log-row-name">{name}</span>
+          <span className="daily-log-row-name">
+            {name}
+            {entry.nutritionStatus === 'estimated' && <span className="daily-log-row-status daily-log-row-status--estimated">Est.</span>}
+            {entry.nutritionStatus === 'incomplete' && <span className="daily-log-row-status daily-log-row-status--incomplete">Nutrition incomplete</span>}
+          </span>
           <span className="daily-log-row-amount">{formatAmountWithUnit(entry.amount, entry.unit)}</span>
-          <span className="daily-log-row-cal">{entry.calories} kcal</span>
+          <span className="daily-log-row-cal">{noNutrition ? '\u2014' : `${entry.calories} kcal`}</span>
         </div>
         {entry.pantryItemId != null && <div className="daily-log-row-source">From pantry</div>}
-        <div className="daily-log-row-macros">{macroLine(entry)}</div>
+        {!noNutrition && <div className="daily-log-row-macros">{macroLine(entry)}</div>}
       </div>
       <button
         type="button"
@@ -238,6 +245,10 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   }
 
   const total = useMemo(() => sumMacros(entries), [entries])
+  // D12: the Calories card flags a day that leans on estimates or is missing nutrition. Remaining budget
+  // (ADR-0026) sums every entry's frozen macros whatever its status, as `total` does.
+  const hasEstimates = entries.some((e) => e.nutritionStatus === 'estimated')
+  const hasMissing = entries.some((e) => e.nutritionStatus === 'incomplete')
   const groups = useMemo(() => groupEntriesBySlot(entries, mealSlots), [entries, mealSlots])
   // Logging files under the day being viewed, so off today the buttons name it.
   const logLabel = isToday ? '+ Log food' : `+ Log food to ${formatLogDay(viewed)}`
@@ -258,6 +269,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
     <div className="macro-stat">
       <span className="macro-stat-value">{total[m.key]}{m.unit}</span>
       <span className="macro-stat-label">{m.label}</span>
+      {m.key === 'calories' && <NutritionStatusIcon hasEstimates={hasEstimates} hasMissing={hasMissing} />}
     </div>
   )
 
@@ -297,10 +309,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
           ) : (
             <div className="daily-log-total" aria-label={isToday ? "Today's total" : 'Daily total'}>
               {MACRO_FIELDS.map((m) => (
-                <div key={m.key} className="macro-stat">
-                  <span className="macro-stat-value">{total[m.key]}{m.unit}</span>
-                  <span className="macro-stat-label">{m.label}</span>
-                </div>
+                <div key={m.key}>{macroCard(m)}</div>
               ))}
             </div>
           )
