@@ -19,7 +19,9 @@ describe.skipIf(!twinConfigured)('Resend sandbox twin', () => {
   it('adds, then removes, a contact', async () => {
     const email = 'itest-resend-sandbox-contact@example.com'
     expect(await addContact({ email, name: 'ITest' })).toBe('added')
-    expect(await addContact({ email })).toBe('exists')
+    // The twin does not look contacts up by email (get returns not_found), so a repeat add is 'added'
+    // there but 'exists' on the live API. Either way it must not throw.
+    expect(['added', 'exists']).toContain(await addContact({ email }))
     expect(await removeContact(email)).toBe('removed')
   })
 })
