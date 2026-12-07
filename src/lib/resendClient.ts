@@ -43,7 +43,19 @@ export function selectResend(options: { requireTwin?: boolean } = {}): ResendSel
   return { mode: 'sandbox', resend: new Resend(sandboxKey) }
 }
 
-/** True when RESEND_BASE_URL points somewhere other than the live API (the sandbox twin). */
+/**
+ * True when RESEND_BASE_URL is a parseable URL that does not resolve to the live API (the sandbox
+ * twin). Host case, the default port and a trailing slash don't matter, and an unparseable value
+ * is not a twin. Only dev gates use this; the production guard above stays the strict check.
+ */
 export function hasTwinBaseUrl(env: Record<string, string | undefined>): boolean {
-  return !isLiveBaseUrl(env.RESEND_BASE_URL)
+  const raw = env.RESEND_BASE_URL?.trim()
+  if (!raw) return false
+  try {
+    const { protocol, hostname } = new URL(raw)
+    if (protocol !== 'https:' && protocol !== 'http:') return false
+    return hostname.toLowerCase() !== 'api.resend.com'
+  } catch {
+    return false
+  }
 }

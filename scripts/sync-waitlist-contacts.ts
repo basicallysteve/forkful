@@ -10,8 +10,9 @@
  *   bun sync:waitlist-contacts:prod           # deliberately syncs production (Steve runs this)
  *
  * Production needs RESEND_API_KEY in .env.production (dev uses RESEND_SANDBOX_API_KEY).
- * RESEND_WAITLIST_SEGMENT_ID is optional. Contacts Resend already has (subscribed or unsubscribed) are never changed. Throttled below 10
- * requests per second; waits out a 429's retry-after. Output is counts only, never addresses.
+ * RESEND_WAITLIST_SEGMENT_ID is optional. Contacts Resend already has (subscribed or
+ * unsubscribed) are never changed. Throttled below 10 requests per second; waits out a
+ * 429's retry-after. Output is counts only, never addresses.
  */
 import { parseArgs } from 'node:util'
 import { existsSync, readFileSync } from 'node:fs'
