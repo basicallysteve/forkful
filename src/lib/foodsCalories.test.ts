@@ -54,3 +54,19 @@ describe('calories are stored as whole numbers (#633)', () => {
     await expect(updateProduct(1, { calories: -5 })).rejects.toThrow(/calories/i)
   })
 })
+
+describe('foodErrorResponse (#633)', () => {
+  it('maps every FoodValidationError subclass to a 400 with its message, and ignores other errors', async () => {
+    const { foodErrorResponse } = await import('./foodApiGuards')
+    const { FoodHierarchyError } = await import('./foods')
+    const { InvalidCaloriesError } = await import('./calories')
+    const { FoodValidationError } = await import('./foodErrors')
+    for (const err of [new FoodHierarchyError('Nope.'), new InvalidCaloriesError()]) {
+      expect(err).toBeInstanceOf(FoodValidationError)
+      const res = foodErrorResponse(err)
+      expect(res?.status).toBe(400)
+      expect(await res?.json()).toEqual({ error: err.message })
+    }
+    expect(foodErrorResponse(new Error('boom'))).toBeNull()
+  })
+})

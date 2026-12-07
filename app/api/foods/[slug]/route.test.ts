@@ -9,9 +9,8 @@ vi.mock('@/lib/auth', () => ({
   isAdmin: (id: number) => id === 1,
 }))
 vi.mock('@/lib/foods', async () => {
-  class FoodHierarchyError extends Error {
-    readonly kind = 'invalid' as const
-  }
+  const { FoodValidationError } = await import('@/lib/foodErrors')
+  class FoodHierarchyError extends FoodValidationError {}
   return {
     FoodHierarchyError,
     getFoodBySlug: (...a: unknown[]) => mockGet(...a),
