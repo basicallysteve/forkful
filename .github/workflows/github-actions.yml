@@ -131,6 +131,7 @@ jobs:
           [ -n "$TWIN_KEY" ] && echo "::add-mask::$TWIN_KEY"
           SANDBOX_ID=$(echo "$RESPONSE" | jq -r '.id // empty')
           BASE_URL=$(echo "$RESPONSE" | jq -r '.base_url // empty')
+          case "$BASE_URL" in /*) BASE_URL="https://fetchsandbox.com$BASE_URL";; esac
           if [ -z "$TWIN_KEY" ] || [ -z "$SANDBOX_ID" ] || [ -z "$BASE_URL" ]; then
             echo "::warning::Unexpected sandbox response; running without a twin."
             [ -n "$SANDBOX_ID" ] && curl -sf -X DELETE "https://fetchsandbox.com/api/sandboxes/$SANDBOX_ID" -H "Authorization: Bearer $FETCHSANDBOX_API_KEY" || true

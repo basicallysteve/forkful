@@ -10,7 +10,7 @@
  * RESEND_SANDBOX_API_KEY does not work. Prints only the sandbox id, never a key.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { assertSandboxScriptAllowed, clearEnvVars, readEnvVar, setEnvVars } from './sandboxEnv'
+import { absoluteBaseUrl, assertSandboxScriptAllowed, clearEnvVars, readEnvVar, setEnvVars } from './sandboxEnv'
 
 const ENV_FILE = '.env.local'
 const API = 'https://fetchsandbox.com/api/sandboxes'
@@ -41,7 +41,7 @@ if (process.argv.includes('--teardown')) {
   const apiKey = body.credentials?.[0]?.api_key
   if (!body.id || !body.base_url || !apiKey) throw new Error('Provisioning response was missing id, base_url or an api key.')
   writeFileSync(ENV_FILE, setEnvVars(content, {
-    RESEND_BASE_URL: body.base_url,
+    RESEND_BASE_URL: absoluteBaseUrl(body.base_url),
     RESEND_SANDBOX_API_KEY: apiKey,
     FETCHSANDBOX_SANDBOX_ID: body.id,
   }))

@@ -45,3 +45,8 @@ export function assertSandboxScriptAllowed(env: Record<string, string | undefine
   }
   if (!envLocalExists) throw new Error('.env.local is missing. Create it first (copy .env.example).')
 }
+
+/** FetchSandbox returns base_url as a path (/sandbox/<id>); the Resend SDK needs an absolute URL. */
+export function absoluteBaseUrl(baseUrl: string): string {
+  return baseUrl.startsWith('/') ? `https://fetchsandbox.com${baseUrl}` : baseUrl
+}
