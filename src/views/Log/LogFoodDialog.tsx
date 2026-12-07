@@ -33,6 +33,8 @@ interface LogFoodDialogProps {
   onLogged: (entry: FoodLogEntry) => void
   /** Pantry Items the log used up and the server removed (#555), for the screen's Undo toast. */
   onPantryItemsCleared?: (items: ClearedPantryItem[]) => void
+  /** Opens straight on this Pantry Item's confirm step, as if picked from In your pantry (#540). */
+  initialPantryItem?: LoggablePantryItem | null
 }
 
 // Dropdown value for the "No slot" option. An empty string makes PrimeReact return the whole option object,
@@ -66,7 +68,7 @@ function canAutoFocus(): boolean {
   return !window.matchMedia('(pointer: coarse)').matches
 }
 
-export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, onHide, onLogged, onPantryItemsCleared }: LogFoodDialogProps) {
+export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, onHide, onLogged, onPantryItemsCleared, initialPantryItem }: LogFoodDialogProps) {
   const [query, setQuery] = useState('')
   const [suggested, setSuggested] = useState<LoggableSuggestion[]>([])
   const [pantryRows, setPantryRows] = useState<LoggablePantryItem[]>([])
@@ -116,7 +118,8 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     setSlot(mealSlot)
     setError(null)
     setSearchFailed(false)
-    // mealSlot is read only when the dialog opens; later prop changes must not reset a half-done log.
+    if (initialPantryItem) pickPantryItem(initialPantryItem)
+    // mealSlot and initialPantryItem are read only when the dialog opens; later prop changes must not reset a half-done log.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible])
 

@@ -21,6 +21,9 @@ import { Toast, type ToastMessage } from 'primereact/toast'
 import { useUsedUpToast } from '@/hooks/useUsedUpToast'
 import StatusDot from '@/components/StatusLegend/StatusDot'
 import StatusLegend from '@/components/StatusLegend/StatusLegend'
+import LogFoodDialog from '@/views/Log/LogFoodDialog'
+import { toLoggablePantryItem } from '@/utils/pantryLogItem'
+import type { LoggablePantryItem } from '@/types/FoodLogEntry'
 
 type SortOption = NonNullable<PantryQueryOptions['sortBy']>
 type SortDirection = NonNullable<PantryQueryOptions['sortDir']>
@@ -44,7 +47,7 @@ function displayUnit(size: number, unit: string | undefined): string {
   return unit
 }
 
-export default function Pantry() {
+export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
   const allItems = usePantryStore((state) => state.items)
   const setItems = usePantryStore((state) => state.setItems)
   const deleteItem = usePantryStore((state) => state.deleteItem)
@@ -58,6 +61,8 @@ export default function Pantry() {
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  // The Pantry Item the Log dialog is open on (Log), or null when closed (#540).
+  const [eating, setEating] = useState<LoggablePantryItem | null>(null)
 
   const [pending, setPending] = useState<PendingDelete[]>([])
   const pendingTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
@@ -103,6 +108,21 @@ export default function Pantry() {
       if (searchDebounce.current) clearTimeout(searchDebounce.current)
     }
   }, [searchTerm, statusFilter, sortBy, sortDirection, setItems])
+
+  // After logging from the pantry the server has lowered (or removed) the item: reload the list so the
+  // card shows the new amount, keeping the current search, filter and sort.
+  function refreshAfterLog() {
+    apiFetchPantryItems({ search: searchTerm || undefined, status: statusFilter, sortBy, sortDir: sortDirection })
+      .then(setItems)
+      .catch(() => setActionError('Logged, but the pantry list could not be refreshed. Please reload the page.'))
+  }
+
+  // Computed once per item per render, shared by the row button, overflow menu and card.
+  const ateHandlers = new Map<number, () => void>()
+  for (const item of items) {
+    const loggable = toLoggablePantryItem(item)
+    if (loggable) ateHandlers.set(item.id, () => setEating(loggable))
+  }
 
   function handleSelectItem(itemId: number) {
     const newSelected = new Set(selectedItems)
@@ -510,6 +530,11 @@ export default function Pantry() {
                               Freeze
                             </button>
                           )}
+                          {ateHandlers.has(item.id) && (
+                            <button onClick={ateHandlers.get(item.id)} className="btn-small btn-secondary" aria-label={`Log ${itemDisplayName(item)}`}>
+                              Log
+                            </button>
+                          )}
                           <Link href={`/pantry/${item.id}/edit`} className="btn-small btn-secondary">
                             Edit
                           </Link>
@@ -524,6 +549,7 @@ export default function Pantry() {
                           onFreeze={() => handleFreeze(item.id)}
                           onThaw={() => handleUnfreeze(item.id)}
                           onDelete={() => handleDelete(item.id)}
+                          onAte={ateHandlers.get(item.id)}
                         />
                       </td>
                     </tr>
@@ -612,6 +638,15 @@ export default function Pantry() {
 
                       <div className="card-actions">
                         <div className="card-actions-group">
+                          {ateHandlers.has(item.id) && (
+                            <button
+                              onClick={ateHandlers.get(item.id)}
+                              className="btn-small btn-secondary"
+                              aria-label={`Log ${itemDisplayName(item)}`}
+                            >
+                              Log
+                            </button>
+                          )}
                           {item.frozenDate ? (
                             <button
                               onClick={() => handleUnfreeze(item.id)}
@@ -654,6 +689,15 @@ export default function Pantry() {
         </div>
       </div>
       <Toast ref={toast} position="bottom-left" className="pantry-toast" />
+      <LogFoodDialog
+        visible={eating !== null}
+        initialPantryItem={eating}
+        mealSlot={null}
+        mealSlots={mealSlots}
+        onHide={() => setEating(null)}
+        onLogged={refreshAfterLog}
+        onPantryItemsCleared={showUsedUp}
+      />
     </div>
   )
 }

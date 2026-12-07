@@ -369,6 +369,7 @@
       transition: all 120ms ease;
       text-decoration: none;
       display: inline-block;
+      white-space: nowrap;
 
       &.btn-secondary {
         background: var(--fork-panel);
@@ -564,7 +565,7 @@
         display: flex;
         gap: 8px;
         flex: 1 1 0;
-        min-width: 130px; // below this Delete wraps onto its own line instead of squeezing the pair
+        min-width: 215px; // below this Delete wraps onto its own line instead of squeezing the pair
       }
 
       .btn-small {
@@ -598,6 +599,7 @@
 
       .card-actions-group .btn-small {
         flex: 1 1 0;
+        white-space: nowrap;
       }
 
       .card-action-delete {

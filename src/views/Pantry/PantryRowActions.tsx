@@ -13,11 +13,13 @@ type PantryRowActionsProps = {
   onFreeze: () => void
   onThaw: () => void
   onDelete: () => void
+  // Set only for items that can be logged (#540); adds Log at the top of the menu.
+  onAte?: () => void
 }
 
 // Overflow menu that replaces the inline Freeze / Edit / Delete buttons in the mid-width table range.
 // Delete sits last, behind a separator, so it can't be hit by a slip meant for Edit.
-export default function PantryRowActions({ itemId, itemName, frozen, onFreeze, onThaw, onDelete }: PantryRowActionsProps) {
+export default function PantryRowActions({ itemId, itemName, frozen, onFreeze, onThaw, onDelete, onAte }: PantryRowActionsProps) {
   const menu = useRef<Menu>(null)
   const [open, setOpen] = useState(false)
   const wrapper = useRef<HTMLDivElement>(null)
@@ -59,6 +61,7 @@ export default function PantryRowActions({ itemId, itemName, frozen, onFreeze, o
   }
 
   const items: MenuItem[] = [
+    ...(onAte ? [commandItem('Log', onAte)] : []),
     frozen ? commandItem('Thaw', onThaw) : commandItem('Freeze', onFreeze),
     {
       label: 'Edit',
