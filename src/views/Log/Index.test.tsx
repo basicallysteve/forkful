@@ -222,6 +222,48 @@ describe('Log view Nutrition Status', () => {
     expect((await screen.findAllByText('Some entries are missing nutrition')).length).toBeGreaterThan(0)
   })
 
+  describe('status icon tooltip', () => {
+    const renderWithEstimate = async () => {
+      apiFetchDailyLog.mockResolvedValue(dailyLog([{ ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' }]))
+      render(<Log mealSlots={SLOTS} />)
+      await screen.findByText('Test Pasta')
+      await new Promise((r) => setTimeout(r, 50)) // PrimeReact binds its tooltip listeners a tick after mount
+      return screen.getByRole('button', { name: /Includes estimates/ })
+    }
+
+    it('hides the open tooltip on Escape and leaves focus on the icon', async () => {
+      const icon = await renderWithEstimate()
+      icon.focus()
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+
+      await waitFor(() => expect(screen.queryAllByText('Includes estimates')).toHaveLength(0))
+      expect(document.activeElement).toBe(icon)
+    })
+
+    it('toggles the tooltip on click: shows it when hidden, hides it when shown', async () => {
+      const icon = await renderWithEstimate()
+      expect(screen.queryAllByText('Includes estimates')).toHaveLength(0)
+
+      fireEvent.click(icon)
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+
+      fireEvent.click(icon)
+      await waitFor(() => expect(screen.queryAllByText('Includes estimates')).toHaveLength(0))
+    })
+
+    it('closes the open tooltip when the page is tapped elsewhere', async () => {
+      const icon = await renderWithEstimate()
+      fireEvent.click(icon)
+      expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+
+      fireEvent.pointerDown(document.body)
+
+      await waitFor(() => expect(screen.queryAllByText('Includes estimates')).toHaveLength(0))
+    })
+  })
+
   it('shows no total note when every row is Complete', async () => {
     apiFetchDailyLog.mockResolvedValue(dailyLog([entry(3, 'Test Banana', 'Breakfast')]))
     render(<Log mealSlots={SLOTS} />)
