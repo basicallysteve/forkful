@@ -10,7 +10,7 @@ vi.mock('resend', () => ({
 }))
 vi.mock('@/lib/logger', () => ({ logInfo: vi.fn(), logWarn: vi.fn(), captureError: vi.fn() }))
 
-import { selectResend } from '@/lib/resendClient'
+import { selectResend, hasTwinBaseUrl } from '@/lib/resendClient'
 import { captureError } from '@/lib/logger'
 
 beforeEach(() => {
@@ -99,5 +99,29 @@ describe('selectResend', () => {
   it('requireTwin does not change production', () => {
     vi.stubEnv('VERCEL_ENV', 'production')
     expect(selectResend({ requireTwin: true }).mode).toBe('production')
+  })
+})
+
+describe('hasTwinBaseUrl', () => {
+  it.each([
+    undefined, '', '  ', 'https://api.resend.com', 'https://api.resend.com/', 'HTTPS://API.RESEND.COM',
+    'https://api.resend.com:443', 'https://api.resend.com:443/', ' https://Api.Resend.com// ',
+    'not a url', 'api.resend.com', '://broken',
+  ])('%j is not a twin (default or unparseable)', (url) => {
+    expect(hasTwinBaseUrl({ RESEND_BASE_URL: url })).toBe(false)
+  })
+
+  it.each(['https://resend.fetchsandbox.com/', 'https://resend.fetchsandbox.com', 'http://localhost:4010', 'https://api.resend.com.evil.test'])(
+    '%j is a twin',
+    (url) => {
+      expect(hasTwinBaseUrl({ RESEND_BASE_URL: url })).toBe(true)
+    },
+  )
+
+  it('contacts skip outside production when the base URL is only another spelling of the live API', () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    vi.stubEnv('RESEND_SANDBOX_API_KEY', 'sandbox-key')
+    vi.stubEnv('RESEND_BASE_URL', 'HTTPS://API.RESEND.COM:443')
+    expect(selectResend({ requireTwin: true }).resend).toBeNull()
   })
 })
