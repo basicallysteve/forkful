@@ -1,7 +1,7 @@
 'use client'
 
 import type { Macros } from '@/types/FoodLogEntry'
-import { ESTIMATE_FIELDS } from '@/utils/estimatedMacros'
+import { ESTIMATE_FIELDS, ESTIMATE_MAX_CALORIES, ESTIMATE_MAX_GRAMS } from '@/utils/estimatedMacros'
 
 interface EstimateNutritionFormProps {
   values: Record<keyof Macros, string>
@@ -23,6 +23,7 @@ export default function EstimateNutritionForm({ values, onChange, onSkip }: Esti
               type="number"
               inputMode="decimal"
               min={0}
+              max={key === 'calories' ? ESTIMATE_MAX_CALORIES : ESTIMATE_MAX_GRAMS}
               step="any"
               className="text-input"
               value={values[key]}
@@ -32,7 +33,7 @@ export default function EstimateNutritionForm({ values, onChange, onSkip }: Esti
           </label>
         ))}
       </div>
-      <p className="log-food-take-note">Calories are required. Blank macros count as 0. Your Food and Recipe are not changed.</p>
+      <p className="log-food-take-note">Calories are required (up to 99,999); macros go up to 9,999 g, and blank ones count as 0. Your Food and Recipe are not changed.</p>
       <button type="button" className="log-food-back" onClick={onSkip}>
         Skip estimate
       </button>

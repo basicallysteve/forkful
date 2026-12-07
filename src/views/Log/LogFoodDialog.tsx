@@ -103,6 +103,8 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   // Estimate nutrition (ADR-0025 amendment): whether the form is open, and its text fields.
   const [estimating, setEstimating] = useState(false)
   const [estimateValues, setEstimateValues] = useState<Record<keyof Macros, string>>(toInputs(null))
+  // Fields the user typed in; the prefill re-scales with the amount only for the others.
+  const [editedEstimateKeys, setEditedEstimateKeys] = useState<ReadonlySet<keyof Macros>>(new Set())
   const amountWrapRef = useRef<HTMLLabelElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
 
@@ -191,15 +193,33 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     setEstimating(false)
   }, [selected, preparedPick, needsEstimate])
 
-  function startEstimate() {
-    // Prefill with what could be computed: a Prepared Meal's partial macros for this amount; nothing otherwise.
+  // A Prepared Meal's partial macros for the current amount; blank when there is none or no amount.
+  function prefillFor(): Record<keyof Macros, string> {
     const partial = preparedPick?.preparedMeal?.perServing
-    const n = amount ?? 0
-    setEstimateValues(toInputs(partial ? {
-      calories: partial.calories * n, protein: partial.protein * n, carbs: partial.carbs * n, fat: partial.fat * n, fiber: partial.fiber * n,
-    } : null))
+    if (!partial || amount === null) return toInputs(null)
+    return toInputs({
+      calories: partial.calories * amount, protein: partial.protein * amount, carbs: partial.carbs * amount,
+      fat: partial.fat * amount, fiber: partial.fiber * amount,
+    })
+  }
+
+  function startEstimate() {
+    setEditedEstimateKeys(new Set())
+    setEstimateValues(prefillFor())
     setEstimating(true)
   }
+
+  // Changing the amount re-scales the prefill, except for fields the user already edited.
+  useEffect(() => {
+    if (!estimating) return
+    const fresh = prefillFor()
+    setEstimateValues((prev) => {
+      const next = { ...fresh }
+      for (const key of editedEstimateKeys) next[key] = prev[key]
+      return next
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amount])
 
   function pickFood(food: Food) {
     setPreparedPick(null)
@@ -556,7 +576,10 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
           {needsEstimate && estimating && (
             <EstimateNutritionForm
               values={estimateValues}
-              onChange={(key, value) => setEstimateValues((prev) => ({ ...prev, [key]: value }))}
+              onChange={(key, value) => {
+                setEditedEstimateKeys((prev) => new Set(prev).add(key))
+                setEstimateValues((prev) => ({ ...prev, [key]: value }))
+              }}
               onSkip={() => setEstimating(false)}
             />
           )}

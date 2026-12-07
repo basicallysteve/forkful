@@ -85,7 +85,7 @@ export async function POST(request: Request) {
   if (body.estimatedMacros != null) {
     const parsed = parseEstimatedMacros(body.estimatedMacros)
     if (!parsed) {
-      return NextResponse.json({ error: 'estimatedMacros needs calories, and no value may be negative' }, { status: 400 })
+      return NextResponse.json({ error: 'estimatedMacros needs calories; no value may be negative, calories are at most 99,999 and each gram value at most 9,999' }, { status: 400 })
     }
     estimatedMacros = parsed
   }
