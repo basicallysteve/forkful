@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createFoodLogEntry, getDailyLog } from '@/lib/foodLog'
+import { createFoodLogEntry, createPreparedMealLogEntry, getDailyLog } from '@/lib/foodLog'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { isPositiveInteger } from '@/utils/number'
@@ -7,7 +7,7 @@ import { captureError, logInfo } from '@/lib/logger'
 import { isValidLogDate } from '@/utils/dateHelpers'
 
 type CreateBody = {
-  sourceType?: 'food' | 'product'
+  sourceType?: 'food' | 'product' | 'prepared_meal'
   foodId?: number
   productId?: number
   pantryItemId?: number
@@ -38,22 +38,31 @@ export async function POST(request: Request) {
 
   // sourceType must agree with the id sent. The Log dialog omits it for Foods, so omitted means 'food'.
   const sourceType = body.sourceType ?? 'food'
-  if (sourceType !== 'food' && sourceType !== 'product') {
-    return NextResponse.json({ error: "sourceType must be 'food' or 'product'" }, { status: 400 })
+  if (sourceType !== 'food' && sourceType !== 'product' && sourceType !== 'prepared_meal') {
+    return NextResponse.json({ error: "sourceType must be 'food', 'product' or 'prepared_meal'" }, { status: 400 })
+  }
+  const isPreparedMeal = sourceType === 'prepared_meal'
+  if (isPreparedMeal && (body.foodId != null || body.productId != null)) {
+    return NextResponse.json({ error: "sourceType 'prepared_meal' takes a pantryItemId, not a foodId or productId" }, { status: 400 })
+  }
+  if (isPreparedMeal && !isPositiveInteger(body.pantryItemId)) {
+    return NextResponse.json({ error: 'pantryItemId must be a positive integer' }, { status: 400 })
   }
   const isProduct = sourceType === 'product'
-  if (isProduct && body.foodId != null) {
-    return NextResponse.json({ error: "sourceType 'product' takes a productId, not a foodId" }, { status: 400 })
-  }
-  if (!isProduct && body.productId != null) {
-    return NextResponse.json({ error: "sourceType 'food' takes a foodId, not a productId" }, { status: 400 })
-  }
-  if (isProduct) {
-    if (!isPositiveInteger(body.productId)) {
-      return NextResponse.json({ error: 'productId must be a positive integer' }, { status: 400 })
+  if (!isPreparedMeal) {
+    if (isProduct && body.foodId != null) {
+      return NextResponse.json({ error: "sourceType 'product' takes a productId, not a foodId" }, { status: 400 })
     }
-  } else if (!isPositiveInteger(body.foodId)) {
-    return NextResponse.json({ error: 'foodId must be a positive integer' }, { status: 400 })
+    if (!isProduct && body.productId != null) {
+      return NextResponse.json({ error: "sourceType 'food' takes a foodId, not a productId" }, { status: 400 })
+    }
+    if (isProduct) {
+      if (!isPositiveInteger(body.productId)) {
+        return NextResponse.json({ error: 'productId must be a positive integer' }, { status: 400 })
+      }
+    } else if (!isPositiveInteger(body.foodId)) {
+      return NextResponse.json({ error: 'foodId must be a positive integer' }, { status: 400 })
+    }
   }
   if (body.pantryItemId != null && !isPositiveInteger(body.pantryItemId)) {
     return NextResponse.json({ error: 'pantryItemId must be a positive integer' }, { status: 400 })
@@ -80,7 +89,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const entry = await taskRunner.run(() => createFoodLogEntry({
+    const entry = await taskRunner.run(() => isPreparedMeal ? createPreparedMealLogEntry({
+      userId: user.userId,
+      pantryItemId: body.pantryItemId!,
+      amount: body.amount!,
+      unit: body.unit!.trim(),
+      logDate: body.logDate!,
+      mealSlot,
+    }) : createFoodLogEntry({
       userId: user.userId,
       foodId: isProduct ? undefined : body.foodId,
       productId: isProduct ? body.productId : undefined,
@@ -96,6 +112,9 @@ export async function POST(request: Request) {
   } catch (err) {
     if (err instanceof Error && err.message === 'Food not found') {
       return NextResponse.json({ error: 'Food not found' }, { status: 404 })
+    }
+    if (err instanceof Error && err.message === 'Recipe not found') {
+      return NextResponse.json({ error: 'Recipe not found' }, { status: 404 })
     }
     if (err instanceof Error && err.message === 'Product not found') {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 })

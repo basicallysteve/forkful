@@ -40,6 +40,8 @@ export type FoodLogEntry = Macros & {
   mealSlot: string | null
   // The Pantry Item this entry was taken from (D12: the row reads "From pantry"); null/absent otherwise.
   pantryItemId?: number | null
+  // The Recipe a Prepared Meal entry took its nutrition from (provenance); null otherwise.
+  recipeId?: number | null
   dateAdded: Date
 }
 
@@ -62,6 +64,17 @@ export type LoggablePantryItem = {
   fillLevel?: FillLevel | null // set for a Fill Level item: shown instead of amountLeft (ADR-0038)
   expirationDate: string | null
   frozen: boolean
+  // Set for a Prepared Meal (then `food` and `product` are both null and `unit` is 'serving'): what one
+  // serving gives, so the dialog can show the calories before saving (#133).
+  preparedMeal?: PreparedMealInfo | null
+}
+
+// A Prepared Meal's per-serving nutrition: its Recipe's total divided by the servings the User said they
+// made. 'incomplete' when the Recipe is not Nutrition Complete, so `perServing` is a partial count.
+export type PreparedMealInfo = {
+  recipeId: number
+  perServing: Macros
+  nutritionStatus: 'complete' | 'incomplete'
 }
 
 // One row of the Log dialog's Suggested group (#525): a Food or a Product (exactly one is set) the User

@@ -15,6 +15,7 @@ import { getUnitLabel, allowedUnitsForFood } from '@/utils/unitConversion'
 import { convertFoodAmount, unitsForPantryItem } from '@/utils/convertFoodAmount'
 import { pantryExpiryNote, pantryInText, pantryLeftText, lastEnteredNote } from '@/utils/pantryLogNote'
 import { unitResolvesForFood } from '@/utils/foodNutrition'
+import { round2 } from '@/utils/number'
 import type { Food } from '@/types/Food'
 import { variantLabel } from '@/lib/variantLabel'
 import type { Product } from '@/types/Product'
@@ -79,6 +80,8 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   // The pantry row the item was picked from (null when picked from Foods or Products), and whether to take from it.
   const [pantryPick, setPantryPick] = useState<LoggablePantryItem | null>(null)
   const [takeFromPantry, setTakeFromPantry] = useState(false)
+  // A Prepared Meal picked from In your pantry: logged in servings, always taken from the pantry (#133).
+  const [preparedPick, setPreparedPick] = useState<LoggablePantryItem | null>(null)
   const [amount, setAmount] = useState<number | null>(1)
   const [unit, setUnit] = useState<string>('')
   // The chosen Meal Slot, or null for none (assigning a slot is always optional).
@@ -106,6 +109,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     setSelectedFood(null)
     setSelectedProduct(null)
     setPantryPick(null)
+    setPreparedPick(null)
     setProducts([])
     setAmount(1)
     setUnit('')
@@ -171,6 +175,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const unitHasWeight = !selected || unitResolvesForFood(selected, unit)
 
   function pickFood(food: Food) {
+    setPreparedPick(null)
     setSelectedFood(food)
     setSelectedProduct(null)
     setPantryPick(null)
@@ -180,6 +185,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   }
 
   function pickProduct(product: Product) {
+    setPreparedPick(null)
     setSelectedProduct(product)
     setSelectedFood(null)
     setPantryPick(null)
@@ -207,6 +213,16 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   // `last` (a suggestion's latest entry) prefills the amount when its unit is offered, or converts into
   // the pantry unit when it is not. Returns false when nothing converts, so a suggestion falls back to a plain pick.
   function pickPantryItem(row: LoggablePantryItem, last: { amount: number; unit: string | null } | null = null): boolean {
+    if (row.preparedMeal) {
+      setPreparedPick(row)
+      setSelectedFood(null)
+      setSelectedProduct(null)
+      setPantryPick(null)
+      setUnit('serving')
+      setAmount(1)
+      setError(null)
+      return true
+    }
     const source = (row.product ?? row.food)!
     const units = row.product ? unitsForProduct(row.product) : allowedUnitsForFood(row.food!)
     const convertible = pantryUnitsFor(row, source)
@@ -247,8 +263,8 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
 
   // After picking a food the next thing to do is type an amount.
   useEffect(() => {
-    if (selected) amountWrapRef.current?.querySelector('input')?.focus()
-  }, [selected])
+    if (selected || preparedPick) amountWrapRef.current?.querySelector('input')?.focus()
+  }, [selected, preparedPick])
 
   // PrimeReact's dialog closes on a global document Esc listener, which also fires when a Dropdown consumed
   // the key to close its list. While a list is open, stop the key here (a React handler runs before the
@@ -265,17 +281,21 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   }
 
   async function confirmLog() {
-    if (!selected || !unit || !amount || amount <= 0) {
+    if ((!selected && !preparedPick) || !unit || !amount || amount <= 0) {
       setError('Enter an amount and unit.')
       return
     }
     setSaving(true)
     setError(null)
     try {
-      const source = selectedProduct
-        ? { sourceType: 'product' as const, productId: selectedProduct.id }
-        : { foodId: selectedFood!.id }
-      const taking = pantryPick && takeFromPantry ? { pantryItemId: pantryPick.pantryItemId } : {}
+      const source = preparedPick
+        ? { sourceType: 'prepared_meal' as const }
+        : selectedProduct
+          ? { sourceType: 'product' as const, productId: selectedProduct.id }
+          : { foodId: selectedFood!.id }
+      const taking = preparedPick
+        ? { pantryItemId: preparedPick.pantryItemId }
+        : pantryPick && takeFromPantry ? { pantryItemId: pantryPick.pantryItemId } : {}
       const { clearedPantryItems, ...entry } = await apiCreateFoodLogEntry({ ...source, ...taking, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot })
       onLogged(entry)
       if (clearedPantryItems.length > 0) onPantryItemsCleared?.(clearedPantryItems)
@@ -307,7 +327,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
       maskClassName="log-food-mask"
       onShow={focusSearch}
     >
-      {!selected ? (
+      {!selected && !preparedPick ? (
         <div className="log-food-picker">
           <InputText
             ref={searchRef}
@@ -431,15 +451,21 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
         </div>
       ) : (
         <div className="log-food-confirm">
-          <button type="button" className="log-food-back" onClick={() => { setSelectedFood(null); setSelectedProduct(null); setPantryPick(null) }}>
+          <button type="button" className="log-food-back" onClick={() => { setSelectedFood(null); setSelectedProduct(null); setPantryPick(null); setPreparedPick(null) }}>
             ← Back to search
           </button>
-          <p className="log-food-selected">{selected.name}</p>
+          <p className="log-food-selected">{(preparedPick ?? selected)!.name}</p>
           <div className="log-food-fields" onKeyDown={keepDialogOpenWhileListOpen}>
             <label className="log-field" ref={amountWrapRef}>
               <span>Amount</span>
               <QuantityInput value={amount} unit={unit} onChange={setAmount} />
             </label>
+            {preparedPick ? (
+              <div className="log-field">
+                <span>Unit</span>
+                <span className="log-field-static">{amount === 1 ? 'serving' : 'servings'}</span>
+              </div>
+            ) : (
             <label className="log-field">
               <span>Unit</span>
               <Dropdown
@@ -452,6 +478,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                 panelClassName="log-food-list-panel"
               />
             </label>
+            )}
             {mealSlots.length > 0 && (
               <label className="log-field log-field--slot">
                 <span>Meal slot (optional)</span>
@@ -467,6 +494,17 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
               </label>
             )}
           </div>
+          {preparedPick?.preparedMeal && (
+            <>
+              <p className="log-food-calories">{`${round2(preparedPick.preparedMeal.perServing.calories * (amount ?? 0))} kcal`}</p>
+              <p className="log-food-take-note">{`${pantryLeftText(preparedPick.amountLeft, preparedPick.unit)} in your pantry`}</p>
+              {preparedPick.preparedMeal.nutritionStatus === 'incomplete' && (
+                <p className="log-food-warning" role="status">
+                  Some ingredients have no calories, so this is a partial count.
+                </p>
+              )}
+            </>
+          )}
           {pantryPick && convertibleUnits.length > 0 && (
             <label className="log-food-take">
               <input

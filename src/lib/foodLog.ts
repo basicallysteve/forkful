@@ -2,6 +2,7 @@ import { eq, and, isNull, isNotNull, asc, desc, ilike, sql, gte, lte, notInArray
 import { db } from '@/db'
 import { MIN_CATALOG_SEARCH_LENGTH } from '@/utils/logSearch'
 import { foodLogEntries, foods, products, pantryItems } from '@/db/schema'
+import { loadRecipeTotals } from '@/lib/recipeTotals'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import type { DailyLog, FoodLogEntry, LoggableSearchResult, LoggableSuggestion, Macros } from '@/types/FoodLogEntry'
@@ -16,6 +17,7 @@ import { convertFoodAmount, unitsForPantryItem } from '@/utils/convertFoodAmount
 import { macrosFor } from '@/utils/foodNutrition'
 import { ZERO_MACROS, sumMacros } from '@/utils/macros'
 import { round2 } from '@/utils/number'
+import { preparedMealServingMacros } from '@/utils/preparedMealNutrition'
 
 function mapEntry(row: typeof foodLogEntries.$inferSelect, food: Food | null, product: Product | null = null): FoodLogEntry {
   return {
@@ -37,6 +39,7 @@ function mapEntry(row: typeof foodLogEntries.$inferSelect, food: Food | null, pr
     logDate: row.logDate,
     mealSlot: row.mealSlot ?? null,
     pantryItemId: row.pantryItemId ?? null,
+    recipeId: row.recipeId ?? null,
     dateAdded: row.dateAdded,
   }
 }
@@ -163,6 +166,74 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
   })
 
   return { ...mapEntry(row, food, product), clearedPantryItems }
+}
+
+export type CreatePreparedMealLogEntryData = {
+  userId: number
+  // The Prepared Meal: a live pantry item of this user with sourceType 'recipe'.
+  pantryItemId: number
+  amount: number
+  unit: string
+  logDate: string
+  mealSlot?: string | null
+}
+
+/**
+ * Log servings of a Prepared Meal (#133, ADR-0025 amendment). One serving is the source Recipe's total
+ * nutrition divided by the servings the User said they made (the item's original size), not by Serves. The
+ * Recipe may be soft-deleted. A Recipe that is not Nutrition Complete logs its partial total as
+ * 'incomplete'. The servings are deducted (floored at 0) in the same transaction; raw ingredients are never
+ * touched, and the deduction is not stored on the entry.
+ */
+export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[] }> {
+  if (data.unit !== 'serving') throw new Error('Invalid unit')
+  let clearedPantryItems: ClearedPantryItem[] = []
+  const row = await db.transaction(async (tx) => {
+    const [item] = await tx
+      .select()
+      .from(pantryItems)
+      .where(and(
+        eq(pantryItems.id, data.pantryItemId),
+        eq(pantryItems.userId, data.userId),
+        eq(pantryItems.sourceType, 'recipe'),
+        isNull(pantryItems.dateDeleted),
+      ))
+    if (!item) throw new Error('Pantry item not found')
+    if (item.recipeId == null) throw new Error('Recipe not found')
+    const totals = await loadRecipeTotals([item.recipeId])
+    const recipeTotal = totals.get(item.recipeId)
+    if (!recipeTotal) throw new Error('Recipe not found')
+    const macros = preparedMealServingMacros(recipeTotal.total, Number(item.originalSizeAmount), data.amount)
+
+    await tx
+      .update(pantryItems)
+      .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(data.amount)})` })
+      .where(eq(pantryItems.id, item.id))
+    clearedPantryItems = await clearUsedUpPantryItems(tx, data.userId, [item.id])
+
+    const [inserted] = await tx
+      .insert(foodLogEntries)
+      .values({
+        userId: data.userId,
+        sourceType: 'prepared_meal',
+        recipeId: item.recipeId,
+        pantryItemId: item.id,
+        nameSnapshot: item.recipeNameSnapshot,
+        nutritionStatus: recipeTotal.nutritionComplete ? 'complete' : 'incomplete',
+        amount: String(data.amount),
+        unit: 'serving',
+        calories: String(macros.calories),
+        protein: String(macros.protein),
+        carbs: String(macros.carbs),
+        fat: String(macros.fat),
+        fiber: String(macros.fiber),
+        logDate: data.logDate,
+        mealSlot: data.mealSlot ?? null,
+      })
+      .returning()
+    return inserted
+  })
+  return { ...mapEntry(row, null), clearedPantryItems }
 }
 
 /**
@@ -390,10 +461,16 @@ export async function searchLoggables(userId: number, q: string, slot?: string, 
       or(
         and(isNotNull(pantryItems.productId), isNull(products.dateDeleted), productMatch),
         and(isNull(pantryItems.productId), isNotNull(pantryItems.foodId), isNull(foods.dateDeleted), foodMatch),
+        // A Prepared Meal has no Food or Product: it matches by the Recipe name it was made under.
+        and(eq(pantryItems.sourceType, 'recipe'), phrase ? ilike(pantryItems.recipeNameSnapshot, `%${phrase}%`) : undefined),
       ),
     ))
     .orderBy(sql`${pantryItems.expirationDate} ASC NULLS LAST`, asc(pantryItems.id))
     .limit(SEARCH_LIMIT))
+
+  // Per-serving nutrition for each Prepared Meal row, from its Recipe's total (one batch read).
+  const mealRecipeIds = [...new Set(pantryRows.flatMap(({ item }) => (item.sourceType === 'recipe' && item.recipeId != null ? [item.recipeId] : [])))]
+  const recipeTotals = await dbSpan('log.search.recipeTotals', () => loadRecipeTotals(mealRecipeIds))
 
   // A name already shown under Suggested or In your pantry hides its whole group from Products (#574).
   const shownProductNames = new Set([
@@ -421,9 +498,17 @@ export async function searchLoggables(userId: number, q: string, slot?: string, 
     pantry: pantryRows.filter(({ item }) => !inSuggested(item)).map(({ item, food, product }) => {
       const mappedProduct = item.productId != null && product ? mapProduct(product) : null
       const mappedFood = mappedProduct == null && food ? mapFood(food) : null
+      const recipeTotal = item.sourceType === 'recipe' && item.recipeId != null ? recipeTotals.get(item.recipeId) : undefined
+      const preparedMeal = item.sourceType === 'recipe'
+        ? {
+            recipeId: item.recipeId!,
+            perServing: preparedMealServingMacros(recipeTotal?.total ?? ZERO_MACROS, Number(item.originalSizeAmount), 1),
+            nutritionStatus: recipeTotal?.nutritionComplete === true ? ('complete' as const) : ('incomplete' as const),
+          }
+        : null
       return {
         pantryItemId: item.id,
-        name: (mappedProduct ?? mappedFood)!.name,
+        name: item.sourceType === 'recipe' ? (item.recipeNameSnapshot ?? 'Prepared meal') : (mappedProduct ?? mappedFood)!.name,
         food: mappedFood,
         product: mappedProduct,
         amountLeft: Number(item.currentSizeAmount),
@@ -431,6 +516,7 @@ export async function searchLoggables(userId: number, q: string, slot?: string, 
         fillLevel: item.fillLevel ?? null,
         expirationDate: item.expirationDate ? item.expirationDate.toISOString() : null,
         frozen: item.frozenDate != null,
+        ...(preparedMeal ? { preparedMeal } : {}),
       }
     }),
     foods: foodRows.filter((f) => !suggestedFoodIds.has(f.id)).map(mapFood),
