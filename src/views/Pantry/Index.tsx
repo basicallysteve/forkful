@@ -18,6 +18,7 @@ import { Dropdown } from 'primereact/dropdown'
 import { Checkbox } from 'primereact/checkbox'
 import PantryRowActions from './PantryRowActions'
 import { Toast, type ToastMessage } from 'primereact/toast'
+import { useUsedUpToast } from '@/hooks/useUsedUpToast'
 import StatusDot from '@/components/StatusLegend/StatusDot'
 import StatusLegend from '@/components/StatusLegend/StatusLegend'
 
@@ -48,6 +49,10 @@ export default function Pantry() {
   const setItems = usePantryStore((state) => state.setItems)
   const deleteItem = usePantryStore((state) => state.deleteItem)
   const updateItem = usePantryStore((state) => state.updateItem)
+  const addItem = usePantryStore((state) => state.addItem)
+  const usedUpNotice = usePantryStore((state) => state.usedUpNotice)
+  const setUsedUpNotice = usePantryStore((state) => state.setUsedUpNotice)
+  const { usedUpToast, showUsedUp } = useUsedUpToast({ onRestored: addItem })
   const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set())
   const [sortBy, setSortBy] = useState<SortOption>('expirationDate')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
@@ -72,6 +77,13 @@ export default function Pantry() {
     const hidden = new Set(pending.flatMap((entry) => entry.ids))
     return hidden.size === 0 ? allItems : allItems.filter((item) => !hidden.has(item.id))
   }, [allItems, pending])
+
+  // Arriving from the edit page after it set an item's size to 0 (#555): show its Undo toast once.
+  useEffect(() => {
+    if (usedUpNotice.length === 0) return
+    showUsedUp(usedUpNotice)
+    setUsedUpNotice([])
+  }, [usedUpNotice, showUsedUp, setUsedUpNotice])
 
   const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -642,6 +654,7 @@ export default function Pantry() {
         </div>
       </div>
       <Toast ref={toast} position="bottom-left" className="pantry-toast" />
+      {usedUpToast}
     </div>
   )
 }

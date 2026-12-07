@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { usePantryStore } from '@/stores/pantry'
 import { useFoodStore } from '@/stores/food'
 import { apiFetchFoods } from '@/lib/api/foods'
-import { apiCreatePantryItem, apiUpdatePantryItem } from '@/lib/api/pantry'
+import { apiCreatePantryItem, apiUpdatePantryItemWithCleared } from '@/lib/api/pantry'
 import type { PantryItem } from '@/types/PantryItem'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
@@ -34,6 +34,8 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
   const setFoods = useFoodStore((state) => state.setFoods)
   const addItem = usePantryStore((state) => state.addItem)
   const updateItem = usePantryStore((state) => state.updateItem)
+  const deleteItem = usePantryStore((state) => state.deleteItem)
+  const setUsedUpNotice = usePantryStore((state) => state.setUsedUpNotice)
   const calculateItemStatus = usePantryStore((state) => state.calculateItemStatus)
 
   // Determine initial source mode from existing item
@@ -104,14 +106,18 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
     setSaveError(null)
     try {
       if (isEditing) {
-        const updated = await apiUpdatePantryItem(existingItem.id, {
+        const { item: updated, clearedPantryItems } = await apiUpdatePantryItemWithCleared(existingItem.id, {
           originalSizeAmount: originalSize!,
           originalSizeUnit: originalUnit,
           currentSizeAmount: currentSize!,
           currentSizeUnit: currentUnit,
           expirationDate: expirationDate || null,
         })
-        if (updated) updateItem(updated)
+        // Size 0 means used up: the server removed it, so drop it here and let the Pantry page offer Undo.
+        if (clearedPantryItems.length > 0) {
+          deleteItem(existingItem.id)
+          setUsedUpNotice(clearedPantryItems)
+        } else if (updated) updateItem(updated)
       } else {
         const created = await apiCreatePantryItem({
           sourceType: sourceMode,

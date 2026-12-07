@@ -20,8 +20,6 @@ type Options = {
  */
 export function useUsedUpToast({ onRestored }: Options = {}): { usedUpToast: ReactNode; showUsedUp: (items: ClearedPantryItem[]) => void } {
   const toast = useRef<Toast>(null)
-  const onRestoredRef = useRef(onRestored)
-  onRestoredRef.current = onRestored
 
   const showUsedUp = useCallback((items: ClearedPantryItem[]) => {
     for (const cleared of items) {
@@ -39,7 +37,7 @@ export function useUsedUpToast({ onRestored }: Options = {}): { usedUpToast: Rea
                 toast.current?.remove(message)
                 try {
                   const restored = await apiRestorePantryItem(cleared.id)
-                  onRestoredRef.current?.(restored)
+                  onRestored?.(restored)
                 } catch {
                   toast.current?.show({ severity: 'error', summary: `Could not restore ${cleared.name}`, detail: 'Please try again.', life: 4000 })
                 }
@@ -52,7 +50,7 @@ export function useUsedUpToast({ onRestored }: Options = {}): { usedUpToast: Rea
       }
       toast.current?.show(message)
     }
-  }, [])
+  }, [onRestored])
 
   return { usedUpToast: <Toast ref={toast} position="bottom-left" className="pantry-toast" />, showUsedUp }
 }
