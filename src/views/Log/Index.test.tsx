@@ -182,7 +182,8 @@ describe('Log view Nutrition Status', () => {
     render(<Log mealSlots={SLOTS} />)
     await screen.findByText('Test Pasta')
 
-    expect(screen.getByText('includes estimates')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Includes estimates' })).toBeTruthy()
+    expect(screen.queryByText('includes estimates')).toBeNull()
   })
 
   it('says the day total is incomplete when any Incomplete row exists, and both when both do', async () => {
@@ -193,7 +194,30 @@ describe('Log view Nutrition Status', () => {
     render(<Log mealSlots={SLOTS} />)
     await screen.findByText('Test Pasta')
 
-    expect(screen.getByText('includes estimates · incomplete')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Includes estimates. Some entries are missing nutrition' })).toBeTruthy()
+    expect(screen.queryByText('includes estimates · incomplete')).toBeNull()
+  })
+
+  it('names only the missing-nutrition reason when a day has only Incomplete rows', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([{ ...entry(2, 'Test Soup', 'Breakfast'), nutritionStatus: 'incomplete' }]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Soup')
+
+    expect(screen.getByRole('button', { name: 'Some entries are missing nutrition' })).toBeTruthy()
+  })
+
+  it('shows the tooltip lines on the icon when it gets keyboard focus', async () => {
+    apiFetchDailyLog.mockResolvedValue(dailyLog([
+      { ...entry(1, 'Test Pasta', 'Breakfast'), nutritionStatus: 'estimated' },
+      { ...entry(2, 'Test Soup', 'Breakfast'), nutritionStatus: 'incomplete' },
+    ]))
+    render(<Log mealSlots={SLOTS} />)
+    await screen.findByText('Test Pasta')
+
+    fireEvent.focus(screen.getByRole('button', { name: /Includes estimates/ }))
+
+    expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Some entries are missing nutrition')).length).toBeGreaterThan(0)
   })
 
   it('shows no total note when every row is Complete', async () => {
@@ -201,7 +225,7 @@ describe('Log view Nutrition Status', () => {
     render(<Log mealSlots={SLOTS} />)
     await screen.findByText('Test Banana')
 
-    expect(screen.queryByText(/includes estimates|incomplete/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Includes estimates|missing nutrition/ })).toBeNull()
   })
 })
 
