@@ -2,7 +2,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import { eq, isNull, isNotNull, and, or, inArray, lte, gt, asc, desc, sql, ilike } from 'drizzle-orm'
 import { db } from '@/db'
 import { pantryItems, foods, products, recipes, ingredients, shoppingListItems } from '@/db/schema'
-import type { PantryItem, PantryItemStatus } from '@/types/PantryItem'
+import type { PantryItem, PantryItemStatus, ClearedPantryItem } from '@/types/PantryItem'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import { calculatePantryStatus } from '@/utils/pantryStatus'
@@ -162,7 +162,7 @@ export async function getExpiringPantryItems(userId: number, limit = 5): Promise
   }
 }
 
-export async function getPantryItemById(id: number, userId: number): Promise<PantryItem | null> {
+export async function getPantryItemById(id: number, userId: number, opts: { includeDeleted?: boolean } = {}): Promise<PantryItem | null> {
   try {
     const [row] = await db
       .select()
@@ -176,7 +176,7 @@ export async function getPantryItemById(id: number, userId: number): Promise<Pan
         and(
           eq(pantryItems.id, id),
           eq(pantryItems.userId, userId),
-          isNull(pantryItems.dateDeleted),
+          opts.includeDeleted ? undefined : isNull(pantryItems.dateDeleted),
           or(isNull(pantryItems.productId), isNull(products.dateDeleted)),
         )
       )
@@ -232,7 +232,31 @@ export type UpdatePantryItemData = Partial<Omit<CreatePantryItemData, 'userId' |
   frozenDate?: Date | null
 }
 
-export async function updatePantryItem({ id, userId, data }: { id: number; userId: number; data: UpdatePantryItemData }): Promise<PantryItem | null> {
+export type DbOrTx = Pick<typeof db, 'select' | 'update'>
+
+// A Pantry Item whose size has reached 0 is used up: soft-delete it in the same transaction as the write
+// that emptied it (#555). Only live items at or below 0 are touched, so a partial decrement never deletes.
+// Returns the removed items (id and display name) for the API response; CONTEXT.md, Pantry Item.
+export async function clearUsedUpPantryItems(tx: DbOrTx, userId: number, ids: number[]): Promise<ClearedPantryItem[]> {
+  if (ids.length === 0) return []
+  const usedUp = and(
+    inArray(pantryItems.id, ids),
+    eq(pantryItems.userId, userId),
+    isNull(pantryItems.dateDeleted),
+    lte(pantryItems.currentSizeAmount, '0'),
+  )
+  const rows = await tx
+    .select({ id: pantryItems.id, recipeName: pantryItems.recipeNameSnapshot, foodName: foods.name, productName: products.name })
+    .from(pantryItems)
+    .leftJoin(foods, eq(pantryItems.foodId, foods.id))
+    .leftJoin(products, eq(pantryItems.productId, products.id))
+    .where(usedUp)
+  if (rows.length === 0) return []
+  await tx.update(pantryItems).set({ dateDeleted: new Date() }).where(usedUp)
+  return rows.map((r) => ({ id: r.id, name: r.recipeName ?? r.foodName ?? r.productName ?? 'item' }))
+}
+
+export async function updatePantryItem({ id, userId, data }: { id: number; userId: number; data: UpdatePantryItemData }): Promise<(PantryItem & { clearedPantryItems: ClearedPantryItem[] }) | null> {
   const updates: Partial<typeof pantryItems.$inferInsert> = {}
   if (data.expirationDate !== undefined) updates.expirationDate = data.expirationDate ?? null
   if (data.originalSizeAmount !== undefined) updates.originalSizeAmount = String(data.originalSizeAmount)
@@ -240,11 +264,28 @@ export async function updatePantryItem({ id, userId, data }: { id: number; userI
   if (data.currentSizeAmount !== undefined) updates.currentSizeAmount = String(data.currentSizeAmount)
   if (data.currentSizeUnit !== undefined) updates.currentSizeUnit = data.currentSizeUnit
   if (data.frozenDate !== undefined) updates.frozenDate = data.frozenDate ?? null
-  if (Object.keys(updates).length === 0) return getPantryItemById(id, userId)
-  await db.update(pantryItems).set(updates).where(
-    and(eq(pantryItems.id, id), eq(pantryItems.userId, userId))
-  )
-  return getPantryItemById(id, userId)
+  if (Object.keys(updates).length === 0) {
+    const item = await getPantryItemById(id, userId)
+    return item && { ...item, clearedPantryItems: [] }
+  }
+  const cleared = await db.transaction(async (tx) => {
+    const updated = await tx.update(pantryItems).set(updates).where(
+      and(eq(pantryItems.id, id), eq(pantryItems.userId, userId), isNull(pantryItems.dateDeleted))
+    ).returning({ id: pantryItems.id })
+    return data.currentSizeAmount !== undefined ? clearUsedUpPantryItems(tx, userId, updated.map((r) => r.id)) : []
+  })
+  const item = await getPantryItemById(id, userId, { includeDeleted: cleared.length > 0 })
+  return item && { ...item, clearedPantryItems: cleared }
+}
+
+// Undo for a used-up removal: clears dateDeleted on the user's own item, keeping its size (0) as it was.
+export async function restorePantryItem(id: number, userId: number): Promise<PantryItem | null> {
+  const restored = await db
+    .update(pantryItems)
+    .set({ dateDeleted: null })
+    .where(and(eq(pantryItems.id, id), eq(pantryItems.userId, userId), isNotNull(pantryItems.dateDeleted)))
+    .returning({ id: pantryItems.id })
+  return restored.length > 0 ? getPantryItemById(id, userId) : null
 }
 
 export async function deletePantryItem(id: number, userId: number): Promise<boolean> {
@@ -488,7 +529,7 @@ export async function createPreparedMeal({
   servings: number
   expirationDate?: Date | null
   deductions: PreparedMealDeduction[]
-}): Promise<PantryItem> {
+}): Promise<PantryItem & { clearedPantryItems: ClearedPantryItem[] }> {
   const [recipe] = await db
     .select({ id: recipes.id, name: recipes.name })
     .from(recipes)
@@ -512,14 +553,19 @@ export async function createPreparedMeal({
     expirationDate: expirationDate ?? null,
   })
 
-  // Apply deductions — atomically subtract from each pantry item's currentSizeAmount, floored at 0
-  for (const { pantryItemId, amount } of deductions) {
-    if (amount <= 0) continue
-    await db
-      .update(pantryItems)
-      .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(amount)})` })
-      .where(and(eq(pantryItems.id, pantryItemId), eq(pantryItems.userId, userId), isNull(pantryItems.dateDeleted)))
-  }
+  // Apply deductions atomically, each floored at 0, and remove any item the deductions used up (#555).
+  const cleared = await db.transaction(async (tx) => {
+    const touched: number[] = []
+    for (const { pantryItemId, amount } of deductions) {
+      if (amount <= 0) continue
+      await tx
+        .update(pantryItems)
+        .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(amount)})` })
+        .where(and(eq(pantryItems.id, pantryItemId), eq(pantryItems.userId, userId), isNull(pantryItems.dateDeleted)))
+      touched.push(pantryItemId)
+    }
+    return clearUsedUpPantryItems(tx, userId, touched)
+  })
 
-  return item
+  return { ...item, clearedPantryItems: cleared }
 }

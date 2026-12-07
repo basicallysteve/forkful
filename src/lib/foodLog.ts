@@ -7,6 +7,8 @@ import type { Product } from '@/types/Product'
 import type { DailyLog, FoodLogEntry, LoggableSearchResult, LoggableSuggestion, Macros } from '@/types/FoodLogEntry'
 import { mapFood, mapProduct } from '@/lib/foodMappers'
 import { searchProductGroups } from '@/lib/products'
+import { clearUsedUpPantryItems } from '@/lib/pantry'
+import type { ClearedPantryItem } from '@/types/PantryItem'
 import { dbSpan } from '@/lib/sentry/dbSpan'
 import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
 import { allowedUnitsForFood } from '@/utils/unitConversion'
@@ -73,7 +75,7 @@ export type CreateFoodLogEntryData = {
   pantryItemId?: number
 }
 
-export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry> {
+export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[] }> {
   // Resolve the source: a live Food or a live Product (both carry the Serving Definition, ADR-0028).
   let food: Food | null = null
   let product: Product | null = null
@@ -104,6 +106,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
 
   const macros = computeFrozenMacros(source, data.amount, data.unit)
 
+  let clearedPantryItems: ClearedPantryItem[] = []
   const row = await db.transaction(async (tx) => {
     if (data.pantryItemId != null) {
       // Ownership and liveness first (404), then the source match (400), then unit conversion (400).
@@ -131,6 +134,9 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
         .update(pantryItems)
         .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(Math.round(converted * 1e6) / 1e6)})` })
         .where(eq(pantryItems.id, item.id))
+      // Taking the rest uses the item up: remove it in this transaction (#555). The entry keeps its
+      // pantryItemId, so the ledger is unchanged (ADR-0025).
+      clearedPantryItems = await clearUsedUpPantryItems(tx, data.userId, [item.id])
     }
 
     const [inserted] = await tx
@@ -156,7 +162,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
     return inserted
   })
 
-  return mapEntry(row, food, product)
+  return { ...mapEntry(row, food, product), clearedPantryItems }
 }
 
 /**
