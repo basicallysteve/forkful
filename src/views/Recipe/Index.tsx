@@ -70,7 +70,7 @@ interface RecipeProps {
 export default function Recipe({ recipe, foods = [], isEditing = false, canEdit = true, canSave = false, initialSaved = false, isLoggedIn = false, gated = false }: RecipeProps) {
   const updateRecipeInStore = useRecipeStore((state) => state.updateRecipe)
   const toast = useRef<Toast>(null)
-  const { usedUpToast, showUsedUp } = useUsedUpToast()
+  const { showUsedUp } = useUsedUpToast({ toast })
 
   const [editMode, setEditMode] = useState(isEditing && canEdit)
   const [saved, setSaved] = useState(initialSaved)
@@ -543,7 +543,6 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
   return (
     <div className="recipe-view">
       <Toast ref={toast} position="bottom-right" />
-      {usedUpToast}
       <div className="recipe-content">
         <header className="recipe-header">
           <div className="recipe-header-container">

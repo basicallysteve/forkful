@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, type ReactNode } from 'react'
+import { useCallback, useRef, type ReactNode, type RefObject } from 'react'
 import { Toast, type ToastMessage } from 'primereact/toast'
 import { apiRestorePantryItem } from '@/lib/api/pantry'
 import type { ClearedPantryItem, PantryItem } from '@/types/PantryItem'
@@ -11,15 +11,23 @@ const UNDO_WINDOW_MS = 8000
 type Options = {
   /** Called with the restored item after Undo, so a screen that lists Pantry Items can show it again. */
   onRestored?: (item: PantryItem) => void
+  /**
+   * The screen's own Toast. Messages are shown on it so they stack with the screen's other toasts in one
+   * corner instead of overlapping them. Without it the hook renders its own Toast (`usedUpToast`).
+   */
+  toast?: RefObject<Toast | null>
 }
 
 /**
  * The "<name> used up, removed from pantry. Undo" toast (#555), shared by the Pantry, Log and Recipe
- * screens. Render `usedUpToast` once in the screen and call `showUsedUp` with the response's
- * `clearedPantryItems`.
+ * screens. Pass the screen's Toast ref as `toast` (otherwise render `usedUpToast` once in the screen) and
+ * call `showUsedUp` with the response's `clearedPantryItems`.
  */
-export function useUsedUpToast({ onRestored }: Options = {}): { usedUpToast: ReactNode; showUsedUp: (items: ClearedPantryItem[]) => void } {
-  const toast = useRef<Toast>(null)
+export function useUsedUpToast({ onRestored, toast: pageToast }: Options = {}): { usedUpToast: ReactNode; showUsedUp: (items: ClearedPantryItem[]) => void } {
+  const ownToast = useRef<Toast>(null)
+  const toast = pageToast ?? ownToast
+  // Ids whose restore has been sent, so a second click on Undo can't send another.
+  const restoring = useRef(new Set<number>())
 
   const showUsedUp = useCallback((items: ClearedPantryItem[]) => {
     for (const cleared of items) {
@@ -34,11 +42,16 @@ export function useUsedUpToast({ onRestored }: Options = {}): { usedUpToast: Rea
               type="button"
               className="undo-toast-button"
               onClick={async () => {
+                if (restoring.current.has(cleared.id)) return
+                restoring.current.add(cleared.id)
                 toast.current?.remove(message)
                 try {
                   const restored = await apiRestorePantryItem(cleared.id)
                   onRestored?.(restored)
-                } catch {
+                } catch (err) {
+                  // 404: already restored (or not removed), which is the outcome Undo wanted.
+                  if ((err as { status?: number }).status === 404) return
+                  restoring.current.delete(cleared.id)
                   toast.current?.show({ severity: 'error', summary: `Could not restore ${cleared.name}`, detail: 'Please try again.', life: 4000 })
                 }
               }}
@@ -50,7 +63,7 @@ export function useUsedUpToast({ onRestored }: Options = {}): { usedUpToast: Rea
       }
       toast.current?.show(message)
     }
-  }, [onRestored])
+  }, [onRestored, toast])
 
-  return { usedUpToast: <Toast ref={toast} position="bottom-left" className="pantry-toast" />, showUsedUp }
+  return { usedUpToast: pageToast ? null : <Toast ref={ownToast} position="bottom-left" className="pantry-toast" />, showUsedUp }
 }

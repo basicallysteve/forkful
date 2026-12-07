@@ -48,7 +48,7 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
   const [productSearchValue, setProductSearchValue] = useState<string>(existingItem?.product?.name || '')
   const [originalSize, setOriginalSize] = useState<number | null>(existingItem?.originalSize.size || 1)
   const [originalUnit, setOriginalUnit] = useState<string>(existingItem?.originalSize.unit || 'oz')
-  const [currentSize, setCurrentSize] = useState<number | null>(existingItem?.currentSize.size || existingItem?.originalSize.size || 1)
+  const [currentSize, setCurrentSize] = useState<number | null>(existingItem?.currentSize.size ?? existingItem?.originalSize.size ?? 1)
   const [currentUnit, setCurrentUnit] = useState<string>(existingItem?.currentSize.unit || existingItem?.originalSize.unit || 'oz')
   const [expirationDate, setExpirationDate] = useState<string>(
     existingItem?.expirationDate
@@ -97,6 +97,10 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
     }
   }
 
+  const sizeChanged = !existingItem
+    || currentSize !== existingItem.currentSize.size
+    || currentUnit !== existingItem.currentSize.unit
+
   async function handleSave() {
     const hasFood = sourceMode === 'food' && selectedFood
     const hasProduct = sourceMode === 'product' && selectedProduct
@@ -109,8 +113,8 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
         const { item: updated, clearedPantryItems } = await apiUpdatePantryItemWithCleared(existingItem.id, {
           originalSizeAmount: originalSize!,
           originalSizeUnit: originalUnit,
-          currentSizeAmount: currentSize!,
-          currentSizeUnit: currentUnit,
+          // Only a size the user changed is written, so saving another field of an item at 0 leaves it listed (#555).
+          ...(sizeChanged ? { currentSizeAmount: currentSize!, currentSizeUnit: currentUnit } : {}),
           expirationDate: expirationDate || null,
         })
         // Size 0 means used up: the server removed it, so drop it here and let the Pantry page offer Undo.

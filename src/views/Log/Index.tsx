@@ -126,7 +126,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
 
   const [actionError, setActionError] = useState<string | null>(null)
   const toast = useRef<Toast>(null)
-  const { usedUpToast, showUsedUp } = useUsedUpToast()
+  const { showUsedUp } = useUsedUpToast({ toast })
   const toastTimers = useRef(new Set<ReturnType<typeof setTimeout>>())
   const toastMessages = useRef(new Map<number, ToastMessage>())
   const nextToastKey = useRef(0)
@@ -370,7 +370,6 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
       </div>
 
       <Toast ref={toast} position="bottom-left" className="pantry-toast" />
-      {usedUpToast}
       <LogFoodDialog
         visible={dialog !== null}
         mealSlot={dialog?.slot ?? null}

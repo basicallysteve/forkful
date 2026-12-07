@@ -50,7 +50,6 @@ export default function Pantry() {
   const deleteItem = usePantryStore((state) => state.deleteItem)
   const updateItem = usePantryStore((state) => state.updateItem)
   const addItem = usePantryStore((state) => state.addItem)
-  const { usedUpToast, showUsedUp } = useUsedUpToast({ onRestored: addItem })
   const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set())
   const [sortBy, setSortBy] = useState<SortOption>('expirationDate')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
@@ -67,6 +66,7 @@ export default function Pantry() {
   const nextKey = useRef(0)
   const deleteLocked = useRef(false)
   const toast = useRef<Toast>(null)
+  const { showUsedUp } = useUsedUpToast({ onRestored: addItem, toast })
   const toastMessages = useRef(new Map<number, ToastMessage>())
 
   // Rows with a delete waiting out its undo window stay in the store but are hidden from the view,
@@ -654,7 +654,6 @@ export default function Pantry() {
         </div>
       </div>
       <Toast ref={toast} position="bottom-left" className="pantry-toast" />
-      {usedUpToast}
     </div>
   )
 }
