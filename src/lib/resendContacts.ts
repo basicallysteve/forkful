@@ -130,3 +130,6 @@ export async function safeRemoveContact(email: string): Promise<void> {
     captureError(error, { area: 'waitlist-contacts', attributes: { action: 'remove' } })
   }
 }
+
+// Stub so the failing tests fail on assertions; the implementation follows in the next commit.
+export function resetLeaveUrlPropertyCache(): void {}
