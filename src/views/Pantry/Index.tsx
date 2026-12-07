@@ -117,6 +117,13 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
       .catch(() => setActionError('Logged, but the pantry list could not be refreshed. Please reload the page.'))
   }
 
+  // Computed once per item per render, shared by the row button, overflow menu and card.
+  const ateHandlers = new Map<number, () => void>()
+  for (const item of items) {
+    const loggable = toLoggablePantryItem(item)
+    if (loggable) ateHandlers.set(item.id, () => setEating(loggable))
+  }
+
   function handleSelectItem(itemId: number) {
     const newSelected = new Set(selectedItems)
     if (newSelected.has(itemId)) newSelected.delete(itemId)
@@ -523,8 +530,8 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                               Freeze
                             </button>
                           )}
-                          {toLoggablePantryItem(item) && (
-                            <button onClick={() => setEating(toLoggablePantryItem(item))} className="btn-small btn-secondary" aria-label={`I ate ${itemDisplayName(item)}`}>
+                          {ateHandlers.has(item.id) && (
+                            <button onClick={ateHandlers.get(item.id)} className="btn-small btn-secondary" aria-label={`I ate ${itemDisplayName(item)}`}>
                               I ate this
                             </button>
                           )}
@@ -542,7 +549,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                           onFreeze={() => handleFreeze(item.id)}
                           onThaw={() => handleUnfreeze(item.id)}
                           onDelete={() => handleDelete(item.id)}
-                          onAte={toLoggablePantryItem(item) ? () => setEating(toLoggablePantryItem(item)) : undefined}
+                          onAte={ateHandlers.get(item.id)}
                         />
                       </td>
                     </tr>
@@ -631,9 +638,9 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
 
                       <div className="card-actions">
                         <div className="card-actions-group">
-                          {toLoggablePantryItem(item) && (
+                          {ateHandlers.has(item.id) && (
                             <button
-                              onClick={() => setEating(toLoggablePantryItem(item))}
+                              onClick={ateHandlers.get(item.id)}
                               className="btn-small btn-secondary"
                               aria-label={`I ate ${itemDisplayName(item)}`}
                             >
