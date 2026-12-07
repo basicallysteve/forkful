@@ -4,10 +4,11 @@ import { foods } from '@/db/schema'
 import type { Food } from '@/types/Food'
 import { toSlug } from '@/utils/slug'
 import { mapFood } from '@/lib/foodMappers'
+import { wholeCalories } from '@/lib/calories'
+import { FoodValidationError } from '@/lib/foodErrors'
 
 /** A food hierarchy rule was broken (ADR-0036). `kind` matches the API's `invalid` error kind (a 400). */
-export class FoodHierarchyError extends Error {
-  readonly kind = 'invalid' as const
+export class FoodHierarchyError extends FoodValidationError {
   constructor(message: string) {
     super(message)
     this.name = 'FoodHierarchyError'
@@ -157,7 +158,7 @@ export async function createFood(data: Omit<Food, 'id'>): Promise<Food> {
   const [row] = await db.insert(foods).values({
     name: data.name,
     slug: toSlug(data.name),
-    calories: data.calories ?? null,
+    calories: data.calories == null ? null : wholeCalories(data.calories),
     protein: macro(data.protein),
     carbs: macro(data.carbs),
     fat: macro(data.fat),
@@ -188,7 +189,7 @@ export async function updateFood(id: number, data: Partial<Omit<Food, 'id'>>): P
     updates.name = data.name
     updates.slug = toSlug(data.name)
   }
-  if (data.calories !== undefined) updates.calories = data.calories
+  if (data.calories !== undefined) updates.calories = data.calories == null ? null : wholeCalories(data.calories)
   if (data.protein !== undefined) updates.protein = macro(data.protein)
   if (data.carbs !== undefined) updates.carbs = macro(data.carbs)
   if (data.fat !== undefined) updates.fat = macro(data.fat)
