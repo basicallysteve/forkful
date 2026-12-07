@@ -1,0 +1,25 @@
+import { describe, it, expect } from 'vitest'
+import { sendInviteEmail } from '@/lib/email'
+import { addContact, removeContact } from '@/lib/resendContacts'
+
+// Runs only against a FetchSandbox Resend twin (`bun sandbox:resend` locally, provisioned in CI).
+// Asserts the twin accepts the calls, not real delivery. Never touches the live Resend account:
+// a non-production env and a non-default RESEND_BASE_URL are both required.
+const twinConfigured =
+  process.env.VERCEL_ENV !== 'production' &&
+  !!process.env.RESEND_SANDBOX_API_KEY &&
+  !!process.env.RESEND_BASE_URL &&
+  !/^https:\/\/api\.resend\.com\/*$/i.test(process.env.RESEND_BASE_URL)
+
+describe.skipIf(!twinConfigured)('Resend sandbox twin', () => {
+  it('accepts an email through deliver() (no error thrown)', async () => {
+    await expect(sendInviteEmail({ to: 'itest-resend-sandbox@example.com', code: 'itest-code' })).resolves.toBeUndefined()
+  })
+
+  it('adds, then removes, a contact', async () => {
+    const email = 'itest-resend-sandbox-contact@example.com'
+    expect(await addContact({ email, name: 'ITest' })).toBe('added')
+    expect(await addContact({ email })).toBe('exists')
+    expect(await removeContact(email)).toBe('removed')
+  })
+})
