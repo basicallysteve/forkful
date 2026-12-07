@@ -128,6 +128,9 @@ export async function POST(request: Request) {
     if (err instanceof Error && err.message === 'Unit not convertible to pantry item') {
       return NextResponse.json({ error: "That unit cannot be converted to the pantry item's unit" }, { status: 400 })
     }
+    if (err instanceof Error && err.message === 'Prepared meal has no servings made') {
+      return NextResponse.json({ error: 'This prepared meal has no servings made. Edit it in your pantry before logging it.' }, { status: 400 })
+    }
     if (err instanceof Error && err.message === 'Invalid unit') {
       return NextResponse.json({ error: 'Invalid unit' }, { status: 400 })
     }

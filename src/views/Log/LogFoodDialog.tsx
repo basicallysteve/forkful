@@ -382,6 +382,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                           <button type="button" className="log-food-item" onClick={() => pickPantryItem(row)}>
                             <span className="log-food-item-name">{row.name}</span>
                             <span className="log-food-item-macros">
+                              {row.preparedMeal && `${round2(row.preparedMeal.perServing.calories)} kcal per serving${row.preparedMeal.nutritionStatus === 'incomplete' ? ' (partial)' : ''} · `}
                               {pantryLeftText(row.amountLeft, row.unit, row.fillLevel)}
                               {note && <> · <span className="log-food-item-note">{note}</span></>}
                             </span>

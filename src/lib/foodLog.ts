@@ -200,6 +200,8 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
       ))
     if (!item) throw new Error('Pantry item not found')
     if (item.recipeId == null) throw new Error('Recipe not found')
+    // Without a positive servings made there is no per-serving size: refuse rather than log 0 kcal.
+    if (!(Number(item.originalSizeAmount) > 0)) throw new Error('Prepared meal has no servings made')
     const totals = await loadRecipeTotals([item.recipeId])
     const recipeTotal = totals.get(item.recipeId)
     if (!recipeTotal) throw new Error('Recipe not found')

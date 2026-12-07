@@ -49,6 +49,10 @@ export async function PUT(request: Request, { params }: Params) {
   const id = parseId(rawId)
   if (!id) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
   const body: UpdateBody = await request.json()
+  // Same rule as creating: a Prepared Meal's per-serving size divides by it.
+  if (body.originalSizeAmount !== undefined && !(typeof body.originalSizeAmount === 'number' && body.originalSizeAmount > 0)) {
+    return NextResponse.json({ error: 'originalSizeAmount must be a positive number' }, { status: 400 })
+  }
   const updated = await taskRunner.run(() => updatePantryItem({ id, userId: user.userId, data: parseUpdateBody(body) }))
   if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json(updated)
