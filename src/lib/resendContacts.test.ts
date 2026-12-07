@@ -291,9 +291,38 @@ describe('leave_url contact property (#628)', () => {
   })
 
   it('is idempotent: a contact that already has the same leave_url is not updated again', async () => {
-    get.mockResolvedValue(ok({ unsubscribed: false, properties: { leave_url: waitlistLeaveUrl(EMAIL) } }))
+    get.mockResolvedValue(ok({ unsubscribed: false, properties: { leave_url: { type: 'string', value: waitlistLeaveUrl(EMAIL) } } }))
     expect(await settle(addContact({ email: EMAIL }))).toBe('exists')
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('also accepts a bare string leave_url from the twin as already set', async () => {
+    get.mockResolvedValue(ok({ unsubscribed: false, properties: { leave_url: waitlistLeaveUrl(EMAIL) } }))
+    await settle(addContact({ email: EMAIL }))
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('updates when the stored value differs', async () => {
+    get.mockResolvedValue(ok({ unsubscribed: false, properties: { leave_url: { type: 'string', value: 'https://old.example/x' } } }))
+    await settle(addContact({ email: EMAIL }))
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries the create without properties when the property is not confirmed to exist', async () => {
+    propList.mockResolvedValue(fail('internal_server_error', 500))
+    get.mockResolvedValue(notFound())
+    create.mockResolvedValueOnce(fail('validation_error', 422, 'unknown property leave_url'))
+    create.mockResolvedValueOnce(ok({ id: 'c1' }))
+    expect(await settle(addContact({ email: EMAIL }))).toBe('added')
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(create.mock.calls[1][0]).not.toHaveProperty('properties')
+  })
+
+  it('does not retry the create without properties when the property is confirmed', async () => {
+    get.mockResolvedValue(notFound())
+    create.mockResolvedValue(fail('internal_server_error', 500))
+    await expect(settle(addContact({ email: EMAIL }))).rejects.toThrow('Resend contact create failed')
+    expect(create).toHaveBeenCalledTimes(1)
   })
 
   it('throws a fixed message when the update fails, without the address', async () => {
