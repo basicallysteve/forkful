@@ -1,6 +1,8 @@
 import type { Food } from './Food'
 import type { Product } from './Product'
 
+export type FillLevel = 'full' | 'partially_used' | 'almost_empty'
+
 export type PantryItemStatus = 'expired' | 'expiring-soon' | 'good'
 
 type ServingSize = {
@@ -26,4 +28,5 @@ export type PantryItem = {
   addedDate: Date
   status: PantryItemStatus
   frozenDate: Date | null
+  fillLevel?: FillLevel | null // null = Exact Tracking; never set for sourceType 'recipe'
 }
