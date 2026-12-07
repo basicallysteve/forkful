@@ -214,6 +214,8 @@ describe('Log view Nutrition Status', () => {
     render(<Log mealSlots={SLOTS} />)
     await screen.findByText('Test Pasta')
 
+    // PrimeReact binds the tooltip listeners a tick after mount; a person cannot focus sooner.
+    await new Promise((r) => setTimeout(r, 50))
     fireEvent.focus(screen.getByRole('button', { name: /Includes estimates/ }))
 
     expect((await screen.findAllByText('Includes estimates')).length).toBeGreaterThan(0)
