@@ -1,4 +1,6 @@
 import { formatAmountWithUnit } from '@/utils/unitConversion'
+import { fillLevelLabel } from '@/utils/fillLevel'
+import type { FillLevel } from '@/types/PantryItem'
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 
@@ -21,13 +23,15 @@ export function pantryExpiryNote(expirationDate: string | null, frozen: boolean,
   return `Expired ${-days} days ago`
 }
 
-/** What is left of a Pantry Item, e.g. "2 cups left". Exactly one is singular ("1 cup left"). */
-export function pantryLeftText(amount: number, unit: string | null): string {
+/** What is left of a Pantry Item, e.g. "2 cups left". Exactly one is singular ("1 cup left"). A Fill Level item shows its level instead. */
+export function pantryLeftText(amount: number, unit: string | null, fillLevel?: FillLevel | null): string {
+  if (fillLevel) return fillLevelLabel(fillLevel)
   return `${formatAmountWithUnit(amount, unit)} left`
 }
 
-/** The stock shown on a Suggested row, e.g. "3 cups in pantry". */
-export function pantryInText(amount: number, unit: string | null): string {
+/** The stock shown on a Suggested row, e.g. "3 cups in pantry"; a Fill Level item shows its level. */
+export function pantryInText(amount: number, unit: string | null, fillLevel?: FillLevel | null): string {
+  if (fillLevel) return fillLevelLabel(fillLevel)
   return `${formatAmountWithUnit(amount, unit)} in pantry`
 }
 

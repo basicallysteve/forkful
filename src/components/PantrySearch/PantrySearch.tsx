@@ -8,6 +8,7 @@ import { useActiveDescendant } from '@/components/Autocomplete/useActiveDescenda
 import { useAutocompleteList } from '@/components/Autocomplete/useAutocompleteList'
 import { apiFetchPantryItems } from '@/lib/api/pantry'
 import type { PantryItem } from '@/types/PantryItem'
+import { fillLevelLabel } from '@/utils/fillLevel'
 import './pantry-search.scss'
 
 type SuggestionGroup = {
@@ -22,7 +23,7 @@ function itemDisplayName(item: PantryItem): string {
 }
 
 function itemMeta(item: PantryItem): string {
-  const size = `${item.currentSize.size} ${item.currentSize.unit ?? ''}`
+  const size = item.fillLevel ? fillLevelLabel(item.fillLevel) : `${item.currentSize.size} ${item.currentSize.unit ?? ''}`
   if (item.expirationDate) {
     const exp = item.expirationDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
     return `${size} · expires ${exp}`

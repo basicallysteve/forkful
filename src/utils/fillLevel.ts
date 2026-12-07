@@ -11,6 +11,17 @@ const SHARE: Record<FillLevel, number> = {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
+const LABEL: Record<FillLevel, string> = {
+  full: 'Full',
+  partially_used: 'Partially used',
+  almost_empty: 'Almost empty',
+}
+
+/** The words a screen shows for a level, instead of the estimated amount (ADR-0038). */
+export function fillLevelLabel(level: FillLevel): string {
+  return LABEL[level]
+}
+
 /** The Fill Level Estimate: the level's share of the original size. */
 export function estimateForLevel(originalAmount: number, level: FillLevel): number {
   return round2(originalAmount * SHARE[level])
