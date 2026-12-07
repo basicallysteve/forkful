@@ -275,20 +275,21 @@ html[data-theme='light'] { @include quill-light; }
     }
   }
 }
-// Shared tooltip style: pass className="fork-tooltip" to a PrimeReact Tooltip. It is portaled, so not nested under a view.
-.p-tooltip.fork-tooltip {
-  .p-tooltip-text {
-    background: var(--fork-panel);
-    color: var(--fork-text);
-    border: 1px solid var(--fork-border);
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 13px;
-    line-height: 1.5;
-    box-shadow: 0 4px 16px var(--fork-shadow-raised);
-  }
 
-  .p-tooltip-arrow {
-    display: none;
-  }
+// Shared tooltip style: add className="fork-tooltip" to a portaled tooltip box (see NutritionStatusIcon).
+// The component sets left and top; max-width wraps long lines and keeps an 8px gap at both edges.
+.fork-tooltip {
+  position: fixed;
+  z-index: 1100;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 16px));
+  background: var(--fork-panel);
+  color: var(--fork-text);
+  border: 1px solid var(--fork-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 4px 16px var(--fork-shadow-raised);
 }
