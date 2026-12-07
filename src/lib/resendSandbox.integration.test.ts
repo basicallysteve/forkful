@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { sendInviteEmail } from '@/lib/email'
 import { addContact, removeContact } from '@/lib/resendContacts'
 
@@ -12,6 +12,10 @@ const twinConfigured =
   !/^https:\/\/api\.resend\.com\/*$/i.test(process.env.RESEND_BASE_URL)
 
 describe.skipIf(!twinConfigured)('Resend sandbox twin', () => {
+  // addContact now signs the leave_url link, which needs a secret.
+  beforeEach(() => { vi.stubEnv('AUTH_SECRET', 'itest-secret') })
+  afterEach(() => { vi.unstubAllEnvs() })
+
   it('accepts an email through deliver() (no error thrown)', async () => {
     await expect(sendInviteEmail({ to: 'itest-resend-sandbox@example.com', code: 'itest-code' })).resolves.toBeUndefined()
   })

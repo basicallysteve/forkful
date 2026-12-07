@@ -1,4 +1,3 @@
-import crypto from 'crypto'
 import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { invites, users, waitlistEntries } from '@/db/schema'
@@ -7,6 +6,7 @@ import { after } from 'next/server'
 import { captureError } from '@/lib/logger'
 import { deactivateAccount } from '@/lib/users'
 import { safeRemoveContact } from '@/lib/resendContacts'
+import { normalizeEmail, signWaitlistLeaveToken, verifyWaitlistLeaveToken } from '@/lib/waitlistLeaveLink'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_EMAIL_LENGTH = 254
@@ -31,10 +31,9 @@ export type JoinWaitlistInput = {
   marketingEmailOptIn?: boolean
 }
 
-/** Waitlist emails are compared case-insensitively, so store them trimmed and lowercased. */
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase()
-}
+// normalizeEmail and the leave-token helpers live in waitlistLeaveLink.ts so resendContacts.ts can
+// build the link without importing this file (which imports resendContacts). Re-exported here.
+export { normalizeEmail, signWaitlistLeaveToken, verifyWaitlistLeaveToken }
 
 export function isValidWaitlistEmail(email: unknown): email is string {
   if (typeof email !== 'string') return false
@@ -62,35 +61,6 @@ export async function joinWaitlist(input: JoinWaitlistInput): Promise<{ created:
     'waitlist.join',
   )
   return { created: inserted.length > 0 }
-}
-
-function authSecret(): string {
-  const secret = process.env.AUTH_SECRET
-  if (!secret) throw new Error('AUTH_SECRET is not set')
-  return secret
-}
-
-function sign(payload: string): string {
-  return crypto.createHmac('sha256', authSecret()).update(`waitlist-leave:${payload}`).digest('base64url')
-}
-
-/** Signed, non-expiring token for the "leave the Waitlist" link. Carries the normalized email. */
-export function signWaitlistLeaveToken(email: string): string {
-  const payload = Buffer.from(normalizeEmail(email)).toString('base64url')
-  return `${payload}.${sign(payload)}`
-}
-
-/** Returns the email the token was signed for, or null when it is malformed or tampered with. */
-export function verifyWaitlistLeaveToken(token: string | undefined): string | null {
-  if (typeof token !== 'string') return null
-  const parts = token.split('.')
-  if (parts.length !== 2 || !parts[0] || !parts[1]) return null
-  const [payload, signature] = parts
-  const expected = Buffer.from(sign(payload))
-  const actual = Buffer.from(signature)
-  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null
-  const email = Buffer.from(payload, 'base64url').toString('utf8')
-  return email || null
 }
 
 /**
