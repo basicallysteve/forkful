@@ -54,7 +54,7 @@ describe('LogFoodDialog with a Prepared Meal', () => {
 
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByLabelText('Unit')).toBeNull()
-    expect(screen.getByText('servings')).toBeTruthy()
+    expect(screen.getByText('serving')).toBeTruthy()
   })
 
   it('logs as a prepared_meal in servings, linked to the pantry item', async () => {
@@ -76,6 +76,6 @@ describe('LogFoodDialog with a Prepared Meal', () => {
     await pickMeal()
 
     expect(screen.getByText('250 kcal')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toContain('Some ingredients have no calories')
+    expect(screen.getByText('Some ingredients have no calories, so this is a partial count.')).toBeTruthy()
   })
 })
