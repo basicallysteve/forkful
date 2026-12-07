@@ -115,4 +115,41 @@ describe('LogFoodDialog Estimate nutrition', () => {
       foodId: 9, estimatedMacros: { calories: 5, protein: 0, carbs: 0, fat: 0, fiber: 0 },
     }))
   })
+
+  it('prefills blank, not zeros, when the amount is cleared', async () => {
+    open()
+    await pickMeal()
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Estimate nutrition' }))
+
+    expect((screen.getByLabelText('Calories') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('Protein (g)') as HTMLInputElement).value).toBe('')
+  })
+
+  it('re-scales the prefill when the amount changes, but keeps fields the user edited', async () => {
+    open()
+    await pickMeal()
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Estimate nutrition' }))
+    fireEvent.change(screen.getByLabelText('Protein (g)'), { target: { value: '7' } })
+
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '4' } })
+
+    expect((screen.getByLabelText('Calories') as HTMLInputElement).value).toBe('1000')
+    expect((screen.getByLabelText('Carbs (g)') as HTMLInputElement).value).toBe('80')
+    expect((screen.getByLabelText('Protein (g)') as HTMLInputElement).value).toBe('7')
+  })
+
+  it('keeps Log disabled and shows the limit when calories are above 99,999', async () => {
+    open()
+    await pickMeal()
+    fireEvent.click(screen.getByRole('button', { name: 'Estimate nutrition' }))
+
+    fireEvent.change(screen.getByLabelText('Calories'), { target: { value: '100000' } })
+    expect((screen.getByRole('button', { name: 'Log to Dinner' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/99,999/)).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Calories'), { target: { value: '99999' } })
+    expect((screen.getByRole('button', { name: 'Log to Dinner' }) as HTMLButtonElement).disabled).toBe(false)
+  })
 })

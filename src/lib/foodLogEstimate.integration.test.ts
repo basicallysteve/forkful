@@ -6,6 +6,7 @@ import { signUp } from './users'
 import { createFood } from './foods'
 import { createRecipe, getRecipeByShortId } from './recipes'
 import { createPreparedMeal } from './pantry'
+import { deleteFoodLogEntry, restoreFoodLogEntry } from './foodLog'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
 
@@ -128,6 +129,10 @@ describe('POST /api/log with estimatedMacros (integration)', () => {
     ['a negative protein value', { calories: 100, protein: -1 }],
     ['missing calories', { protein: 5 }],
     ['a non-numeric value', { calories: 'lots' }],
+    ['calories just above the cap', { calories: 100000 }],
+    ['calories of 1e9', { calories: 1e9 }],
+    ['calories of 1e30', { calories: 1e30 }],
+    ['protein just above the cap', { calories: 100, protein: 10000 }],
   ])('returns 400 for %s', async (_name, estimatedMacros) => {
     const userId = await signedInUser('d')
     const recipe = await makeRecipe(userId, { incomplete: true })
@@ -152,5 +157,35 @@ describe('POST /api/log with estimatedMacros (integration)', () => {
 
     const skipped = await (await POST(postRequest({ foodId: food.id, amount: 1, unit: 'pinch', logDate: LOG_DATE }))).json()
     expect([skipped.nutritionStatus, skipped.calories]).toEqual(['incomplete', 0])
+  })
+
+  it('logs the largest allowed estimate (99,999 kcal, 9,999 g macros) with a 201', async () => {
+    const userId = await signedInUser('f')
+    const recipe = await makeRecipe(userId, { incomplete: true })
+    const meal = await createPreparedMeal({ userId, recipeShortId: recipe.shortId, servings: 8, deductions: [] })
+
+    const res = await POST(postRequest({
+      sourceType: 'prepared_meal', pantryItemId: meal.id, amount: 1, unit: 'serving', logDate: LOG_DATE,
+      estimatedMacros: { calories: 99999, protein: 9999, carbs: 9999, fat: 9999, fiber: 9999 },
+    }))
+
+    expect(res.status).toBe(201)
+  })
+
+  it('keeps the estimated status and macros after delete and Undo', async () => {
+    const userId = await signedInUser('g')
+    const recipe = await makeRecipe(userId, { incomplete: true })
+    const meal = await createPreparedMeal({ userId, recipeShortId: recipe.shortId, servings: 8, deductions: [] })
+    const res = await POST(postRequest({
+      sourceType: 'prepared_meal', pantryItemId: meal.id, amount: 1, unit: 'serving', logDate: LOG_DATE,
+      estimatedMacros: { calories: 450, protein: 20 },
+    }))
+    const entry = await res.json()
+
+    expect(await deleteFoodLogEntry(entry.id, userId)).toBe(true)
+    const restored = await restoreFoodLogEntry(entry.id, userId)
+
+    expect(restored?.nutritionStatus).toBe('estimated')
+    expect([restored?.calories, restored?.protein, restored?.carbs, restored?.fat, restored?.fiber]).toEqual([450, 20, 0, 0, 0])
   })
 })
