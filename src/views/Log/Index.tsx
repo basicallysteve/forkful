@@ -14,6 +14,7 @@ import { formatAmountWithUnit } from '@/utils/unitConversion'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import type { FoodLogEntry, Macros } from '@/types/FoodLogEntry'
 import { groupEntriesBySlot } from '@/utils/mealSlots'
+import { hasNoComputedNutrition } from '@/utils/nutritionStatus'
 import DateNavigator from '@/components/DateNavigator/DateNavigator'
 import LogFoodDialog from './LogFoodDialog'
 import { useUsedUpToast } from '@/hooks/useUsedUpToast'
@@ -58,6 +59,7 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
   })
   const { ref: swipeRef, ...swipeHandlers } = swipe
   const name = entry.nameSnapshot ?? entry.food?.name ?? entry.product?.name ?? 'Deleted food'
+  const noNutrition = hasNoComputedNutrition(entry)
   return (
     <li
       className={`daily-log-row${open ? ' is-open' : ''}`}
@@ -81,10 +83,10 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
             {entry.nutritionStatus === 'incomplete' && <span className="daily-log-row-status daily-log-row-status--incomplete">Nutrition incomplete</span>}
           </span>
           <span className="daily-log-row-amount">{formatAmountWithUnit(entry.amount, entry.unit)}</span>
-          <span className="daily-log-row-cal">{entry.calories} kcal</span>
+          <span className="daily-log-row-cal">{noNutrition ? '\u2014' : `${entry.calories} kcal`}</span>
         </div>
         {entry.pantryItemId != null && <div className="daily-log-row-source">From pantry</div>}
-        <div className="daily-log-row-macros">{macroLine(entry)}</div>
+        {!noNutrition && <div className="daily-log-row-macros">{macroLine(entry)}</div>}
       </div>
       <button
         type="button"
