@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getFoodBySlug, updateFood, deleteFood } from '@/lib/foods'
 import { getSessionUser, isAdmin } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
-import { touchesHierarchy, hierarchyErrorResponse } from '@/lib/foodApiGuards'
+import { touchesHierarchy, foodErrorResponse } from '@/lib/foodApiGuards'
 import type { Food } from '@/types/Food'
 
 type Params = { params: Promise<{ slug: string }> }
@@ -27,7 +27,7 @@ export async function PUT(request: Request, { params }: Params) {
     const updated = await taskRunner.run(() => updateFood(existing.id, body))
     return NextResponse.json(updated)
   } catch (err) {
-    const invalid = hierarchyErrorResponse(err)
+    const invalid = foodErrorResponse(err)
     if (invalid) return invalid
     throw err
   }

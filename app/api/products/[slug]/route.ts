@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { getProductBySlug, updateProduct, deleteProduct } from '@/lib/products'
 import { getSessionUser, isAdmin } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
-import { InvalidCaloriesError } from '@/lib/calories'
+import { foodErrorResponse } from '@/lib/foodApiGuards'
 
 export async function GET(
   _request: NextRequest,
@@ -29,7 +29,8 @@ export async function PUT(
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json(updated)
   } catch (err) {
-    if (err instanceof InvalidCaloriesError) return NextResponse.json({ error: err.message }, { status: 400 })
+    const invalid = foodErrorResponse(err)
+    if (invalid) return invalid
     throw err
   }
 }

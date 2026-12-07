@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getProducts, createProduct } from '@/lib/products'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
-import { InvalidCaloriesError } from '@/lib/calories'
+import { foodErrorResponse } from '@/lib/foodApiGuards'
 import { captureError } from '@/lib/logger'
 import type { Product } from '@/types/Product'
 import type { ProductQueryOptions } from '@/lib/products'
@@ -35,7 +35,8 @@ export async function POST(request: Request) {
     const product = await taskRunner.run(() => createProduct(body))
     return NextResponse.json(product, { status: 201 })
   } catch (err) {
-    if (err instanceof InvalidCaloriesError) return NextResponse.json({ error: err.message }, { status: 400 })
+    const invalid = foodErrorResponse(err)
+    if (invalid) return invalid
     throw err
   }
 }

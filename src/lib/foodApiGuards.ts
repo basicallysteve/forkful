@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { FoodHierarchyError } from '@/lib/foods'
-import { InvalidCaloriesError } from '@/lib/calories'
+import { FoodValidationError } from '@/lib/foodErrors'
 
 const CORE_NUTRITION_KEYS = ['calories', 'protein', 'carbs', 'fat', 'fiber'] as const
 const HIERARCHY_CHECKS = ['foods_parent_has_no_parent', 'foods_nutrition_null_only_for_parent']
@@ -32,8 +31,8 @@ function isHierarchyCheckViolation(err: unknown): boolean {
 }
 
 /** A 400 for a broken hierarchy rule (ours or Postgres's CHECK) or an unstorable calories value, or null when the error is something else. */
-export function hierarchyErrorResponse(err: unknown): NextResponse | null {
-  if (err instanceof FoodHierarchyError || err instanceof InvalidCaloriesError) return NextResponse.json({ error: err.message }, { status: 400 })
+export function foodErrorResponse(err: unknown): NextResponse | null {
+  if (err instanceof FoodValidationError) return NextResponse.json({ error: err.message }, { status: 400 })
   if (isHierarchyCheckViolation(err)) {
     return NextResponse.json({ error: 'That change breaks the food hierarchy rules.' }, { status: 400 })
   }

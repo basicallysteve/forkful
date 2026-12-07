@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getFoods, createFood } from '@/lib/foods'
 import { getSessionUser, isAdmin } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
-import { touchesHierarchy, hierarchyErrorResponse } from '@/lib/foodApiGuards'
+import { touchesHierarchy, foodErrorResponse } from '@/lib/foodApiGuards'
 import type { Food } from '@/types/Food'
 import type { FoodQueryOptions } from '@/lib/foods'
 
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const food = await taskRunner.run(() => createFood(body))
     return NextResponse.json(food, { status: 201 })
   } catch (err) {
-    const invalid = hierarchyErrorResponse(err)
+    const invalid = foodErrorResponse(err)
     if (invalid) return invalid
     throw err
   }
