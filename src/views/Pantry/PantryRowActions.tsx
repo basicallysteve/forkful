@@ -13,7 +13,7 @@ type PantryRowActionsProps = {
   onFreeze: () => void
   onThaw: () => void
   onDelete: () => void
-  // Set only for items that can be logged (#540); adds I ate this at the top of the menu.
+  // Set only for items that can be logged (#540); adds Log at the top of the menu.
   onAte?: () => void
 }
 
@@ -61,7 +61,7 @@ export default function PantryRowActions({ itemId, itemName, frozen, onFreeze, o
   }
 
   const items: MenuItem[] = [
-    ...(onAte ? [commandItem('I ate this', onAte)] : []),
+    ...(onAte ? [commandItem('Log', onAte)] : []),
     frozen ? commandItem('Thaw', onThaw) : commandItem('Freeze', onFreeze),
     {
       label: 'Edit',

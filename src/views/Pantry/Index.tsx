@@ -61,7 +61,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
-  // The Pantry Item the Log dialog is open on (I ate this), or null when closed (#540).
+  // The Pantry Item the Log dialog is open on (Log), or null when closed (#540).
   const [eating, setEating] = useState<LoggablePantryItem | null>(null)
 
   const [pending, setPending] = useState<PendingDelete[]>([])
@@ -531,8 +531,8 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                             </button>
                           )}
                           {ateHandlers.has(item.id) && (
-                            <button onClick={ateHandlers.get(item.id)} className="btn-small btn-secondary" aria-label={`I ate ${itemDisplayName(item)}`}>
-                              I ate this
+                            <button onClick={ateHandlers.get(item.id)} className="btn-small btn-secondary" aria-label={`Log ${itemDisplayName(item)}`}>
+                              Log
                             </button>
                           )}
                           <Link href={`/pantry/${item.id}/edit`} className="btn-small btn-secondary">
@@ -642,9 +642,9 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                             <button
                               onClick={ateHandlers.get(item.id)}
                               className="btn-small btn-secondary"
-                              aria-label={`I ate ${itemDisplayName(item)}`}
+                              aria-label={`Log ${itemDisplayName(item)}`}
                             >
-                              I ate this
+                              Log
                             </button>
                           )}
                           {item.frozenDate ? (
