@@ -17,6 +17,7 @@ import { groupEntriesBySlot } from '@/utils/mealSlots'
 import { hasNoComputedNutrition } from '@/utils/nutritionStatus'
 import DateNavigator from '@/components/DateNavigator/DateNavigator'
 import LogFoodDialog from './LogFoodDialog'
+import NutritionStatusIcon from './NutritionStatusIcon'
 import { useUsedUpToast } from '@/hooks/useUsedUpToast'
 
 type MacroField = { key: keyof Macros; label: string; unit: string }
@@ -244,12 +245,10 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   }
 
   const total = useMemo(() => sumMacros(entries), [entries])
-  // D12: the day total says when it leans on estimates or is missing nutrition. Remaining budget (ADR-0026)
-  // sums every entry's frozen macros whatever its status, as `total` does.
-  const totalNote = [
-    entries.some((e) => e.nutritionStatus === 'estimated') ? 'includes estimates' : null,
-    entries.some((e) => e.nutritionStatus === 'incomplete') ? 'incomplete' : null,
-  ].filter(Boolean).join(' · ')
+  // D12: the Calories card flags a day that leans on estimates or is missing nutrition. Remaining budget
+  // (ADR-0026) sums every entry's frozen macros whatever its status, as `total` does.
+  const hasEstimates = entries.some((e) => e.nutritionStatus === 'estimated')
+  const hasMissing = entries.some((e) => e.nutritionStatus === 'incomplete')
   const groups = useMemo(() => groupEntriesBySlot(entries, mealSlots), [entries, mealSlots])
   // Logging files under the day being viewed, so off today the buttons name it.
   const logLabel = isToday ? '+ Log food' : `+ Log food to ${formatLogDay(viewed)}`
@@ -270,6 +269,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
     <div className="macro-stat">
       <span className="macro-stat-value">{total[m.key]}{m.unit}</span>
       <span className="macro-stat-label">{m.label}</span>
+      {m.key === 'calories' && <NutritionStatusIcon hasEstimates={hasEstimates} hasMissing={hasMissing} />}
     </div>
   )
 
@@ -309,16 +309,11 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
           ) : (
             <div className="daily-log-total" aria-label={isToday ? "Today's total" : 'Daily total'}>
               {MACRO_FIELDS.map((m) => (
-                <div key={m.key} className="macro-stat">
-                  <span className="macro-stat-value">{total[m.key]}{m.unit}</span>
-                  <span className="macro-stat-label">{m.label}</span>
-                </div>
+                <div key={m.key}>{macroCard(m)}</div>
               ))}
             </div>
           )
         )}
-
-        {!loading && !fetchError && !needsSignIn && totalNote && <p className="daily-log-total-note">{totalNote}</p>}
 
         {!showEntries ? (
           <p className="daily-log-empty">
