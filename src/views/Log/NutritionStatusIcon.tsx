@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, type RefObject } from 'react'
 import { Tooltip } from 'primereact/tooltip'
 
 interface NutritionStatusIconProps {
@@ -21,7 +21,7 @@ export default function NutritionStatusIcon({ hasEstimates, hasMissing }: Nutrit
       <button type="button" ref={ref} className="macro-stat-status" aria-label={lines.join('. ')}>
         <i className="pi pi-exclamation-circle" aria-hidden="true" />
       </button>
-      <Tooltip target={ref} event="both" position="bottom">
+      <Tooltip target={ref as RefObject<HTMLElement>} event="both" position="bottom">
         {lines.map((l) => (
           <div key={l}>{l}</div>
         ))}
