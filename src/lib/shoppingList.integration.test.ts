@@ -594,6 +594,55 @@ describe('shopping list data layer (integration)', () => {
     expect(productPantry.shopping_list_item_id).toBe(productLine.id)
   })
 
+  it('creates trip pantry items at fill level full, sized at the amount bought, leaving existing items untouched', async () => {
+    const user = await createTestUser('tripFull')
+    const rice = await createTestFood('ITestShopping TripRice')
+    const oats = await createTestFood('ITestShopping TripOats')
+    const product = await createTestProduct('ITestShopping TripFullProduct')
+
+    // An item already in the pantry (not from a trip) must keep its null fill level.
+    const existing = await pool.query(
+      `INSERT INTO pantry_items (user_id, source_type, food_id, original_size_amount, original_size_unit, current_size_amount, current_size_unit)
+       VALUES ($1, 'food', $2, 5, 'oz', 3, 'oz') RETURNING id`,
+      [user.id, oats.id]
+    )
+
+    const riceLine = await createShoppingListFoodItem({ userId: user.id, foodId: rice.id, amount: 2, unit: 'oz' })
+    const productLine = await createShoppingListProductItem({ userId: user.id, productId: product.id, amount: 1, unit: 'box' })
+    const freeform = await createShoppingListFreeformItem({ userId: user.id, name: 'ITestShopping TripFullFoil', amount: 1, unit: 'roll' })
+    await updateShoppingListItemStatus(riceLine.id, user.id, 'bought')
+    await updateShoppingListItemStatus(productLine.id, user.id, 'bought')
+    await updateShoppingListItemStatus(freeform.id, user.id, 'bought')
+
+    const result = await completeShoppingTrip(user.id, { keepUnbought: false })
+    expect(result?.pantryItemsCreated).toBe(2)
+
+    const tripItems = await pool.query(
+      `SELECT food_id, product_id, fill_level, original_size_amount, original_size_unit, current_size_amount, current_size_unit
+         FROM pantry_items WHERE user_id = $1 AND shopping_list_item_id IS NOT NULL ORDER BY id`,
+      [user.id]
+    )
+    expect(tripItems.rowCount).toBe(2)
+    expect(tripItems.rows.every((row) => row.fill_level === 'full')).toBe(true)
+
+    const riceItem = tripItems.rows.find((row) => row.food_id === rice.id)
+    expect(Number(riceItem.original_size_amount)).toBe(2)
+    expect(riceItem.original_size_unit).toBe('oz')
+    expect(Number(riceItem.current_size_amount)).toBe(2)
+    expect(riceItem.current_size_unit).toBe('oz')
+
+    // The freeform line was not transferred.
+    const all = await pool.query(`SELECT id FROM pantry_items WHERE user_id = $1`, [user.id])
+    expect(all.rowCount).toBe(3)
+
+    const untouched = await pool.query(
+      `SELECT fill_level, current_size_amount FROM pantry_items WHERE id = $1`,
+      [existing.rows[0].id]
+    )
+    expect(untouched.rows[0].fill_level).toBeNull()
+    expect(Number(untouched.rows[0].current_size_amount)).toBe(3)
+  })
+
   it('does not transfer a bought line whose product was soft-deleted since it was added', async () => {
     const user = await createTestUser('tripSoftDel')
     const product = await createTestProduct('ITestShopping TripSoftDeleted')
