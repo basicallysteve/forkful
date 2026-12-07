@@ -6,8 +6,11 @@ const INVALID = { error: 'This link is invalid' }
 
 export async function POST(request: Request) {
   let token: unknown
+  let optOutMarketing = false
   try {
-    token = (await request.json())?.token
+    const body = await request.json()
+    token = body?.token
+    optOutMarketing = body?.optOutMarketing === true
   } catch {
     return NextResponse.json(INVALID, { status: 400 })
   }
@@ -16,7 +19,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const status = await leaveWaitlist(token)
+    const status = await leaveWaitlist(token, { optOutMarketing })
     if (status === 'invalid') return NextResponse.json(INVALID, { status: 400 })
   } catch (error) {
     captureError(error, { area: 'waitlist' })
