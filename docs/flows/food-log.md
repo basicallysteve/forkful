@@ -145,7 +145,9 @@ flowchart TD
     Unit -->|"No"| R400["400 Invalid unit"]
     Unit -->|"Yes"| Find{"Live pantry item of this user,<br/>sourceType recipe, Recipe row exists?"}
     Find -->|"No"| R404["404"]
-    Find -->|"Yes"| Total["loadRecipeTotals: sum the Ingredients' macros<br/>(a soft-deleted Recipe still counts)"]
+    Find -->|"Yes"| Made{"servings made > 0?"}
+    Made -->|"No"| R400b["400 no servings made, nothing logged"]
+    Made -->|"Yes"| Total["loadRecipeTotals: sum the Ingredients' macros<br/>(a soft-deleted Recipe still counts)"]
     Total --> Tx["One transaction: deduct servings floored at 0,<br/>remove the item if it reached 0 (Undo toast),<br/>insert entry with recipe_id, pantry_item_id,<br/>nutrition_status complete or incomplete"]
     Tx --> R201["201 entry plus clearedPantryItems.<br/>Raw ingredient Pantry Items are never touched"]
 ```
