@@ -50,8 +50,6 @@ export default function Pantry() {
   const deleteItem = usePantryStore((state) => state.deleteItem)
   const updateItem = usePantryStore((state) => state.updateItem)
   const addItem = usePantryStore((state) => state.addItem)
-  const usedUpNotice = usePantryStore((state) => state.usedUpNotice)
-  const setUsedUpNotice = usePantryStore((state) => state.setUsedUpNotice)
   const { usedUpToast, showUsedUp } = useUsedUpToast({ onRestored: addItem })
   const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set())
   const [sortBy, setSortBy] = useState<SortOption>('expirationDate')
@@ -79,11 +77,13 @@ export default function Pantry() {
   }, [allItems, pending])
 
   // Arriving from the edit page after it set an item's size to 0 (#555): show its Undo toast once.
+  // Read and clear in one step so a strict-mode double effect can't show it twice.
   useEffect(() => {
-    if (usedUpNotice.length === 0) return
-    showUsedUp(usedUpNotice)
-    setUsedUpNotice([])
-  }, [usedUpNotice, showUsedUp, setUsedUpNotice])
+    const notice = usePantryStore.getState().usedUpNotice
+    if (notice.length === 0) return
+    usePantryStore.getState().setUsedUpNotice([])
+    showUsedUp(notice)
+  }, [showUsedUp])
 
   const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)
 
