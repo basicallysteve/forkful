@@ -438,6 +438,20 @@
     margin-top: 4px;
   }
 
+  // A Prepared Meal's confirm step: the computed calories and what is left, shown before saving (#133).
+  .log-food-calories {
+    margin: 12px 0 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--fork-text);
+  }
+
+  .log-food-take-note {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--fork-muted);
+  }
+
   // "Take from pantry" checkbox on the confirm step; the label wraps on a narrow dialog.
   .log-food-take {
     display: flex;
@@ -628,6 +642,13 @@
       span {
         font-size: 12px;
         color: var(--fork-muted);
+      }
+
+      // The fixed unit of a Prepared Meal ("servings"), in the Unit field's place.
+      .log-field-static {
+        font-size: 16px;
+        color: var(--fork-text);
+        padding: 8px 0;
       }
 
       // Match Amount (InputNumber) and Unit (Dropdown) heights — same pattern as shoppingList.scss.

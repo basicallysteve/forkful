@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, Mock } from 'vitest'
 import { POST } from './route'
 import { getSessionUser } from '@/lib/auth'
-import { createFoodLogEntry } from '@/lib/foodLog'
+import { createFoodLogEntry, createPreparedMealLogEntry } from '@/lib/foodLog'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
-vi.mock('@/lib/foodLog', () => ({ createFoodLogEntry: vi.fn(), getDailyLog: vi.fn() }))
+vi.mock('@/lib/foodLog', () => ({ createFoodLogEntry: vi.fn(), createPreparedMealLogEntry: vi.fn(), getDailyLog: vi.fn() }))
 vi.mock('@/lib/TaskRunner', () => ({
   taskRunner: { run: vi.fn((fn: () => unknown) => fn()) },
 }))
@@ -113,5 +113,23 @@ describe('POST /api/log product source', () => {
     const res = await postRaw({ foodId: 1 })
     expect(res.status).toBe(201)
     expect(createFoodLogEntry).toHaveBeenCalledWith(expect.objectContaining({ foodId: 1 }))
+  })
+})
+
+describe('POST /api/log prepared_meal with no servings made', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (getSessionUser as Mock).mockResolvedValue({ userId: 7 });
+    (createPreparedMealLogEntry as Mock).mockRejectedValue(new Error('Prepared meal has no servings made'))
+  })
+
+  it('returns a 400 with a clear message instead of logging 0 kcal', async () => {
+    const res = await POST(new Request('http://localhost/api/log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceType: 'prepared_meal', pantryItemId: 3, amount: 2, unit: 'serving', logDate: '2026-11-16' }),
+    }))
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toContain('servings made')
   })
 })

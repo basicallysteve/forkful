@@ -130,9 +130,31 @@ flowchart TD
     Ok -->|"Offline or 500"| Keep["Dialog stays open with its values and shows an error"]
 ```
 
+## Logging a Prepared Meal
+
+A Prepared Meal row in **In your pantry** (a Pantry Item with `sourceType: 'recipe'`, matched by its Recipe name) opens a servings-only confirm step with the computed calories. One serving is the Recipe's total nutrition divided by the servings the User said they made (the Pantry Item's original size), not by Serves (ADR-0025 amendment, D4). The body is `sourceType: prepared_meal`, `pantryItemId`, `unit: serving`; any other unit, or a `foodId`/`productId`, is a 400.
+
+```mermaid
+flowchart TD
+    Pick["User picks a Prepared Meal in In your pantry"] --> Show["Confirm step: servings input,<br/>kcal = Recipe total / servings made x servings"]
+    Show --> Complete{"Recipe Nutrition Complete?"}
+    Complete -->|"No"| Partial["Shows a partial-count note"]
+    Complete -->|"Yes"| Save
+    Partial --> Save["POST /api/log<br/>sourceType prepared_meal, pantryItemId, amount, unit serving"]
+    Save --> Unit{"unit is serving?"}
+    Unit -->|"No"| R400["400 Invalid unit"]
+    Unit -->|"Yes"| Find{"Live pantry item of this user,<br/>sourceType recipe, Recipe row exists?"}
+    Find -->|"No"| R404["404"]
+    Find -->|"Yes"| Made{"servings made > 0?"}
+    Made -->|"No"| R400b["400 no servings made, nothing logged"]
+    Made -->|"Yes"| Total["loadRecipeTotals: sum the Ingredients' macros<br/>(a soft-deleted Recipe still counts)"]
+    Total --> Tx["One transaction: deduct servings floored at 0,<br/>remove the item if it reached 0 (Undo toast),<br/>insert entry with recipe_id, pantry_item_id,<br/>nutrition_status complete or incomplete"]
+    Tx --> R201["201 entry plus clearedPantryItems.<br/>Raw ingredient Pantry Items are never touched"]
+```
+
 ## Notes
 
 - The macros are frozen when the entry is created and never recomputed on read, so editing a Food later does not change past totals (ADR-0025, Decision 2).
-- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code today writes `source_type = food` or `product`, and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. `recipe_id`, `pantry_item_id` and `nutrition_status` (`complete`, `estimated`, `incomplete`; default `complete`) exist in the schema, but only `pantry_item_id` is written today (when the request carries `pantryItemId`) and no deducted amount is stored (#301). All three are `ON DELETE SET NULL` or defaulted. This diagram shows what runs today.
+- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code writes `source_type = food`, `product` or `prepared_meal` (the last also writes `recipe_id`; #133), and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. `recipe_id`, `pantry_item_id` and `nutrition_status` (`complete`, `estimated`, `incomplete`; default `complete`) exist in the schema, but only `pantry_item_id` is written today (when the request carries `pantryItemId`) and no deducted amount is stored (#301). All three are `ON DELETE SET NULL` or defaulted. This diagram shows what runs today.
 - `food_id` is `ON DELETE SET NULL` and the entry survives on its frozen macros; `user_id` cascades, so deleting an account removes its log.
 - `meal_slot` is a text snapshot, not a foreign key: renaming or removing a slot in the profile never rewrites past entries, which then show under Other.

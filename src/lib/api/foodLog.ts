@@ -11,8 +11,9 @@ function parseEntry(raw: RawFoodLogEntry): FoodLogEntry {
 }
 
 export type CreateFoodLogEntryData = {
-  // Exactly one source: a Food (default) or a Product (sourceType 'product' with its productId).
-  sourceType?: 'food' | 'product'
+  // Exactly one source: a Food (default), a Product (sourceType 'product' with its productId) or a Prepared
+  // Meal (sourceType 'prepared_meal' with its pantryItemId and unit 'serving').
+  sourceType?: 'food' | 'product' | 'prepared_meal'
   foodId?: number
   productId?: number
   // Take from this Pantry Item (D2): the server deducts the converted amount, floored at 0.
