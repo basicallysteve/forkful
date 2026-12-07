@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getProducts, createProduct } from '@/lib/products'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
+import { InvalidCaloriesError } from '@/lib/calories'
 import { captureError } from '@/lib/logger'
 import type { Product } from '@/types/Product'
 import type { ProductQueryOptions } from '@/lib/products'
@@ -30,6 +31,11 @@ export async function POST(request: Request) {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body: Omit<Product, 'id'> = await request.json()
-  const product = await taskRunner.run(() => createProduct(body))
-  return NextResponse.json(product, { status: 201 })
+  try {
+    const product = await taskRunner.run(() => createProduct(body))
+    return NextResponse.json(product, { status: 201 })
+  } catch (err) {
+    if (err instanceof InvalidCaloriesError) return NextResponse.json({ error: err.message }, { status: 400 })
+    throw err
+  }
 }

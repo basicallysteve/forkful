@@ -6,6 +6,7 @@ import { toSlug } from '@/utils/slug'
 import { mapProduct } from '@/lib/foodMappers'
 import { dbSpan } from '@/lib/sentry/dbSpan'
 import { collapseProductVariants, PRODUCT_POOL_LIMIT } from '@/lib/productVariants'
+import { wholeCalories } from '@/lib/calories'
 
 export type ProductQueryOptions = {
   search?: string
@@ -125,7 +126,7 @@ async function insertProduct(data: Omit<Product, 'id'>, slug: string): Promise<P
     barcode: data.barcode ?? null,
     externalId: data.externalId ?? null,
     parentFoodId: data.parentFoodId ?? null,
-    calories: data.calories ?? 0,
+    calories: wholeCalories(data.calories ?? 0),
     protein: String(data.protein ?? 0),
     carbs: String(data.carbs ?? 0),
     fat: String(data.fat ?? 0),
@@ -151,7 +152,7 @@ export async function updateProduct(id: number, data: Partial<Omit<Product, 'id'
   if (data.externalId !== undefined) updates.externalId = data.externalId ?? null
   if (data.parentFoodId !== undefined) updates.parentFoodId = data.parentFoodId ?? null
   // The products columns are NOT NULL, so a null nutrient is stored as 0 (as createProduct does).
-  if (data.calories !== undefined) updates.calories = data.calories ?? 0
+  if (data.calories !== undefined) updates.calories = wholeCalories(data.calories ?? 0)
   if (data.protein !== undefined) updates.protein = String(data.protein ?? 0)
   if (data.carbs !== undefined) updates.carbs = String(data.carbs ?? 0)
   if (data.fat !== undefined) updates.fat = String(data.fat ?? 0)

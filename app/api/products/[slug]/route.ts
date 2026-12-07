@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { getProductBySlug, updateProduct, deleteProduct } from '@/lib/products'
 import { getSessionUser, isAdmin } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
+import { InvalidCaloriesError } from '@/lib/calories'
 
 export async function GET(
   _request: NextRequest,
@@ -23,9 +24,14 @@ export async function PUT(
   const existing = await getProductBySlug(slug)
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const body = await request.json()
-  const updated = await taskRunner.run(() => updateProduct(existing.id, body))
-  if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  return NextResponse.json(updated)
+  try {
+    const updated = await taskRunner.run(() => updateProduct(existing.id, body))
+    if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    return NextResponse.json(updated)
+  } catch (err) {
+    if (err instanceof InvalidCaloriesError) return NextResponse.json({ error: err.message }, { status: 400 })
+    throw err
+  }
 }
 
 export async function DELETE(
