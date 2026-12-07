@@ -18,10 +18,10 @@ function meal(status: 'complete' | 'incomplete'): LoggablePantryItem {
   }
 }
 
-// 1 pinch has no weight or volume: its calories cannot be computed.
-const pinchFood = {
-  id: 9, name: 'Test Salt', calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0,
-  servingSize: 1, servingUnit: 'g', measurements: [{ unit: 'g' }, { unit: 'pinch' }],
+// A cup measurement with no weight or density: its calories cannot be computed.
+const flour = {
+  id: 9, name: 'Test Flour', calories: 364, protein: 10, carbs: 76, fat: 1, fiber: 3,
+  servingSize: 100, servingUnit: 'g', measurements: [{ unit: 'cup' }],
 } as unknown as Food
 
 function open() {
@@ -97,11 +97,12 @@ describe('LogFoodDialog Estimate nutrition', () => {
   })
 
   it('offers it for a Food in a unit with no weight, with calories blank, and Log waits for calories', async () => {
-    apiSearchLoggables.mockResolvedValue({ suggested: [], pantry: [], foods: [pinchFood], products: [] })
+    apiSearchLoggables.mockResolvedValue({ suggested: [], pantry: [], foods: [flour], products: [] })
     open()
-    fireEvent.click(await screen.findByText('Test Salt'))
-    fireEvent.mouseDown(screen.getByLabelText('Unit'))
-    fireEvent.click(await screen.findByText('pinch'))
+    fireEvent.click(await screen.findByText('Test Flour'))
+    fireEvent.click(document.body.querySelector('.p-dropdown') as HTMLElement)
+    const items = await screen.findAllByText('cups')
+    fireEvent.click(items[items.length - 1])
     fireEvent.click(screen.getByRole('button', { name: 'Estimate nutrition' }))
 
     expect((screen.getByLabelText('Calories') as HTMLInputElement).value).toBe('')
