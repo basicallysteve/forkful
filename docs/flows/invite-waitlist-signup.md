@@ -93,10 +93,36 @@ flowchart TD
     WlMail --> ToWait
 ```
 
+## Leaving the waitlist
+
+```mermaid
+flowchart TD
+    Link([Visitor opens the leave link<br/>/waitlist/leave?token=...]) --> Verify{"Token signature valid?"}
+    Verify -->|"No"| Invalid["This link is invalid<br/>nothing changes"]
+    Verify -->|"Yes"| Lookup["Page looks up the account for the token email"]
+    Lookup --> Kind{"Account for this email?"}
+    Kind -->|"Active User, no Invite"| Deact["Page says leaving deactivates the account<br/>no marketing checkbox"]
+    Kind -->|"Active invited User with<br/>marketing_email_opt_in true"| Offer["Page shows checkbox<br/>Also stop marketing emails<br/>checked by default"]
+    Kind -->|"No account, or already opted out"| Plain["Plain confirm page<br/>no checkbox"]
+    Deact --> Post
+    Offer --> Post
+    Plain --> Post
+    Post["Visitor presses the button:<br/>POST /api/waitlist/leave<br/>token, optOutMarketing"] --> Leave["leaveWaitlist"]
+    Leave --> Del["Delete the waitlist_entries row"]
+    Del --> OptOut{"optOutMarketing is true?"}
+    OptOut -->|"Yes"| Off["Set users.marketing_email_opt_in = false<br/>for that email, nothing else on the User"]
+    OptOut -->|"No"| Keep["Opt-in left as is"]
+    Off --> DeactStep
+    Keep --> DeactStep
+    DeactStep{"Active User with no Invite?"} -->|"Yes"| Deactivate["deactivateAccount"]
+    DeactStep -->|"No"| Resend
+    Deactivate --> Resend["Remove the Resend contact after the response"]
+```
+
 ## Notes
 
 - A Waitlist Entry never creates a User, and a User never gets a status copied from an Invite. Access is derived from "this email has an Invite" on every request (`getSessionUser` and `proxy.ts` both call `hasAccess`).
 - Invites never expire and the code is single-use; Google and Apple sign-in skip the code because the provider already verified the email.
 - The sign-up route decides "no Invite" before it looks at the username or password, so an uninvited email always gets the waitlist response.
-- A "leave the waitlist" link (`/waitlist/leave`, `app/api/waitlist/leave`) deletes the entry and deactivates a Waitlisted User with no Invite; it is not drawn here.
+- A "leave the waitlist" link (`/waitlist/leave`, `app/api/waitlist/leave`) deletes the entry and deactivates a Waitlisted User with no Invite; drawn above. An invited User who is opted in is offered "Also stop marketing emails" (checked by default); pressing the button with it checked turns off only `marketing_email_opt_in`.
 - `login_attempts` also records password-reset requests (rows with `successful` 1 and no user); see `password-reset.md`.

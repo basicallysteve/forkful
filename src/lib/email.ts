@@ -18,6 +18,7 @@ import { WaitlistNoticeEmail, waitlistNoticeText } from '@/emails/WaitlistNotice
 import { absoluteUrl } from '@/lib/seo'
 import { signWaitlistLeaveToken } from '@/lib/waitlist'
 import { logInfo } from '@/lib/logger'
+import { selectResend } from '@/lib/resendClient'
 
 type EmailPayload = Parameters<Resend['emails']['send']>[0]
 // Resend resolves { data: null, error } on API failures instead of throwing. Most callers
@@ -25,23 +26,20 @@ type EmailPayload = Parameters<Resend['emails']['send']>[0]
 type SendResult = Awaited<ReturnType<Resend['emails']['send']>> | undefined
 
 /**
- * Single choke point for outgoing email. RESEND_API_KEY is the production key and is
- * used only when VERCEL_ENV === 'production' exactly (unset, preview, development and
- * typos all fail safe). Outside production, if RESEND_SANDBOX_API_KEY is set the email
- * goes through a client built with that key; otherwise it is logged and skipped.
- * Log the template only, never the recipient.
+ * Single choke point for outgoing email. selectResend() picks the client: RESEND_API_KEY only
+ * when VERCEL_ENV === 'production' exactly (unset, preview, development and typos all fail
+ * safe), RESEND_SANDBOX_API_KEY elsewhere (reaching the FetchSandbox twin when RESEND_BASE_URL
+ * is set). With no client, the email is logged and skipped. Log the template only, never the
+ * recipient.
  */
 async function deliver(template: string, payload: EmailPayload): Promise<SendResult> {
-  if (process.env.VERCEL_ENV === 'production') {
-    return await new Resend(process.env.RESEND_API_KEY).emails.send(payload)
-  }
-  const sandboxKey = process.env.RESEND_SANDBOX_API_KEY
-  if (!sandboxKey) {
-    logInfo('Email suppressed outside production', { template })
+  const { mode, resend } = selectResend()
+  if (!resend) {
+    logInfo(mode === 'refused' ? 'Email refused: production Resend base URL is not the live API' : 'Email suppressed outside production', { template })
     return
   }
-  logInfo('Email sent via sandbox key outside production', { template })
-  return await new Resend(sandboxKey).emails.send(payload)
+  if (mode === 'sandbox') logInfo('Email sent via sandbox key outside production', { template })
+  return await resend.emails.send(payload)
 }
 
 function makeTrackingPixelUrl(): string | undefined {

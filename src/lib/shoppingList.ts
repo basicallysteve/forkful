@@ -4,7 +4,8 @@ import { foods, ingredients, pantryItems, products, shoppingListItems, shoppingL
 import { getFoodById } from '@/lib/foods'
 import { getProductById } from '@/lib/products'
 import { getRecipeByShortId } from '@/lib/recipes'
-import { getPantryStockByFood } from '@/lib/pantry'
+import { getPantryStockByFood, type StockEntry } from '@/lib/pantry'
+import type { FillLevel } from '@/types/PantryItem'
 import { EACH_UNIT } from '@/utils/unitConversion'
 import { creditPantryGapShortfall } from '@/utils/pantryGap'
 import { round2 } from '@/utils/number'
@@ -855,6 +856,15 @@ export type PantryGapFillResult = {
   skippedFullyStocked: number
 }
 
+// Gap-Fill Check (CONTEXT.md): returned instead of writing when an ingredient's only unfinished cover is
+// Partially used or Almost empty stock and the caller hasn't said what to do. `amount` is what is still
+// needed after Exact and Full stock; `missingCount` is the clearly missing lines that would be added.
+export type GapFillCheck = {
+  needsCheck: true
+  missingCount: number
+  check: { foodId: number; name: string; amount: number; unit: string; fillLevel: FillLevel }[]
+}
+
 // Pantry-Gap Fill (see CONTEXT.md): populate the active Shopping List with only the *missing* portion of
 // a Recipe's ingredients. Each ingredient is matched against current Pantry stock with the same
 // Food-matching as Meal Preparation Deduction — a `'food'` Pantry Item matches on `foodId`, a
@@ -862,10 +872,15 @@ export type PantryGapFillResult = {
 // referencing that ingredient's Food is added for the shortfall (in the ingredient's unit); fully-stocked
 // ingredients are skipped, and an unconvertible / uncalibrated shortfall falls back to the full required
 // quantity. Returns null when the recipe isn't visible to the user (missing, soft-deleted, or private).
+// Only Exact and Full stock counts as cover; Partially used and Almost empty stock counts as nothing and
+// goes into a Gap-Fill Check (ADR-0038). With check items and no `include`, nothing is written and a
+// GapFillCheck is returned; otherwise the clearly missing lines plus each included Food's check line are
+// added (`include: []` skips them; ids not in the check list are ignored).
 export async function fillPantryGapFromRecipe(
   userId: number,
   recipeShortId: string,
-): Promise<PantryGapFillResult | null> {
+  options: { include?: number[] } = {},
+): Promise<PantryGapFillResult | GapFillCheck | null> {
   // Reuse the canonical recipe-visibility rule (undeleted + owned-or-public) rather than re-deriving it
   // here, so gap-fill can't drift from the rest of the app if that rule changes.
   const recipe = await getRecipeByShortId(recipeShortId, userId)
@@ -903,9 +918,21 @@ export async function fillPantryGapFromRecipe(
   // Compute (and validate) every shortfall up front, before any write, so a validation error can't leave
   // a partially-filled list behind; the write itself is then a single atomic batch (see insertOrMergeItems).
   const lines: ResolvedNewItem[] = []
+  const checkLines: ResolvedNewItem[] = []
+  const check: GapFillCheck['check'] = []
   let skippedFullyStocked = 0
 
+  // Per Food, only Exact and Full stock covers a requirement; unfinished stock is asked about instead.
+  // Both arrays are computed once so several requirements for a Food share the same stock to draw down.
+  const coverByFoodId = new Map<number, StockEntry[]>()
+  for (const [id, stock] of stockByFoodId) {
+    coverByFoodId.set(id, stock.filter((s) => s.fillLevel !== 'partially_used' && s.fillLevel !== 'almost_empty'))
+  }
+
   for (const { food, unit: ingredientUnit, required } of requirementByFoodUnit.values()) {
+    const unfinished = (stockByFoodId.get(food.id) ?? []).filter(
+      (s) => s.fillLevel === 'partially_used' || s.fillLevel === 'almost_empty',
+    )
     // creditPantryGapShortfall mutates the Food's stock array, drawing it down by what this requirement
     // consumes so later requirements for the same Food only see what's left — each quantity credited once.
     const shortfall = creditPantryGapShortfall(
@@ -915,7 +942,7 @@ export async function fillPantryGapFromRecipe(
         density: food.density != null ? Number(food.density) : undefined,
         measurements: parseMeasurements(food.measurements),
       },
-      stockByFoodId.get(food.id) ?? [],
+      coverByFoodId.get(food.id) ?? [],
     )
 
     // null = the ingredient is already fully in stock; skip it.
@@ -928,17 +955,33 @@ export async function fillPantryGapFromRecipe(
     // reaches the write — the same range check createShoppingListFoodItem applies to a user-entered amount.
     assertAmountInRange(shortfall)
 
-    lines.push({
+    const line: ResolvedNewItem = {
       sourceType: 'food',
       foodId: food.id,
       productId: null,
       name: null,
       amount: shortfall,
       unit: ingredientUnit,
-    })
+    }
+    if (unfinished.length === 0) {
+      lines.push(line)
+      continue
+    }
+    // Almost empty is the lower level, so it is the one shown when several unfinished items match.
+    const fillLevel = unfinished.some((s) => s.fillLevel === 'almost_empty') ? 'almost_empty' : 'partially_used'
+    check.push({ foodId: food.id, name: food.name, amount: shortfall, unit: ingredientUnit, fillLevel })
+    checkLines.push(line)
   }
 
-  const items = await insertOrMergeItems(userId, lines)
+  if (check.length > 0 && options.include === undefined) {
+    return { needsCheck: true, missingCount: lines.length, check }
+  }
+
+  const included = new Set(options.include ?? [])
+  const items = await insertOrMergeItems(
+    userId,
+    [...lines, ...checkLines.filter((l) => l.foodId != null && included.has(l.foodId))],
+  )
   return { items, skippedFullyStocked }
 }
 

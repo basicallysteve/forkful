@@ -74,4 +74,46 @@ describe('WaitlistLeaveConfirm', () => {
       expect(fetch).toHaveBeenCalledWith('/api/waitlist/leave', expect.objectContaining({ body: JSON.stringify({ token: 'tok' }) }))
     })
   })
+
+  describe('marketing opt-out for an account that stays active', () => {
+    const label = 'Also stop marketing emails from EatForkful'
+
+    it('shows no checkbox unless the page offers it', () => {
+      render(<WaitlistLeaveConfirm token="tok" />)
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    })
+
+    it('shows the checkbox checked by default with the approved label and hint', () => {
+      render(<WaitlistLeaveConfirm token="tok" offerMarketingOptOut />)
+      expect(screen.getByRole('checkbox', { name: label })).toBeChecked()
+      expect(screen.getByText('(you can turn them back on in Settings)')).toBeInTheDocument()
+    })
+
+    it('sends optOutMarketing: true when left checked', async () => {
+      vi.mocked(fetch).mockImplementation(() => res(200, { ok: true }))
+      const user = userEvent.setup()
+      render(<WaitlistLeaveConfirm token="tok" offerMarketingOptOut />)
+      await user.click(screen.getByRole('button', { name: 'Remove me from the waitlist' }))
+      expect(fetch).toHaveBeenCalledWith('/api/waitlist/leave', expect.objectContaining({
+        body: JSON.stringify({ token: 'tok', optOutMarketing: true }),
+      }))
+    })
+
+    it('sends optOutMarketing: false when unchecked', async () => {
+      vi.mocked(fetch).mockImplementation(() => res(200, { ok: true }))
+      const user = userEvent.setup()
+      render(<WaitlistLeaveConfirm token="tok" offerMarketingOptOut />)
+      await user.click(screen.getByRole('checkbox', { name: label }))
+      expect(screen.getByRole('checkbox', { name: label })).not.toBeChecked()
+      await user.click(screen.getByRole('button', { name: 'Remove me from the waitlist' }))
+      expect(fetch).toHaveBeenCalledWith('/api/waitlist/leave', expect.objectContaining({
+        body: JSON.stringify({ token: 'tok', optOutMarketing: false }),
+      }))
+    })
+
+    it('does not show the checkbox for an account being deactivated', () => {
+      render(<WaitlistLeaveConfirm token="tok" deactivates offerMarketingOptOut />)
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    })
+  })
 })

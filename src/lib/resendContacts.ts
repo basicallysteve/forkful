@@ -1,11 +1,11 @@
-import { Resend } from 'resend'
 import { captureError, logInfo } from '@/lib/logger'
+import { selectResend } from '@/lib/resendClient'
 
 /**
- * Resend contacts for Waitlist Updates (#383, ADR-0032). Contacts are team-wide and the key is
- * shared with production, so every call is gated like `deliver()` in email.ts but stricter:
- * nothing is sent unless VERCEL_ENV === 'production' exactly. Elsewhere the call is logged
- * (no addresses) and skipped, whether or not a sandbox key is set.
+ * Resend contacts for Waitlist Updates (#383, ADR-0032). Contacts are team-wide, so the client
+ * comes from selectResend() (#600): the live key only in production, the sandbox key elsewhere
+ * and only with the FetchSandbox twin's RESEND_BASE_URL set; otherwise nothing.
+ * Without a client the call is logged (no addresses) and skipped.
  */
 export type ContactResult = 'added' | 'exists' | 'unsubscribed' | 'removed' | 'not-found' | 'skipped'
 export type ContactCallOptions = {
@@ -63,7 +63,7 @@ const isNotFound = (e: NonNullable<ResendResult['error']>) => e.name === 'not_fo
 const isAlreadyExists = (e: NonNullable<ResendResult['error']>) => /already exists/i.test(e.message)
 
 function skipped(action: string): ContactResult {
-  logInfo('Resend contact call skipped outside production', { action })
+  logInfo('Resend contact call skipped: no Resend client for this environment', { action })
   return 'skipped'
 }
 
@@ -71,9 +71,9 @@ export async function addContact(
   input: { email: string; name?: string | null },
   options: ContactCallOptions = {},
 ): Promise<ContactResult> {
-  if (process.env.VERCEL_ENV !== 'production') return skipped('add')
+  const { resend } = selectResend({ requireTwin: true })
+  if (!resend) return skipped('add')
   const retries = options.maxRetries ?? DEFAULT_MAX_RETRIES
-  const resend = new Resend(process.env.RESEND_API_KEY)
 
   // Look first so a person who unsubscribed in Resend is never resubscribed.
   const found = await request(() => resend.contacts.get({ email: input.email }) as Promise<ResendResult>, retries)
@@ -98,8 +98,8 @@ export async function addContact(
 }
 
 export async function removeContact(email: string, options: ContactCallOptions = {}): Promise<ContactResult> {
-  if (process.env.VERCEL_ENV !== 'production') return skipped('remove')
-  const resend = new Resend(process.env.RESEND_API_KEY)
+  const { resend } = selectResend({ requireTwin: true })
+  if (!resend) return skipped('remove')
   const removed = await request(
     () => resend.contacts.remove({ email }) as Promise<ResendResult>,
     options.maxRetries ?? DEFAULT_MAX_RETRIES,
