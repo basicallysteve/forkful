@@ -61,10 +61,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('Pantry "I ate this"', () => {
+describe('Pantry "Log"', () => {
   it('opens the Log dialog on that item with Take from pantry ticked', async () => {
     setup([item({ id: 5 })])
-    const [button] = await screen.findAllByRole('button', { name: 'I ate Brown Rice' })
+    const [button] = await screen.findAllByRole('button', { name: 'Log Brown Rice' })
     fireEvent.click(button)
 
     const dialog = await screen.findByRole('dialog')
@@ -76,7 +76,7 @@ describe('Pantry "I ate this"', () => {
   it('logs 1 cup against the pantry item for today and lowers the card without a reload', async () => {
     setup([item({ id: 5 })])
     apiCreateFoodLogEntry.mockResolvedValue({ id: 1, logDate: '2026-12-07', clearedPantryItems: [] })
-    const [button] = await screen.findAllByRole('button', { name: 'I ate Brown Rice' })
+    const [button] = await screen.findAllByRole('button', { name: 'Log Brown Rice' })
     fireEvent.click(button)
     const dialog = await screen.findByRole('dialog')
 
@@ -97,7 +97,7 @@ describe('Pantry "I ate this"', () => {
     apiCreateFoodLogEntry.mockResolvedValue({
       id: 1, logDate: '2026-12-07', clearedPantryItems: [{ id: 5, name: 'Brown Rice' }],
     })
-    const [button] = await screen.findAllByRole('button', { name: 'I ate Brown Rice' })
+    const [button] = await screen.findAllByRole('button', { name: 'Log Brown Rice' })
     fireEvent.click(button)
     const dialog = await screen.findByRole('dialog')
 
@@ -106,12 +106,12 @@ describe('Pantry "I ate this"', () => {
 
     expect(await screen.findByText('Brown Rice used up, removed from pantry.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'I ate Brown Rice' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Log Brown Rice' })).not.toBeInTheDocument())
   })
 
   it('changes nothing on Cancel', async () => {
     setup([item({ id: 5 })])
-    const [button] = await screen.findAllByRole('button', { name: 'I ate Brown Rice' })
+    const [button] = await screen.findAllByRole('button', { name: 'Log Brown Rice' })
     fireEvent.click(button)
     const dialog = await screen.findByRole('dialog')
     const fetchesBefore = vi.mocked(apiFetchPantryItems).mock.calls.length
@@ -126,8 +126,8 @@ describe('Pantry "I ate this"', () => {
 
   it('is not offered for a Parent Food', async () => {
     setup([item({ id: 6, food: chicken }), item({ id: 5 })])
-    await screen.findAllByRole('button', { name: 'I ate Brown Rice' })
-    expect(screen.queryByRole('button', { name: 'I ate Chicken' })).not.toBeInTheDocument()
+    await screen.findAllByRole('button', { name: 'Log Brown Rice' })
+    expect(screen.queryByRole('button', { name: 'Log Chicken' })).not.toBeInTheDocument()
   })
 
   it('is not offered for a Prepared Meal', async () => {
@@ -135,7 +135,7 @@ describe('Pantry "I ate this"', () => {
       item({ id: 7, sourceType: 'recipe', food: undefined, recipeId: 3, recipeNameSnapshot: 'Chili', currentSize: { size: 2, unit: 'serving' } }),
       item({ id: 5 }),
     ])
-    await screen.findAllByRole('button', { name: 'I ate Brown Rice' })
-    expect(screen.queryByRole('button', { name: /I ate Chili/ })).not.toBeInTheDocument()
+    await screen.findAllByRole('button', { name: 'Log Brown Rice' })
+    expect(screen.queryByRole('button', { name: /Log Chili/ })).not.toBeInTheDocument()
   })
 })
