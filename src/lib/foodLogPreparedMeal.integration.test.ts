@@ -81,16 +81,17 @@ async function cleanup() {
   await pool.query(`DELETE FROM foods WHERE name LIKE 'ITestLogPM%'`)
 }
 
+afterAll(async () => {
+  await pool.end()
+})
+
 describe('POST /api/log with a Prepared Meal (integration)', () => {
   beforeEach(() => {
     vi.mocked(getSessionUser).mockReset()
   })
 
+  beforeEach(cleanup)
   afterEach(cleanup)
-
-  afterAll(async () => {
-    await pool.end()
-  })
 
   it('divides the total by the servings made (8, not Serves 4): 2 servings is 500 kcal, and the meal goes 8 to 6', async () => {
     const userId = await signedInUser('a')
@@ -202,6 +203,7 @@ describe('POST /api/log with a Prepared Meal (integration)', () => {
 })
 
 describe('searchLoggables with a Prepared Meal (integration)', () => {
+  beforeEach(cleanup)
   afterEach(cleanup)
 
   it('lists the Prepared Meal in the pantry group with its per-serving macros, matched by recipe name', async () => {
