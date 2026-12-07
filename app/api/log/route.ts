@@ -5,6 +5,8 @@ import { taskRunner } from '@/lib/TaskRunner'
 import { isPositiveInteger } from '@/utils/number'
 import { captureError, logInfo } from '@/lib/logger'
 import { isValidLogDate } from '@/utils/dateHelpers'
+import { parseEstimatedMacros } from '@/utils/estimatedMacros'
+import type { Macros } from '@/types/FoodLogEntry'
 
 type CreateBody = {
   sourceType?: 'food' | 'product' | 'prepared_meal'
@@ -15,6 +17,7 @@ type CreateBody = {
   unit?: string
   logDate?: string
   mealSlot?: string | null
+  estimatedMacros?: unknown
 }
 
 export async function GET(request: Request) {
@@ -77,6 +80,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'A valid logDate (YYYY-MM-DD) is required' }, { status: 400 })
   }
 
+  // Optional Estimated Nutrition for this entry only: calories required, the rest default to 0, none negative.
+  let estimatedMacros: Macros | undefined
+  if (body.estimatedMacros != null) {
+    const parsed = parseEstimatedMacros(body.estimatedMacros)
+    if (!parsed) {
+      return NextResponse.json({ error: 'estimatedMacros needs calories, and no value may be negative' }, { status: 400 })
+    }
+    estimatedMacros = parsed
+  }
+
   // The slot is an optional label snapshot: absent or null means no slot; otherwise a trimmed 1-50 char
   // string (the same cap the profile enforces on slot names).
   let mealSlot: string | null = null
@@ -96,6 +109,7 @@ export async function POST(request: Request) {
       unit: body.unit!.trim(),
       logDate: body.logDate!,
       mealSlot,
+      estimatedMacros,
     }) : createFoodLogEntry({
       userId: user.userId,
       foodId: isProduct ? undefined : body.foodId,
@@ -105,6 +119,7 @@ export async function POST(request: Request) {
       logDate: body.logDate!,
       mealSlot,
       pantryItemId: body.pantryItemId ?? undefined,
+      estimatedMacros,
     }), 'foodLog.create')
     // Example: constant message, IDs as attributes, no personal data.
     logInfo('food log entry created', { foodId: body.foodId, productId: body.productId, unit: body.unit.trim() })
@@ -130,6 +145,9 @@ export async function POST(request: Request) {
     }
     if (err instanceof Error && err.message === 'Prepared meal has no servings made') {
       return NextResponse.json({ error: 'This prepared meal has no servings made. Edit it in your pantry before logging it.' }, { status: 400 })
+    }
+    if (err instanceof Error && err.message === 'Estimate not allowed') {
+      return NextResponse.json({ error: 'Its nutrition is already computed, so it cannot be estimated' }, { status: 400 })
     }
     if (err instanceof Error && err.message === 'Invalid unit') {
       return NextResponse.json({ error: 'Invalid unit' }, { status: 400 })

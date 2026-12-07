@@ -75,7 +75,11 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
     >
       <div className="daily-log-row-content">
         <div className="daily-log-row-main">
-          <span className="daily-log-row-name">{name}</span>
+          <span className="daily-log-row-name">
+            {name}
+            {entry.nutritionStatus === 'estimated' && <span className="daily-log-row-status daily-log-row-status--estimated">Est.</span>}
+            {entry.nutritionStatus === 'incomplete' && <span className="daily-log-row-status daily-log-row-status--incomplete">Nutrition incomplete</span>}
+          </span>
           <span className="daily-log-row-amount">{formatAmountWithUnit(entry.amount, entry.unit)}</span>
           <span className="daily-log-row-cal">{entry.calories} kcal</span>
         </div>
@@ -238,6 +242,12 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   }
 
   const total = useMemo(() => sumMacros(entries), [entries])
+  // D12: the day total says when it leans on estimates or is missing nutrition. Remaining budget (ADR-0026)
+  // sums every entry's frozen macros whatever its status, as `total` does.
+  const totalNote = [
+    entries.some((e) => e.nutritionStatus === 'estimated') ? 'includes estimates' : null,
+    entries.some((e) => e.nutritionStatus === 'incomplete') ? 'incomplete' : null,
+  ].filter(Boolean).join(' · ')
   const groups = useMemo(() => groupEntriesBySlot(entries, mealSlots), [entries, mealSlots])
   // Logging files under the day being viewed, so off today the buttons name it.
   const logLabel = isToday ? '+ Log food' : `+ Log food to ${formatLogDay(viewed)}`
@@ -305,6 +315,8 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
             </div>
           )
         )}
+
+        {!loading && !fetchError && !needsSignIn && totalNote && <p className="daily-log-total-note">{totalNote}</p>}
 
         {!showEntries ? (
           <p className="daily-log-empty">
