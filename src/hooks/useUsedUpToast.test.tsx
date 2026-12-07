@@ -44,6 +44,7 @@ describe('useUsedUpToast', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(apiRestorePantryItem).toHaveBeenCalledWith(1))
     await waitFor(() => expect(onRestored).toHaveBeenCalledWith(1))
-    expect(screen.queryByText('Test Flour used up, removed from pantry.')).toBeNull()
+    // PrimeReact plays an exit transition before it unmounts the message.
+    await waitFor(() => expect(screen.queryByText('Test Flour used up, removed from pantry.')).toBeNull())
   })
 })
