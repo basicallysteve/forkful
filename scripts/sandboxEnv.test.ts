@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { setEnvVars, clearEnvVars, readEnvVar, assertSandboxScriptAllowed } from './sandboxEnv'
+import { setEnvVars, clearEnvVars, readEnvVar, assertSandboxScriptAllowed, absoluteBaseUrl } from './sandboxEnv'
 
 describe('setEnvVars', () => {
   it('replaces existing lines in place and appends missing ones, keeping everything else', () => {
@@ -52,5 +52,14 @@ describe('assertSandboxScriptAllowed', () => {
     expect(() => assertSandboxScriptAllowed({ VERCEL: '1' }, true)).toThrow(/Refusing/)
     expect(() => assertSandboxScriptAllowed({ VERCEL_ENV: 'production' }, true)).toThrow(/Refusing/)
     expect(() => assertSandboxScriptAllowed({ NODE_ENV: 'production' }, true)).toThrow(/Refusing/)
+  })
+})
+
+describe('absoluteBaseUrl', () => {
+  it('prefixes the FetchSandbox origin to the relative base_url the API returns', () => {
+    expect(absoluteBaseUrl('/sandbox/abc123')).toBe('https://fetchsandbox.com/sandbox/abc123')
+  })
+  it('leaves an absolute URL unchanged', () => {
+    expect(absoluteBaseUrl('https://twin.test/sandbox/x')).toBe('https://twin.test/sandbox/x')
   })
 })
