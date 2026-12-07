@@ -1,4 +1,5 @@
 import type { ContactResult } from '@/lib/resendContacts'
+import { hasTwinBaseUrl } from '@/lib/resendClient'
 
 export type SyncRecipient = { email: string; name: string | null }
 export type SyncSummary = { total: number; added: number; exists: number; unsubscribed: number; skipped: number; failed: number }
@@ -43,16 +44,26 @@ export async function runSync(args: {
   return summary
 }
 
-/** A real run needs the explicit production target set by `bun sync:waitlist-contacts:prod`. */
+/**
+ * A real run needs the explicit production target set by `bun sync:waitlist-contacts:prod`, or,
+ * in dev, the sandbox twin: a sandbox key AND a non-default RESEND_BASE_URL, so a dev run can
+ * never reach the live Resend account.
+ */
 export function assertSyncAllowed(args: { dryRun: boolean; env: Record<string, string | undefined> }): void {
   if (args.dryRun) return
-  if (args.env.SYNC_ALLOW_PRODUCTION === '1' && args.env.VERCEL_ENV === 'production') return
+  const { env } = args
+  if (env.SYNC_ALLOW_PRODUCTION === '1' && env.VERCEL_ENV === 'production') return
+  if (env.VERCEL_ENV !== 'production' && env.RESEND_SANDBOX_API_KEY?.trim() && hasTwinBaseUrl(env)) return
   throw new Error(
-    'Refusing to sync: a real run must target production on purpose. Use `bun sync:waitlist-contacts:prod` (or add --dry-run to count only).',
+    'Refusing to sync: a real run must target production on purpose, or the sandbox twin (RESEND_SANDBOX_API_KEY and RESEND_BASE_URL set). Use `bun sync:waitlist-contacts:prod` (or add --dry-run to count only).',
   )
 }
 
-/** Fail before processing anyone when the production key is missing. */
+/** Fail before processing anyone when the key for this environment is missing. */
 export function assertResendKey(env: Record<string, string | undefined>): void {
-  if (!env.RESEND_API_KEY?.trim()) throw new Error('RESEND_API_KEY is not set (expected in .env.production). Nothing was sent.')
+  if (env.VERCEL_ENV === 'production') {
+    if (!env.RESEND_API_KEY?.trim()) throw new Error('RESEND_API_KEY is not set (expected in .env.production). Nothing was sent.')
+    return
+  }
+  if (!env.RESEND_SANDBOX_API_KEY?.trim()) throw new Error('RESEND_SANDBOX_API_KEY is not set (expected in .env.local). Nothing was sent.')
 }

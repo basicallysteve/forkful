@@ -13,15 +13,17 @@ vi.mock('resend', () => ({
 vi.mock('@/lib/logger', () => ({ logInfo: vi.fn(), logWarn: vi.fn(), captureError: vi.fn() }))
 
 import { sendPasswordResetEmail, sendUserAccountCreationEmail, sendWaitlistNotificationEmail, sendInviteEmail, sendWaitlistNoticeEmail, sendAdminSignalEmail } from '@/lib/email'
-import { logInfo } from '@/lib/logger'
+import { logInfo, captureError } from '@/lib/logger'
 
 describe('email send guard', () => {
   beforeEach(() => {
     send.mockClear()
     constructedWith.length = 0
     vi.mocked(logInfo).mockClear()
+    vi.mocked(captureError).mockClear()
     vi.stubEnv('RESEND_API_KEY', 'prod-key')
     vi.stubEnv('RESEND_SANDBOX_API_KEY', '')
+    vi.stubEnv('RESEND_BASE_URL', '')
   })
   afterEach(() => {
     vi.unstubAllEnvs()
@@ -96,6 +98,15 @@ describe('email send guard', () => {
       await sendPasswordResetEmail('a@example.com', 'https://x.test/reset')
       expect(constructedWith).toEqual([])
       expect(send).not.toHaveBeenCalled()
+    })
+
+    it('production refuses to send when RESEND_BASE_URL is not the live API', async () => {
+      vi.stubEnv('VERCEL_ENV', 'production')
+      vi.stubEnv('RESEND_BASE_URL', 'https://resend.fetchsandbox.com/')
+      await sendPasswordResetEmail('a@example.com', 'https://x.test/reset')
+      expect(constructedWith).toEqual([])
+      expect(send).not.toHaveBeenCalled()
+      expect(captureError).toHaveBeenCalledTimes(1)
     })
 
     it('production ignores the sandbox key and uses the production key', async () => {

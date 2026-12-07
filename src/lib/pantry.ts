@@ -2,7 +2,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import { eq, isNull, isNotNull, and, or, inArray, lte, gt, asc, desc, sql, ilike } from 'drizzle-orm'
 import { db } from '@/db'
 import { pantryItems, foods, products, recipes, ingredients, shoppingListItems } from '@/db/schema'
-import type { PantryItem, PantryItemStatus } from '@/types/PantryItem'
+import type { FillLevel, PantryItem, PantryItemStatus } from '@/types/PantryItem'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import { calculatePantryStatus } from '@/utils/pantryStatus'
@@ -52,6 +52,7 @@ function mapPantryItem(
     addedDate: row.addedDate ? new Date(row.addedDate) : new Date(),
     status: calculatePantryStatus(expirationDate),
     frozenDate: row.frozenDate ? new Date(row.frozenDate) : null,
+    fillLevel: row.fillLevel ?? null,
   }
 }
 
@@ -290,6 +291,7 @@ export type StockEntry = PantryGapStock & {
   userId: number
   name: string
   expirationDate: Date | null
+  fillLevel: FillLevel | null
 }
 
 // The one lookup of Pantry stock by Food: food-sourced stock first, then product-sourced stock via
@@ -361,6 +363,7 @@ export async function getPantryStockByFood(
       userId: r.pantry_items.userId,
       name: r.foods.name,
       expirationDate: r.pantry_items.expirationDate ? new Date(r.pantry_items.expirationDate) : null,
+      fillLevel: r.pantry_items.fillLevel,
       amount: Number(r.pantry_items.currentSizeAmount),
       unit: r.pantry_items.currentSizeUnit ?? r.foods.servingUnit ?? 'g',
       density: r.foods.density != null ? Number(r.foods.density) : undefined,
@@ -376,6 +379,7 @@ export async function getPantryStockByFood(
       userId: r.pantry_items.userId,
       name: r.products.name,
       expirationDate: r.pantry_items.expirationDate ? new Date(r.pantry_items.expirationDate) : null,
+      fillLevel: r.pantry_items.fillLevel,
       amount: Number(r.pantry_items.currentSizeAmount),
       unit: r.pantry_items.currentSizeUnit ?? r.products.servingUnit ?? 'g',
       density: r.products.density != null ? Number(r.products.density) : undefined,
