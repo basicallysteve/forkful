@@ -285,6 +285,14 @@ describe('Profile', () => {
       expect(screen.getByText('Snack')).toBeInTheDocument()
     })
 
+    it('blocks removing the last slot with an inline message (#638)', async () => {
+      const user = userEvent.setup()
+      render(<Profile user={{ ...mockUser, mealSlots: ['Lunch'] }} />)
+      await user.click(screen.getByRole('button', { name: 'Remove Lunch' }))
+      expect(screen.getByText('Lunch')).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('You need at least one meal slot.')
+    })
+
     it('adds a new slot', async () => {
       const user = userEvent.setup()
       render(<Profile user={mockUser} />)

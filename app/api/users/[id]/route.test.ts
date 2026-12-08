@@ -194,14 +194,13 @@ describe('PATCH /api/users/[id] — mealSlots', () => {
     expect(updateMealSlots).toHaveBeenCalledWith(42, ['Breakfast', 'lunch', 'Dinner'])
   })
 
-  it('accepts an empty list (a user may clear all slots)', async () => {
-    (updateMealSlots as Mock).mockResolvedValue(undefined)
-    const { request, params } = makeRequest('42', { action: 'mealSlots', mealSlots: [] })
-
-    const res = await PATCH(request, { params })
-
-    expect(res.status).toBe(200)
-    expect(updateMealSlots).toHaveBeenCalledWith(42, [])
+  it('returns 400 when no slot would be left (a user keeps at least one, #638)', async () => {
+    for (const mealSlots of [[], ['  ', '']]) {
+      const { request, params } = makeRequest('42', { action: 'mealSlots', mealSlots })
+      const res = await PATCH(request, { params })
+      expect(res.status).toBe(400)
+    }
+    expect(updateMealSlots).not.toHaveBeenCalled()
   })
 
   it('returns 400 when mealSlots is not an array', async () => {
