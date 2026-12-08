@@ -1,4 +1,5 @@
 import { apiFetch, ensureOk } from './errors'
+import type { GapFillCheck } from '@/lib/shoppingList'
 import type { ScanToBuyOutcome, ScanToBuyResult, ShoppingListItem, ShoppingListItemStatus, ShoppingTripCompletion } from '@/types/ShoppingList'
 
 type RawShoppingListItem = Omit<ShoppingListItem, 'addedDate' | 'expirationDate'> & {
@@ -31,23 +32,30 @@ export async function apiFetchShoppingListItems(): Promise<ShoppingListItem[]> {
 
 // The outcome of a Pantry-Gap Fill: the Food lines added to (or merged into) the active list for the
 // short ingredients, plus how many ingredients were skipped as already fully stocked.
+export type { GapFillCheck }
+
 export type PantryGapFillResult = {
   items: ShoppingListItem[]
   skippedFullyStocked: number
 }
 
-// Pantry-Gap Fill: add only the ingredients a recipe is short on to the active Shopping List. Returns the
-// added/merged lines (parsed to domain objects) and the fully-stocked skip count.
-export async function apiFillPantryGapFromRecipe(recipeShortId: string): Promise<PantryGapFillResult> {
+// Pantry-Gap Fill: add only the ingredients a recipe is short on to the active Shopping List. Without
+// `include` the server may answer with a Gap-Fill Check (nothing written yet, ADR-0038); call again with
+// `include` (the Food ids to add, `[]` to skip them) to write. Otherwise returns the added/merged lines
+// (parsed to domain objects) and the fully-stocked skip count.
+export async function apiFillPantryGapFromRecipe(
+  recipeShortId: string,
+  include?: number[],
+): Promise<PantryGapFillResult | GapFillCheck> {
   const res = await apiFetch('/api/shopping-list/gap-fill', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    // The Gap-Fill Check dialog is F10b (#613); until then skip check items so this keeps returning lines.
-    body: JSON.stringify({ recipeShortId, include: [] }),
+    body: JSON.stringify(include === undefined ? { recipeShortId } : { recipeShortId, include }),
   })
 
   await ensureOk(res, 'Failed to add missing ingredients to shopping list')
-  const raw: { items: RawShoppingListItem[]; skippedFullyStocked: number } = await res.json()
+  const raw: GapFillCheck | { items: RawShoppingListItem[]; skippedFullyStocked: number } = await res.json()
+  if ('needsCheck' in raw) return raw
   return { items: raw.items.map(parseShoppingListItem), skippedFullyStocked: raw.skippedFullyStocked }
 }
 

@@ -30,8 +30,9 @@ import { caloriesFor, macrosFor } from "@/utils/foodNutrition"
 import { sanitizeRichText } from '@/lib/sanitize'
 import { cuisineOptions, dietaryOptions } from '@/constants/userPreferences'
 import ReviewsTab from '@/views/Recipe/ReviewsTab'
+import GapFillCheckDialog from '@/components/GapFillCheckDialog/GapFillCheckDialog'
 import PrepareMealDialog from '@/components/PrepareMealDialog/PrepareMealDialog'
-import { apiFillPantryGapFromRecipe } from '@/lib/api/shoppingList'
+import { apiFillPantryGapFromRecipe, type GapFillCheck } from '@/lib/api/shoppingList'
 import SignupWall from '@/components/SignupWall/SignupWall'
 import ServingsScaler from '@/components/ServingsScaler/ServingsScaler'
 import { scaleFactor, scaleIngredients, formatScaledQuantity, formatScaleLabel } from '@/utils/scaleIngredients'
@@ -77,6 +78,7 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
   const [savePending, setSavePending] = useState(false)
   const [prepareMealVisible, setPrepareMealVisible] = useState(false)
   const [gapFillPending, setGapFillPending] = useState(false)
+  const [gapFillCheck, setGapFillCheck] = useState<GapFillCheck | null>(null)
   const [currentRecipe, setCurrentRecipe] = useState<Recipe>({ ...recipe })
   const [editedRecipe, setEditedRecipe] = useState<Recipe>({ ...recipe })
   const [localFoods, setLocalFoods] = useState<Food[]>(foods)
@@ -195,11 +197,19 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
     console.log('Copy recipe clicked:', recipe.name)
   }
 
-  // Pantry-Gap Fill: add only the ingredients this recipe is short on to the active shopping list.
-  async function handleFillPantryGap() {
+  // Pantry-Gap Fill: add only the ingredients this recipe is short on to the active shopping list. When
+  // some pantry stock needs a check (Partially used / Almost empty, ADR-0038) the first call writes
+  // nothing and the Gap-Fill Check prompt opens; its second call carries the chosen Food ids.
+  async function handleFillPantryGap(include?: number[]) {
     setGapFillPending(true)
     try {
-      const { items, skippedFullyStocked } = await apiFillPantryGapFromRecipe(currentRecipe.shortId)
+      const result = include === undefined ? await apiFillPantryGapFromRecipe(currentRecipe.shortId) : await apiFillPantryGapFromRecipe(currentRecipe.shortId, include)
+      if ('needsCheck' in result) {
+        setGapFillCheck(result)
+        return
+      }
+      setGapFillCheck(null)
+      const { items, skippedFullyStocked } = result
       if (items.length === 0) {
         toast.current?.show({
           severity: 'info',
@@ -768,7 +778,7 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
                     <button
                       type="button"
                       className="ghost-button"
-                      onClick={handleFillPantryGap}
+                      onClick={() => handleFillPantryGap()}
                       disabled={gapFillPending}
                       aria-label="Add missing ingredients to your shopping list"
                     >
@@ -944,6 +954,18 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
           </div>
         </section>
       </div>
+
+      {gapFillCheck && (
+        <GapFillCheckDialog
+          visible
+          check={gapFillCheck.check}
+          missingCount={gapFillCheck.missingCount}
+          submitting={gapFillPending}
+          onAdd={(ids) => handleFillPantryGap(ids)}
+          onSkip={() => handleFillPantryGap([])}
+          onHide={() => setGapFillCheck(null)}
+        />
+      )}
 
       {isLoggedIn && (
         <PrepareMealDialog
