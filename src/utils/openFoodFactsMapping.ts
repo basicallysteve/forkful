@@ -2,6 +2,11 @@ import type { OFFProduct } from '@/types/OpenFoodFacts'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 
+/**
+ * Parse a gram value from an OFF product's serving fields.
+ * Prefers the numeric serving_quantity (already in grams) over parsing the string.
+ * Returns 100 when grams cannot be determined (non-gram units like "1 capsule", "250ml").
+ */
 function parseServingGrams(servingSize?: string, servingQuantity?: number): number {
   // serving_quantity is in the product's main unit — grams for solid, ml for liquid.
   // Only trust it when the serving is not volume-based.

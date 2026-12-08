@@ -44,9 +44,3 @@ export async function getOpenFoodFactsProduct(barcode: string): Promise<OFFProdu
   if (data.status !== 1 || !data.product?.product_name) return null
   return data.product
 }
-
-/**
- * Parse a gram value from an OFF product's serving fields.
- * Prefers the numeric serving_quantity (already in grams) over parsing the string.
- * Returns 100 when grams cannot be determined (non-gram units like "1 capsule", "250ml").
- */
