@@ -82,9 +82,6 @@ export type ArchivedShoppingList = {
 // Gap-Fill Check (CONTEXT.md): returned instead of writing when an ingredient's only unfinished cover is
 // Partially used or Almost empty stock and the caller hasn't said what to do. `amount` is what is still
 // needed after Exact and Full stock; `missingCount` is the clearly missing lines that would be added.
-// One check line the caller wants added, identified the way the check lists them: per (Food, unit).
-export type GapFillInclude = { foodId: number; unit: string }
-
 export type GapFillCheck = {
   needsCheck: true
   missingCount: number

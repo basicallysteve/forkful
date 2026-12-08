@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { fillPantryGapFromRecipe } from '@/lib/shoppingList'
-import type { GapFillInclude } from '@/types/ShoppingList'
 
 type GapFillBody = {
   recipeShortId?: string
@@ -12,15 +11,6 @@ type GapFillBody = {
 // Amount range errors the data layer may raise once a shortfall is turned into a line; surfaced as a
 // client error rather than a 500.
 const VALIDATION_ERRORS = ['Amount must be greater than zero', 'Amount is too large']
-
-function isGapFillInclude(value: unknown): value is GapFillInclude[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (i) => i !== null && typeof i === 'object' && Number.isInteger(i.foodId) && typeof i.unit === 'string' && i.unit.length > 0,
-    )
-  )
-}
 
 // Pantry-Gap Fill: add only the ingredients a recipe is short on to the user's active Shopping List.
 export async function POST(request: Request) {
@@ -39,8 +29,8 @@ export async function POST(request: Request) {
   }
 
   const { include } = body
-  if (include !== undefined && !isGapFillInclude(include)) {
-    return NextResponse.json({ error: 'include must be an array of { foodId, unit }' }, { status: 400 })
+  if (include !== undefined && !(Array.isArray(include) && include.every((id) => Number.isInteger(id) && id > 0))) {
+    return NextResponse.json({ error: 'include must be an array of food ids' }, { status: 400 })
   }
 
   try {

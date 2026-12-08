@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Checkbox } from 'primereact/checkbox'
 import Modal from '@/components/Modal/Modal'
-import type { GapFillCheck, GapFillInclude } from '@/types/ShoppingList'
+import type { GapFillCheck } from '@/types/ShoppingList'
 import { fillLevelLabel } from '@/utils/fillLevel'
 import './gap-fill-check-dialog.scss'
 
@@ -13,8 +13,8 @@ export interface GapFillCheckDialogProps {
   // Clearly missing lines that are added whatever is ticked here.
   missingCount: number
   submitting: boolean
-  // Add the clearly missing items plus the ticked pantry rows, each as its (Food, unit).
-  onAdd: (include: GapFillInclude[]) => void
+  // Add the clearly missing items plus the ticked pantry items (Food ids).
+  onAdd: (foodIds: number[]) => void
   // Add only the clearly missing items.
   onSkip: () => void
   // Esc or the close icon: add nothing.
@@ -25,12 +25,22 @@ export interface GapFillCheckDialogProps {
 // confirms which of those items still need buying. Every box starts ticked. Mount it only while open so
 // the ticks reset for each check.
 export default function GapFillCheckDialog({ visible, check, missingCount, submitting, onAdd, onSkip, onHide }: GapFillCheckDialogProps) {
-  // The server builds one check line per (Food, unit), so rows are keyed by both, and so is `include`.
-  const rowKey = (c: GapFillCheck['check'][number]) => `${c.foodId}-${c.unit}`
-  const [ticked, setTicked] = useState<Set<string>>(() => new Set(check.map(rowKey)))
-  const allTicked = ticked.size === check.length
+  // The server builds one check line per (Food, unit); the dialog shows one row per Food, since ticking a
+  // Food adds all of its lines. A Food's lines share its pantry stock, so the first Fill Level stands for it.
+  const rows = useMemo(() => {
+    const byFood = new Map<number, { foodId: number; name: string; amounts: string[]; fillLevel: GapFillCheck['check'][number]['fillLevel'] }>()
+    for (const c of check) {
+      const amount = `${c.amount} ${c.unit}`
+      const row = byFood.get(c.foodId)
+      if (row) row.amounts.push(amount)
+      else byFood.set(c.foodId, { foodId: c.foodId, name: c.name, amounts: [amount], fillLevel: c.fillLevel })
+    }
+    return [...byFood.values()]
+  }, [check])
+  const [ticked, setTicked] = useState<Set<number>>(() => new Set(rows.map((r) => r.foodId)))
+  const allTicked = ticked.size === rows.length
 
-  function toggle(key: string) {
+  function toggle(key: number) {
     setTicked((prev) => {
       const next = new Set(prev)
       if (!next.delete(key)) next.add(key)
@@ -44,7 +54,7 @@ export default function GapFillCheckDialog({ visible, check, missingCount, submi
       <button
         type="button"
         className="primary-button"
-        onClick={() => onAdd(check.filter((c) => ticked.has(rowKey(c))).map((c) => ({ foodId: c.foodId, unit: c.unit })))}
+        onClick={() => onAdd(rows.filter((r) => ticked.has(r.foodId)).map((r) => r.foodId))}
         disabled={submitting}
       >
         Add selected
@@ -66,18 +76,18 @@ export default function GapFillCheckDialog({ visible, check, missingCount, submi
         <Checkbox
           inputId="gap-fill-all"
           checked={allTicked}
-          onChange={() => setTicked(allTicked ? new Set() : new Set(check.map(rowKey)))}
+          onChange={() => setTicked(allTicked ? new Set() : new Set(rows.map((r) => r.foodId)))}
         />
         <label htmlFor="gap-fill-all">Select all</label>
       </div>
       <ul className="gap-fill-list">
-        {check.map((c) => (
-          <li key={rowKey(c)} className="gap-fill-row">
-            <Checkbox inputId={`gap-fill-${rowKey(c)}`} checked={ticked.has(rowKey(c))} onChange={() => toggle(rowKey(c))} />
-            <label htmlFor={`gap-fill-${rowKey(c)}`} className="gap-fill-item">
-              <span className="gap-fill-name">{c.name}</span>
-              <span className="gap-fill-amount">{`${c.amount} ${c.unit}`}</span>
-              <span className="gap-fill-level">{fillLevelLabel(c.fillLevel)}</span>
+        {rows.map((r) => (
+          <li key={r.foodId} className="gap-fill-row">
+            <Checkbox inputId={`gap-fill-${r.foodId}`} checked={ticked.has(r.foodId)} onChange={() => toggle(r.foodId)} />
+            <label htmlFor={`gap-fill-${r.foodId}`} className="gap-fill-item">
+              <span className="gap-fill-name">{r.name}</span>
+              <span className="gap-fill-amount">{r.amounts.join(' + ')}</span>
+              <span className="gap-fill-level">{fillLevelLabel(r.fillLevel)}</span>
             </label>
           </li>
         ))}

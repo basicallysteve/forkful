@@ -1,5 +1,5 @@
 import { apiFetch, ensureOk } from './errors'
-import type { GapFillCheck, GapFillInclude } from '@/types/ShoppingList'
+import type { GapFillCheck } from '@/types/ShoppingList'
 import type { ScanToBuyOutcome, ScanToBuyResult, ShoppingListItem, ShoppingListItemStatus, ShoppingTripCompletion } from '@/types/ShoppingList'
 
 type RawShoppingListItem = Omit<ShoppingListItem, 'addedDate' | 'expirationDate'> & {
@@ -41,11 +41,11 @@ export type PantryGapFillResult = {
 
 // Pantry-Gap Fill: add only the ingredients a recipe is short on to the active Shopping List. Without
 // `include` the server may answer with a Gap-Fill Check (nothing written yet, ADR-0038); call again with
-// `include` (the (Food, unit) check lines to add, `[]` to skip them) to write. Otherwise returns the added/merged lines
+// `include` (the Food ids to add, `[]` to skip them) to write. Otherwise returns the added/merged lines
 // (parsed to domain objects) and the fully-stocked skip count.
 export async function apiFillPantryGapFromRecipe(
   recipeShortId: string,
-  include?: GapFillInclude[],
+  include?: number[],
 ): Promise<PantryGapFillResult | GapFillCheck> {
   const res = await apiFetch('/api/shopping-list/gap-fill', {
     method: 'POST',
