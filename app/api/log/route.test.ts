@@ -13,7 +13,7 @@ function post(extra: Record<string, unknown>) {
   return POST(new Request('http://localhost/api/log', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ foodId: 1, amount: 2, unit: 'g', logDate: '2026-11-16', ...extra }),
+    body: JSON.stringify({ foodId: 1, amount: 2, unit: 'g', logDate: '2026-11-16', mealSlot: 'Breakfast', ...extra }),
   }))
 }
 
@@ -46,10 +46,23 @@ describe('POST /api/log mealSlot', () => {
     expect(res.status).toBe(201)
   })
 
-  it.each([['omitted', {}], ['null', { mealSlot: null }]])('stores no slot when mealSlot is %s', async (_l, extra) => {
+  it.each([['omitted', { mealSlot: undefined }], ['null', { mealSlot: null }]])('returns 400 with a clear message when mealSlot is %s', async (_l, extra) => {
     const res = await post(extra)
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toBe('mealSlot is required: a 1-50 character Meal Slot label')
+    expect(createFoodLogEntry).not.toHaveBeenCalled()
+    expect(createPreparedMealLogEntry).not.toHaveBeenCalled()
+  })
+
+  it('returns 400 for a prepared meal entry with no mealSlot', async () => {
+    const res = await post({ sourceType: 'prepared_meal', foodId: undefined, pantryItemId: 3, mealSlot: undefined })
+    expect(res.status).toBe(400)
+    expect(createPreparedMealLogEntry).not.toHaveBeenCalled()
+  })
+
+  it('still accepts a label that is not in the User current set', async () => {
+    const res = await post({ mealSlot: 'Midnight snack' })
     expect(res.status).toBe(201)
-    expect(createFoodLogEntry).toHaveBeenCalledWith(expect.objectContaining({ mealSlot: null }))
   })
 })
 

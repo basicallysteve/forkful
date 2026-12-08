@@ -48,8 +48,8 @@ describe('name_snapshot backfill (#544)', () => {
 
     const insert = async (foodId: number | null, productId: number | null, snapshot: string | null) => {
       const { rows } = await pool.query(
-        `INSERT INTO food_log_entries (user_id, food_id, product_id, name_snapshot, amount, unit, log_date)
-         VALUES ($1, $2, $3, $4, 1, 'g', '2026-01-01') RETURNING id`,
+        `INSERT INTO food_log_entries (user_id, food_id, product_id, name_snapshot, amount, unit, log_date, meal_slot)
+         VALUES ($1, $2, $3, $4, 1, 'g', '2026-01-01', 'Breakfast') RETURNING id`,
         [user.id, foodId, productId, snapshot],
       )
       return rows[0].id as number

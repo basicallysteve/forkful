@@ -198,7 +198,7 @@ describe('food write routes require sign-in (integration)', () => {
         userId: ownerId,
       })
       await createPantryItem({ userId: ownerId, foodId: food.id, originalSizeAmount: 1, currentSizeAmount: 1 })
-      await createFoodLogEntry({ userId: ownerId, foodId: food.id, amount: 1, unit: 'medium', logDate: '2026-12-01' })
+      await createFoodLogEntry({ userId: ownerId, foodId: food.id, amount: 1, unit: 'medium', logDate: '2026-12-01', mealSlot: 'Breakfast' })
 
       vi.mocked(getSessionUser).mockResolvedValue(signedIn)
       vi.mocked(isAdmin).mockReturnValue(true)

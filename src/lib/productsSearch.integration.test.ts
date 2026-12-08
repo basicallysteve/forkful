@@ -48,7 +48,7 @@ describe('product search: alphabetical, collapsed by name, capped (#574)', () =>
     const used = await makeProduct('ITestCol Zzw Bread', '10')
     await makeProduct('ITestCol Zzw Bread', '9999')
     const user = await newUser('1')
-    await createFoodLogEntry({ userId: Number(user.id), productId: used.id, amount: 1, unit: 'cup', logDate: '2026-12-01' })
+    await createFoodLogEntry({ userId: Number(user.id), productId: used.id, amount: 1, unit: 'cup', logDate: '2026-12-01', mealSlot: 'Breakfast' })
     const { products } = await searchLoggables(Number(user.id), 'itestcol zzw')
     expect(products).toHaveLength(1)
     expect(products[0].id).toBe(used.id)

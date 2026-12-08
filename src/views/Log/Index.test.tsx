@@ -15,7 +15,7 @@ vi.mock('@/hooks/useMediaQuery', () => ({ useIsMobile: () => false }))
 
 const SLOTS = ['Breakfast', 'Brunch']
 
-function entry(id: number, name: string, mealSlot: string | null): FoodLogEntry {
+function entry(id: number, name: string, mealSlot: string): FoodLogEntry {
   return {
     id, sourceType: 'food', foodId: id, food: { id, name } as FoodLogEntry['food'],
     productId: null, product: null, nutritionStatus: 'complete',
@@ -85,22 +85,21 @@ describe('Log view meal slot grouping', () => {
     expect(sectionTitles()).toEqual(['Breakfast', 'Brunch'])
   })
 
-  it('files each entry under its slot, with Other and Unsorted groups when needed', async () => {
+  it('files each entry under its slot, with an Other group for a label no longer in the set, and no Unsorted group', async () => {
     apiFetchDailyLog.mockResolvedValue(dailyLog([
       entry(1, 'Test Pancakes', 'Brunch'),
       entry(2, 'Test Toast', 'Breakfast'),
       entry(3, 'Test Soup', 'Lunch'),
-      entry(4, 'Test Apple', null),
     ]))
     render(<Log mealSlots={SLOTS} />)
     await screen.findByText('Test Pancakes')
-    expect(sectionTitles()).toEqual(['Breakfast', 'Brunch', 'Other', 'Unsorted'])
+    expect(sectionTitles()).toEqual(['Breakfast', 'Brunch', 'Other'])
     const section = (title: string) =>
       screen.getByText(title, { selector: '.daily-log-meal-title' }).closest('section') as HTMLElement
     expect(within(section('Breakfast')).getByText('Test Toast')).toBeTruthy()
     expect(within(section('Brunch')).getByText('Test Pancakes')).toBeTruthy()
     expect(within(section('Other')).getByText('Test Soup')).toBeTruthy()
-    expect(within(section('Unsorted')).getByText('Test Apple')).toBeTruthy()
+    expect(screen.queryByText('Unsorted')).toBeNull()
   })
 
   it('renders rows, not the 7-column table', async () => {

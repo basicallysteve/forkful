@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { groupEntriesBySlot } from './mealSlots'
 import type { FoodLogEntry } from '@/types/FoodLogEntry'
 
-function entry(id: number, mealSlot: string | null): FoodLogEntry {
+function entry(id: number, mealSlot: string): FoodLogEntry {
   return {
     id, sourceType: 'food', foodId: 1, food: null, productId: null, product: null, nutritionStatus: 'complete', amount: 1, unit: 'g',
     calories: 10, protein: 1, carbs: 1, fat: 1, fiber: 1,
@@ -30,20 +30,20 @@ describe('groupEntriesBySlot', () => {
     expect(groups[1].entries.map((e) => e.id)).toEqual([1])
   })
 
-  it('puts slot-less entries under Unsorted, last', () => {
-    const groups = groupEntriesBySlot([entry(1, null), entry(2, 'Elevenses')], ['Breakfast'])
-    expect(groups.map((g) => g.label)).toEqual(['Breakfast', 'Other', 'Unsorted'])
-    expect(groups[2].kind).toBe('unsorted')
-    expect(groups[2].entries.map((e) => e.id)).toEqual([1])
+  it('has no Unsorted group: a slot is required, so only slot and other groups exist', () => {
+    // A legacy slot-less row (cast: the type no longer allows it) must not resurrect an Unsorted group.
+    const groups = groupEntriesBySlot([entry(1, null as unknown as string), entry(2, 'Elevenses')], ['Breakfast'])
+    expect(groups.map((g) => g.label)).not.toContain('Unsorted')
+    expect(groups.map((g) => g.kind).every((k) => k === 'slot' || k === 'other')).toBe(true)
   })
 
-  it('omits Other and Unsorted when they would be empty', () => {
+  it('omits Other when it would be empty', () => {
     const groups = groupEntriesBySlot([entry(1, 'Breakfast')], ['Breakfast'])
     expect(groups.map((g) => g.label)).toEqual(['Breakfast'])
   })
 
   it('never drops entries when the slot list is empty', () => {
-    const groups = groupEntriesBySlot([entry(1, null), entry(2, 'Lunch')], [])
+    const groups = groupEntriesBySlot([entry(1, 'Dinner'), entry(2, 'Lunch')], [])
     expect(groups.flatMap((g) => g.entries.map((e) => e.id)).sort()).toEqual([1, 2])
   })
 

@@ -48,12 +48,12 @@ function daysAgo(n: number): string {
 }
 
 type Src = { foodId?: number; productId?: number }
-async function log(userId: number, src: Src, opts: { slot?: string | null; daysAgo?: number; amount?: number; unit?: string; minutesAgo?: number } = {}) {
+async function log(userId: number, src: Src, opts: { slot?: string; daysAgo?: number; amount?: number; unit?: string; minutesAgo?: number } = {}) {
   const entry = await createFoodLogEntry({
     userId, ...src,
     amount: opts.amount ?? 1, unit: opts.unit ?? 'cup',
     logDate: daysAgo(opts.daysAgo ?? 1),
-    mealSlot: opts.slot === undefined ? 'Breakfast' : opts.slot,
+    mealSlot: opts.slot ?? 'Breakfast',
   })
   // Pin date_added so the "most recent" tie-break does not depend on insert timing.
   await pool.query(`UPDATE food_log_entries SET date_added = now() - ($1 || ' minutes')::interval WHERE id = $2`, [String(opts.minutesAgo ?? 0), entry.id])
@@ -126,9 +126,7 @@ describe('searchLoggables suggestions (integration)', () => {
   it('only counts entries for the requested slot, and returns none without a slot', async () => {
     const userId = await makeUser('c')
     const lunch = await makeFood('ITestLogSugg Lunchy')
-    const noSlot = await makeFood('ITestLogSugg Slotless')
     await log(userId, { foodId: lunch.id }, { slot: 'Lunch' })
-    await log(userId, { foodId: noSlot.id }, { slot: null })
 
     expect((await searchLoggables(userId, '', 'Breakfast')).suggested).toEqual([])
     expect((await searchLoggables(userId, '', 'Lunch')).suggested.map((s) => s.name)).toEqual(['ITestLogSugg Lunchy'])

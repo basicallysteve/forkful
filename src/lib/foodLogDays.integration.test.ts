@@ -42,7 +42,7 @@ describe('logged days (integration)', () => {
     const me = await createTestUser('a')
     const other = await createTestUser('b')
     const food = await createTestFood()
-    const log = (userId: number, logDate: string) => createFoodLogEntry({ userId, foodId: food.id, amount: 100, unit: 'g', logDate })
+    const log = (userId: number, logDate: string) => createFoodLogEntry({ userId, foodId: food.id, amount: 100, unit: 'g', logDate, mealSlot: 'Breakfast' })
     await log(me.id, '2026-12-01')
     await log(me.id, '2026-12-01') // two entries, one date
     await log(me.id, '2026-12-15')
@@ -56,7 +56,7 @@ describe('logged days (integration)', () => {
   it('ignores soft-deleted entries', async () => {
     const me = await createTestUser('c')
     const food = await createTestFood()
-    const entry = await createFoodLogEntry({ userId: me.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-12-05' })
+    const entry = await createFoodLogEntry({ userId: me.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-12-05', mealSlot: 'Breakfast' })
     await deleteFoodLogEntry(entry.id, me.id)
 
     expect(await getLoggedDates(me.id, '2026-12-01', '2026-12-31')).toEqual([])
@@ -65,7 +65,7 @@ describe('logged days (integration)', () => {
   it("GET /api/log/days answers with the signed-in user's dates", async () => {
     const me = await createTestUser('d')
     const food = await createTestFood()
-    await createFoodLogEntry({ userId: me.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-12-09' })
+    await createFoodLogEntry({ userId: me.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-12-09', mealSlot: 'Breakfast' })
     vi.mocked(getSessionUser).mockResolvedValue({ userId: me.id, username: 'itestlogdaysd', avatarUrl: null, needsOnboarding: false, needsPasswordReset: false })
 
     const res = await GET(new Request('http://localhost/api/log/days?from=2026-12-01&to=2026-12-31'))
