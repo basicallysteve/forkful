@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import LogFoodDialog from './LogFoodDialog'
 import type { LoggablePantryItem } from '@/types/FoodLogEntry'
@@ -24,6 +24,8 @@ async function pickMeal() {
   fireEvent.click(within(group).getByText('Lemon Chicken'))
 }
 
+afterEach(() => vi.useRealTimers())
+
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn()
   apiCreateFoodLogEntry.mockReset().mockResolvedValue({ id: 1, clearedPantryItems: [] })
@@ -32,7 +34,9 @@ beforeEach(() => {
 
 // A Meal Slot is required (#637): a launch with no slot (the Pantry Log button) defaults to the first slot.
 describe('LogFoodDialog Meal Slot is always sent', () => {
-  it('defaults to the first slot when launched with no slot', async () => {
+  it('defaults to a slot from the time of day when launched with no slot (#638: 8 AM, 1st slot)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 8, 8, 0))
     open(['Lunch', 'Dinner'], null)
     await pickMeal()
     fireEvent.click(screen.getByRole('button', { name: 'Log to Lunch' }))
