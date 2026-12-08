@@ -98,6 +98,27 @@ describe('Pantry Fill Level badge (#606)', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: /Fill level of Olive Oil/ })[0]).toHaveTextContent('Partially used'))
   })
 
+  it('"Track by fill level" on an untouched Exact 16/16 oz item makes it Full and keeps 16 (#713)', async () => {
+    const user = userEvent.setup()
+    const exact = item({ id: 2, food: oil, originalSize: { size: 16, unit: 'oz' }, currentSize: { size: 16, unit: 'oz' }, fillLevel: null })
+    setup([exact])
+    vi.mocked(apiUpdatePantryItemWithCleared).mockResolvedValue({ item: { ...exact, fillLevel: 'full' }, clearedPantryItems: [] })
+    await user.click((await screen.findAllByRole('button', { name: 'Actions for Olive Oil' }))[0])
+    await user.click(within(screen.getByRole('menu', { hidden: true })).getByText('Track by fill level'))
+    expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledWith(2, { fillLevel: 'full', currentSizeAmount: 16 })
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Fill level of Olive Oil/ })[0]).toHaveTextContent('Full'))
+  })
+
+  it('"Track by fill level" on 16 g left of a 16 oz item is not Full (#713)', async () => {
+    const user = userEvent.setup()
+    const exact = item({ id: 2, food: oil, originalSize: { size: 16, unit: 'oz' }, currentSize: { size: 16, unit: 'g' }, fillLevel: null })
+    setup([exact])
+    vi.mocked(apiUpdatePantryItemWithCleared).mockResolvedValue({ item: { ...exact, fillLevel: 'almost_empty' }, clearedPantryItems: [] })
+    await user.click((await screen.findAllByRole('button', { name: 'Actions for Olive Oil' }))[0])
+    await user.click(within(screen.getByRole('menu', { hidden: true })).getByText('Track by fill level'))
+    expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledWith(2, { fillLevel: 'almost_empty', currentSizeAmount: 16 })
+  })
+
   it('"Set level" in the menu opens the picker', async () => {
     const user = userEvent.setup()
     setup([levelItem])

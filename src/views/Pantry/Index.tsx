@@ -7,7 +7,7 @@ import { Card } from 'primereact/card'
 import { Tag } from 'primereact/tag'
 import { usePantryStore } from '@/stores/pantry'
 import type { FillLevel, PantryItem, PantryItemStatus, PantryQueryOptions } from '@/types/PantryItem'
-import { suggestLevel } from '@/utils/fillLevel'
+import { suggestLevelForSizes } from '@/utils/fillLevel'
 import { FillLevelBadge, FillLevelPicker } from './FillLevelBadge'
 import { toSlug } from '@/utils/slug'
 import { itemDisplayName } from '@/utils/pantryItemName'
@@ -323,7 +323,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
 
   // Keeps the amount and suggests the level from the share left (Exact -> Fill Level).
   function handleTrackByLevel(item: PantryItem) {
-    const suggested = suggestLevel(item.currentSize.size, item.originalSize.size)
+    const suggested = suggestLevelForSizes(item.currentSize, item.originalSize)
     void applyLevel(item, suggested === 'empty' ? 'almost_empty' : suggested, true)
   }
 
