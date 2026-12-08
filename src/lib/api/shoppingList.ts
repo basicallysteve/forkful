@@ -1,5 +1,5 @@
 import { apiFetch, ensureOk } from './errors'
-import type { GapFillCheck } from '@/lib/shoppingList'
+import type { GapFillCheck } from '@/types/ShoppingList'
 import type { ScanToBuyOutcome, ScanToBuyResult, ShoppingListItem, ShoppingListItemStatus, ShoppingTripCompletion } from '@/types/ShoppingList'
 
 type RawShoppingListItem = Omit<ShoppingListItem, 'addedDate' | 'expirationDate'> & {
