@@ -41,6 +41,11 @@
     box-sizing: border-box;
     transition: border-color 120ms ease;
 
+    // iOS Safari zooms on focus below 16px (#274); touch only.
+    @media (pointer: coarse) {
+      font-size: 16px;
+    }
+
     &:focus {
       outline: none;
       border-color: var(--fork-accent);

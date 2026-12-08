@@ -604,6 +604,11 @@
       font-size: 14px;
       line-height: normal;
       padding: 10px 12px;
+
+      // iOS Safari zooms on focus below 16px (#274); touch only.
+      @media (pointer: coarse) {
+        font-size: 16px;
+      }
     }
 
     small {
