@@ -1045,10 +1045,43 @@ describe('shopping list data layer (integration)', () => {
     it('adds the included check line with the missing lines', async () => {
       const { user, rice, recipe } = await riceRecipe('chkB')
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId, { include: [rice.id] })
+      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId, { include: [{ foodId: rice.id, unit: 'lb' }] })
 
       expect(itemsOf(result)).toHaveLength(5)
       expect(await getShoppingListItems(user.id)).toHaveLength(5)
+    })
+
+    it('adds only the listed unit when one Food needs two units', async () => {
+      const user = await createTestUser('chkF')
+      const rice = await createTestFood('ITestShopping Rice chkF')
+      const recipe = await createRecipe({
+        name: 'ITestShopping Pilaf chkF',
+        meal: 'Dinner',
+        description: '',
+        ingredients: [
+          { food: rice, quantity: 1, calories: 0, servingUnit: 'cup' },
+          { food: rice, quantity: 2, calories: 0, servingUnit: 'Tbs' },
+        ],
+        date_published: null,
+        isPublic: false,
+        userId: user.id,
+      })
+      const pantry = await createPantryItem({
+        userId: user.id,
+        foodId: rice.id,
+        originalSizeAmount: 2,
+        currentSizeAmount: 0.3,
+        currentSizeUnit: 'cup',
+      })
+      await setLevel(Number(pantry.id), 'almost_empty')
+
+      const check = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as { check: { unit: string }[] }
+      expect(check.check.map((c) => c.unit).sort()).toEqual(['Tbs', 'cup'])
+
+      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId, { include: [{ foodId: rice.id, unit: 'cup' }] })
+
+      expect((result as { items: { unit: string }[] }).items.map((i) => i.unit)).toEqual(['cup'])
+      expect(await getShoppingListItems(user.id)).toHaveLength(1)
     })
 
     it('adds only the clearly missing lines when include is empty (Skip)', async () => {
@@ -1063,7 +1096,7 @@ describe('shopping list data layer (integration)', () => {
     it('ignores an unknown id in include', async () => {
       const { user, recipe } = await riceRecipe('chkD')
 
-      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId, { include: [999999999] })
+      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId, { include: [{ foodId: 999999999, unit: 'lb' }] })
 
       expect(itemsOf(result)).toHaveLength(4)
     })

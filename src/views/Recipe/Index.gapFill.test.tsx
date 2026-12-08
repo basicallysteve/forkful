@@ -50,7 +50,7 @@ describe('Recipe page Gap-Fill Check (#613)', () => {
     apiFill.mockResolvedValueOnce({ items: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }], skippedFullyStocked: 0 })
     await user.click(screen.getByLabelText(/Rice/)) // untick Rice
     await user.click(screen.getByRole('button', { name: 'Add selected' }))
-    await waitFor(() => expect(apiFill).toHaveBeenLastCalledWith('gap11111', [2]))
+    await waitFor(() => expect(apiFill).toHaveBeenLastCalledWith('gap11111', [{ foodId: 2, unit: 'Tbs' }]))
     await screen.findByText(/Added 5 missing ingredients/)
     expect(screen.queryByText('Check these pantry items:')).toBeNull()
   })

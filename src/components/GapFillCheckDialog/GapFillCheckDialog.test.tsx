@@ -51,7 +51,7 @@ describe('GapFillCheckDialog (#613)', () => {
     const props = setup()
     fireEvent.click(screen.getByLabelText(/Rice/))
     fireEvent.click(screen.getByRole('button', { name: 'Add selected' }))
-    expect(props.onAdd).toHaveBeenCalledWith([2])
+    expect(props.onAdd).toHaveBeenCalledWith([{ foodId: 2, unit: 'Tbs' }])
   })
 
   it('Skip calls onSkip and not onAdd', () => {
@@ -91,25 +91,32 @@ describe('GapFillCheckDialog (#613)', () => {
       expect(boxes().every((b) => b.checked)).toBe(true)
     })
 
-    it('Add selected sends each Food id once', () => {
+    it('Select all then Add selected sends every row', () => {
       const props = setup({ check: twoUnits })
       fireEvent.click(screen.getByRole('button', { name: 'Add selected' }))
-      expect(props.onAdd).toHaveBeenCalledWith([1, 2])
+      expect(props.onAdd).toHaveBeenCalledWith([
+        { foodId: 1, unit: 'lb' },
+        { foodId: 1, unit: 'cup' },
+        { foodId: 2, unit: 'Tbs' },
+      ])
     })
 
-    it('keeps a Food in the include list while any of its rows is ticked', () => {
+    it('unticking one unit of a Food sends only the other unit', () => {
       const props = setup({ check: twoUnits })
       fireEvent.click(screen.getByLabelText(/0\.5 lb/))
       fireEvent.click(screen.getByRole('button', { name: 'Add selected' }))
-      expect(props.onAdd).toHaveBeenCalledWith([1, 2])
+      expect(props.onAdd).toHaveBeenCalledWith([
+        { foodId: 1, unit: 'cup' },
+        { foodId: 2, unit: 'Tbs' },
+      ])
     })
 
-    it('drops the Food once every row of it is unticked', () => {
+    it('sends nothing for a Food once every row of it is unticked', () => {
       const props = setup({ check: twoUnits })
       fireEvent.click(screen.getByLabelText(/0\.5 lb/))
       fireEvent.click(screen.getByLabelText(/2 cup/))
       fireEvent.click(screen.getByRole('button', { name: 'Add selected' }))
-      expect(props.onAdd).toHaveBeenCalledWith([2])
+      expect(props.onAdd).toHaveBeenCalledWith([{ foodId: 2, unit: 'Tbs' }])
     })
   })
 })
