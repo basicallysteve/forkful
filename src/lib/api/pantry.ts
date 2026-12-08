@@ -25,9 +25,10 @@ export type CreatePantryItemData = {
   originalSizeUnit?: string
   currentSizeAmount: number
   currentSizeUnit?: string
+  fillLevel?: FillLevel | null // set to add the item tracked by Fill Level (ADR-0038)
 }
 
-export type UpdatePantryItemData = Partial<Omit<CreatePantryItemData, 'foodId'>> & {
+export type UpdatePantryItemData = Partial<Omit<CreatePantryItemData, 'foodId' | 'fillLevel'>> & {
   frozenDate?: string | null
   // 'empty' uses the item up (the server removes it and answers with clearedPantryItems); null returns to Exact Tracking.
   fillLevel?: FillLevel | 'empty' | null
