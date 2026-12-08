@@ -4,6 +4,7 @@ import { getInviteByEmail, signUpWithInvite } from '@/lib/invites'
 import { signUp } from '@/lib/users'
 import { taskRunner } from '@/lib/TaskRunner'
 import { sendUserAccountCreationEmail } from '@/lib/email'
+import { isPasswordStrong, PASSWORD_RULE_ERROR } from '@/utils/password'
 import { captureError } from '@/lib/logger'
 import { isInviteOnly } from '@/lib/inviteOnly'
 import { isValidWaitlistEmail, normalizeEmail } from '@/lib/waitlist'
@@ -21,8 +22,8 @@ async function openSignUp(body: SignUpBody, email: string) {
   if (typeof body.username !== 'string' || body.username.trim().length < 3) {
     return NextResponse.json({ error: 'Username must be at least 3 characters' }, { status: 400 })
   }
-  if (typeof body.password !== 'string' || body.password.length < 8) {
-    return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 })
+  if (typeof body.password !== 'string' || !isPasswordStrong(body.password)) {
+    return NextResponse.json({ error: PASSWORD_RULE_ERROR }, { status: 400 })
   }
   const username = body.username.trim()
   const password = body.password
@@ -76,8 +77,8 @@ export async function POST(request: Request) {
   if (typeof body.username !== 'string' || body.username.trim().length < 3) {
     return NextResponse.json({ error: 'Username must be at least 3 characters' }, { status: 400 })
   }
-  if (typeof body.password !== 'string' || body.password.length < 8) {
-    return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 })
+  if (typeof body.password !== 'string' || !isPasswordStrong(body.password)) {
+    return NextResponse.json({ error: PASSWORD_RULE_ERROR }, { status: 400 })
   }
 
   try {

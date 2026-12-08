@@ -1,5 +1,6 @@
 import { apiErrorFor, apiFetch, ensureOk } from './errors'
 import type { RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@/types/User'
+import type { MeProfile } from '@/types/MeProfile'
 
 export type SignUpData = {
   username: string
@@ -42,6 +43,13 @@ export async function apiSignUp(data: SignUpData): Promise<SignUpResult | { wait
   const body = await res.json()
   if (body && body.ok === true && !('id' in body)) return { waitlisted: true }
   return body
+}
+
+/** The signed-in User's profile. Throws UnauthorizedError when signed out or Waitlisted. */
+export async function apiFetchMe(): Promise<MeProfile> {
+  const res = await apiFetch('/api/users/me', { credentials: 'same-origin' })
+  await ensureOk(res, 'Failed to load profile')
+  return res.json()
 }
 
 export async function apiLogout(): Promise<void> {

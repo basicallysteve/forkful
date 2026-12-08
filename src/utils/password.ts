@@ -7,9 +7,16 @@ export interface PasswordValidation {
   isNotCommon: boolean
 }
 
+export const PASSWORD_RULE_ERROR =
+  'Password must be at least 8 characters with uppercase, lowercase, number, and special character'
+
 const COMMON_PASSWORDS = new Set([
   'password', 'password1', 'password123', '123456', '12345678', '123456789',
   'qwerty', 'qwerty123', 'abc123', 'letmein', 'welcome', 'admin', 'login',
+  'monkey', 'dragon', 'master', 'football', 'baseball', 'iloveyou', 'trustno1',
+  'sunshine', 'princess', 'starwars', 'superman', 'batman', 'shadow', 'michael',
+  'jennifer', 'jessica', 'ashley', 'amanda', 'andrew', 'joshua', 'matthew',
+  'daniel', 'david', 'james', 'robert', 'john', 'joseph', 'thomas', 'charles',
 ])
 
 /**

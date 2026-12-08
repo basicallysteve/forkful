@@ -26,16 +26,8 @@ import {
 } from '@/lib/api/users'
 import type { User, RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@/types/User'
 import { isValidGoalValue } from '@/types/User'
+import { validatePassword, isPasswordStrong } from '@/utils/password'
 import './profile.scss'
-
-const commonPasswords = [
-  'password', 'password1', 'password123', '123456', '12345678', '123456789',
-  'qwerty', 'qwerty123', 'abc123', 'letmein', 'welcome', 'admin', 'login',
-  'monkey', 'dragon', 'master', 'football', 'baseball', 'iloveyou', 'trustno1',
-  'sunshine', 'princess', 'starwars', 'superman', 'batman', 'shadow', 'michael',
-  'jennifer', 'jessica', 'ashley', 'amanda', 'andrew', 'joshua', 'matthew',
-  'daniel', 'david', 'james', 'robert', 'john', 'joseph', 'thomas', 'charles',
-]
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_-]{3,30}$/
 
@@ -88,31 +80,6 @@ function isValidGoalInput(key: keyof NutritionGoal, value: string): boolean {
   if (value.trim() === '') return true
   const n = Number(value)
   return isValidGoalValue(key, n)
-}
-
-interface PasswordValidation {
-  hasMinLength: boolean
-  hasUppercase: boolean
-  hasLowercase: boolean
-  hasNumber: boolean
-  hasSpecialChar: boolean
-  isNotCommon: boolean
-}
-
-function validatePassword(password: string): PasswordValidation {
-  const lowerPassword = password.toLowerCase()
-  return {
-    hasMinLength: password.length >= 8,
-    hasUppercase: /[A-Z]/.test(password),
-    hasLowercase: /[a-z]/.test(password),
-    hasNumber: /[0-9]/.test(password),
-    hasSpecialChar: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password),
-    isNotCommon: password.length === 0 || !commonPasswords.includes(lowerPassword),
-  }
-}
-
-function isPasswordValid(v: PasswordValidation): boolean {
-  return v.hasMinLength && v.hasUppercase && v.hasLowercase && v.hasNumber && v.hasSpecialChar && v.isNotCommon
 }
 
 interface ProfileProps {
@@ -359,7 +326,7 @@ export default function Profile({ user }: ProfileProps) {
 
   const isValidEmail = useMemo(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), [email])
   const newPasswordValidation = useMemo(() => validatePassword(newPassword), [newPassword])
-  const newPasswordIsValid = useMemo(() => isPasswordValid(newPasswordValidation), [newPasswordValidation])
+  const newPasswordIsValid = useMemo(() => isPasswordStrong(newPassword), [newPassword])
   const passwordsMatch = useMemo(() => newPassword === confirmPassword && confirmPassword.length > 0, [newPassword, confirmPassword])
 
   async function saveEmail(e: React.FormEvent) {

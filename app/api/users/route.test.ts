@@ -138,6 +138,13 @@ describe('POST /api/users (invite-only)', () => {
       expect(mockSignUpWithInvite).not.toHaveBeenCalled()
     })
 
+    it('rejects a weak password the length check used to let through (#650)', async () => {
+      const res = await postUsers(req({ ...valid, password: 'aaaaaaaa' }))
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ error: 'Password must be at least 8 characters with uppercase, lowercase, number, and special character' })
+      expect(mockSignUpWithInvite).not.toHaveBeenCalled()
+    })
+
     it('returns 400 with the message when the username or email is taken', async () => {
       mockSignUpWithInvite.mockRejectedValue(new Error('Username already in use'))
       const res = await postUsers(req(valid))

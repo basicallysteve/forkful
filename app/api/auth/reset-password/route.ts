@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { redeemPasswordResetToken, forceResetPassword } from '@/lib/users'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
-import { isPasswordStrong } from '@/utils/password'
+import { isPasswordStrong, PASSWORD_RULE_ERROR } from '@/utils/password'
 
 export async function POST(request: Request) {
   try {
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
 
     if (!body.newPassword || typeof body.newPassword !== 'string' || !isPasswordStrong(body.newPassword)) {
       return NextResponse.json(
-        { error: 'Password must be at least 8 characters with uppercase, lowercase, number, and special character' },
+        { error: PASSWORD_RULE_ERROR },
         { status: 400 },
       )
     }

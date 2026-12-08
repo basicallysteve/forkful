@@ -34,6 +34,20 @@ export function suggestLevel(currentAmount: number, originalAmount: number): Sug
   return 'almost_empty'
 }
 
+const STORED_LEVELS: readonly string[] = ['full', 'partially_used', 'almost_empty']
+
+export function isFillLevel(value: unknown): value is FillLevel {
+  return typeof value === 'string' && STORED_LEVELS.includes(value)
+}
+
+/** A level an API request may set: a stored level, or 'empty' (the use-it-up action, #555). */
+export function isSettableLevel(value: unknown): value is SuggestedLevel {
+  return value === 'empty' || isFillLevel(value)
+}
+
+/** A Fill Level request the data layer rejects (a Prepared Meal, or Exact without an amount). Routes map it to 400. */
+export class FillLevelRequestError extends Error {}
+
 /** Level after a use. A Full item drops exactly one step; otherwise the suggestion applies. */
 export function levelAfterUse(level: FillLevel, currentAfterUse: number, originalAmount: number): SuggestedLevel {
   if (level === 'full') return currentAfterUse <= 0 ? 'empty' : 'partially_used'

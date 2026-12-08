@@ -201,6 +201,47 @@ describe('POST /api/pantry', () => {
   })
 })
 
+describe('POST /api/pantry fillLevel (#604)', () => {
+  const base = { foodId: 1, originalSizeAmount: 16, originalSizeUnit: 'oz' }
+
+  beforeEach(() => {
+    (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice' });
+    (createPantryItem as Mock).mockResolvedValue(mockItem)
+  })
+
+  it('accepts a level without currentSizeAmount and passes it on', async () => {
+    const res = await POST(createPostRequest({ ...base, fillLevel: 'almost_empty' }))
+
+    expect(res.status).toBe(201)
+    expect(createPantryItem).toHaveBeenCalledWith(expect.objectContaining({ fillLevel: 'almost_empty' }))
+  })
+
+  it('keeps a currentSizeAmount sent with a level', async () => {
+    await POST(createPostRequest({ ...base, fillLevel: 'partially_used', currentSizeAmount: 12 }))
+
+    expect(createPantryItem).toHaveBeenCalledWith(expect.objectContaining({ fillLevel: 'partially_used', currentSizeAmount: 12 }))
+  })
+
+  it.each(['bogus', 5, 'empty'])('returns 400 for level %j (empty is not storable on a new item)', async (fillLevel) => {
+    const res = await POST(createPostRequest({ ...base, currentSizeAmount: 8, fillLevel }))
+
+    expect(res.status).toBe(400)
+    expect(createPantryItem).not.toHaveBeenCalled()
+  })
+
+  it('still requires currentSizeAmount when there is no level', async () => {
+    const res = await POST(createPostRequest(base))
+
+    expect(res.status).toBe(400)
+  })
+
+  it('treats a null level as Exact and requires currentSizeAmount', async () => {
+    const res = await POST(createPostRequest({ ...base, fillLevel: null }))
+
+    expect(res.status).toBe(400)
+  })
+})
+
 describe('DELETE /api/pantry', () => {
   it('returns 401 when there is no session', async () => {
     (getSessionUser as Mock).mockResolvedValue(null)
