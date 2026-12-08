@@ -323,15 +323,14 @@ describe('LogFoodDialog meal slot', () => {
     expect(apiCreateFoodLogEntry.mock.calls[0][0].mealSlot).toBe('Brunch')
   })
 
-  it('logs with no slot, and no "Log to" label, when opened without one', async () => {
+  it('defaults to the first slot when opened without one (#637)', async () => {
     render(
       <LogFoodDialog visible mealSlot={null} mealSlots={['Breakfast']} pantryFoods={[bread]} onHide={() => {}} onLogged={() => {}} />,
     )
     fireEvent.click(await screen.findByText('Bread'))
-    expect(screen.queryByText(/Log to/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Log food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Breakfast' }))
     await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
-    expect(apiCreateFoodLogEntry.mock.calls[0][0].mealSlot).toBeNull()
+    expect(apiCreateFoodLogEntry.mock.calls[0][0].mealSlot).toBe('Breakfast')
   })
 })
 
@@ -350,8 +349,8 @@ describe('LogFoodDialog header follows the picked slot', () => {
   })
 })
 
-describe('LogFoodDialog picking "No slot"', () => {
-  it('shows "Log food" in the header and button and posts mealSlot null, never an object', async () => {
+describe('LogFoodDialog has no "No slot" option (#637)', () => {
+  it('lists only the User slots and posts the chosen slot as a string', async () => {
     apiCreateFoodLogEntry.mockReset()
     apiCreateFoodLogEntry.mockResolvedValue({ id: 1 })
     render(
@@ -359,13 +358,12 @@ describe('LogFoodDialog picking "No slot"', () => {
     )
     fireEvent.click(await screen.findByText('Bread'))
     fireEvent.click(document.body.querySelectorAll('.p-dropdown')[1] as HTMLElement)
-    const items = await screen.findAllByText('No slot')
-    fireEvent.click(items[items.length - 1])
-    await waitFor(() => expect(document.querySelector('.p-dialog-title')?.textContent).toBe('Log food'))
+    await screen.findAllByText('Lunch')
+    expect(screen.queryByText('No slot')).toBeNull()
     expect(document.body.textContent).not.toContain('[object Object]')
-    fireEvent.click(screen.getByRole('button', { name: 'Log food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Breakfast' }))
     await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalled())
-    expect(apiCreateFoodLogEntry.mock.calls[0][0].mealSlot).toBeNull()
+    expect(apiCreateFoodLogEntry.mock.calls[0][0].mealSlot).toBe('Breakfast')
   })
 })
 

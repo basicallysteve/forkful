@@ -9,6 +9,7 @@ import QuantityInput from '@/components/QuantityInput/QuantityInput'
 import type { ClearedPantryItem } from '@/types/PantryItem'
 import { apiCreateFoodLogEntry, apiSearchLoggables } from '@/lib/api/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
+import { defaultMealSlots } from '@/constants/userPreferences'
 import { getTodayDateString } from '@/utils/dateHelpers'
 import { MIN_CATALOG_SEARCH_LENGTH } from '@/utils/logSearch'
 import { getUnitLabel, allowedUnitsForFood } from '@/utils/unitConversion'
@@ -25,11 +26,11 @@ import EstimateNutritionForm from './EstimateNutritionForm'
 
 interface LogFoodDialogProps {
   visible: boolean
-  // The Meal Slot this log was launched from (preselected in the picker), or null for none.
+  // The Meal Slot this log was launched from (preselected in the picker), or null to start on the User's first slot.
   mealSlot: string | null
   // The day (YYYY-MM-DD) to file the entry under; omitted means the User's today, worked out at each write.
   logDate?: string
-  // The User's current Meal Slots, offered in the optional picker.
+  // The User's current Meal Slots, offered in the picker.
   mealSlots: string[]
   onHide: () => void
   onLogged: (entry: FoodLogEntry) => void
@@ -38,10 +39,6 @@ interface LogFoodDialogProps {
   /** Opens straight on this Pantry Item's confirm step, as if picked from In your pantry (#540). */
   initialPantryItem?: LoggablePantryItem | null
 }
-
-// Dropdown value for the "No slot" option. An empty string makes PrimeReact return the whole option object,
-// so a non-empty sentinel stands in for null at the Dropdown boundary only.
-const NO_SLOT = '\u0000no-slot'
 
 // Where the Unit and Meal slot lists render: <body>, so they float above the dialog instead of adding to its height.
 const listParent = typeof document === 'undefined' ? undefined : document.body
@@ -88,8 +85,8 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const [preparedPick, setPreparedPick] = useState<LoggablePantryItem | null>(null)
   const [amount, setAmount] = useState<number | null>(1)
   const [unit, setUnit] = useState<string>('')
-  // The chosen Meal Slot, or null for none (assigning a slot is always optional).
-  const [slot, setSlot] = useState<string | null>(null)
+  // The chosen Meal Slot; required for every entry (#637).
+  const [slot, setSlot] = useState<string>(mealSlot ?? mealSlots[0] ?? defaultMealSlots[0])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -122,7 +119,8 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     setProducts([])
     setAmount(1)
     setUnit('')
-    setSlot(mealSlot)
+    // Launched from a slot: that slot. Launched from the Pantry (no slot): the User's first slot.
+    setSlot(mealSlot ?? mealSlots[0] ?? defaultMealSlots[0])
     setError(null)
     setSearchFailed(false)
     if (initialPantryItem) pickPantryItem(initialPantryItem)
@@ -180,7 +178,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const unitOptions = selectedUnits.map((u) => ({ label: getUnitLabel(u), value: u }))
 
   // A stale label (the slot was renamed or removed) can't be re-picked, so it isn't offered.
-  const slotOptions = [{ label: 'No slot', value: NO_SLOT }, ...mealSlots.map((s) => ({ label: s, value: s }))]
+  const slotOptions = mealSlots.map((s) => ({ label: s, value: s }))
 
   const unitHasWeight = !selected || unitResolvesForFood(selected, unit)
   // Nutrition that cannot be fully computed offers Estimate nutrition: a Prepared Meal whose Recipe is not
@@ -368,7 +366,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     <Modal
       visible={visible}
       onHide={onHide}
-      header={slot ? `Log to ${slot}` : 'Log food'}
+      header={`Log to ${slot}`}
       style={{ width: '560px', maxWidth: '100%' }}
       className="log-food-dialog"
       maskClassName="log-food-mask"
@@ -529,13 +527,13 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
             )}
             {mealSlots.length > 0 && (
               <label className="log-field log-field--slot">
-                <span>Meal slot (optional)</span>
+                <span>Meal slot</span>
                 <Dropdown
-                  value={slot ?? NO_SLOT}
+                  value={slot}
                   options={slotOptions}
-                  // Tall enough for No slot plus a typical set, so the list does not open scrolled past the first option.
+                  // Tall enough for a typical set, so the list does not open scrolled past the first option.
                   scrollHeight="250px"
-                  onChange={(e) => setSlot(e.value === NO_SLOT ? null : e.value)}
+                  onChange={(e) => setSlot(e.value)}
                   appendTo={listParent}
                   panelClassName="log-food-list-panel"
                 />
@@ -589,7 +587,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
               Cancel
             </button>
             <button type="button" className="log-food-submit" onClick={confirmLog} disabled={saving || (estimating && estimate === null)}>
-              {saving ? 'Logging…' : slot ? `Log to ${slot}` : 'Log food'}
+              {saving ? 'Logging…' : `Log to ${slot}`}
             </button>
           </div>
         </div>

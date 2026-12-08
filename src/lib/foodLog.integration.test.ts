@@ -54,6 +54,7 @@ describe('food log data layer (integration)', () => {
       amount: 200,
       unit: 'g',
       logDate: '2026-08-19',
+      mealSlot: 'Breakfast',
     })
 
     expect(entry.id).toBeDefined()
@@ -68,7 +69,7 @@ describe('food log data layer (integration)', () => {
     const user = await createTestUser('snap')
     const food = await createTestFood()
 
-    const created = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
+    const created = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19', mealSlot: 'Breakfast' })
     expect(created.nameSnapshot).toBe('ITestLog Chicken')
 
     await updateFood(food.id, { name: 'ITestLog Renamed Chicken' })
@@ -92,6 +93,7 @@ describe('food log data layer (integration)', () => {
       amount: 100,
       unit: 'g',
       logDate: '2026-08-19',
+      mealSlot: 'Breakfast',
     })
     expect(entry.calories).toBe(200)
 
@@ -107,10 +109,10 @@ describe('food log data layer (integration)', () => {
     const user = await createTestUser('c')
     const food = await createTestFood()
 
-    await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
-    await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 50, unit: 'g', logDate: '2026-08-19' })
+    await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19', mealSlot: 'Breakfast' })
+    await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 50, unit: 'g', logDate: '2026-08-19', mealSlot: 'Breakfast' })
     // A different day must not leak into today's total.
-    await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-18' })
+    await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-18', mealSlot: 'Breakfast' })
 
     const today = await getDailyLog(user.id, '2026-08-19')
     expect(today.entries).toHaveLength(2)
@@ -123,7 +125,7 @@ describe('food log data layer (integration)', () => {
     const food = await createTestFood() // measurements: g, oz
 
     await expect(
-      createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 1, unit: 'cup', logDate: '2026-08-19' })
+      createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 1, unit: 'cup', logDate: '2026-08-19', mealSlot: 'Breakfast' })
     ).rejects.toThrow('Invalid unit')
   })
 
@@ -131,7 +133,7 @@ describe('food log data layer (integration)', () => {
     const user = await createTestUser('g')
     const food = await createTestFood()
 
-    await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
+    await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19', mealSlot: 'Breakfast' })
     await pool.query(`UPDATE foods SET date_deleted = now() WHERE id = $1`, [food.id])
 
     const daily = await getDailyLog(user.id, '2026-08-19')
@@ -146,25 +148,23 @@ describe('food log data layer (integration)', () => {
     const userB = await createTestUser('e')
     const food = await createTestFood()
 
-    await createFoodLogEntry({ userId: userA.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
+    await createFoodLogEntry({ userId: userA.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19', mealSlot: 'Breakfast' })
 
     const bLog = await getDailyLog(userB.id, '2026-08-19')
     expect(bLog.entries).toHaveLength(0)
     expect(bLog.total.calories).toBe(0)
   })
 
-  it('persists the Meal Slot label and reads it back; omitted stays null', async () => {
+  it('persists the Meal Slot label and reads it back', async () => {
     const user = await createTestUser('h')
     const food = await createTestFood()
     const base = { userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' }
 
     const withSlot = await createFoodLogEntry({ ...base, mealSlot: 'Brunch' })
-    const without = await createFoodLogEntry(base)
     expect(withSlot.mealSlot).toBe('Brunch')
-    expect(without.mealSlot).toBeNull()
 
     const daily = await getDailyLog(user.id, '2026-08-19')
-    expect(daily.entries.map((e) => e.mealSlot)).toEqual(['Brunch', null])
+    expect(daily.entries.map((e) => e.mealSlot)).toEqual(['Brunch'])
   })
 
   it('keeps the label snapshot when the User later removes the slot', async () => {
@@ -188,8 +188,8 @@ describe('deleting and restoring a log entry (integration)', () => {
   it('soft-deletes: the entry leaves the daily log and its total, and restores with its macros', async () => {
     const user = await createTestUser('d')
     const food = await createTestFood()
-    const a = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
-    await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 50, unit: 'g', logDate: '2026-08-19' })
+    const a = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19', mealSlot: 'Breakfast' })
+    await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 50, unit: 'g', logDate: '2026-08-19', mealSlot: 'Breakfast' })
 
     expect(await deleteFoodLogEntry(a.id, user.id)).toBe(true)
     const after = await getDailyLog(user.id, '2026-08-19')
@@ -207,7 +207,7 @@ describe('deleting and restoring a log entry (integration)', () => {
     const owner = await createTestUser('e')
     const other = await createTestUser('f')
     const food = await createTestFood()
-    const e = await createFoodLogEntry({ userId: owner.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
+    const e = await createFoodLogEntry({ userId: owner.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19', mealSlot: 'Breakfast' })
 
     expect(await deleteFoodLogEntry(e.id, other.id)).toBe(false)
     expect((await getDailyLog(owner.id, '2026-08-19')).entries).toHaveLength(1)
@@ -220,7 +220,7 @@ describe('deleting and restoring a log entry (integration)', () => {
   it('deleting twice, or restoring a live entry, finds nothing to do', async () => {
     const user = await createTestUser('g')
     const food = await createTestFood()
-    const e = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
+    const e = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19', mealSlot: 'Breakfast' })
     expect(await restoreFoodLogEntry(e.id, user.id)).toBeNull()
     expect(await deleteFoodLogEntry(e.id, user.id)).toBe(true)
     expect(await deleteFoodLogEntry(e.id, user.id)).toBe(false)
@@ -241,7 +241,7 @@ describe('deleting and restoring a log entry (integration)', () => {
       (await pool.query(`SELECT current_size_amount, current_size_unit, date_deleted FROM pantry_items WHERE id = $1`, [item.id])).rows[0]
     const before = await stock()
 
-    const e = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19' })
+    const e = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-08-19', mealSlot: 'Breakfast' })
     expect(await stock()).toEqual(before)
     await deleteFoodLogEntry(e.id, user.id)
     expect(await stock()).toEqual(before)
@@ -254,7 +254,7 @@ describe('deleting and restoring a log entry (integration)', () => {
       const food = await createTestFood()
       const item = await createPantryItem({ userId: user.id, foodId: food.id, originalSizeAmount: 100, currentSizeAmount: 40, currentSizeUnit: 'g' })
 
-      const entry = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 50, unit: 'g', logDate: '2026-12-03', pantryItemId: item.id })
+      const entry = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 50, unit: 'g', logDate: '2026-12-03', pantryItemId: item.id, mealSlot: 'Breakfast' })
 
       expect(entry.clearedPantryItems).toEqual([{ id: item.id, name: 'ITestLog Chicken' }])
       const row = (await pool.query(`SELECT current_size_amount, date_deleted FROM pantry_items WHERE id = $1`, [item.id])).rows[0]
@@ -269,7 +269,7 @@ describe('deleting and restoring a log entry (integration)', () => {
       const food = await createTestFood()
       const item = await createPantryItem({ userId: user.id, foodId: food.id, originalSizeAmount: 100, currentSizeAmount: 40, currentSizeUnit: 'g' })
 
-      const entry = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 10, unit: 'g', logDate: '2026-12-03', pantryItemId: item.id })
+      const entry = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 10, unit: 'g', logDate: '2026-12-03', pantryItemId: item.id, mealSlot: 'Breakfast' })
 
       expect(entry.clearedPantryItems).toEqual([])
       const row = (await pool.query(`SELECT current_size_amount, date_deleted FROM pantry_items WHERE id = $1`, [item.id])).rows[0]
@@ -280,7 +280,7 @@ describe('deleting and restoring a log entry (integration)', () => {
     it('a log with no pantry item clears nothing', async () => {
       const user = await createTestUser('z3')
       const food = await createTestFood()
-      const entry = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 10, unit: 'g', logDate: '2026-12-03' })
+      const entry = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 10, unit: 'g', logDate: '2026-12-03', mealSlot: 'Breakfast' })
       expect(entry.clearedPantryItems).toEqual([])
     })
   })

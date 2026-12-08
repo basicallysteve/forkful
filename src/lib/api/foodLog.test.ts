@@ -18,7 +18,7 @@ describe('food log API 401 handling', () => {
   it('apiCreateFoodLogEntry throws UnauthorizedError on 401', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 401 }))
     await expect(
-      apiCreateFoodLogEntry({ foodId: 1, amount: 1, unit: 'g', logDate: '2026-11-12' }),
+      apiCreateFoodLogEntry({ foodId: 1, amount: 1, unit: 'g', logDate: '2026-11-12', mealSlot: 'Breakfast' }),
     ).rejects.toBeInstanceOf(UnauthorizedError)
   })
 
@@ -61,7 +61,7 @@ describe('apiCreateFoodLogEntry cleared pantry items (#555)', () => {
   it('returns the pantry items the log used up', async () => {
     const cleared = [{ id: 4, name: 'Oat Milk' }]
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ id: 1, dateAdded: '2026-12-03T10:00:00Z', clearedPantryItems: cleared }), { status: 201 }))
-    const entry = await apiCreateFoodLogEntry({ foodId: 1, amount: 1, unit: 'g', logDate: '2026-12-03', pantryItemId: 4 })
+    const entry = await apiCreateFoodLogEntry({ foodId: 1, amount: 1, unit: 'g', logDate: '2026-12-03', mealSlot: 'Breakfast', pantryItemId: 4 })
     expect(entry.clearedPantryItems).toEqual(cleared)
   })
 })

@@ -37,7 +37,7 @@ function mapEntry(row: typeof foodLogEntries.$inferSelect, food: Food | null, pr
     fat: Number(row.fat),
     fiber: Number(row.fiber),
     logDate: row.logDate,
-    mealSlot: row.mealSlot ?? null,
+    mealSlot: row.mealSlot,
     pantryItemId: row.pantryItemId ?? null,
     recipeId: row.recipeId ?? null,
     dateAdded: row.dateAdded,
@@ -71,8 +71,8 @@ export type CreateFoodLogEntryData = {
   unit: string
   // The user-local calendar day (YYYY-MM-DD), derived on the client and sent with the write.
   logDate: string
-  // Optional Meal Slot label snapshot; null/omitted logs the entry with no slot.
-  mealSlot?: string | null
+  // Required Meal Slot label snapshot (#637); a label no longer in the User's set is still accepted.
+  mealSlot: string
   // Optional Pantry Item to take from (D2/D11, ADR-0025 amendment). The converted amount is deducted in
   // the same transaction as the insert; nothing about the deduction is stored on the entry.
   pantryItemId?: number
@@ -166,7 +166,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
         fat: String(macros.fat),
         fiber: String(macros.fiber),
         logDate: data.logDate,
-        mealSlot: data.mealSlot ?? null,
+        mealSlot: data.mealSlot,
       })
       .returning()
     return inserted
@@ -182,7 +182,7 @@ export type CreatePreparedMealLogEntryData = {
   amount: number
   unit: string
   logDate: string
-  mealSlot?: string | null
+  mealSlot: string
   // Estimated Nutrition for the whole amount logged; valid only for a Recipe that is not Nutrition Complete.
   estimatedMacros?: Macros
 }
@@ -240,7 +240,7 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
         fat: String(macros.fat),
         fiber: String(macros.fiber),
         logDate: data.logDate,
-        mealSlot: data.mealSlot ?? null,
+        mealSlot: data.mealSlot,
       })
       .returning()
     return inserted
