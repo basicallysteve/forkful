@@ -17,6 +17,7 @@ import {
 import { taskRunner } from '@/lib/TaskRunner'
 import type { RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@/types/User'
 import { isValidGoalValue } from '@/types/User'
+import { isPasswordStrong, PASSWORD_RULE_ERROR } from '@/utils/password'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const USERNAME_REGEX = /^[a-zA-Z0-9_-]{3,30}$/
@@ -154,8 +155,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (!body.currentPassword) {
         return NextResponse.json({ error: 'Current password is required' }, { status: 400 })
       }
-      if (!body.newPassword || body.newPassword.length < 8) {
-        return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 })
+      if (!body.newPassword || typeof body.newPassword !== 'string' || !isPasswordStrong(body.newPassword)) {
+        return NextResponse.json({ error: PASSWORD_RULE_ERROR }, { status: 400 })
       }
       await taskRunner.run(() => updateUserPassword({ userId: targetId, currentPassword: body.currentPassword, newPassword: body.newPassword }))
       return NextResponse.json({ ok: true })

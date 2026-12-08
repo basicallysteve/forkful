@@ -9,49 +9,8 @@ import { InputText } from 'primereact/inputtext'
 import { Password } from 'primereact/password'
 import { cuisineOptions, dietaryOptions } from '@/constants/userPreferences'
 import { useInviteOnly } from '@/components/InviteOnlyProvider'
+import { validatePassword, isPasswordStrong } from '@/utils/password'
 import './createAccount.scss'
-
-// Common passwords that should be rejected
-const commonPasswords = [
-  "password", "password1", "password123", "123456", "12345678", "123456789",
-  "qwerty", "qwerty123", "abc123", "letmein", "welcome", "admin", "login",
-  "monkey", "dragon", "master", "football", "baseball", "iloveyou", "trustno1",
-  "sunshine", "princess", "starwars", "superman", "batman", "shadow", "michael",
-  "jennifer", "jessica", "ashley", "amanda", "andrew", "joshua", "matthew",
-  "daniel", "david", "james", "robert", "john", "joseph", "thomas", "charles"
-]
-
-interface PasswordValidation {
-  hasMinLength: boolean
-  hasUppercase: boolean
-  hasLowercase: boolean
-  hasNumber: boolean
-  hasSpecialChar: boolean
-  isNotCommon: boolean
-}
-
-function validatePassword(password: string): PasswordValidation {
-  const lowerPassword = password.toLowerCase()
-  return {
-    hasMinLength: password.length >= 8,
-    hasUppercase: /[A-Z]/.test(password),
-    hasLowercase: /[a-z]/.test(password),
-    hasNumber: /[0-9]/.test(password),
-    hasSpecialChar: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password),
-    isNotCommon: password.length === 0 || !commonPasswords.includes(lowerPassword),
-  }
-}
-
-function isPasswordValid(validation: PasswordValidation): boolean {
-  return (
-    validation.hasMinLength &&
-    validation.hasUppercase &&
-    validation.hasLowercase &&
-    validation.hasNumber &&
-    validation.hasSpecialChar &&
-    validation.isNotCommon
-  )
-}
 
 const INVALID_INVITE_LEAD = "This invite link isn't valid or has already been used. If you think this is a mistake, "
 
@@ -89,7 +48,7 @@ function CreateAccount({ email: linkEmail, code: linkCode }: Props = {}) {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const passwordValidation = useMemo(() => validatePassword(password), [password])
-  const passwordIsValid = useMemo(() => isPasswordValid(passwordValidation), [passwordValidation])
+  const passwordIsValid = useMemo(() => isPasswordStrong(password), [password])
   const passwordsMatch = useMemo(() => password === confirmPassword && confirmPassword.length > 0, [password, confirmPassword])
 
   const isValidEmail = useMemo(() => {
