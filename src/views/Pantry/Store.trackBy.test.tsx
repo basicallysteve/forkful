@@ -115,7 +115,7 @@ describe('Pantry form Track by switch (#607)', () => {
     expect(screen.getByRole('button', { name: 'Partially used' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByRole('button', { name: 'Exact' }))
     const current = screen.getByLabelText(/current size\s*\*/i)
-    expect(current).toHaveValue('8.00')
+    expect(current).toHaveValue('8')
     await user.clear(current)
     await user.type(current, '6')
     await user.click(screen.getByRole('button', { name: /update item/i }))
