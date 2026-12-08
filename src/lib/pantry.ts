@@ -2,14 +2,14 @@ import { alias } from 'drizzle-orm/pg-core'
 import { eq, isNull, isNotNull, and, or, inArray, lte, gt, asc, desc, sql, ilike } from 'drizzle-orm'
 import { db } from '@/db'
 import { pantryItems, foods, products, recipes, ingredients, shoppingListItems } from '@/db/schema'
-import type { ClearedPantryItem, FillLevel, IngredientMatch, PantryItem, PantryMatchOption, PantryQueryOptions, PreparedMealDeduction } from '@/types/PantryItem'
+import type { ClearedPantryItem, FillLevel, FillLevelChange, IngredientMatch, PantryItem, PantryMatchOption, PantryQueryOptions, PreparedMealDeduction } from '@/types/PantryItem'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import { calculatePantryStatus } from '@/utils/pantryStatus'
 import { suggestPantryDeduction } from '@/utils/pantryDeduction'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
 import type { PantryGapStock } from '@/utils/pantryGap'
-import { estimateForLevel, FillLevelRequestError } from '@/utils/fillLevel'
+import { estimateForLevel, FillLevelRequestError, levelChangeAfterUse } from '@/utils/fillLevel'
 
 const EXPIRING_SOON_THRESHOLD_DAYS = 7
 
@@ -257,6 +257,36 @@ export async function clearUsedUpPantryItems(tx: DbOrTx, userId: number, ids: nu
   if (rows.length === 0) return []
   await tx.update(pantryItems).set({ dateDeleted: new Date() }).where(usedUp)
   return rows.map((r) => ({ id: r.id, name: r.recipeName ?? r.foodName ?? r.productName ?? 'item' }))
+}
+
+// What a Fill Level item looked like before a deduction: read it first, apply the deduction, then hand
+// the result to applyFillLevelChanges. Exact items are not included (they never change level).
+export type FillLevelBefore = { id: number; name: string; level: FillLevel; original: number }
+
+export async function readFillLevelItems(tx: DbOrTx, userId: number, ids: number[]): Promise<FillLevelBefore[]> {
+  if (ids.length === 0) return []
+  const rows = await tx
+    .select({ id: pantryItems.id, level: pantryItems.fillLevel, original: pantryItems.originalSizeAmount, recipeName: pantryItems.recipeNameSnapshot, foodName: foods.name, productName: products.name })
+    .from(pantryItems)
+    .leftJoin(foods, eq(pantryItems.foodId, foods.id))
+    .leftJoin(products, eq(pantryItems.productId, products.id))
+    .where(and(inArray(pantryItems.id, ids), eq(pantryItems.userId, userId), isNull(pantryItems.dateDeleted), isNotNull(pantryItems.fillLevel)))
+    .orderBy(asc(pantryItems.id))
+  return rows.map((r) => ({ id: r.id, name: r.recipeName ?? r.foodName ?? r.productName ?? 'item', level: r.level!, original: Number(r.original) }))
+}
+
+// After the deduction ran: move each Fill Level item to its new level (ADR-0038) and report the changes.
+// An item with nothing left is skipped; clearUsedUpPantryItems removes it (#555).
+export async function applyFillLevelChanges(tx: DbOrTx, before: FillLevelBefore[]): Promise<FillLevelChange[]> {
+  const changes: FillLevelChange[] = []
+  for (const item of before) {
+    const [{ current }] = await tx.select({ current: pantryItems.currentSizeAmount }).from(pantryItems).where(eq(pantryItems.id, item.id))
+    const change = levelChangeAfterUse(item.level, Number(current), item.original)
+    if (!change) continue
+    await tx.update(pantryItems).set({ fillLevel: change.to }).where(eq(pantryItems.id, item.id))
+    changes.push({ pantryItemId: item.id, name: item.name, from: item.level, ...change })
+  }
+  return changes
 }
 
 export async function updatePantryItem({ id, userId, data }: { id: number; userId: number; data: UpdatePantryItemData }): Promise<(PantryItem & { clearedPantryItems: ClearedPantryItem[] }) | null> {
@@ -533,7 +563,7 @@ export async function createPreparedMeal({
   servings: number
   expirationDate?: Date | null
   deductions: PreparedMealDeduction[]
-}): Promise<PantryItem & { clearedPantryItems: ClearedPantryItem[] }> {
+}): Promise<PantryItem & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {
   const [recipe] = await db
     .select({ id: recipes.id, name: recipes.name })
     .from(recipes)
@@ -558,18 +588,19 @@ export async function createPreparedMeal({
   })
 
   // Apply deductions atomically, each floored at 0, and remove any item the deductions used up (#555).
-  const cleared = await db.transaction(async (tx) => {
-    const touched: number[] = []
+  const { cleared, levelChanges } = await db.transaction(async (tx) => {
+    const touched = [...new Set(deductions.filter((d) => d.amount > 0).map((d) => d.pantryItemId))]
+    const before = await readFillLevelItems(tx, userId, touched)
     for (const { pantryItemId, amount } of deductions) {
       if (amount <= 0) continue
       await tx
         .update(pantryItems)
         .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(amount)})` })
         .where(and(eq(pantryItems.id, pantryItemId), eq(pantryItems.userId, userId), isNull(pantryItems.dateDeleted)))
-      touched.push(pantryItemId)
     }
-    return clearUsedUpPantryItems(tx, userId, touched)
+    const levelChanges = await applyFillLevelChanges(tx, before)
+    return { cleared: await clearUsedUpPantryItems(tx, userId, touched), levelChanges }
   })
 
-  return { ...item, clearedPantryItems: cleared }
+  return { ...item, clearedPantryItems: cleared, levelChanges }
 }

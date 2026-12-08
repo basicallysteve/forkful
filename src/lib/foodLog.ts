@@ -8,8 +8,8 @@ import type { Product } from '@/types/Product'
 import type { DailyLog, FoodLogEntry, LoggableSearchResult, LoggableSuggestion, Macros } from '@/types/FoodLogEntry'
 import { mapFood, mapProduct } from '@/lib/foodMappers'
 import { searchProductGroups } from '@/lib/products'
-import { clearUsedUpPantryItems } from '@/lib/pantry'
-import type { ClearedPantryItem, FillLevel } from '@/types/PantryItem'
+import { clearUsedUpPantryItems, readFillLevelItems, applyFillLevelChanges } from '@/lib/pantry'
+import type { ClearedPantryItem, FillLevel, FillLevelChange } from '@/types/PantryItem'
 import { dbSpan } from '@/lib/sentry/dbSpan'
 import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
 import { allowedUnitsForFood } from '@/utils/unitConversion'
@@ -80,7 +80,7 @@ export type CreateFoodLogEntryData = {
   estimatedMacros?: Macros
 }
 
-export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[] }> {
+export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {
   // Resolve the source: a live Food or a live Product (both carry the Serving Definition, ADR-0028).
   let food: Food | null = null
   let product: Product | null = null
@@ -116,6 +116,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
   const nutritionStatus = computable ? 'complete' : data.estimatedMacros ? 'estimated' : 'incomplete'
 
   let clearedPantryItems: ClearedPantryItem[] = []
+  let levelChanges: FillLevelChange[] = []
   const row = await db.transaction(async (tx) => {
     if (data.pantryItemId != null) {
       // Ownership and liveness first (404), then the source match (400), then unit conversion (400).
@@ -138,11 +139,14 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
         ? convertFoodAmount(source, data.amount, data.unit, item.currentSizeUnit)
         : null
       if (converted === null) throw new Error('Unit not convertible to pantry item')
+      const before = await readFillLevelItems(tx, data.userId, [item.id])
       // Atomic floor at 0: a short pantry is allowed and is not recorded (ADR-0025 amendment).
       await tx
         .update(pantryItems)
         .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(Math.round(converted * 1e6) / 1e6)})` })
         .where(eq(pantryItems.id, item.id))
+      // A Fill Level item moves to its new level (ADR-0038); an Exact item is not in `before`.
+      levelChanges = await applyFillLevelChanges(tx, before)
       // Taking the rest uses the item up: remove it in this transaction (#555). The entry keeps its
       // pantryItemId, so the ledger is unchanged (ADR-0025).
       clearedPantryItems = await clearUsedUpPantryItems(tx, data.userId, [item.id])
@@ -172,7 +176,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
     return inserted
   })
 
-  return { ...mapEntry(row, food, product), clearedPantryItems }
+  return { ...mapEntry(row, food, product), clearedPantryItems, levelChanges }
 }
 
 export type CreatePreparedMealLogEntryData = {
@@ -194,7 +198,7 @@ export type CreatePreparedMealLogEntryData = {
  * 'incomplete'. The servings are deducted (floored at 0) in the same transaction; raw ingredients are never
  * touched, and the deduction is not stored on the entry.
  */
-export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[] }> {
+export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {
   if (data.unit !== 'serving') throw new Error('Invalid unit')
   let clearedPantryItems: ClearedPantryItem[] = []
   const row = await db.transaction(async (tx) => {
@@ -245,7 +249,8 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
       .returning()
     return inserted
   })
-  return { ...mapEntry(row, null), clearedPantryItems }
+  // A Prepared Meal never has a Fill Level (ADR-0038), so there is nothing to change.
+  return { ...mapEntry(row, null), clearedPantryItems, levelChanges: [] }
 }
 
 /**
