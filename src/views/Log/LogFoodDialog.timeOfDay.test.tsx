@@ -73,4 +73,23 @@ describe('LogFoodDialog time-of-day Meal Slot (#638)', () => {
     expect(screen.getByRole('dialog', { name: 'Log to Snack' })).toBeInTheDocument()
     expect(screen.queryByText(/Picked for you/)).not.toBeInTheDocument()
   })
+
+  // The focusable part of the Meal slot Dropdown (the hidden native select is not the control).
+  const slotControl = () => document.body.querySelector('.p-dropdown [aria-haspopup="listbox"]') as HTMLElement
+
+  it('tells screen readers the slot is required and links the auto-pick hint', async () => {
+    open(null)
+    await pickMeal()
+    expect(slotControl()).toHaveAttribute('aria-required', 'true')
+    const hint = screen.getByText(HINT)
+    expect(hint.id).not.toBe('')
+    expect(slotControl()).toHaveAttribute('aria-describedby', hint.id)
+  })
+
+  it('has no aria-describedby when the slot was not auto-picked', async () => {
+    open('Dinner')
+    await pickMeal()
+    expect(slotControl()).toHaveAttribute('aria-required', 'true')
+    expect(slotControl()).not.toHaveAttribute('aria-describedby')
+  })
 })
