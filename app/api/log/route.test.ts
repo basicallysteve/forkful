@@ -77,7 +77,7 @@ describe('POST /api/log product source', () => {
     return POST(new Request('http://localhost/api/log', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount: 2, unit: 'g', logDate: '2026-11-16', ...body }),
+      body: JSON.stringify({ amount: 2, unit: 'g', logDate: '2026-11-16', mealSlot: 'Breakfast', ...body }),
     }))
   }
 
@@ -140,7 +140,7 @@ describe('POST /api/log prepared_meal with no servings made', () => {
     const res = await POST(new Request('http://localhost/api/log', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sourceType: 'prepared_meal', pantryItemId: 3, amount: 2, unit: 'serving', logDate: '2026-11-16' }),
+      body: JSON.stringify({ sourceType: 'prepared_meal', pantryItemId: 3, amount: 2, unit: 'serving', logDate: '2026-11-16', mealSlot: 'Breakfast' }),
     }))
     expect(res.status).toBe(400)
     expect((await res.json()).error).toContain('servings made')

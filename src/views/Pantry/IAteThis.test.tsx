@@ -70,7 +70,7 @@ describe('Pantry "Log"', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Brown Rice')).toBeInTheDocument()
     expect(within(dialog).getByRole('checkbox', { name: /Take from pantry/ })).toBeChecked()
-    expect(within(dialog).getByRole('button', { name: 'Log food' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Log to Breakfast' })).toBeInTheDocument()
   })
 
   it('logs 1 cup against the pantry item for today and lowers the card without a reload', async () => {
@@ -82,11 +82,11 @@ describe('Pantry "Log"', () => {
 
     // The server lowers the stock; the next pantry fetch returns it.
     vi.mocked(apiFetchPantryItems).mockResolvedValue([item({ id: 5, currentSize: { size: 2, unit: 'cup' } })])
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log food' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Log to Breakfast' }))
 
     await waitFor(() => expect(apiCreateFoodLogEntry).toHaveBeenCalledTimes(1))
     expect(apiCreateFoodLogEntry).toHaveBeenCalledWith(
-      expect.objectContaining({ foodId: 2, pantryItemId: 5, amount: 1, unit: 'cup', logDate: '2026-12-07' }),
+      expect.objectContaining({ foodId: 2, pantryItemId: 5, amount: 1, unit: 'cup', logDate: '2026-12-07', mealSlot: 'Breakfast' }),
     )
     await waitFor(() => expect(screen.getAllByText(/3\.00 cup \/ 2\.00 cup/).length).toBeGreaterThan(0))
     expect(screen.queryAllByText(/3\.00 cup \/ 3\.00 cup/)).toHaveLength(0)
@@ -102,7 +102,7 @@ describe('Pantry "Log"', () => {
     const dialog = await screen.findByRole('dialog')
 
     vi.mocked(apiFetchPantryItems).mockResolvedValue([])
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log food' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Log to Breakfast' }))
 
     expect(await screen.findByText('Brown Rice used up, removed from pantry.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
