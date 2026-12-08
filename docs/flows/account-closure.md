@@ -77,12 +77,12 @@ flowchart TD
     Del(["deleteAccount(userId)"]) --> Priv["Hard-delete the User's private Pantries and<br/>private Shopping Lists with their items"]
     Priv --> Rm["Remove the User from every Household"]
     Rm --> Added["Set Added By (user_id, added_by_user_id) to null<br/>on items in shared Pantries and Lists"]
-    Added --> Own{"Was the User a Household Owner?"}
-    Own -->|"Yes"| Pass["Ownership passes to the longest-standing remaining member"]
-    Own -->|"No"| Last
-    Pass --> Last{"Was the User the last member?"}
+    Added --> Last{"Was the User the last member?"}
     Last -->|"Yes"| Drop["Delete the Household with its shared Pantry and List"]
-    Last -->|"No"| Stay["Household and its shared Pantry and List stay"]
+    Last -->|"No"| Own{"Was the User a Household Owner?"}
+    Own -->|"Yes"| Pass["Ownership passes to the longest-standing remaining member"]
+    Own -->|"No"| Stay["Household and its shared Pantry and List stay"]
+    Pass --> Stay
 ```
 
 ## Notes

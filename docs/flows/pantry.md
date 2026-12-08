@@ -88,14 +88,18 @@ flowchart TD
     Put(["PUT /api/pantry/id with version"]) --> Ver{"version sent?"}
     Ver -->|"No (older client)"| LWW["Last write wins"]
     Ver -->|"Yes, equals stored"| Ok["Update, version + 1"]
-    Ver -->|"Yes, older than stored"| C409["409 with the current item:<br/>Stale Edit refused, screen shows the latest"]
+    Ver -->|"Yes, differs from stored"| C409["409 with the current item:<br/>Stale Edit refused, screen shows the latest"]
     Sub(["Take from Pantry or Meal Preparation Deduction"]) --> Rel["Relative subtract GREATEST(0, current - x):<br/>never stale"]
 
     Del(["Delete a Pantry"]) --> Mv{"Move or delete its items?"}
     Mv -->|"Move"| ToOther["Items move to another accessible Pantry"]
     Mv -->|"Delete"| SoftDel["Items soft-deleted"]
-    ToOther --> Gone["Pantry soft-deleted (at least one private Pantry always remains)"]
-    SoftDel --> Gone
+    ToOther --> Tgt
+    SoftDel --> Tgt{"Is it the target Pantry of any Shopping List?"}
+    Tgt -->|"Yes"| NewTgt["User picks a new target Pantry for those Lists"]
+    Tgt -->|"No"| Gone
+    NewTgt --> Gone
+    Gone["Pantry soft-deleted (at least one private Pantry always remains)"]
 ```
 
 ## Notes

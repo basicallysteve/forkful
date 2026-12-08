@@ -4,7 +4,7 @@
 A registered person with an account. Identified internally by a numeric `id`. Has a `username` (unique, human-readable), an `email`, and optionally a `password` (null for OAuth-only users). May be an Invited User or a Waitlisted User (see Access Lock).
 
 ## Household
-A named group of Users who share one Pantry and one Shopping List. A User may belong to none or several (up to 5), for example family and workmates. A Household has 1 to 6 Household Members, exactly one of whom is the Household Owner. It is created by a User, who becomes its Owner, and it ends when its last member leaves. Only shared stock and shopping belong to a Household; Food Log Entries, Meal Slots, Nutrition Goals, Recipes and preferences stay personal.
+A named group of Users who share at most one Pantry and one Shopping List. A User may belong to none or several (up to 5), for example family and workmates. A Household has 1 to 6 Household Members, exactly one of whom is the Household Owner. It is created by a User, who becomes its Owner, and it ends when its last member leaves. Only shared stock and shopping belong to a Household; Food Log Entries, Meal Slots, Nutrition Goals, Recipes and preferences stay personal.
 _Avoid_: family, group (reserved for future recipe-sharing audiences), team
 
 ## Household Owner
@@ -64,7 +64,7 @@ _Avoid_: email subscription, newsletter opt-in
 A preference on a User controlling how often they receive recipe suggestion digest emails. Values: `never` | `weekly` | `monthly`. Defaults to `weekly`. Sent by the `processRecipeSuggestions` cron job. Suggestions are scored and ranked using three signals: (1) Cuisine Type match against the user's Cuisine Preferences, (2) pantry overlap — recipes that use foods the user currently has in any Pantry the User can access are boosted, with soonest-expiring pantry foods ranked highest, (3) hard dietary restriction filter — recipes are excluded unless their Dietary Tags cover all of the user's Dietary Restrictions.
 
 ## Pantry Expiration Email Frequency
-A preference on a User controlling how often they receive pantry expiration reminder emails. Values: `never` | `daily` | `weekly`. Defaults to `weekly`. Sent by the `processPantryReminders` cron job. Daily users receive an email for items expiring within 1 day; weekly users receive an email for items expiring within 7 days, sent every Monday.
+A preference on a User controlling how often they receive pantry expiration reminder emails for items in any Pantry the User can access. Values: `never` | `daily` | `weekly`. Defaults to `weekly`. Sent by the `processPantryReminders` cron job. Daily users receive an email for items expiring within 1 day; weekly users receive an email for items expiring within 7 days, sent every Monday.
 
 ## First-Time OAuth User
 An OAuth User whose `onboardingCompletedAt` is null. Shown the Welcome Page once after their first sign-in. After completing or skipping onboarding, `onboardingCompletedAt` is set and the Welcome Page is never shown again.
@@ -284,7 +284,7 @@ The one Pantry a Household shares, turned on with "Share with household" by any 
 The same as Shared Pantry, for a Shopping List.
 
 ## Added By
-The Household Member who created a Pantry Item or Shopping List Item, shown in its details. Recorded for every item; cleared if that User's account is deleted.
+The User who created a Pantry Item or Shopping List Item, shown in its details. Recorded for every item; cleared if that User's account is deleted.
 
 ## Stale Edit
 A direct change to a Pantry Item (amount, Fill Level, expiration, frozen) made against an older version than the one stored, because another member changed it in between. It is refused and the screen shows the latest item ("<username> just updated this"). Uses that subtract stock (Take from Pantry, Meal Preparation Deduction) are never stale; they subtract from whatever is stored.
@@ -381,7 +381,7 @@ The Review on a Recipe with the highest Like count, pinned to the top of the Rev
 _Avoid_: top review, featured review
 
 ## Shopping List
-A named list of items to buy, owned by a User (private, up to 10, always at least one) or shared by a Household (at most one, see Shared Shopping List). It has a target Pantry, which Shopping Trip Completion fills, and a current Shopping Trip plus past ones retained for price history and reuse. Contains Shopping List Items.
+A named list of items to buy, owned by a User (private, up to 10, always at least one) or shared by a Household (at most one, see Shared Shopping List). It has a target Pantry, which Shopping Trip Completion fills, and a current Shopping Trip plus past ones retained for price history and reuse. Contains Shopping List Items. If its target Pantry is deleted, the user picks a new one.
 _Avoid_: cart, grocery list (informal), basket
 
 ## Shopping Trip

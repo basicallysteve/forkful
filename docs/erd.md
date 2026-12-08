@@ -247,7 +247,7 @@ erDiagram
     %% Shopping
     SHOPPING_LISTS {
         serial id PK
-        int user_id FK "ON DELETE CASCADE, one active list per user"
+        int user_id FK "ON DELETE CASCADE, one active list per user. PLANNED (#59): the rule becomes one active trip per container"
         int container_id FK "PLANNED (#59, February 2027), ON DELETE CASCADE, the active unique index moves from user_id to container_id"
         enum status "shopping_list_status: active, archived. Default active"
         timestamp date_added "default now"
@@ -414,4 +414,11 @@ erDiagram
     HOUSEHOLDS |o--o| SHOPPING_LIST_CONTAINERS : "PLANNED: shares, CASCADE"
     SHOPPING_LIST_CONTAINERS ||--o{ SHOPPING_LISTS : "PLANNED: trips, CASCADE"
     PANTRIES |o--o{ SHOPPING_LIST_CONTAINERS : "PLANNED: target, SET NULL"
+    USERS |o--o{ HOUSEHOLDS : "PLANNED: owns (owner_user_id), SET NULL"
+    USERS |o--o{ HOUSEHOLD_JOIN_LINKS : "PLANNED: created by (created_by_user_id), SET NULL"
+    USERS |o--o{ HOUSEHOLD_JOIN_LINKS : "PLANNED: used by (used_by_user_id), SET NULL"
+    USERS |o--o{ PANTRIES : "PLANNED: shared by (shared_by_user_id), SET NULL"
+    USERS |o--o{ SHOPPING_LIST_CONTAINERS : "PLANNED: shared by (shared_by_user_id), SET NULL"
+    PANTRIES |o--o{ USERS : "PLANNED: last used (last_pantry_id), SET NULL"
+    USERS |o--o{ SHOPPING_LIST_ITEMS : "PLANNED: added by (added_by_user_id), SET NULL"
 ```
