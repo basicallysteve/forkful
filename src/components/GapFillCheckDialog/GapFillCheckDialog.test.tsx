@@ -51,7 +51,7 @@ describe('GapFillCheckDialog (#613)', () => {
     const props = setup()
     fireEvent.click(screen.getByLabelText(/Rice/))
     fireEvent.click(screen.getByRole('button', { name: 'Add selected' }))
-    expect(props.onAdd).toHaveBeenCalledWith([{ foodId: 2, unit: 'Tbs' }])
+    expect(props.onAdd).toHaveBeenCalledWith([2])
   })
 
   it('Skip calls onSkip and not onAdd', () => {
@@ -71,19 +71,21 @@ describe('GapFillCheckDialog (#613)', () => {
 
   describe('one Food in two units', () => {
     const twoUnits = [
-      { foodId: 1, name: 'Rice', amount: 0.5, unit: 'lb', fillLevel: 'almost_empty' as const },
-      { foodId: 1, name: 'Rice', amount: 2, unit: 'cup', fillLevel: 'almost_empty' as const },
+      { foodId: 1, name: 'Rice', amount: 1, unit: 'cup', fillLevel: 'almost_empty' as const },
+      { foodId: 1, name: 'Rice', amount: 2, unit: 'Tbs', fillLevel: 'almost_empty' as const },
       { foodId: 2, name: 'Olive Oil', amount: 2, unit: 'Tbs', fillLevel: 'partially_used' as const },
     ]
 
-    it('gives every row a unique checkbox id', () => {
+    it('shows one row per Food with the amounts joined and the Fill Level once', () => {
       setup({ check: twoUnits })
-      const ids = boxes().map((b) => b.id)
-      expect(new Set(ids).size).toBe(ids.length)
-      expect(boxes()).toHaveLength(4)
+      expect(screen.getAllByText('Rice')).toHaveLength(1)
+      expect(screen.getByText('1 cup + 2 Tbs')).toBeTruthy()
+      expect(screen.getAllByText('Almost empty')).toHaveLength(1)
+      // Select all + one box per Food.
+      expect(boxes()).toHaveLength(3)
     })
 
-    it('Select all unticks and reticks every row, and the master box follows the rows', () => {
+    it('Select all unticks and reticks every row', () => {
       setup({ check: twoUnits })
       fireEvent.click(screen.getByLabelText('Select all'))
       expect(boxes().every((b) => !b.checked)).toBe(true)
@@ -91,32 +93,23 @@ describe('GapFillCheckDialog (#613)', () => {
       expect(boxes().every((b) => b.checked)).toBe(true)
     })
 
-    it('Select all then Add selected sends every row', () => {
+    it('Add selected sends each Food id once', () => {
       const props = setup({ check: twoUnits })
       fireEvent.click(screen.getByRole('button', { name: 'Add selected' }))
-      expect(props.onAdd).toHaveBeenCalledWith([
-        { foodId: 1, unit: 'lb' },
-        { foodId: 1, unit: 'cup' },
-        { foodId: 2, unit: 'Tbs' },
-      ])
+      expect(props.onAdd).toHaveBeenCalledWith([1, 2])
     })
 
-    it('unticking one unit of a Food sends only the other unit', () => {
+    it('unticking the Food drops it whole', () => {
       const props = setup({ check: twoUnits })
-      fireEvent.click(screen.getByLabelText(/0\.5 lb/))
+      fireEvent.click(screen.getByLabelText(/Rice/))
       fireEvent.click(screen.getByRole('button', { name: 'Add selected' }))
-      expect(props.onAdd).toHaveBeenCalledWith([
-        { foodId: 1, unit: 'cup' },
-        { foodId: 2, unit: 'Tbs' },
-      ])
+      expect(props.onAdd).toHaveBeenCalledWith([2])
     })
 
-    it('sends nothing for a Food once every row of it is unticked', () => {
-      const props = setup({ check: twoUnits })
-      fireEvent.click(screen.getByLabelText(/0\.5 lb/))
-      fireEvent.click(screen.getByLabelText(/2 cup/))
-      fireEvent.click(screen.getByRole('button', { name: 'Add selected' }))
-      expect(props.onAdd).toHaveBeenCalledWith([{ foodId: 2, unit: 'Tbs' }])
+    it('shows the first Fill Level when a Food lines disagree', () => {
+      setup({ check: [twoUnits[0], { ...twoUnits[1], fillLevel: 'partially_used' as const }] })
+      expect(screen.getByText('Almost empty')).toBeTruthy()
+      expect(screen.queryByText('Partially used')).toBeNull()
     })
   })
 })

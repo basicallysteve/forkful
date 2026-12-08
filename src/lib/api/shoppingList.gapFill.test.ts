@@ -22,10 +22,9 @@ describe('apiFillPantryGapFromRecipe (#613)', () => {
     expect(body()).toEqual({ recipeShortId: 'abc12345', include: [] })
   })
 
-  it('sends the chosen (Food, unit) pairs', async () => {
-    const include = [{ foodId: 3, unit: 'cup' }, { foodId: 3, unit: 'Tbs' }]
-    await apiFillPantryGapFromRecipe('abc12345', include)
-    expect(body().include).toEqual(include)
+  it('sends the chosen Food ids', async () => {
+    await apiFillPantryGapFromRecipe('abc12345', [3, 7])
+    expect(body().include).toEqual([3, 7])
   })
 
   it('returns a Gap-Fill Check as is', async () => {

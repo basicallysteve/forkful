@@ -33,10 +33,12 @@ describe('POST /api/shopping-list/gap-fill', () => {
 
   it.each([
     ['not an array', 'rice'],
-    ['bare Food ids', [7]],
-    ['a missing unit', [{ foodId: 7 }]],
-    ['a non-integer foodId', [{ foodId: 'x', unit: 'g' }]],
-    ['an empty unit', [{ foodId: 7, unit: '' }]],
+    ['a { foodId, unit } object', [{ foodId: 7, unit: 'lb' }]],
+    ['a string id', ['7']],
+    ['a non-integer id', [1.5]],
+    ['a zero id', [0]],
+    ['a negative id', [-3]],
+    ['null', [null]],
   ])('returns 400 when include is malformed (%s)', async (_label, include) => {
     const res = await POST(postRequest({ recipeShortId: 'abc', include }))
     expect(res.status).toBe(400)
@@ -57,10 +59,10 @@ describe('POST /api/shopping-list/gap-fill', () => {
   it('returns 201 and passes include through when lines are written', async () => {
     ;(fillPantryGapFromRecipe as Mock).mockResolvedValue({ items: [], skippedFullyStocked: 0 })
 
-    const res = await POST(postRequest({ recipeShortId: 'abc', include: [{ foodId: 7, unit: 'lb' }] }))
+    const res = await POST(postRequest({ recipeShortId: 'abc', include: [7] }))
 
     expect(res.status).toBe(201)
-    expect(fillPantryGapFromRecipe).toHaveBeenCalledWith(42, 'abc', { include: [{ foodId: 7, unit: 'lb' }] })
+    expect(fillPantryGapFromRecipe).toHaveBeenCalledWith(42, 'abc', { include: [7] })
   })
 
   it('returns 404 when the recipe is not found', async () => {
