@@ -1,5 +1,5 @@
 import { apiFetch, ensureOk } from './errors'
-import type { PantryItem, ClearedPantryItem, PantryQueryOptions, IngredientMatch, PantryMatchOption, PreparedMealDeduction } from '@/types/PantryItem'
+import type { PantryItem, ClearedPantryItem, FillLevel, PantryQueryOptions, IngredientMatch, PantryMatchOption, PreparedMealDeduction } from '@/types/PantryItem'
 
 type RawPantryItem = Omit<PantryItem, 'expirationDate' | 'addedDate' | 'frozenDate'> & {
   expirationDate: string | null
@@ -29,6 +29,8 @@ export type CreatePantryItemData = {
 
 export type UpdatePantryItemData = Partial<Omit<CreatePantryItemData, 'foodId'>> & {
   frozenDate?: string | null
+  // 'empty' uses the item up (the server removes it and answers with clearedPantryItems); null returns to Exact Tracking.
+  fillLevel?: FillLevel | 'empty' | null
 }
 
 export async function apiFetchPantryItems(options: PantryQueryOptions = {}): Promise<PantryItem[]> {

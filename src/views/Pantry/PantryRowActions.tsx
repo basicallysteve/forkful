@@ -9,17 +9,27 @@ import type { MenuItem, MenuItemOptions } from 'primereact/menuitem'
 type PantryRowActionsProps = {
   itemId: number
   itemName: string
-  frozen: boolean
-  onFreeze: () => void
-  onThaw: () => void
-  onDelete: () => void
+  // The full menu needs these; a levelOnly menu never shows them, so they may be left out.
+  frozen?: boolean
+  onFreeze?: () => void
+  onThaw?: () => void
+  onDelete?: () => void
   // Set only for items that can be logged (#540); adds Log at the top of the menu.
   onAte?: () => void
+  // Fill Level entries (#606): absent for a Prepared Meal. onTrackByLevel is set only on Exact rows.
+  onSetLevel?: () => void
+  onTrackByLevel?: () => void
+  // A menu with only the level entries, for the card view where the other actions are inline buttons.
+  levelOnly?: boolean
+  // Which edge of the popup lines up with the trigger; the card trigger sits at the left, so it needs "left".
+  popupAlignment?: "left" | "right"
 }
+
+const noop = () => {}
 
 // Overflow menu that replaces the inline Freeze / Edit / Delete buttons in the mid-width table range.
 // Delete sits last, behind a separator, so it can't be hit by a slip meant for Edit.
-export default function PantryRowActions({ itemId, itemName, frozen, onFreeze, onThaw, onDelete, onAte }: PantryRowActionsProps) {
+export default function PantryRowActions({ itemId, itemName, frozen = false, onFreeze = noop, onThaw = noop, onDelete = noop, onAte, onSetLevel, onTrackByLevel, levelOnly = false, popupAlignment = "right" }: PantryRowActionsProps) {
   const menu = useRef<Menu>(null)
   const [open, setOpen] = useState(false)
   const wrapper = useRef<HTMLDivElement>(null)
@@ -60,8 +70,13 @@ export default function PantryRowActions({ itemId, itemName, frozen, onFreeze, o
     }
   }
 
-  const items: MenuItem[] = [
+  const levelItems: MenuItem[] = [
+    ...(onSetLevel ? [commandItem('Set level', onSetLevel)] : []),
+    ...(onTrackByLevel ? [commandItem('Track by fill level', onTrackByLevel)] : []),
+  ]
+  const items: MenuItem[] = levelOnly ? levelItems : [
     ...(onAte ? [commandItem('Log', onAte)] : []),
+    ...levelItems,
     frozen ? commandItem('Thaw', onThaw) : commandItem('Freeze', onFreeze),
     {
       label: 'Edit',
@@ -75,16 +90,18 @@ export default function PantryRowActions({ itemId, itemName, frozen, onFreeze, o
     commandItem('Delete', onDelete, 'pantry-menu-danger'),
   ]
 
+  if (levelOnly && levelItems.length === 0) return null
+
   return (
-    <div className="pantry-row-actions" ref={wrapper} onKeyDown={handleMenuKeyDown}>
-      <Menu model={items} popup ref={menu} id={menuId} popupAlignment="right" className="pantry-row-menu" onShow={() => setOpen(true)} onHide={() => setOpen(false)} appendTo={typeof document === 'undefined' ? undefined : document.body} />
+    <div className={`pantry-row-actions${levelOnly ? ' pantry-row-actions-level' : ''}`} ref={wrapper} onKeyDown={handleMenuKeyDown}>
+      <Menu model={items} popup ref={menu} id={menuId} popupAlignment={popupAlignment} className={`pantry-row-menu${levelOnly ? ' pantry-row-menu-level' : ''}`} onShow={() => setOpen(true)} onHide={() => setOpen(false)} appendTo={typeof document === 'undefined' ? undefined : document.body} />
       <Button
         type="button"
         icon="pi pi-ellipsis-h"
         text
         rounded
         className="pantry-row-actions-trigger"
-        aria-label={`Actions for ${itemName}`}
+        aria-label={`${levelOnly ? 'Level actions' : 'Actions'} for ${itemName}`}
         aria-haspopup="menu"
         aria-controls={menuId}
         aria-expanded={open}

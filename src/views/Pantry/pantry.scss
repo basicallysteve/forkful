@@ -538,6 +538,7 @@
         justify-content: space-between;
         gap: 12px;
         font-size: 13px;
+        align-items: center; // the 44px level badge makes its row taller; keep label and value level
 
         .detail-label {
           color: var(--fork-muted);
@@ -631,9 +632,48 @@
     }
   }
 
-  // The overflow menu trigger only replaces the inline buttons in the mid-width table range.
+  // The overflow menu trigger replaces the inline buttons in the mid-width table range; elsewhere it sits
+  // beside them (it holds the Fill Level entries, #606). Cards use the level-only menu.
   .pantry-row-actions {
     display: none;
+    vertical-align: middle;
+  }
+
+  .pantry-row-actions-level {
+    display: inline-block;
+  }
+
+  .pantry-cards .pantry-row-actions-level {
+    display: block;
+  }
+
+  .item-actions {
+    display: inline-flex;
+    vertical-align: middle;
+  }
+
+  .pantry-table td:last-child,
+  .pantry-table td:has(.fill-level-badge) {
+    white-space: nowrap;
+  }
+
+  .fill-level-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 4px;
+    margin-left: 4px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    border-radius: 8px;
+
+    &:focus-visible {
+      outline: 2px solid var(--fork-focus-ring);
+      outline-offset: 2px;
+    }
   }
 
   // Mid-width table range (721-960px): too narrow for three inline buttons per row, so collapse them
@@ -645,6 +685,10 @@
 
     .pantry-row-actions {
       display: block;
+    }
+
+    .pantry-row-actions-level {
+      display: none;
     }
 
     // Even with the menu the table overflows sideways at 12px padding (measured: 92px at 721px,
@@ -706,6 +750,12 @@
   height: 2.5rem;
   color: var(--fork-text);
 
+  // Touch target of at least 44px for the card's level menu.
+  .pantry-row-actions-level & {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
   &:hover {
     background: var(--accent-hover);
     color: var(--fork-text);
@@ -720,6 +770,13 @@
 
 .pantry-row-menu.p-menu {
   min-width: 10rem;
+
+  // The level-only menu has one entry: size it to its content instead of the default width.
+  &.pantry-row-menu-level {
+    width: auto;
+    min-width: 0;
+  }
+
   background: var(--fork-panel);
   border: 1px solid var(--fork-border);
   box-shadow: 0 6px 18px var(--shadow-container);
@@ -1073,4 +1130,42 @@
     outline: 2px solid var(--fork-focus-ring);
     outline-offset: 2px;
   }
+}
+
+// Level picker dialog (rendered in a portal, so outside .pantry-list).
+.fill-level-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fill-level-option {
+  min-height: 44px;
+  padding: 0 14px;
+  text-align: left;
+  font: inherit;
+  color: var(--fork-text);
+  background: var(--fork-panel-strong);
+  border: 1px solid var(--fork-border);
+  border-radius: 8px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--accent-hover);
+  }
+
+  &.is-current {
+    border-color: var(--fork-focus-ring);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--fork-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.fill-level-hint {
+  margin: 12px 0 0;
+  font-size: 0.85rem;
+  color: var(--fork-muted);
 }
