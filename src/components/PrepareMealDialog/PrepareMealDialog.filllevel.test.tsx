@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import PrepareMealDialog from './PrepareMealDialog'
 import type { Recipe } from '@/types/Recipe'
-import type { IngredientMatch } from '@/lib/pantry'
+import type { IngredientMatch } from '@/types/PantryItem'
 
 const { apiFetchIngredientPantryMatches } = vi.hoisted(() => ({ apiFetchIngredientPantryMatches: vi.fn() }))
 vi.mock('@/lib/api/pantry', () => ({

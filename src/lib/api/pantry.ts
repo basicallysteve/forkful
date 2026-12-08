@@ -1,6 +1,5 @@
 import { apiFetch, ensureOk } from './errors'
-import type { PantryItem, ClearedPantryItem } from '@/types/PantryItem'
-import type { PantryQueryOptions, IngredientMatch, PantryMatchOption, PreparedMealDeduction } from '@/lib/pantry'
+import type { PantryItem, ClearedPantryItem, PantryQueryOptions, IngredientMatch, PantryMatchOption, PreparedMealDeduction } from '@/types/PantryItem'
 
 type RawPantryItem = Omit<PantryItem, 'expirationDate' | 'addedDate' | 'frozenDate'> & {
   expirationDate: string | null

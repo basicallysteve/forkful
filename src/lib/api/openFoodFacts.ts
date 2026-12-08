@@ -16,4 +16,4 @@ export async function apiGetProductByBarcode(barcode: string): Promise<OFFProduc
   return data.product ?? null
 }
 
-export { mapOFFProductToFood, mapOFFProductToProduct } from '@/lib/openFoodFacts'
+export { mapOFFProductToFood, mapOFFProductToProduct } from '@/utils/openFoodFactsMapping'
