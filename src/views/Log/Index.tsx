@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Carousel } from 'primereact/carousel'
@@ -105,6 +105,8 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
   )
 }
 
+const subscribeNever = () => () => {}
+
 export default function Log({ mealSlots }: { mealSlots: string[] }) {
   const entries = useFoodLogStore((state) => state.entries)
   const setDailyLog = useFoodLogStore((state) => state.setDailyLog)
@@ -117,9 +119,11 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   const dateParam = useSearchParams().get('date')
   // The URL holds the viewed day (/log?date=YYYY-MM-DD); a missing or invalid date means today.
   const urlDate = isValidLogDate(dateParam) ? dateParam : null
-  const [today, setToday] = useState<string>(() => getTodayDateString())
+  // Today is the browser's local day, so it is resolved after mount: the server (UTC) can be a day ahead of the
+  // client in the evening, and a server-rendered date would then fail hydration (#624, #553).
+  const today = useSyncExternalStore(subscribeNever, getTodayDateString, () => null)
   const viewed = urlDate ?? today
-  const isToday = viewed === today
+  const isToday = urlDate === null || viewed === today
   // How the fetch for a day ended; no outcome for the viewed day yet means it is still loading.
   const [outcome, setOutcome] = useState<{ day: string; status: 'ok' | 'error' | 'signin' } | null>(null)
   const settled = outcome?.day === viewed ? outcome.status : null
@@ -228,6 +232,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
 
   useEffect(() => {
     let stale = false
+    if (viewed === null) return
     apiFetchDailyLog(viewed)
       .then((log) => {
         if (stale) return
@@ -241,7 +246,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   }, [viewed, setDailyLog])
 
   function goToDay(day: string) {
-    router.push(day === today ? '/log' : `/log?date=${day}`)
+    router.push(day === (today ?? getTodayDateString()) ? '/log' : `/log?date=${day}`)
   }
 
   const total = useMemo(() => sumMacros(entries), [entries])
@@ -251,14 +256,13 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   const hasMissing = entries.some((e) => e.nutritionStatus === 'incomplete')
   const groups = useMemo(() => groupEntriesBySlot(entries, mealSlots), [entries, mealSlots])
   // Logging files under the day being viewed, so off today the buttons name it.
-  const logLabel = isToday ? '+ Log food' : `+ Log food to ${formatLogDay(viewed)}`
+  const logLabel = isToday || viewed === null ? '+ Log food' : `+ Log food to ${formatLogDay(viewed)}`
   const showEntries = !loading && !needsSignIn && !fetchError
 
   function handleLogged(entry: FoodLogEntry) {
     // The dialog works out the day at each write, so a log submitted after midnight lands on the new
     // day: follow it (the effect above reloads that day's log) instead of mixing days in the list.
     if (entry.logDate && entry.logDate !== viewed) {
-      setToday(getTodayDateString())
       goToDay(entry.logDate)
       return
     }
@@ -279,15 +283,15 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
         <div className="daily-log-header">
           <p className="daily-log-label">Food Logging</p>
           <h1 className="daily-log-title">{isToday ? "Today's Log" : 'Daily Log'}</h1>
-          <DateNavigator
+          {viewed !== null && <DateNavigator
             value={viewed}
             onChange={goToDay}
             markedDays={apiFetchLoggedDays}
             // The viewed day's dot follows the live list (a log or delete updates it at once).
             valueMarked={loading ? undefined : entries.length > 0}
-          />
+          />}
           {!isToday && (
-            <button type="button" className="daily-log-today-chip" onClick={() => goToDay(today)}>Back to today</button>
+            <button type="button" className="daily-log-today-chip" onClick={() => goToDay(getTodayDateString())}>Back to today</button>
           )}
         </div>
 
@@ -326,7 +330,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
             )}
           </p>
         ) : entries.length === 0 ? (
-          <p className="daily-log-empty">{isToday ? 'Nothing logged yet today.' : `Nothing logged on ${formatLogDay(viewed)}.`} Use “{logLabel}” below to start.</p>
+          <p className="daily-log-empty">{isToday || viewed === null ? 'Nothing logged yet today.' : `Nothing logged on ${formatLogDay(viewed)}.`} Use “{logLabel}” below to start.</p>
         ) : null}
 
         {actionError && <p className="daily-log-error" role="alert">{actionError}</p>}
