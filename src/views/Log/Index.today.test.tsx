@@ -36,4 +36,13 @@ describe('Log "today" and the server/client clock gap (#624, #553)', () => {
     expect(apiFetchDailyLog).toHaveBeenCalledWith('2026-12-07')
     expect(apiFetchDailyLog).not.toHaveBeenCalledWith('2026-12-08')
   })
+
+  it('reserves the date navigator space before today resolves, with no date text', () => {
+    const html = renderToString(<Log mealSlots={SLOTS} />)
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const placeholder = doc.querySelector('.date-navigator-placeholder')
+    expect(placeholder).not.toBeNull()
+    expect(placeholder?.getAttribute('aria-hidden')).toBe('true')
+    expect(placeholder?.textContent).toBe('')
+  })
 })
