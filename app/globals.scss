@@ -16,6 +16,22 @@
 @use '../src/views/ShoppingList/shoppingList';
 @use '../src/components/OpenFoodFactsImport/off-import';
 
+// ── Touch inputs (#274, #707) ─────────────────────────────────────────────────
+// iOS Safari zooms the page when a focused field is under 16px. Touch devices only (desktop sizes are
+// unchanged). !important is deliberate: screen rules like `.foo .bar input` outrank any global selector,
+// and chasing each one would let the next new input regress; the floor must win everywhere.
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea,
+  .p-inputtext,
+  .p-dropdown-label,
+  .p-autocomplete-input,
+  .p-inputnumber-input {
+    font-size: 16px !important;
+  }
+}
+
 // ── Global element resets ─────────────────────────────────────────────────────
 :root {
   // One height for form controls (inputs, dropdowns, selects, dates) so rows line up (#223)
