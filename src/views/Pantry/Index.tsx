@@ -66,6 +66,8 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
   const [eating, setEating] = useState<LoggablePantryItem | null>(null)
   // The Pantry Item the level picker is open on (#606), or null when closed.
   const [levelTarget, setLevelTarget] = useState<PantryItem | null>(null)
+  // Per item: the chain of level saves in flight, the last server-confirmed item and how many are queued.
+  const levelQueues = useRef(new Map<number, { chain: Promise<void>; confirmed: PantryItem; pending: number }>())
 
   const [pending, setPending] = useState<PendingDelete[]>([])
   const pendingTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
@@ -281,24 +283,36 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
     return item.fillLevel ? { onSetLevel: () => setLevelTarget(item) } : { onTrackByLevel: () => handleTrackByLevel(item) }
   }
 
-  // The picker opens from the badge or the menu's "Set level".
+  // The picker opens from the badge or the menu's "Set level". Changes to one item are sent one after
+  // another, so the last pick is the last request and wins on screen and on the server. A failure
+  // restores the last level the server confirmed, but only if no later pick is waiting behind it.
   async function applyLevel(item: PantryItem, level: FillLevel | 'empty', keepAmount = false) {
     setActionError(null)
-    const previous = item
+    const state = levelQueues.current.get(item.id) ?? { chain: Promise.resolve(), confirmed: item, pending: 0 }
+    levelQueues.current.set(item.id, state)
+    state.pending += 1
     if (level !== 'empty') updateItem({ ...item, fillLevel: level })
-    try {
-      const data: UpdatePantryItemData = keepAmount && level !== 'empty' ? { fillLevel: level, currentSizeAmount: item.currentSize.size } : { fillLevel: level }
-      const { item: saved, clearedPantryItems } = await apiUpdatePantryItemWithCleared(item.id, data)
-      if (clearedPantryItems.length > 0) {
-        deleteItem(item.id)
-        showUsedUp(clearedPantryItems)
-      } else {
-        updateItem(saved)
+    const run = async () => {
+      try {
+        const data: UpdatePantryItemData = keepAmount && level !== 'empty' ? { fillLevel: level, currentSizeAmount: item.currentSize.size } : { fillLevel: level }
+        const { item: saved, clearedPantryItems } = await apiUpdatePantryItemWithCleared(item.id, data)
+        state.confirmed = saved
+        if (clearedPantryItems.length > 0) {
+          deleteItem(item.id)
+          showUsedUp(clearedPantryItems)
+        } else if (state.pending === 1) {
+          updateItem(saved)
+        }
+      } catch {
+        if (state.pending === 1) updateItem(state.confirmed)
+        toast.current?.show({ severity: 'error', summary: `Could not change the level of ${itemDisplayName(item)}`, detail: 'Please try again.', life: 4000 })
+      } finally {
+        state.pending -= 1
+        if (state.pending === 0) levelQueues.current.delete(item.id)
       }
-    } catch {
-      updateItem(previous)
-      toast.current?.show({ severity: 'error', summary: `Could not change the level of ${itemDisplayName(item)}`, detail: 'Please try again.', life: 4000 })
     }
+    state.chain = state.chain.then(run)
+    await state.chain
   }
 
   function handlePickLevel(level: FillLevel | 'empty') {
@@ -591,7 +605,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                             Delete
                           </button>
                         </div>
-                        <PantryRowActions levelOnly itemId={item.id} itemName={itemDisplayName(item)} frozen={false} onFreeze={() => {}} onThaw={() => {}} onDelete={() => {}} {...levelHandlers(item)} />
+                        <PantryRowActions levelOnly itemId={item.id} itemName={itemDisplayName(item)} {...levelHandlers(item)} />
                         <PantryRowActions
                           itemId={item.id}
                           itemName={itemDisplayName(item)}
@@ -688,7 +702,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                       <div className="card-actions">
                         <div className="card-actions-group">
                           {item.sourceType !== 'recipe' && (
-                            <PantryRowActions levelOnly itemId={item.id} itemName={itemDisplayName(item)} frozen={false} onFreeze={() => {}} onThaw={() => {}} onDelete={() => {}} popupAlignment="left" {...levelHandlers(item)} />
+                            <PantryRowActions levelOnly itemId={item.id} itemName={itemDisplayName(item)} popupAlignment="left" {...levelHandlers(item)} />
                           )}
                           {ateHandlers.has(item.id) && (
                             <button

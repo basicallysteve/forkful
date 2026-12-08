@@ -9,10 +9,11 @@ import type { MenuItem, MenuItemOptions } from 'primereact/menuitem'
 type PantryRowActionsProps = {
   itemId: number
   itemName: string
-  frozen: boolean
-  onFreeze: () => void
-  onThaw: () => void
-  onDelete: () => void
+  // The full menu needs these; a levelOnly menu never shows them, so they may be left out.
+  frozen?: boolean
+  onFreeze?: () => void
+  onThaw?: () => void
+  onDelete?: () => void
   // Set only for items that can be logged (#540); adds Log at the top of the menu.
   onAte?: () => void
   // Fill Level entries (#606): absent for a Prepared Meal. onTrackByLevel is set only on Exact rows.
@@ -24,9 +25,11 @@ type PantryRowActionsProps = {
   popupAlignment?: "left" | "right"
 }
 
+const noop = () => {}
+
 // Overflow menu that replaces the inline Freeze / Edit / Delete buttons in the mid-width table range.
 // Delete sits last, behind a separator, so it can't be hit by a slip meant for Edit.
-export default function PantryRowActions({ itemId, itemName, frozen, onFreeze, onThaw, onDelete, onAte, onSetLevel, onTrackByLevel, levelOnly = false, popupAlignment = "right" }: PantryRowActionsProps) {
+export default function PantryRowActions({ itemId, itemName, frozen = false, onFreeze = noop, onThaw = noop, onDelete = noop, onAte, onSetLevel, onTrackByLevel, levelOnly = false, popupAlignment = "right" }: PantryRowActionsProps) {
   const menu = useRef<Menu>(null)
   const [open, setOpen] = useState(false)
   const wrapper = useRef<HTMLDivElement>(null)
@@ -91,7 +94,7 @@ export default function PantryRowActions({ itemId, itemName, frozen, onFreeze, o
 
   return (
     <div className={`pantry-row-actions${levelOnly ? ' pantry-row-actions-level' : ''}`} ref={wrapper} onKeyDown={handleMenuKeyDown}>
-      <Menu model={items} popup ref={menu} id={menuId} popupAlignment={popupAlignment} className="pantry-row-menu" onShow={() => setOpen(true)} onHide={() => setOpen(false)} appendTo={typeof document === 'undefined' ? undefined : document.body} />
+      <Menu model={items} popup ref={menu} id={menuId} popupAlignment={popupAlignment} className={`pantry-row-menu${levelOnly ? ' pantry-row-menu-level' : ''}`} onShow={() => setOpen(true)} onHide={() => setOpen(false)} appendTo={typeof document === 'undefined' ? undefined : document.body} />
       <Button
         type="button"
         icon="pi pi-ellipsis-h"

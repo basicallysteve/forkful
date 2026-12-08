@@ -538,6 +538,7 @@
         justify-content: space-between;
         gap: 12px;
         font-size: 13px;
+        align-items: center; // the 44px level badge makes its row taller; keep label and value level
 
         .detail-label {
           color: var(--fork-muted);
@@ -749,6 +750,12 @@
   height: 2.5rem;
   color: var(--fork-text);
 
+  // Touch target of at least 44px for the card's level menu.
+  .pantry-row-actions-level & {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
   &:hover {
     background: var(--accent-hover);
     color: var(--fork-text);
@@ -763,6 +770,13 @@
 
 .pantry-row-menu.p-menu {
   min-width: 10rem;
+
+  // The level-only menu has one entry: size it to its content instead of the default width.
+  &.pantry-row-menu-level {
+    width: auto;
+    min-width: 0;
+  }
+
   background: var(--fork-panel);
   border: 1px solid var(--fork-border);
   box-shadow: 0 6px 18px var(--shadow-container);
