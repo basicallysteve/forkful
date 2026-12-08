@@ -319,6 +319,20 @@ describe('PATCH /api/users/[id] — password', () => {
     expect(updateUserPassword).not.toHaveBeenCalled()
   })
 
+  it('returns 400 for a weak newPassword the length check used to let through (#650)', async () => {
+    const { request, params } = makeRequest('42', {
+      action: 'password',
+      currentPassword: 'OldPass1!',
+      newPassword: 'aaaaaaaa',
+    })
+
+    const res = await PATCH(request, { params })
+
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'Password must be at least 8 characters with uppercase, lowercase, number, and special character' })
+    expect(updateUserPassword).not.toHaveBeenCalled()
+  })
+
   it('returns 400 with specific message when currentPassword is missing', async () => {
     const { request, params } = makeRequest('42', { action: 'password', newPassword: 'NewPass1!' })
 
