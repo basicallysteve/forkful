@@ -7,6 +7,10 @@ export type FillLevel = 'full' | 'partially_used' | 'almost_empty'
 // up returns a list of these as `clearedPantryItems`, so the client can offer Undo.
 export type ClearedPantryItem = { id: number; name: string }
 
+// A Fill Level item whose level a use changed (#608). `from` lets the client restore it ("No, keep it").
+// needsCheck is false when the level dropped on its own (Full), true when it is a suggestion to confirm.
+export type FillLevelChange = { pantryItemId: number; name: string; from: FillLevel; to: FillLevel; needsCheck: boolean }
+
 export type PantryItemStatus = 'expired' | 'expiring-soon' | 'good'
 
 type ServingSize = {

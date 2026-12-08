@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { estimateForLevel, suggestLevel, levelAfterUse, fillLevelLabel } from './fillLevel'
+import { estimateForLevel, suggestLevel, levelAfterUse, fillLevelLabel, levelChangeAfterUse } from './fillLevel'
 
 describe('fillLevelLabel (#609)', () => {
   it('names each level for display', () => {
@@ -43,5 +43,23 @@ describe('levelAfterUse', () => {
     expect(levelAfterUse('partially_used', 6, 16)).toBe('partially_used')
     expect(levelAfterUse('partially_used', 3, 16)).toBe('almost_empty')
     expect(levelAfterUse('almost_empty', 0, 16)).toBe('empty')
+  })
+})
+
+describe('levelChangeAfterUse (#608)', () => {
+  it('drops a Full item to partially_used without a check', () => {
+    expect(levelChangeAfterUse('full', 12, 16)).toEqual({ to: 'partially_used', needsCheck: false })
+  })
+  it('suggests a level for a Partially used item and asks for a check', () => {
+    expect(levelChangeAfterUse('partially_used', 5, 16)).toEqual({ to: 'partially_used', needsCheck: true })
+    expect(levelChangeAfterUse('partially_used', 2, 16)).toEqual({ to: 'almost_empty', needsCheck: true })
+  })
+  it('suggests a level for an Almost empty item and asks for a check', () => {
+    expect(levelChangeAfterUse('almost_empty', 3, 16)).toEqual({ to: 'almost_empty', needsCheck: true })
+  })
+  it('returns null when nothing is left, whatever the level', () => {
+    expect(levelChangeAfterUse('full', 0, 16)).toBeNull()
+    expect(levelChangeAfterUse('partially_used', 0, 16)).toBeNull()
+    expect(levelChangeAfterUse('almost_empty', 0, 16)).toBeNull()
   })
 })

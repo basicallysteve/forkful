@@ -53,3 +53,14 @@ export function levelAfterUse(level: FillLevel, currentAfterUse: number, origina
   if (level === 'full') return currentAfterUse <= 0 ? 'empty' : 'partially_used'
   return suggestLevel(currentAfterUse, originalAmount)
 }
+
+/**
+ * The level a Fill Level item takes after a use, and whether the User should check it (ADR-0038).
+ * A Full item drops to Partially used on its own (no check); the other levels get a suggestion the User
+ * confirms. Null when the use leaves nothing: the item is removed instead (#555).
+ */
+export function levelChangeAfterUse(from: FillLevel, currentAfterUse: number, originalAmount: number): { to: FillLevel; needsCheck: boolean } | null {
+  const to = levelAfterUse(from, currentAfterUse, originalAmount)
+  if (to === 'empty') return null
+  return { to, needsCheck: from !== 'full' }
+}
