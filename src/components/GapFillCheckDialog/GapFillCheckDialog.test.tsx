@@ -68,4 +68,48 @@ describe('GapFillCheckDialog (#613)', () => {
     expect(props.onAdd).not.toHaveBeenCalled()
     expect(props.onSkip).not.toHaveBeenCalled()
   })
+
+  describe('one Food in two units', () => {
+    const twoUnits = [
+      { foodId: 1, name: 'Rice', amount: 0.5, unit: 'lb', fillLevel: 'almost_empty' as const },
+      { foodId: 1, name: 'Rice', amount: 2, unit: 'cup', fillLevel: 'almost_empty' as const },
+      { foodId: 2, name: 'Olive Oil', amount: 2, unit: 'Tbs', fillLevel: 'partially_used' as const },
+    ]
+
+    it('gives every row a unique checkbox id', () => {
+      setup({ check: twoUnits })
+      const ids = boxes().map((b) => b.id)
+      expect(new Set(ids).size).toBe(ids.length)
+      expect(boxes()).toHaveLength(4)
+    })
+
+    it('Select all unticks and reticks every row, and the master box follows the rows', () => {
+      setup({ check: twoUnits })
+      fireEvent.click(screen.getByLabelText('Select all'))
+      expect(boxes().every((b) => !b.checked)).toBe(true)
+      fireEvent.click(screen.getByLabelText('Select all'))
+      expect(boxes().every((b) => b.checked)).toBe(true)
+    })
+
+    it('Add selected sends each Food id once', () => {
+      const props = setup({ check: twoUnits })
+      fireEvent.click(screen.getByRole('button', { name: 'Add selected' }))
+      expect(props.onAdd).toHaveBeenCalledWith([1, 2])
+    })
+
+    it('keeps a Food in the include list while any of its rows is ticked', () => {
+      const props = setup({ check: twoUnits })
+      fireEvent.click(screen.getByLabelText(/0\.5 lb/))
+      fireEvent.click(screen.getByRole('button', { name: 'Add selected' }))
+      expect(props.onAdd).toHaveBeenCalledWith([1, 2])
+    })
+
+    it('drops the Food once every row of it is unticked', () => {
+      const props = setup({ check: twoUnits })
+      fireEvent.click(screen.getByLabelText(/0\.5 lb/))
+      fireEvent.click(screen.getByLabelText(/2 cup/))
+      fireEvent.click(screen.getByRole('button', { name: 'Add selected' }))
+      expect(props.onAdd).toHaveBeenCalledWith([2])
+    })
+  })
 })
