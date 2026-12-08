@@ -1,0 +1,56 @@
+.gap-fill-check-dialog {
+  max-width: calc(100vw - 24px);
+
+  .gap-fill-intro,
+  .gap-fill-note {
+    margin: 0;
+    font-size: 13px;
+    color: var(--fork-muted);
+  }
+
+  .gap-fill-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .gap-fill-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--fork-text);
+
+    label {
+      cursor: pointer;
+    }
+  }
+
+  .gap-fill-item {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  .gap-fill-name {
+    font-weight: 600;
+  }
+
+  .gap-fill-amount,
+  .gap-fill-level {
+    font-size: 13px;
+    color: var(--fork-muted);
+  }
+
+  .gap-fill-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}

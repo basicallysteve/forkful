@@ -31,8 +31,16 @@ describe('POST /api/shopping-list/gap-fill', () => {
     expect(res.status).toBe(401)
   })
 
-  it('returns 400 when include is not an array of numbers', async () => {
-    const res = await POST(postRequest({ recipeShortId: 'abc', include: ['rice'] }))
+  it.each([
+    ['not an array', 'rice'],
+    ['a { foodId, unit } object', [{ foodId: 7, unit: 'lb' }]],
+    ['a string id', ['7']],
+    ['a non-integer id', [1.5]],
+    ['a zero id', [0]],
+    ['a negative id', [-3]],
+    ['null', [null]],
+  ])('returns 400 when include is malformed (%s)', async (_label, include) => {
+    const res = await POST(postRequest({ recipeShortId: 'abc', include }))
     expect(res.status).toBe(400)
     expect(fillPantryGapFromRecipe).not.toHaveBeenCalled()
   })
