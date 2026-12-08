@@ -20,7 +20,7 @@ function postRequest(body: unknown) {
   return new Request('http://localhost/api/log', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ mealSlot: 'Breakfast', ...(body as object) }),
   })
 }
 
