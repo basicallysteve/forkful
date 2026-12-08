@@ -127,6 +127,49 @@ describe('Pantry Fill Level badge (#606)', () => {
     expect(screen.queryByRole('button', { name: /Fill level of/ })).not.toBeInTheDocument()
   })
 
+  describe('overlapping level changes (round 3)', () => {
+    type Saved = Awaited<ReturnType<typeof apiUpdatePantryItemWithCleared>>
+    const saved = (level: 'full' | 'almost_empty'): Saved => ({ item: { ...levelItem, fillLevel: level }, clearedPantryItems: [] })
+    function deferred() {
+      let resolve!: (v: Saved) => void
+      let reject!: (e: Error) => void
+      const promise = new Promise<Saved>((res, rej) => { resolve = res; reject = rej })
+      return { promise, resolve, reject }
+    }
+    const badge = () => screen.getAllByRole('button', { name: /Fill level of Olive Oil/ })[0]
+
+    it('the last pick wins: the second request is sent after the first and the badge ends on it', async () => {
+      const user = userEvent.setup()
+      setup([levelItem])
+      const first = deferred()
+      const second = deferred()
+      vi.mocked(apiUpdatePantryItemWithCleared).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+      await user.click((await openPicker(user)).getByRole('button', { name: 'Almost empty' }))
+      await user.click((await openPicker(user)).getByRole('button', { name: 'Full' }))
+      first.resolve(saved('almost_empty'))
+      await waitFor(() => expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledTimes(2))
+      expect(vi.mocked(apiUpdatePantryItemWithCleared).mock.calls.map((c) => c[1])).toEqual([{ fillLevel: 'almost_empty' }, { fillLevel: 'full' }])
+      expect(badge()).toHaveTextContent('Full')
+      second.resolve(saved('full'))
+      await waitFor(() => expect(badge()).toHaveTextContent('Full'))
+    })
+
+    it('a failed earlier pick does not undo a later one, and a failed last pick restores the last confirmed level', async () => {
+      const user = userEvent.setup()
+      setup([levelItem])
+      const first = deferred()
+      const second = deferred()
+      vi.mocked(apiUpdatePantryItemWithCleared).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+      await user.click((await openPicker(user)).getByRole('button', { name: 'Almost empty' }))
+      await user.click((await openPicker(user)).getByRole('button', { name: 'Full' }))
+      first.reject(new Error('boom'))
+      await waitFor(() => expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledTimes(2))
+      expect(badge()).toHaveTextContent('Full')
+      second.reject(new Error('boom'))
+      await waitFor(() => expect(badge()).toHaveTextContent('Partially used'))
+    })
+  })
+
   describe('wide-table level menu and picker (round 2)', () => {
     async function openLevelMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
       await screen.findAllByRole('button', { name: `Level actions for ${name}` })
