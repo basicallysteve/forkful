@@ -1051,6 +1051,43 @@ describe('shopping list data layer (integration)', () => {
       expect(await getShoppingListItems(user.id)).toHaveLength(5)
     })
 
+    it('adds every unit line of a ticked Food, and none when it is not ticked', async () => {
+      const user = await createTestUser('chkF')
+      const rice = await createTestFood('ITestShopping Rice chkF')
+      const recipe = await createRecipe({
+        name: 'ITestShopping Pilaf chkF',
+        meal: 'Dinner',
+        description: '',
+        ingredients: [
+          { food: rice, quantity: 1, calories: 0, servingUnit: 'cup' },
+          { food: rice, quantity: 2, calories: 0, servingUnit: 'Tbs' },
+        ],
+        date_published: null,
+        isPublic: false,
+        userId: user.id,
+      })
+      const pantry = await createPantryItem({
+        userId: user.id,
+        foodId: rice.id,
+        originalSizeAmount: 2,
+        currentSizeAmount: 0.3,
+        currentSizeUnit: 'cup',
+      })
+      await setLevel(Number(pantry.id), 'almost_empty')
+
+      const check = (await fillPantryGapFromRecipe(user.id, recipe.shortId)) as { check: { unit: string }[] }
+      expect(check.check.map((c) => c.unit).sort()).toEqual(['Tbs', 'cup'])
+
+      const none = await fillPantryGapFromRecipe(user.id, recipe.shortId, { include: [] })
+      expect(itemsOf(none)).toHaveLength(0)
+      expect(await getShoppingListItems(user.id)).toHaveLength(0)
+
+      const result = await fillPantryGapFromRecipe(user.id, recipe.shortId, { include: [rice.id] })
+
+      expect((result as { items: { unit: string }[] }).items.map((i) => i.unit).sort()).toEqual(['Tbs', 'cup'])
+      expect(await getShoppingListItems(user.id)).toHaveLength(2)
+    })
+
     it('adds only the clearly missing lines when include is empty (Skip)', async () => {
       const { user, recipe } = await riceRecipe('chkC')
 

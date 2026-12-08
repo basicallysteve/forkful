@@ -5,13 +5,12 @@ import { getFoodById } from '@/lib/foods'
 import { getProductById } from '@/lib/products'
 import { getRecipeByShortId } from '@/lib/recipes'
 import { getPantryStockByFood, type StockEntry } from '@/lib/pantry'
-import type { FillLevel } from '@/types/PantryItem'
 import { EACH_UNIT } from '@/utils/unitConversion'
 import { creditPantryGapShortfall } from '@/utils/pantryGap'
 import { round2 } from '@/utils/number'
 import type { Food, Measurement } from '@/types/Food'
 import type { Product } from '@/types/Product'
-import type { ArchivedShoppingList, ArchivedShoppingListSummary, ScanToBuyResult, ScanToBuyOutcome, ShoppingList, ShoppingListItem, ShoppingListItemSourceType, ShoppingTripCompletion } from '@/types/ShoppingList'
+import type { ArchivedShoppingList, GapFillCheck, ArchivedShoppingListSummary, ScanToBuyResult, ScanToBuyOutcome, ShoppingList, ShoppingListItem, ShoppingListItemSourceType, ShoppingTripCompletion } from '@/types/ShoppingList'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
 import { hasAtMostTwoDecimals } from '@/utils/decimals'
 
@@ -856,14 +855,6 @@ export type PantryGapFillResult = {
   skippedFullyStocked: number
 }
 
-// Gap-Fill Check (CONTEXT.md): returned instead of writing when an ingredient's only unfinished cover is
-// Partially used or Almost empty stock and the caller hasn't said what to do. `amount` is what is still
-// needed after Exact and Full stock; `missingCount` is the clearly missing lines that would be added.
-export type GapFillCheck = {
-  needsCheck: true
-  missingCount: number
-  check: { foodId: number; name: string; amount: number; unit: string; fillLevel: FillLevel }[]
-}
 
 // Pantry-Gap Fill (see CONTEXT.md): populate the active Shopping List with only the *missing* portion of
 // a Recipe's ingredients. Each ingredient is matched against current Pantry stock with the same

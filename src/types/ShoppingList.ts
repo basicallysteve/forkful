@@ -1,5 +1,6 @@
 import type { Food } from './Food'
 import type { Product } from './Product'
+import type { FillLevel } from './PantryItem'
 
 export type ShoppingListStatus = 'active' | 'archived'
 export type ShoppingListItemSourceType = 'food' | 'product' | 'freeform'
@@ -76,4 +77,13 @@ export type ArchivedShoppingList = {
   dateAdded: Date
   items: ShoppingListItem[]
   totalSpent: number
+}
+
+// Gap-Fill Check (CONTEXT.md): returned instead of writing when an ingredient's only unfinished cover is
+// Partially used or Almost empty stock and the caller hasn't said what to do. `amount` is what is still
+// needed after Exact and Full stock; `missingCount` is the clearly missing lines that would be added.
+export type GapFillCheck = {
+  needsCheck: true
+  missingCount: number
+  check: { foodId: number; name: string; amount: number; unit: string; fillLevel: FillLevel }[]
 }

@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   }
 
   const { include } = body
-  if (include !== undefined && !(Array.isArray(include) && include.every((id) => Number.isInteger(id)))) {
+  if (include !== undefined && !(Array.isArray(include) && include.every((id) => Number.isInteger(id) && id > 0))) {
     return NextResponse.json({ error: 'include must be an array of food ids' }, { status: 400 })
   }
 
