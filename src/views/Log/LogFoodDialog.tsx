@@ -104,6 +104,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const latestQueryRef = useRef<string>('')
   const groupId = useId()
   const hintId = `${groupId}-short-hint`
+  const slotHintId = `${groupId}-slot-hint`
   // 1-2 characters only list pantry matches (the server skips the catalog), so say why little shows.
   const trimmedLength = query.trim().length
   const shortQuery = trimmedLength > 0 && trimmedLength < MIN_CATALOG_SEARCH_LENGTH
@@ -545,6 +546,8 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
                 </span>
                 <Dropdown
                   value={slot}
+                  // The focusable element is the Dropdown's hidden input, so the ARIA attributes go there.
+                  pt={{ input: { 'aria-required': 'true', 'aria-describedby': autoPickedAt ? slotHintId : undefined } }}
                   options={slotOptions}
                   // Tall enough for a typical set, so the list does not open scrolled past the first option.
                   scrollHeight="250px"
@@ -556,7 +559,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
             )}
           </div>
           {autoPickedAt && (
-            <p className="log-food-take-note">{`Picked for you from the time of day (${formatClockTime(autoPickedAt)}). Change it if needed.`}</p>
+            <p id={slotHintId} className="log-food-take-note">{`Picked for you from the time of day (${formatClockTime(autoPickedAt)}). Change it if needed.`}</p>
           )}
           {preparedPick?.preparedMeal && (
             <>
