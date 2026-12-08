@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, Mock } from 'vitest'
-import { GET, PUT, DELETE } from './route'
+import { GET, PUT, PATCH, DELETE } from './route'
 import { getPantryItemById, updatePantryItem, deletePantryItem } from '@/lib/pantry'
 import { getSessionUser } from '@/lib/auth'
+import { FillLevelRequestError } from '@/utils/fillLevel'
 
 vi.mock('@/lib/pantry', () => ({
   getPantryItemById: vi.fn(),
@@ -186,6 +187,56 @@ describe('PUT /api/pantry/[id]', () => {
     expect(data).toEqual({ currentSizeAmount: 4 })
     expect(data).not.toHaveProperty('expirationDate')
     expect(data).not.toHaveProperty('frozenDate')
+  })
+})
+
+describe.each([['PUT', PUT], ['PATCH', PATCH]] as const)('%s /api/pantry/[id] fillLevel (#604)', (method, handler) => {
+  const req = (body: Record<string, unknown>) =>
+    new Request('http://localhost/api/pantry/1', {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+
+  beforeEach(() => {
+    (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice' });
+    (updatePantryItem as Mock).mockResolvedValue({ ...mockItem, clearedPantryItems: [] })
+  })
+
+  it.each(['full', 'partially_used', 'almost_empty', 'empty'])('passes fillLevel %s to updatePantryItem', async (fillLevel) => {
+    const res = await handler(req({ fillLevel }), makeParams('1'))
+
+    expect(res.status).toBe(200)
+    expect(updatePantryItem).toHaveBeenCalledWith(expect.objectContaining({ data: { fillLevel } }))
+  })
+
+  it.each(['bogus', 5, true, ''])('returns 400 for a bogus level %j and updates nothing', async (fillLevel) => {
+    const res = await handler(req({ fillLevel }), makeParams('1'))
+
+    expect(res.status).toBe(400)
+    expect(updatePantryItem).not.toHaveBeenCalled()
+  })
+
+  it('returns 400 for null (back to Exact) without currentSizeAmount', async () => {
+    const res = await handler(req({ fillLevel: null }), makeParams('1'))
+
+    expect(res.status).toBe(400)
+    expect(updatePantryItem).not.toHaveBeenCalled()
+  })
+
+  it('accepts null with currentSizeAmount', async () => {
+    const res = await handler(req({ fillLevel: null, currentSizeAmount: 9 }), makeParams('1'))
+
+    expect(res.status).toBe(200)
+    expect(updatePantryItem).toHaveBeenCalledWith(expect.objectContaining({ data: { fillLevel: null, currentSizeAmount: 9 } }))
+  })
+
+  it('maps a rejected request from the data layer (a recipe item) to 400', async () => {
+    (updatePantryItem as Mock).mockRejectedValue(new FillLevelRequestError('A Prepared Meal has no Fill Level'))
+
+    const res = await handler(req({ fillLevel: 'full' }), makeParams('1'))
+
+    expect(res.status).toBe(400)
   })
 })
 

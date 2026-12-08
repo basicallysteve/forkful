@@ -3,6 +3,7 @@ import { getPantryItemById, updatePantryItem, deletePantryItem } from '@/lib/pan
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import type { UpdatePantryItemData } from '@/lib/pantry'
+import { FillLevelRequestError, isSettableLevel } from '@/utils/fillLevel'
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -18,6 +19,7 @@ type UpdateBody = {
   currentSizeAmount?: number
   currentSizeUnit?: string
   frozenDate?: string | null
+  fillLevel?: unknown
 }
 
 function parseUpdateBody(body: UpdateBody): UpdatePantryItemData {
@@ -28,6 +30,7 @@ function parseUpdateBody(body: UpdateBody): UpdatePantryItemData {
   if (body.originalSizeUnit !== undefined) data.originalSizeUnit = body.originalSizeUnit
   if (body.currentSizeAmount !== undefined) data.currentSizeAmount = body.currentSizeAmount
   if (body.currentSizeUnit !== undefined) data.currentSizeUnit = body.currentSizeUnit
+  if (body.fillLevel !== undefined) data.fillLevel = body.fillLevel as UpdatePantryItemData['fillLevel']
   return data
 }
 
@@ -42,7 +45,7 @@ export async function GET(_request: Request, { params }: Params) {
   return NextResponse.json(item)
 }
 
-export async function PUT(request: Request, { params }: Params) {
+async function update(request: Request, { params }: Params) {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { id: rawId } = await params
@@ -53,10 +56,25 @@ export async function PUT(request: Request, { params }: Params) {
   if (body.originalSizeAmount !== undefined && !(typeof body.originalSizeAmount === 'number' && body.originalSizeAmount > 0)) {
     return NextResponse.json({ error: 'originalSizeAmount must be a positive number' }, { status: 400 })
   }
-  const updated = await taskRunner.run(() => updatePantryItem({ id, userId: user.userId, data: parseUpdateBody(body) }))
-  if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  return NextResponse.json(updated)
+  if (body.fillLevel !== undefined && body.fillLevel !== null && !isSettableLevel(body.fillLevel)) {
+    return NextResponse.json({ error: 'fillLevel must be full, partially_used, almost_empty, empty or null' }, { status: 400 })
+  }
+  // Back to Exact Tracking needs the amount the item now holds.
+  if (body.fillLevel === null && typeof body.currentSizeAmount !== 'number') {
+    return NextResponse.json({ error: 'currentSizeAmount is required when fillLevel is null' }, { status: 400 })
+  }
+  try {
+    const updated = await taskRunner.run(() => updatePantryItem({ id, userId: user.userId, data: parseUpdateBody(body) }))
+    if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    return NextResponse.json(updated)
+  } catch (err) {
+    if (err instanceof FillLevelRequestError) return NextResponse.json({ error: err.message }, { status: 400 })
+    throw err
+  }
 }
+
+export const PUT = update
+export const PATCH = update
 
 export async function DELETE(_request: Request, { params }: Params) {
   const user = await getSessionUser()
