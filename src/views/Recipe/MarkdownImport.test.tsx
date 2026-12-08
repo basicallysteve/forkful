@@ -34,7 +34,7 @@ vi.mock('next/dynamic', () => ({
 }))
 
 // Suppress the recipeLanguage module — it imports @codemirror/language which is irrelevant here
-vi.mock('@/utils/recipeLanguage', () => ({ recipeLanguage: [] }))
+vi.mock('./recipeLanguage', () => ({ recipeLanguage: [] }))
 
 vi.mock('@/components/FoodSearch/FoodSearch', () => ({
   default: ({ onChange, placeholder, inputAriaLabel }: {

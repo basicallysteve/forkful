@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from 'react'
 import dynamic from 'next/dynamic'
-import { recipeLanguage } from '@/utils/recipeLanguage'
+import { recipeLanguage } from './recipeLanguage'
 import { parseRecipeMarkdown } from '@/utils/recipeMarkdownParser'
 import RecipeImportPreview from './RecipeImportPreview'
 import type { ParsedRecipe } from '@/utils/recipeMarkdownParser'

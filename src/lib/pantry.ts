@@ -2,7 +2,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import { eq, isNull, isNotNull, and, or, inArray, lte, gt, asc, desc, sql, ilike } from 'drizzle-orm'
 import { db } from '@/db'
 import { pantryItems, foods, products, recipes, ingredients, shoppingListItems } from '@/db/schema'
-import type { ClearedPantryItem, FillLevel, PantryItem, PantryItemStatus } from '@/types/PantryItem'
+import type { ClearedPantryItem, FillLevel, IngredientMatch, PantryItem, PantryMatchOption, PantryQueryOptions, PreparedMealDeduction } from '@/types/PantryItem'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import { calculatePantryStatus } from '@/utils/pantryStatus'
@@ -11,13 +11,6 @@ import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
 import type { PantryGapStock } from '@/utils/pantryGap'
 
 const EXPIRING_SOON_THRESHOLD_DAYS = 7
-
-export type PantryQueryOptions = {
-  search?: string
-  status?: 'all' | PantryItemStatus
-  sortBy?: 'name' | 'expirationDate' | 'addedDate' | 'status'
-  sortDir?: 'asc' | 'desc'
-}
 
 function mapPantryItem(
   row: typeof pantryItems.$inferSelect,
@@ -307,25 +300,6 @@ export async function deletePantryItems(ids: number[], userId: number): Promise<
   return updated.map(item => item.id)
 }
 
-export type PantryMatchOption = {
-  pantryItemId: number
-  itemName: string
-  currentSize: { size: number; unit: string }
-  fillLevel?: FillLevel | null // set for a Fill Level item: shown instead of currentSize
-  expirationDate: Date | null
-  isExpiringSoon: boolean
-  canAutoConvert: boolean
-  suggestedDeductAmount: number | null
-}
-
-export type IngredientMatch = {
-  ingredientFoodId: number
-  ingredientFoodName: string
-  ingredientQuantity: number
-  ingredientUnit: string
-  pantryMatches: PantryMatchOption[]
-}
-
 // One Pantry Item's stock that covers a Food: either the Food itself or a Product whose parentFoodId
 // is that Food (ADR-0027). Extends PantryGapStock so the shopping-list gap-fill can consume it directly.
 export type StockEntry = PantryGapStock & {
@@ -515,11 +489,6 @@ export async function getIngredientPantryMatches(
   })
 
   return ingredientMatches
-}
-
-export type PreparedMealDeduction = {
-  pantryItemId: number
-  amount: number
 }
 
 export async function createPreparedMeal({

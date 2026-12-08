@@ -2,7 +2,7 @@
 
 import * as Sentry from '@sentry/nextjs'
 import { useEffect } from 'react'
-import { openFeedbackForm } from '@/utils/sentryFeedback'
+import { openFeedbackForm } from '@/lib/sentry/sentryFeedback'
 import styles from './error.module.scss'
 
 interface ErrorProps {
