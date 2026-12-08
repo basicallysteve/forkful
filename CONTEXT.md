@@ -3,6 +3,21 @@
 ## User
 A registered person with an account. Identified internally by a numeric `id`. Has a `username` (unique, human-readable), an `email`, and optionally a `password` (null for OAuth-only users). May be an Invited User or a Waitlisted User (see Access Lock).
 
+## Household
+A named group of Users who share at most one Pantry and one Shopping List. A User may belong to none or several (up to 5), for example family and workmates. A Household has 1 to 6 Household Members, exactly one of whom is the Household Owner. It is created by a User, who becomes its Owner, and it ends when its last member leaves. Only shared stock and shopping belong to a Household; Food Log Entries, Meal Slots, Nutrition Goals, Recipes and preferences stay personal.
+_Avoid_: family, group (reserved for future recipe-sharing audiences), team
+
+## Household Owner
+The one Household Member who can rename the Household, remove members, cancel any unused Join Link, turn off the Shared Pantry or Shared Shopping List, and hand ownership to another member. When the Owner leaves or is deleted, ownership passes to the longest-standing remaining member.
+_Avoid_: admin (reserved for the app Admin)
+
+## Household Member
+A User who belongs to a Household. Every member can use and edit its Shared Pantry and Shared Shopping List equally, create Join Links, and leave at any time. Members see each other's Username and avatar, never email. A deactivated or Waitlisted User remains a member but cannot sign in.
+
+## Join Link
+A single-use link, valid for 7 days, that lets a signed-in Invited User join a Household after confirming. Any Household Member creates one and shares it however they like; Forkful sends no email. It never grants access to Forkful itself (see Access Lock). Used, expired or cancelled links do nothing.
+_Avoid_: household invite (Invite means app access), invite code
+
 ## Credential User
 A User who registered via username and password. Can log in with their credentials.
 
@@ -27,7 +42,7 @@ A transactional email sent to a deactivated User approximately 30 days before th
 _Avoid_: deletion warning, expiry notice
 
 ## Account Deletion
-A permanent, irreversible closure of a User's account. Hard-deletes the user row, all private recipes, pantry items, OAuth accounts, password reset tokens, and login attempts. Public recipes are anonymised (author set to null) rather than deleted. No grace period. Preceded by a confirmation modal and Account Closure Feedback collection.
+A permanent, irreversible closure of a User's account. Hard-deletes the user row, all private recipes, private Pantries and private Shopping Lists with their items (Shared Pantries and Shared Shopping Lists stay with their Household, and the User's Added By is cleared), OAuth accounts, password reset tokens, and login attempts. Public recipes are anonymised (author set to null) rather than deleted. No grace period. Preceded by a confirmation modal and Account Closure Feedback collection.
 _Avoid_: deactivation, account removal
 
 ## Account Closure Feedback
@@ -46,10 +61,10 @@ A boolean preference on a User indicating whether they consent to receive market
 _Avoid_: email subscription, newsletter opt-in
 
 ## Recipe Suggestion Email Frequency
-A preference on a User controlling how often they receive recipe suggestion digest emails. Values: `never` | `weekly` | `monthly`. Defaults to `weekly`. Sent by the `processRecipeSuggestions` cron job. Suggestions are scored and ranked using three signals: (1) Cuisine Type match against the user's Cuisine Preferences, (2) pantry overlap — recipes that use foods the user currently has in their pantry are boosted, with soonest-expiring pantry foods ranked highest, (3) hard dietary restriction filter — recipes are excluded unless their Dietary Tags cover all of the user's Dietary Restrictions.
+A preference on a User controlling how often they receive recipe suggestion digest emails. Values: `never` | `weekly` | `monthly`. Defaults to `weekly`. Sent by the `processRecipeSuggestions` cron job. Suggestions are scored and ranked using three signals: (1) Cuisine Type match against the user's Cuisine Preferences, (2) pantry overlap — recipes that use foods the user currently has in any Pantry the User can access are boosted, with soonest-expiring pantry foods ranked highest, (3) hard dietary restriction filter — recipes are excluded unless their Dietary Tags cover all of the user's Dietary Restrictions.
 
 ## Pantry Expiration Email Frequency
-A preference on a User controlling how often they receive pantry expiration reminder emails. Values: `never` | `daily` | `weekly`. Defaults to `weekly`. Sent by the `processPantryReminders` cron job. Daily users receive an email for items expiring within 1 day; weekly users receive an email for items expiring within 7 days, sent every Monday.
+A preference on a User controlling how often they receive pantry expiration reminder emails for items in any Pantry the User can access. Values: `never` | `daily` | `weekly`. Defaults to `weekly`. Sent by the `processPantryReminders` cron job. Daily users receive an email for items expiring within 1 day; weekly users receive an email for items expiring within 7 days, sent every Monday.
 
 ## First-Time OAuth User
 An OAuth User whose `onboardingCompletedAt` is null. Shown the Welcome Page once after their first sign-in. After completing or skipping onboarding, `onboardingCompletedAt` is set and the Welcome Page is never shown again.
@@ -259,8 +274,24 @@ A Food used in a Recipe, expressed as a quantity in a chosen Measurement. Calori
 ## Nutrition Complete
 A Recipe in which every Ingredient's calories can be fully calculated — i.e. no ingredient uses an Uncalibrated Custom Unit or a Parent Food with no Default Child. Stored as a boolean on the Recipe and recomputed whenever the Recipe's ingredients are saved. Nutrition Complete status is used as a binary ranking signal: in public recipe discovery, Nutrition Complete recipes always rank above incomplete ones, regardless of the active sort order.
 
+## Pantry
+A named collection of Pantry Items. A User owns one or more private Pantries (up to 10, always at least one), and each Household has at most one Shared Pantry. Every feature that reads stock (Take from Pantry, Meal Preparation Deduction, Pantry-Gap Fill, projected nutrition, pantry emails) reads every Pantry the User can access, labelled by name. Every new Pantry Item is created in one chosen Pantry; when none is chosen it goes to the User's last-used Pantry. Deleting a Pantry first moves its items to another Pantry or deletes them.
+
+## Shared Pantry
+The one Pantry a Household shares, turned on with "Share with household" by any member while the Household has none. While shared it belongs to the Household, not to the member who shared it, so it stays when they leave. When the Owner turns sharing off, it returns as a private Pantry to the member who shared it, or to the Owner if that member has left. When the last member leaves, it becomes their private Pantry.
+
+## Shared Shopping List
+The same as Shared Pantry, for a Shopping List.
+
+## Added By
+The User who created a Pantry Item or Shopping List Item, shown in its details. Recorded for every item; cleared if that User's account is deleted.
+
+## Stale Edit
+A direct change to a Pantry Item (amount, Fill Level, expiration, frozen) made against an older version than the one stored, because another member changed it in between. It is refused and the screen shows the latest item ("<username> just updated this"). Uses that subtract stock (Take from Pantry, Meal Preparation Deduction) are never stale; they subtract from whatever is stored.
+_Avoid_: conflict, race
+
 ## Pantry Item
-A unit of physical stock tracked in the user's pantry. Has an original size and a current size, each expressed as a quantity in a chosen Measurement. A Pantry Item has a `sourceType` discriminator that determines what it references: `'food'` (a generic Food, e.g. "Banana"), `'product'` (a branded Product, e.g. "Tyson Boneless Chicken Breast"), or `'recipe'` (a Prepared Meal). Exactly one of `foodId`, `productId`, or `recipeId` is set. `foodId` never references a Parent Food. For `'food'` and `'product'` items, units are constrained to the Measurements of the referenced Food or Product. For `'recipe'` items, the unit is always servings — see Prepared Meal. Tracked by Exact Tracking or by a Fill Level. A Pantry Item that is used up (its current size reaches 0, or Empty is chosen) is removed with Undo (#555): the server soft-deletes it in the same transaction as the write that emptied it (editing the size to 0, taking the rest from the Log dialog, or a Meal Preparation Deduction), and the API response lists the removed items as `clearedPantryItems` (`{id, name}`) so the screen can show "<name> used up, removed from pantry. Undo". Undo restores the item at size 0. A partial decrease never removes an item, Food Log Entries keep their `pantryItemId` (ADR-0025), and items already at 0 before this rule are left as they are. A Pantry Item created by Shopping Trip Completion starts at Fill Level Full.
+A unit of physical stock in one Pantry. Has an original size and a current size, each expressed as a quantity in a chosen Measurement. A Pantry Item has a `sourceType` discriminator that determines what it references: `'food'` (a generic Food, e.g. "Banana"), `'product'` (a branded Product, e.g. "Tyson Boneless Chicken Breast"), or `'recipe'` (a Prepared Meal). Exactly one of `foodId`, `productId`, or `recipeId` is set. `foodId` never references a Parent Food. For `'food'` and `'product'` items, units are constrained to the Measurements of the referenced Food or Product. For `'recipe'` items, the unit is always servings — see Prepared Meal. Tracked by Exact Tracking or by a Fill Level. A Pantry Item that is used up (its current size reaches 0, or Empty is chosen) is removed with Undo (#555): the server soft-deletes it in the same transaction as the write that emptied it (editing the size to 0, taking the rest from the Log dialog, or a Meal Preparation Deduction), and the API response lists the removed items as `clearedPantryItems` (`{id, name}`) so the screen can show "<name> used up, removed from pantry. Undo". Undo restores the item at size 0. A partial decrease never removes an item, Food Log Entries keep their `pantryItemId` (ADR-0025), and items already at 0 before this rule are left as they are. A Pantry Item created by Shopping Trip Completion starts at Fill Level Full.
 
 ## Fill Level
 How full a Pantry Item is, when the User tracks it by eye rather than by amount: **Full** (unused), **Partially used**, **Almost empty** or **Empty**. It is chosen per Pantry Item and applies to Food and Product items, never to a Prepared Meal. Choosing Empty uses the item up (see Pantry Item), so a Pantry Item is never stored at Empty. A use of a Full item drops it to Partially used. A use of a Partially used or Almost empty item suggests a new level, which the User confirms in a Level Check.
@@ -283,7 +314,7 @@ The prompt in Pantry-Gap Fill that lists a recipe's ingredients whose matching s
 _Avoid_: almost-empty prompt, confirm missing
 
 ## Prepared Meal
-A Pantry Item with `sourceType: 'recipe'` representing a cooked recipe stored in the pantry. Tracked in servings (the unit is always "serving"). Created from the recipe detail page or the pantry page when a user logs that they have prepared a recipe. Creating a Prepared Meal triggers Meal Preparation Deduction — the recipe's ingredients are deducted from matching pantry items. The serving count defaults to the recipe's Serves value but may be overridden by the user; if Serves is null, the user must supply a count. Expiration date is optional and defaults to today + 4 days. The recipe name is snapshotted at creation time so the Prepared Meal remains visible even if the source recipe is later soft-deleted (orphan behaviour). If the source recipe is soft-deleted, the Prepared Meal is retained with its snapshotted name and no live link back to the recipe. A Prepared Meal is logged from the Log dialog in servings only (#133): one serving is the Recipe's total nutrition divided by the servings the User said they made (the Pantry Item's original size), not by Serves, so a soft-deleted Recipe gives the same numbers; the servings are deducted (floored at 0) and the raw ingredients are never touched again. A Recipe that is not Nutrition Complete logs its partial total as Nutrition Status Incomplete.
+A Pantry Item with `sourceType: 'recipe'` representing a cooked recipe stored in the pantry. Tracked in servings (the unit is always "serving"). Created from the recipe detail page or the pantry page when a user logs that they have prepared a recipe. Creating a Prepared Meal triggers Meal Preparation Deduction — the recipe's ingredients are deducted from matching pantry items. The serving count defaults to the recipe's Serves value but may be overridden by the user; if Serves is null, the user must supply a count. Expiration date is optional and defaults to today + 4 days. The recipe name is snapshotted at creation time so the Prepared Meal remains visible even if the source recipe is later soft-deleted (orphan behaviour). If the source recipe is soft-deleted, the Prepared Meal is retained with its snapshotted name and no live link back to the recipe. A Prepared Meal is logged from the Log dialog in servings only (#133): one serving is the Recipe's total nutrition divided by the servings the User said they made (the Pantry Item's original size), not by Serves, so a soft-deleted Recipe gives the same numbers; the servings are deducted (floored at 0) and the raw ingredients are never touched again. A Recipe that is not Nutrition Complete logs its partial total as Nutrition Status Incomplete. In a Shared Pantry, members who cannot open the source Recipe see its snapshotted name without a link; logging it still uses the Recipe's nutrition.
 _Avoid_: cooked meal, meal prep, recipe pantry item
 
 ## Meal Preparation Deduction
@@ -350,15 +381,19 @@ The Review on a Recipe with the highest Like count, pinned to the top of the Rev
 _Avoid_: top review, featured review
 
 ## Shopping List
-A user's list of items to buy on a grocery trip. Each User has at most one **active** Shopping List at a time; there is no naming or list-picker step — the active list is implicit, mirroring how the Pantry is a single per-user collection. When the User finishes shopping, the active list is archived (retained for price history and reuse) and a fresh active list can begin. Contains Shopping List Items.
+A named list of items to buy, owned by a User (private, up to 10, always at least one) or shared by a Household (at most one, see Shared Shopping List). It has a target Pantry, which Shopping Trip Completion fills, and a current Shopping Trip plus past ones retained for price history and reuse. Contains Shopping List Items. If its target Pantry is deleted, the user picks a new one.
 _Avoid_: cart, grocery list (informal), basket
+
+## Shopping Trip
+One run of a Shopping List from its start to Shopping Trip Completion. Its lines are the Shopping List Items; completing it archives them as a past trip and starts a new trip on the same list.
+_Avoid_: session, run
 
 ## Shopping List Item
 A single line on a Shopping List: a thing to buy plus a desired quantity. The quantity is a single amount + unit, with the unit constrained to the referenced Food/Product's Measurements (freeform lines take a free-text unit or none) — the same shape as a Pantry Item's size. When a Food is added, the unit is **auto-derived and not chosen by the user** (an "Advanced" affordance exposes an override): it defaults to the Food's first Custom Unit (e.g. `fruit`, `bunch`, `can`) if it has one, falling back to the Each Count Unit otherwise — so every line reads as a natural purchase count ("6 each limes", "1 each flour") rather than the nutrition anchor ("100 g"). The Serving Unit is never used as a shopping default. The Pantry currently still defaults to the Serving Unit; aligning it is a tracked follow-up. Adding a Food that already has an open (`to_buy`) line for the **same Food and same unit** merges into that line by summing the amounts rather than creating a duplicate; a different unit, or a line that is already `bought`, produces a separate line. On completion it maps 1:1 to a single Pantry Item whose `originalSize` is this quantity + unit; there is no separate package-count concept. May optionally carry an **expiration date**, entered at Scan-to-Buy / check-off time; if present it transfers to the resulting Pantry Item's `expirationDate`, otherwise the Pantry Item's expiration is null. The Line Price is never copied to the Pantry Item — it remains on the (archived) Shopping List Item as price-history only. The resulting Pantry Item instead carries a nullable `shoppingListItemId` FK back to the Shopping List Item that produced it (provenance direction; `onDelete: set null`), so the pantry can surface purchase price and origin by reading *through* the link rather than duplicating them. The FK is null for Pantry Items created any other way (manual add, Prepared Meal). Like a Pantry Item it carries a `sourceType` discriminator, but with three variants: `'food'` (a generic Food, e.g. "Milk"), `'product'` (a specific branded Product, e.g. "Tyson Chicken Breast"), or `'freeform'` (an un-catalogued free-text line, e.g. "Trash bags", with no Food/Product link and no nutrition). Freeform items are the only variant that does not transfer to the Pantry when shopping completes. Has a `status`: `'to_buy'` (default), `'bought'` (checked off, manually or via Scan-to-Buy), or `'unavailable'` (the store did not have it — distinct from simply not yet bought). Status is reversible. Un-checking a Scan-to-Buy item does not revert an upgraded Product reference back to a Food. May optionally carry a **Line Price** — the total amount paid for the whole line (not per-unit), a single app-currency `numeric` entered at check-off and editable while the list is active. At entry the user may type either the total or a per-unit price; if they enter per-unit, the total is computed as per-unit × quantity. Only the total is persisted — per-unit cost is derived as Line Price ÷ quantity when needed. The app is single-currency and stores no currency code. Both the Line Price and the expiration capture are subject to the User's Price & Expiration Collection preference.
 _Avoid_: list item, cart item, line item
 
 ## Price & Expiration Collection
-A preference on a User controlling whether the Shopping List captures a Line Price and expiration date for its items. Defaults to on. When on, checking a Shopping List Item off prompts for its Line Price and expiration, which may also be entered manually while the list is active. When off, that prompt is suppressed and manual entry is hidden entirely — the User records neither until they turn it back on.
+A preference on a User controlling whether the Shopping List captures a Line Price and expiration date for its items. Defaults to on. When on, checking a Shopping List Item off prompts for its Line Price and expiration, which may also be entered manually while the list is active. When off, that prompt is suppressed and manual entry is hidden entirely — the User records neither until they turn it back on. On a Shared Shopping List, the preference of the member checking an item off applies.
 _Avoid_: pricing toggle, expiration setting
 
 ## Remove Item
@@ -374,7 +409,7 @@ An "add what I'm missing" action that populates the active Shopping List from a 
 _Avoid_: missing-ingredients, restock, recipe explosion
 
 ## Shopping Trip Completion
-The action of finishing a shopping trip. Archives the active Shopping List and creates Pantry Items from every `'bought'` Food or Product line (freeform lines never transfer). Any lines still unbought at completion — whether `'to_buy'` or `'unavailable'` — are handled together as a single group via one batch prompt: "You still have N items on your list — keep them for next time?" (default: keep). Keeping moves all remaining lines onto a fresh active Shopping List; dropping discards them with the archive. The two unbought statuses are not distinguished at this step. Created Pantry Items start at Fill Level Full, sized at the amount bought.
+The action of finishing a shopping trip. Archives the Shopping List's current Shopping Trip and creates Pantry Items in the list's target Pantry from every `'bought'` Food or Product line (freeform lines never transfer). Any lines still unbought at completion — whether `'to_buy'` or `'unavailable'` — are handled together as a single group via one batch prompt: "You still have N items on your list — keep them for next time?" (default: keep). Keeping moves all remaining lines onto the list's new trip; dropping discards them with the archive. The two unbought statuses are not distinguished at this step. Created Pantry Items start at Fill Level Full, sized at the amount bought.
 _Avoid_: checkout, finish trip, list archival
 
 ## Status Legend

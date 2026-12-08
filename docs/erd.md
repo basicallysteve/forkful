@@ -2,13 +2,13 @@
 
 An entity relationship diagram of the EatForkful database. Entity names are the table names in `src/db/schema.ts` in upper case, and every column is listed with its type, key, nullability and default. The source of truth is `src/db/schema.ts`.
 
-Two entities are **planned features** (Steve, 2026-11-25), not drift: `FAMILY` and `PANTRY`. They have no table yet. Their relationships are labelled `PLANNED` and imply columns that do not exist yet (`users.family_id`, `pantry_items.pantry_id`); those columns are not drawn on `USERS` and `PANTRY_ITEMS` so the existing tables stay true to the schema. Everything else matches the schema.
+Entities and columns marked **PLANNED (#59, February 2027)** belong to Households (ADR-0041). They are not in `src/db/schema.ts` yet, and each slice of #59 adds its own tables and columns. Everything else matches the schema.
 
 Reading the diagram: types are the Postgres type; lengths and precision are in the comment as `(255)` or `(10,2)`. A column is nullable only when its comment says "Nullable". `serial` is an auto-increment integer. Soft-deleted tables carry a nullable `date_deleted` (see CLAUDE.md). `ON DELETE` behaviour is in each relationship label (`CASCADE` or `SET NULL`).
 
 A PR that changes `src/db/schema.ts` must update this file or say why not.
 
-Last verified: 2026-12-03, against main at `5cedc1d` plus the food log ledger columns (#131). All 22 tables in `src/db/schema.ts` were verified at column level (names, types, nullability, defaults, primary keys, foreign keys with ON DELETE, unique constraints). The delivery flow for `EVENTS` is in `docs/flows/admin-signals.md`. Other flows: `INVITES`, `WAITLIST_ENTRIES`, `OAUTH_ACCOUNTS` and `LOGIN_ATTEMPTS` in `docs/flows/invite-waitlist-signup.md`; `PASSWORD_RESET_TOKENS` in `docs/flows/password-reset.md`; `ACCOUNT_FEEDBACK` in `docs/flows/account-closure.md`; `REVIEWS`, `REVIEW_LIKES` and `REVIEW_REPORTS` in `docs/flows/review-moderation.md`; `FOOD_LOG_ENTRIES` in `docs/flows/food-log.md`; the `FOODS` hierarchy and `FOOD_ALTERNATIVE_NAMES` in `docs/flows/food-hierarchy.md`.
+Last verified: 2026-12-08, against main at `7782146` (Households entities added as planned, #59). Before that, 2026-12-03, against main at `5cedc1d` plus the food log ledger columns (#131). All 22 tables in `src/db/schema.ts` were verified at column level (names, types, nullability, defaults, primary keys, foreign keys with ON DELETE, unique constraints). The delivery flow for `EVENTS` is in `docs/flows/admin-signals.md`. Other flows: `INVITES`, `WAITLIST_ENTRIES`, `OAUTH_ACCOUNTS` and `LOGIN_ATTEMPTS` in `docs/flows/invite-waitlist-signup.md`; `PASSWORD_RESET_TOKENS` in `docs/flows/password-reset.md`; `ACCOUNT_FEEDBACK` in `docs/flows/account-closure.md`; `REVIEWS`, `REVIEW_LIKES` and `REVIEW_REPORTS` in `docs/flows/review-moderation.md`; `FOOD_LOG_ENTRIES` in `docs/flows/food-log.md`; the `FOODS` hierarchy and `FOOD_ALTERNATIVE_NAMES` in `docs/flows/food-hierarchy.md`; the planned Households tables in `docs/flows/households.md`.
 
 ```mermaid
 erDiagram
@@ -97,6 +97,7 @@ erDiagram
         timestamp date_deleted "Nullable, soft delete"
         timestamp deactivation_warning_email_sent_at "Nullable"
         timestamp waitlist_notice_sent_at "Nullable, null = not yet sent"
+        int last_pantry_id FK "PLANNED (#59, February 2027), Nullable, ON DELETE SET NULL, default Pantry for writes with none chosen"
     }
 
     OAUTH_ACCOUNTS {
@@ -246,7 +247,8 @@ erDiagram
     %% Shopping
     SHOPPING_LISTS {
         serial id PK
-        int user_id FK "ON DELETE CASCADE, one active list per user"
+        int user_id FK "ON DELETE CASCADE, one active list per user. PLANNED (#59): the rule becomes one active trip per container"
+        int container_id FK "PLANNED (#59, February 2027), ON DELETE CASCADE, the active unique index moves from user_id to container_id"
         enum status "shopping_list_status: active, archived. Default active"
         timestamp date_added "default now"
     }
@@ -254,6 +256,7 @@ erDiagram
     SHOPPING_LIST_ITEMS {
         serial id PK
         int shopping_list_id FK "ON DELETE CASCADE, indexed"
+        int added_by_user_id FK "PLANNED (#59, February 2027), Nullable, ON DELETE SET NULL"
         enum source_type "food, product, freeform. Default food"
         int food_id FK "Nullable, ON DELETE CASCADE"
         int product_id FK "Nullable, ON DELETE CASCADE"
@@ -269,7 +272,9 @@ erDiagram
     %% Pantry and food log
     PANTRY_ITEMS {
         serial id PK
-        int user_id FK "ON DELETE CASCADE, partial index pantry_items_user_live_idx WHERE date_deleted IS NULL"
+        int user_id FK "ON DELETE CASCADE, partial index pantry_items_user_live_idx WHERE date_deleted IS NULL. PLANNED (#59, February 2027): Nullable, SET NULL, means Added By"
+        int pantry_id FK "PLANNED (#59, February 2027), added, backfilled, then NOT NULL"
+        int version "PLANNED (#59, February 2027), default 0, Stale Edit check"
         varchar source_type "(20), default food"
         int food_id FK "Nullable, ON DELETE CASCADE"
         int product_id FK "Nullable, ON DELETE CASCADE"
@@ -310,17 +315,50 @@ erDiagram
         timestamp date_deleted "Nullable, soft delete"
     }
 
-    %% PLANNED entities: no table in src/db/schema.ts yet (Steve, 2026-11-25)
-    FAMILY {
-        int id PK "PLANNED, no table yet"
-        string name "PLANNED"
+    %% PLANNED (#59, February 2027): Households, Pantries and Shopping List containers. No tables in src/db/schema.ts yet (ADR-0041)
+    HOUSEHOLDS {
+        serial id PK "PLANNED (#59, February 2027)"
+        varchar name "(40)"
+        int owner_user_id FK "Nullable, ON DELETE SET NULL"
+        timestamp date_added "default now"
     }
 
-    PANTRY {
-        int id PK "PLANNED, no table yet"
-        int family_id FK "PLANNED, Nullable"
-        int owner_user_id FK "PLANNED, Nullable if family owned"
-        string name "PLANNED"
+    HOUSEHOLD_MEMBERS {
+        int household_id PK, FK "PLANNED (#59, February 2027), ON DELETE CASCADE, PK (household_id, user_id)"
+        int user_id PK, FK "ON DELETE CASCADE"
+        timestamp joined_at "default now"
+    }
+
+    HOUSEHOLD_JOIN_LINKS {
+        serial id PK "PLANNED (#59, February 2027)"
+        int household_id FK "ON DELETE CASCADE"
+        int created_by_user_id FK "Nullable, ON DELETE SET NULL"
+        varchar token_hash UK "hashed token"
+        timestamp expires_at
+        timestamp used_at "Nullable"
+        int used_by_user_id FK "Nullable, ON DELETE SET NULL"
+        timestamp cancelled_at "Nullable"
+    }
+
+    PANTRIES {
+        serial id PK "PLANNED (#59, February 2027)"
+        varchar name
+        int owner_user_id FK "Nullable, ON DELETE CASCADE, CHECK exactly one of owner_user_id and household_id"
+        int household_id FK "Nullable, ON DELETE CASCADE, partial unique index (household_id) where live"
+        int shared_by_user_id FK "Nullable, ON DELETE SET NULL"
+        timestamp date_added "default now"
+        timestamp date_deleted "Nullable, soft delete"
+    }
+
+    SHOPPING_LIST_CONTAINERS {
+        serial id PK "PLANNED (#59, February 2027), the domain Shopping List"
+        varchar name
+        int owner_user_id FK "Nullable, ON DELETE CASCADE, CHECK exactly one of owner_user_id and household_id"
+        int household_id FK "Nullable, ON DELETE CASCADE, partial unique index (household_id) where live"
+        int shared_by_user_id FK "Nullable, ON DELETE SET NULL"
+        int target_pantry_id FK "Nullable, ON DELETE SET NULL"
+        timestamp date_added "default now"
+        timestamp date_deleted "Nullable, soft delete"
     }
 
     %% Relationships (label: what it is, ON DELETE behaviour)
@@ -353,7 +391,7 @@ erDiagram
     FOODS |o--o{ SHOPPING_LIST_ITEMS : "references, CASCADE"
     PRODUCTS |o--o{ SHOPPING_LIST_ITEMS : "references, CASCADE"
 
-    USERS ||--o{ PANTRY_ITEMS : "owns, CASCADE"
+    USERS |o--o{ PANTRY_ITEMS : "PLANNED: added by, SET NULL (today: owns, CASCADE)"
     FOODS |o--o{ PANTRY_ITEMS : "can be, CASCADE"
     PRODUCTS |o--o{ PANTRY_ITEMS : "can be, CASCADE"
     RECIPES |o--o{ PANTRY_ITEMS : "prepared meal, SET NULL"
@@ -365,9 +403,22 @@ erDiagram
     RECIPES |o--o{ FOOD_LOG_ENTRIES : "eats, SET NULL"
     PANTRY_ITEMS |o--o{ FOOD_LOG_ENTRIES : "deducted from, SET NULL"
 
-    %% PLANNED relationships (need users.family_id and pantry_items.pantry_id, not in schema yet)
-    FAMILY ||--o{ USERS : "PLANNED: has many members"
-    FAMILY |o--o{ PANTRY : "PLANNED: shares"
-    USERS |o--o{ PANTRY : "PLANNED: owns personal"
-    PANTRY ||--o{ PANTRY_ITEMS : "PLANNED: contains"
+    %% PLANNED relationships (#59, February 2027)
+    USERS ||--o{ HOUSEHOLD_MEMBERS : "PLANNED: belongs to, CASCADE"
+    HOUSEHOLDS ||--|{ HOUSEHOLD_MEMBERS : "PLANNED: has members, CASCADE"
+    HOUSEHOLDS ||--o{ HOUSEHOLD_JOIN_LINKS : "PLANNED: has, CASCADE"
+    USERS |o--o{ PANTRIES : "PLANNED: owns private, CASCADE"
+    HOUSEHOLDS |o--o| PANTRIES : "PLANNED: shares, CASCADE"
+    PANTRIES ||--o{ PANTRY_ITEMS : "PLANNED: contains"
+    USERS |o--o{ SHOPPING_LIST_CONTAINERS : "PLANNED: owns private, CASCADE"
+    HOUSEHOLDS |o--o| SHOPPING_LIST_CONTAINERS : "PLANNED: shares, CASCADE"
+    SHOPPING_LIST_CONTAINERS ||--o{ SHOPPING_LISTS : "PLANNED: trips, CASCADE"
+    PANTRIES |o--o{ SHOPPING_LIST_CONTAINERS : "PLANNED: target, SET NULL"
+    USERS |o--o{ HOUSEHOLDS : "PLANNED: owns (owner_user_id), SET NULL"
+    USERS |o--o{ HOUSEHOLD_JOIN_LINKS : "PLANNED: created by (created_by_user_id), SET NULL"
+    USERS |o--o{ HOUSEHOLD_JOIN_LINKS : "PLANNED: used by (used_by_user_id), SET NULL"
+    USERS |o--o{ PANTRIES : "PLANNED: shared by (shared_by_user_id), SET NULL"
+    USERS |o--o{ SHOPPING_LIST_CONTAINERS : "PLANNED: shared by (shared_by_user_id), SET NULL"
+    PANTRIES |o--o{ USERS : "PLANNED: last used (last_pantry_id), SET NULL"
+    USERS |o--o{ SHOPPING_LIST_ITEMS : "PLANNED: added by (added_by_user_id), SET NULL"
 ```
