@@ -305,7 +305,7 @@ erDiagram
         numeric fat "(10,2), frozen snapshot, default 0"
         numeric fiber "(10,2), frozen snapshot, default 0"
         date log_date "user-local calendar day"
-        varchar meal_slot "(50), Nullable, label snapshot not a FK"
+        varchar meal_slot "(50), NOT NULL, label snapshot not a FK"
         timestamp date_added "default now"
         timestamp date_deleted "Nullable, soft delete"
     }

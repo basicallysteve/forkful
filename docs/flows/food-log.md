@@ -22,16 +22,16 @@ flowchart TD
     Orphan -->|"No"| WithFood["Entry returned with its Food"]
     NoFood --> Total
     WithFood --> Total["total = sum of the entries' frozen macros<br/>(no daily_logs table)"]
-    Total --> Group["Client groups entries by Meal Slot:<br/>one section per slot, then Other<br/>(unknown label) and Unsorted (no slot)"]
+    Total --> Group["Client groups entries by Meal Slot:<br/>one section per slot, then Other<br/>(label no longer in the set); no Unsorted group"]
 
-    Group --> Add["User picks a Food, amount, unit and optional slot<br/>in LogFoodDialog"]
+    Group --> Add["User picks a Food, amount, unit and slot<br/>in LogFoodDialog (slot defaults to the launch<br/>slot, else the User's first slot)"]
     Add --> Warn{"Unit resolves to the Food's serving?"}
     Warn -->|"No"| Notice["Dialog warns that calories cannot be calculated;<br/>logging is still allowed"]
     Warn -->|"Yes"| Submit
     Notice --> Submit["POST /api/log<br/>foodId, amount, unit, logDate, mealSlot"]
     Submit --> Auth{"Signed in?"}
     Auth -->|"No"| R401["401 Unauthorized"]
-    Auth -->|"Yes"| Valid{"foodId positive integer, amount above 0,<br/>unit non-empty, logDate real date,<br/>mealSlot null or 1 to 50 chars?"}
+    Auth -->|"Yes"| Valid{"foodId positive integer, amount above 0,<br/>unit non-empty, logDate real date,<br/>mealSlot present, 1 to 50 chars<br/>(missing, null or blank is a 400)?"}
     Valid -->|"No"| R400b["400 with the field message"]
     Valid -->|"Yes"| Create["createFoodLogEntry (inside taskRunner)"]
     Create --> FoodRow{"Food exists and is not soft-deleted?"}
@@ -176,4 +176,4 @@ flowchart TD
 - The macros are frozen when the entry is created and never recomputed on read, so editing a Food later does not change past totals (ADR-0025, Decision 2).
 - The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code writes `source_type = food`, `product` or `prepared_meal` (the last also writes `recipe_id`; #133), and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. `recipe_id`, `pantry_item_id` and `nutrition_status` (`complete`, `estimated`, `incomplete`; default `complete`) exist in the schema, but only `pantry_item_id` is written today (when the request carries `pantryItemId`) and no deducted amount is stored (#301). All three are `ON DELETE SET NULL` or defaulted. This diagram shows what runs today.
 - `food_id` is `ON DELETE SET NULL` and the entry survives on its frozen macros; `user_id` cascades, so deleting an account removes its log.
-- `meal_slot` is a text snapshot, not a foreign key: renaming or removing a slot in the profile never rewrites past entries, which then show under Other.
+- `meal_slot` is required (NOT NULL, #637) and a text snapshot, not a foreign key: renaming or removing a slot in the profile never rewrites past entries, which then show under Other. Migration 0046 backfilled older slot-less rows to the owner's first slot (Breakfast when the User had none).
