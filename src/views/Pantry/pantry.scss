@@ -647,6 +647,11 @@
     vertical-align: middle;
   }
 
+  .pantry-table td:last-child,
+  .pantry-table td:has(.fill-level-badge) {
+    white-space: nowrap;
+  }
+
   .fill-level-badge {
     display: inline-flex;
     align-items: center;
