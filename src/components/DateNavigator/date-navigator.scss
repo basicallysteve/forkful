@@ -122,3 +122,8 @@
   border-radius: 50%;
   background: var(--fork-accent);
 }
+
+// Holds the bar's height before the Log knows the user's local day, so the page doesn't jump.
+.date-navigator-placeholder {
+  min-height: 44px;
+}
