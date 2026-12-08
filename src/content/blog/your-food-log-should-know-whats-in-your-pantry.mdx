@@ -1,0 +1,135 @@
+---
+title: Your food log should know what's in your pantry
+description: The Food Log now searches foods and products together, takes from your pantry, suggests your regulars and logs the meals you cooked.
+date: '2026-12-08'
+---
+
+I've been logging what I eat in EatForkful for a while. It worked, but there was a gap. The food I logged had no connection to my pantry. This week I made Roasted Honey Nut Squash and Chickpeas With Hot Honey, and the honey I used should have come off my pantry when I logged it. It didn't, because logging and the pantry didn't talk to each other. I also could only log plain foods. No packaged products, and no recipes I'd already cooked.
+
+So this sprint I expanded the Food Log to connect to the rest of EatForkful: the pantry, the product library and your own recipes. I also borrowed from other meal planners I've used. They show you what you've logged before, and they let you look ahead as well as back.
+
+## One search for foods and products
+
+The Log dialog now searches Foods and packaged Products together. Items you already have in your pantry show first and carry an "In pantry" tag, so the thing you're about to eat is usually at the top.
+
+<figure>
+  <AutoPlayVideo aria-label="Screen recording. One search in the Log dialog returns Foods and Products groups, with the items already in the pantry shown first.">
+    <source src="/blog/log-search.webm" type="video/webm" />
+    Your browser can't play this video. Screen recording. One search in the Log dialog returns Foods and Products groups, with the items already in the pantry shown first.
+  </AutoPlayVideo>
+  <figcaption>One search returning Foods and Products groups, with pantry items first.</figcaption>
+</figure>
+
+## Take it from your pantry
+
+When you log something that's in your pantry, you can take it from the pantry, and the amount you logged is deducted. Log the honey, and the pantry has less honey.
+
+## Suggestions for the meal slot
+
+When you open the dialog for a meal slot, it suggests the items you log most often for that slot, with the amounts you used last time. Logging a regular breakfast is one tap.
+
+<figure>
+  <AutoPlayVideo aria-label="Screen recording. Opening the Log dialog for a meal slot shows suggested items with the amounts used last time, and one tap logs a regular breakfast.">
+    <source src="/blog/log-suggestions.webm" type="video/webm" />
+    Your browser can't play this video. Screen recording. Opening the Log dialog for a meal slot shows suggested items with the amounts used last time, and one tap logs a regular breakfast.
+  </AutoPlayVideo>
+  <figcaption>Suggested items for a meal slot, and logging one with a tap.</figcaption>
+</figure>
+
+## Log a meal you cooked
+
+You can log a Prepared Meal in servings. We take turns meal prepping. This week it was my turn, and I made that chickpea meal for our lunches for the week. Then I logged it for my lunch on the days I needed it.
+
+<figure>
+  <AutoPlayVideo aria-label="Screen recording. Logging a Prepared Meal by servings from the Log dialog.">
+    <source src="/blog/log-prepared-meal.webm" type="video/webm" />
+    Your browser can't play this video. Screen recording. Logging a Prepared Meal by servings from the Log dialog.
+  </AutoPlayVideo>
+  <figcaption>Logging a Prepared Meal by servings from the Log dialog.</figcaption>
+</figure>
+
+## Log from the Pantry page
+
+The Pantry page has a Log button now. Pull something off the shelf, log it where you are, and the pantry and the log stay in step.
+
+<figure>
+  <AutoPlayVideo aria-label="Screen recording. The Log button on the Pantry page logs an item straight from the pantry.">
+    <source src="/blog/pantry-log-button.webm" type="video/webm" />
+    Your browser can't play this video. Screen recording. The Log button on the Pantry page logs an item straight from the pantry.
+  </AutoPlayVideo>
+  <figcaption>The Log button on the Pantry page.</figcaption>
+</figure>
+
+## Estimates, labelled as estimates
+
+Some foods don't have complete nutrition data. You can now estimate it, and the entry gets a Nutrition Status tag, so you can tell a measured number from an estimated one. I'd rather show you that a number is a guess than quietly count it as fact.
+
+<figure>
+  <AutoPlayVideo aria-label="Screen recording. Estimating nutrition for a food that has incomplete data, and the Nutrition Status tags that mark measured and estimated numbers.">
+    <source src="/blog/estimate-nutrition.webm" type="video/webm" />
+    Your browser can't play this video. Screen recording. Estimating nutrition for a food that has incomplete data, and the Nutrition Status tags that mark measured and estimated numbers.
+  </AutoPlayVideo>
+  <figcaption>Estimate nutrition, and the Nutrition Status tags.</figcaption>
+</figure>
+
+## Looking back, and ahead
+
+The Daily Log's arrows and calendar take you to any day, past or future. You can fill in a day you forgot to log, and you can plan your meals ahead by logging them on future days.
+
+## Also new
+
+### Pantry and shopping list
+
+- Record the amount you actually bought when you check an item off. If the list said 1 gal and you bought 2, the pantry gets 2.
+
+  <figure>
+    <AutoPlayVideo aria-label="Screen recording. Checking an item off the shopping list and recording the amount actually bought.">
+      <source src="/blog/shopping-amount-bought.webm" type="video/webm" />
+      Your browser can't play this video. Screen recording. Checking an item off the shopping list and recording the amount actually bought.
+    </AutoPlayVideo>
+    <figcaption>Recording the amount bought at check-off.</figcaption>
+  </figure>
+
+- A pantry item is removed when its size reaches 0, and you can Undo it.
+
+  <figure>
+    <AutoPlayVideo aria-label="Screen recording. A pantry item is removed when its size reaches 0, and the Undo button brings it back.">
+      <source src="/blog/pantry-used-up-undo.webm" type="video/webm" />
+      Your browser can't play this video. Screen recording. A pantry item is removed when its size reaches 0, and the Undo button brings it back.
+    </AutoPlayVideo>
+    <figcaption>An item used up, and the Undo.</figcaption>
+  </figure>
+
+### Recipes
+
+- Drag a step by its handle to reorder the steps.
+
+  <figure>
+    <AutoPlayVideo aria-label="Screen recording. Dragging a recipe step by its handle to reorder the steps.">
+      <source src="/blog/recipe-drag-steps.webm" type="video/webm" />
+      Your browser can't play this video. Screen recording. Dragging a recipe step by its handle to reorder the steps.
+    </AutoPlayVideo>
+    <figcaption>Dragging a recipe step to reorder.</figcaption>
+  </figure>
+
+- Scale a recipe's servings up or down, and the amounts and calories rescale.
+
+  <figure>
+    <AutoPlayVideo aria-label="Screen recording. Scaling a recipe's servings up and down, with the ingredient amounts and calories rescaling.">
+      <source src="/blog/recipe-scale-servings.webm" type="video/webm" />
+      Your browser can't play this video. Screen recording. Scaling a recipe's servings up and down, with the ingredient amounts and calories rescaling.
+    </AutoPlayVideo>
+    <figcaption>Scaling servings, with amounts and calories changing.</figcaption>
+  </figure>
+
+- The recipe editor now tells you what's missing while Save is disabled, instead of leaving you to guess.
+
+## Coming soon
+
+These aren't in Forkful yet, and I'm not putting dates on them. They're what I'm working toward next:
+
+- **Fill Level.** Track pantry items like olive oil as Full, Partially used, Almost empty or Empty, instead of measuring exact amounts. The groundwork is in, and choosing it in the pantry is coming.
+- **Editing a logged entry**, for when you got the amount wrong.
+- **Scanning a barcode** to log a product.
+
+If you cook at home and want your pantry, your recipes and your food log in one place, [sign up for the waitlist](/waitlist) and try Forkful when your invite arrives.
