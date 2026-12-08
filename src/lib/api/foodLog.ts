@@ -21,7 +21,7 @@ export type CreateFoodLogEntryData = {
   amount: number
   unit: string
   logDate: string
-  mealSlot?: string | null
+  mealSlot: string
   // Estimated Nutrition for this entry only; allowed only when its nutrition could not be computed.
   estimatedMacros?: Macros
 }

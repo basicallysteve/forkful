@@ -16,7 +16,7 @@ type CreateBody = {
   amount?: number
   unit?: string
   logDate?: string
-  mealSlot?: string | null
+  mealSlot?: unknown
   estimatedMacros?: unknown
 }
 
@@ -90,15 +90,14 @@ export async function POST(request: Request) {
     estimatedMacros = parsed
   }
 
-  // The slot is an optional label snapshot: absent or null means no slot; otherwise a trimmed 1-50 char
-  // string (the same cap the profile enforces on slot names).
-  let mealSlot: string | null = null
-  if (body.mealSlot != null) {
-    const trimmed = typeof body.mealSlot === 'string' ? body.mealSlot.trim() : ''
-    if (trimmed === '' || trimmed.length > 50) {
-      return NextResponse.json({ error: 'mealSlot must be a 1-50 character string or null' }, { status: 400 })
-    }
-    mealSlot = trimmed
+  // The slot is a required label snapshot: a trimmed 1-50 char string (the same cap the profile enforces on
+  // slot names). A label outside the User's current set is still accepted (snapshot philosophy).
+  const mealSlot = typeof body.mealSlot === 'string' ? body.mealSlot.trim() : ''
+  if (body.mealSlot == null || mealSlot === '') {
+    return NextResponse.json({ error: 'mealSlot is required: a 1-50 character Meal Slot label' }, { status: 400 })
+  }
+  if (mealSlot.length > 50) {
+    return NextResponse.json({ error: 'mealSlot must be a 1-50 character string' }, { status: 400 })
   }
 
   try {

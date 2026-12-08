@@ -36,8 +36,8 @@ export type FoodLogEntry = Macros & {
   // The user-local calendar day, as a YYYY-MM-DD string (never a Date — it carries no time-of-day).
   logDate: string
   // The Meal Slot label at log time, a string snapshot (not a FK): renaming or removing a slot never
-  // rewrites it. Null when logged without a slot.
-  mealSlot: string | null
+  // rewrites it. Always set (a slot is required, #637).
+  mealSlot: string
   // The Pantry Item this entry was taken from (D12: the row reads "From pantry"); null/absent otherwise.
   pantryItemId?: number | null
   // The Recipe a Prepared Meal entry took its nutrition from (provenance); null otherwise.
