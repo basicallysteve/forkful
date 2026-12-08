@@ -43,3 +43,20 @@ flowchart TD
     RemoveItems --> SaveToPantry
     SaveToPantry --> End([Done])
 ```
+
+## Planned: containers, trips and the target Pantry (#59, February 2027)
+
+Not built yet; see ADR-0041 and `households.md`. The Shopping List of the domain becomes a container (`shopping_list_containers`) that owns Shopping Trips (today's `shopping_lists` rows). The "one active list" rule becomes one active trip per container.
+
+```mermaid
+flowchart TD
+    Cont(["Shopping List: a container, private to a User or shared by a Household"]) --> Trip["Current Shopping Trip:<br/>the one active shopping_lists row for the container"]
+    Trip --> Items["Shopping List Items, with added_by_user_id"]
+    Items --> Check["Check off an item: the Price & Expiration Collection preference<br/>of the member checking it off applies"]
+    Check --> Done["Shopping Trip Completion"]
+    Done --> Arch["Archive the current trip (kept for price history)"]
+    Done --> Fill["Create Pantry Items in the container's target Pantry<br/>(target_pantry_id)"]
+    Done --> Keep{"Keep unbought lines?"}
+    Keep -->|"Yes"| New["New active trip on the same container with those lines"]
+    Keep -->|"No"| New2["New empty active trip on the same container"]
+```
