@@ -27,9 +27,10 @@ export function estimateForLevel(originalAmount: number, level: FillLevel): numb
   return round2(originalAmount * SHARE[level])
 }
 
-/** Suggested level from the remaining share: over 25% partially used, 0-25% almost empty, 0 or less empty. */
+/** Suggested level from the remaining share: untouched (at or above the original) full, over 25% partially used, 0-25% almost empty, 0 or less empty. */
 export function suggestLevel(currentAmount: number, originalAmount: number): SuggestedLevel {
   if (currentAmount <= 0) return 'empty'
+  if (originalAmount > 0 && currentAmount >= originalAmount) return 'full'
   if (currentAmount / originalAmount > 0.25) return 'partially_used'
   return 'almost_empty'
 }
