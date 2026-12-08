@@ -18,6 +18,19 @@ describe('estimateForLevel', () => {
 })
 
 describe('suggestLevel', () => {
+  it('suggests full for an untouched item (current at or above the original size, #713)', () => {
+    expect(suggestLevel(16, 16)).toBe('full')
+    expect(suggestLevel(20, 16)).toBe('full')
+  })
+  it('suggests partially_used just under the original size', () => {
+    expect(suggestLevel(12, 16)).toBe('partially_used')
+    expect(suggestLevel(15.99, 16)).toBe('partially_used')
+  })
+  it('never suggests full when the original size is 0 or missing', () => {
+    expect(suggestLevel(5, 0)).not.toBe('full')
+    expect(suggestLevel(0, 0)).toBe('empty')
+    expect(suggestLevel(5, Number.NaN)).not.toBe('full')
+  })
   it('suggests partially_used above 25% of the original size', () => {
     expect(suggestLevel(5, 16)).toBe('partially_used')
   })
@@ -43,6 +56,17 @@ describe('levelAfterUse', () => {
     expect(levelAfterUse('partially_used', 6, 16)).toBe('partially_used')
     expect(levelAfterUse('partially_used', 3, 16)).toBe('almost_empty')
     expect(levelAfterUse('almost_empty', 0, 16)).toBe('empty')
+  })
+})
+
+describe('a use never suggests full (#713)', () => {
+  it('levelAfterUse and levelChangeAfterUse stay below full for any use that leaves less than the original', () => {
+    for (const from of ['full', 'partially_used', 'almost_empty'] as const) {
+      for (const left of [15.99, 12, 8, 4, 1]) {
+        expect(levelAfterUse(from, left, 16)).not.toBe('full')
+        expect(levelChangeAfterUse(from, left, 16)?.to).not.toBe('full')
+      }
+    }
   })
 })
 
