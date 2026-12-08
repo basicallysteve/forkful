@@ -1,5 +1,8 @@
 # Marketing pages live in an isolated route group with no PrimeReact dependency
 
+## Status
+Superseded by ADR-0039 (2026-12-08)
+
 We created an `app/(marketing)/` route group with its own lightweight layout and SCSS — no PrimeReact components, no recipe-fetching — and a `MarketingNav`/`MarketingFooter` that all logged-out users see regardless of path (enforced in `ClientLayout` via `!isLoggedIn`).
 
 **Current limitation:** The root `app/layout.tsx` is `force-dynamic` and imports the full PrimeReact stylesheet globally (needed for the authenticated app shell). Because `(marketing)` routes nest inside this root layout, they inherit `force-dynamic` and cannot be statically generated yet. Marketing pages are still SSR, which is acceptable for SEO but not ideal.
