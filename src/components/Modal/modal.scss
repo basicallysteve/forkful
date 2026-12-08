@@ -60,18 +60,3 @@
     border-radius: 0 0 12px 12px;
   }
 }
-
-// iOS Safari zooms the page when a focused field is under 16px, which pushes dialogs off screen (#274).
-// Touch devices only; desktop (fine pointer) sizes are unchanged. Covers PrimeReact's inner inputs.
-@media (pointer: coarse) {
-  .app-modal {
-    input,
-    select,
-    textarea,
-    .p-inputtext,
-    .p-dropdown-label,
-    .p-autocomplete-input {
-      font-size: 16px;
-    }
-  }
-}
