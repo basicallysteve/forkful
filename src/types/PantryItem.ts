@@ -34,3 +34,35 @@ export type PantryItem = {
   frozenDate: Date | null
   fillLevel?: FillLevel | null // null = Exact Tracking; never set for sourceType 'recipe'
 }
+
+// Pantry contract types shared by the server (src/lib/pantry.ts), the API wrapper and the UI.
+export type PantryQueryOptions = {
+  search?: string
+  status?: 'all' | PantryItemStatus
+  sortBy?: 'name' | 'expirationDate' | 'addedDate' | 'status'
+  sortDir?: 'asc' | 'desc'
+}
+
+export type PantryMatchOption = {
+  pantryItemId: number
+  itemName: string
+  currentSize: { size: number; unit: string }
+  fillLevel?: FillLevel | null // set for a Fill Level item: shown instead of currentSize
+  expirationDate: Date | null
+  isExpiringSoon: boolean
+  canAutoConvert: boolean
+  suggestedDeductAmount: number | null
+}
+
+export type IngredientMatch = {
+  ingredientFoodId: number
+  ingredientFoodName: string
+  ingredientQuantity: number
+  ingredientUnit: string
+  pantryMatches: PantryMatchOption[]
+}
+
+export type PreparedMealDeduction = {
+  pantryItemId: number
+  amount: number
+}

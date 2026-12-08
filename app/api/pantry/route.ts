@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getPantryItems, createPantryItem, deletePantryItems } from '@/lib/pantry'
-import type { PantryQueryOptions } from '@/lib/pantry'
+import type { PantryQueryOptions } from '@/types/PantryItem'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 
