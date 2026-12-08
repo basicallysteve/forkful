@@ -25,3 +25,31 @@ export function groupEntriesBySlot(entries: FoodLogEntry[], slots: string[]): Me
   if (other.length > 0) groups.push({ kind: 'other', label: 'Other', entries: other })
   return groups
 }
+
+const TIME_BANDS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'] as const
+
+/** 4:00-10:59 Breakfast, 11:00-15:59 Lunch, 16:00-20:59 Dinner, 21:00-03:59 Snack (as a band index). */
+function bandIndex(hour: number): number {
+  if (hour >= 4 && hour < 11) return 0
+  if (hour >= 11 && hour < 16) return 1
+  if (hour >= 16 && hour < 21) return 2
+  return 3
+}
+
+/**
+ * The Meal Slot to preselect for a time of day (#638): the default name for that band when the User has it
+ * (case-insensitive), else the slot at that band's position, else the last slot. Null only with no slots.
+ */
+export function pickSlotForTime(slots: string[], now: Date): string | null {
+  if (slots.length === 0) return null
+  const index = bandIndex(now.getHours())
+  const byName = slots.find((s) => s.toLowerCase() === TIME_BANDS[index].toLowerCase())
+  return byName ?? slots[Math.min(index, slots.length - 1)]
+}
+
+/** "12:40 PM", built explicitly (no locale joiner). */
+export function formatClockTime(date: Date): string {
+  const h = date.getHours()
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+  return `${h % 12 === 0 ? 12 : h % 12}:${minutes} ${h < 12 ? 'AM' : 'PM'}`
+}
