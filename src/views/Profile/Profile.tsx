@@ -217,6 +217,12 @@ export default function Profile({ user }: ProfileProps) {
   const [mealSlotsSuccess, setMealSlotsSuccess] = useState(false)
 
   function removeSlot(id: number) {
+    // Every logged entry needs a Meal Slot (#637), so the last one stays.
+    if (mealSlots.length <= 1) {
+      setMealSlotsError('You need at least one meal slot.')
+      return
+    }
+    setMealSlotsError(null)
     setMealSlots(prev => prev.filter(s => s.id !== id))
     setMealSlotsSuccess(false)
   }

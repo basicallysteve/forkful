@@ -23,6 +23,7 @@ import type { Product } from '@/types/Product'
 import type { FoodLogEntry, LoggablePantryItem, LoggableSuggestion, Macros } from '@/types/FoodLogEntry'
 import { estimateFromInputs, toInputs } from '@/utils/estimatedMacros'
 import EstimateNutritionForm from './EstimateNutritionForm'
+import { formatClockTime, pickSlotForTime } from '@/utils/mealSlots'
 
 interface LogFoodDialogProps {
   visible: boolean
@@ -67,6 +68,14 @@ function canAutoFocus(): boolean {
   return !window.matchMedia('(pointer: coarse)').matches
 }
 
+// Launch slot, else the one for the time of day (with the time, for the hint), else Breakfast when the User has none.
+function initialSlot(mealSlot: string | null, mealSlots: string[]): { slot: string; pickedAt: Date | null } {
+  if (mealSlot) return { slot: mealSlot, pickedAt: null }
+  const now = new Date()
+  const picked = pickSlotForTime(mealSlots, now)
+  return picked ? { slot: picked, pickedAt: now } : { slot: defaultMealSlots[0], pickedAt: null }
+}
+
 export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, onHide, onLogged, onPantryItemsCleared, initialPantryItem }: LogFoodDialogProps) {
   const [query, setQuery] = useState('')
   const [suggested, setSuggested] = useState<LoggableSuggestion[]>([])
@@ -86,13 +95,16 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const [amount, setAmount] = useState<number | null>(1)
   const [unit, setUnit] = useState<string>('')
   // The chosen Meal Slot; required for every entry (#637).
-  const [slot, setSlot] = useState<string>(mealSlot ?? mealSlots[0] ?? defaultMealSlots[0])
+  const [slot, setSlot] = useState<string>(() => initialSlot(mealSlot, mealSlots).slot)
+  // When the slot was picked from the time of day (#638): that time, for the hint. Null once the User picks one.
+  const [autoPickedAt, setAutoPickedAt] = useState<Date | null>(() => initialSlot(mealSlot, mealSlots).pickedAt)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestQueryRef = useRef<string>('')
   const groupId = useId()
   const hintId = `${groupId}-short-hint`
+  const slotHintId = `${groupId}-slot-hint`
   // 1-2 characters only list pantry matches (the server skips the catalog), so say why little shows.
   const trimmedLength = query.trim().length
   const shortQuery = trimmedLength > 0 && trimmedLength < MIN_CATALOG_SEARCH_LENGTH
@@ -119,8 +131,10 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
     setProducts([])
     setAmount(1)
     setUnit('')
-    // Launched from a slot: that slot. Launched from the Pantry (no slot): the User's first slot.
-    setSlot(mealSlot ?? mealSlots[0] ?? defaultMealSlots[0])
+    // Launched from a slot: that slot. Launched from the Pantry (no slot): chosen from the time of day (#638).
+    const initial = initialSlot(mealSlot, mealSlots)
+    setSlot(initial.slot)
+    setAutoPickedAt(initial.pickedAt)
     setError(null)
     setSearchFailed(false)
     if (initialPantryItem) pickPantryItem(initialPantryItem)
@@ -527,19 +541,26 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
             )}
             {mealSlots.length > 0 && (
               <label className="log-field log-field--slot">
-                <span>Meal slot</span>
+                <span>
+                  Meal slot <span className="log-field-required" data-testid="meal-slot-required" aria-hidden="true">*</span>
+                </span>
                 <Dropdown
                   value={slot}
+                  // The focusable element is the Dropdown's hidden input, so the ARIA attributes go there.
+                  pt={{ input: { 'aria-required': 'true', 'aria-describedby': autoPickedAt ? slotHintId : undefined } }}
                   options={slotOptions}
                   // Tall enough for a typical set, so the list does not open scrolled past the first option.
                   scrollHeight="250px"
-                  onChange={(e) => setSlot(e.value)}
+                  onChange={(e) => { setSlot(e.value); setAutoPickedAt(null) }}
                   appendTo={listParent}
                   panelClassName="log-food-list-panel"
                 />
               </label>
             )}
           </div>
+          {autoPickedAt && (
+            <p id={slotHintId} className="log-food-take-note">{`Picked for you from the time of day (${formatClockTime(autoPickedAt)}). Change it if needed.`}</p>
+          )}
           {preparedPick?.preparedMeal && (
             <>
               <p className="log-food-calories">{`${round2(preparedPick.preparedMeal.perServing.calories * (amount ?? 0))} kcal`}</p>

@@ -78,6 +78,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         seen.add(key)
         mealSlots.push(trimmed)
       }
+      if (mealSlots.length === 0) {
+        return NextResponse.json({ error: 'You need at least one meal slot' }, { status: 400 })
+      }
       if (mealSlots.length > 20) {
         return NextResponse.json({ error: 'You can have at most 20 meal slots' }, { status: 400 })
       }

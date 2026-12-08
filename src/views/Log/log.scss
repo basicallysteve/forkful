@@ -749,6 +749,11 @@
         color: var(--fork-muted);
       }
 
+      // The red asterisk on a required field (Meal slot, #638).
+      .log-field-required {
+        color: var(--fork-danger-text);
+      }
+
       // The fixed unit of a Prepared Meal ("servings"), in the Unit field's place.
       .log-field-static {
         font-size: 16px;
