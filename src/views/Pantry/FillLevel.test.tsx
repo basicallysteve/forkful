@@ -126,4 +126,50 @@ describe('Pantry Fill Level badge (#606)', () => {
     expect(menu.queryByText('Track by fill level')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Fill level of/ })).not.toBeInTheDocument()
   })
+
+  describe('wide-table level menu and picker (round 2)', () => {
+    async function openLevelMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
+      await screen.findAllByRole('button', { name: `Level actions for ${name}` })
+      const table = document.querySelector<HTMLElement>('.pantry-table')!
+      await user.click(within(table).getByRole('button', { name: `Level actions for ${name}`, hidden: true }))
+      return within(screen.getByRole('menu', { hidden: true }))
+    }
+
+    it('the always-visible menu on a Fill Level row shows only "Set level", not Log, Freeze, Edit or Delete', async () => {
+      const user = userEvent.setup()
+      setup([levelItem])
+      const menu = await openLevelMenu(user, 'Olive Oil')
+      expect(menu.getByText('Set level')).toBeInTheDocument()
+      for (const label of ['Log', 'Freeze', 'Thaw', 'Edit', 'Delete', 'Track by fill level']) expect(menu.queryByText(label)).not.toBeInTheDocument()
+    })
+
+    it('an Exact row gets only "Track by fill level"', async () => {
+      const user = userEvent.setup()
+      setup([exactItem])
+      const menu = await openLevelMenu(user, 'Eggs')
+      expect(menu.getByText('Track by fill level')).toBeInTheDocument()
+      for (const label of ['Set level', 'Log', 'Freeze', 'Edit', 'Delete']) expect(menu.queryByText(label)).not.toBeInTheDocument()
+    })
+
+    it('a Prepared Meal row gets no level menu', async () => {
+      setup([preparedMeal])
+      await screen.findAllByRole('button', { name: /^Actions for/ })
+      expect(within(document.querySelector<HTMLElement>('.pantry-table')!).queryByRole('button', { name: /^Level actions for/, hidden: true })).not.toBeInTheDocument()
+    })
+
+    it('the level picker has an accessible close button that closes it', async () => {
+      const user = userEvent.setup()
+      setup([levelItem])
+      await openPicker(user)
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /close/i }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+
+    it('the picker close button renders the app modal close icon', async () => {
+      const user = userEvent.setup()
+      setup([levelItem])
+      await openPicker(user)
+      expect(document.querySelector('.fill-level-picker .p-dialog-header-icon .pi-times')).not.toBeNull()
+    })
+  })
 })
