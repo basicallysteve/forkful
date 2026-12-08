@@ -64,7 +64,7 @@ A list of cuisine types a User is interested in (e.g. Italian, Mexican). Optiona
 A list of dietary constraints a User has (e.g. vegan, gluten-free). Optional. Set during onboarding or on the profile page. Applied as a hard filter on the recipes list by default; the user may toggle this filter off for a browsing session.
 
 ## Session
-An authenticated context identifying the current User. Managed by Auth.js. Replaces the previous hand-rolled JWT cookie system.
+An authenticated context identifying the current User. In a browser it is held in a cookie; in the App it is carried by an Access Token. Either way, the Access Lock is checked on every request.
 
 ## Anonymous Visitor
 A person browsing Forkful without a Session — not logged in. Can view public Recipes, subject to the Recipe View Limit. Contrast with User.
@@ -92,7 +92,27 @@ A User whose email has no Invite. Their data is preserved, but they cannot sign 
 _Avoid_: locked user, deactivated user, pending user
 
 ## Access Lock
-The rule that only Invited Users may use the parts of Forkful that need an account. Public pages (marketing pages, blog, legal pages, public Recipes) are outside the Access Lock and stay open to everyone.
+The rule that only Invited Users may use the parts of Forkful that need an account. Public pages (marketing pages, blog, legal pages, public Recipes) are outside the Access Lock and stay open to everyone. It applies equally to the App.
+
+## Marketing Site
+The public face of EatForkful at eatforkful.com: marketing pages, the blog, legal pages, the Waitlist sign-up and public Recipes (with the Signup Wall). Open to everyone and outside the Access Lock. Contrast with App.
+_Avoid_: landing site, web app, website (ambiguous once the App also runs on the web)
+
+## App
+Where Invited Users use the account features of EatForkful (Daily Log, Pantry, Profile, and later Recipes and Shopping List), on iPhone, Android, and the web at app.eatforkful.com. One App for every User; admin tools are not part of it.
+_Avoid_: mobile app (it also runs on the web), Expo app (in user-facing text), dashboard
+
+## Access Token
+A credential the App holds to carry a Session without a browser cookie. Valid for up to 30 days, checked against the Access Lock on every use, and ended by signing out or by Account Deactivation.
+_Avoid_: API key, bearer, app password
+
+## Ported Screen
+A screen whose feature now lives in the App. Its Marketing Site counterpart receives only bug fixes, and once the App's web version reaches parity its old address forwards to the App.
+_Avoid_: migrated page, new version
+
+## App Beta
+The pre-release App distributed to Invited Users through TestFlight before public store release. Has no sign-up or account closure of its own; those happen on the web.
+_Avoid_: test build, preview
 
 ## Waitlist Notice
 A one-time transactional email telling Waitlisted Users that Forkful is invite-only for now, that they are on the Waitlist, and that their data is kept. Each Waitlisted User receives it at most once.
