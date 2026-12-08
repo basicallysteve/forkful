@@ -807,6 +807,11 @@
   border-radius: 8px;
   font-family: inherit;
 
+  // iOS Safari zooms on focus below 16px (#274); touch only.
+  @media (pointer: coarse) {
+    font-size: 16px;
+  }
+
   &:focus {
     outline: none;
     border-color: var(--fork-accent);
@@ -1033,6 +1038,11 @@
   border: 1px solid var(--fork-border);
   border-radius: 8px;
   font-family: inherit;
+
+  // iOS Safari zooms on focus below 16px (#274); touch only.
+  @media (pointer: coarse) {
+    font-size: 16px;
+  }
   resize: vertical;
   box-sizing: border-box;
   line-height: 1.5;
