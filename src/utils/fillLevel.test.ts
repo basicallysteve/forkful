@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { estimateForLevel, suggestLevel, levelAfterUse, fillLevelLabel, levelChangeAfterUse } from './fillLevel'
+import { estimateForLevel, suggestLevel, suggestLevelForSizes, levelAfterUse, fillLevelLabel, levelChangeAfterUse } from './fillLevel'
 
 describe('fillLevelLabel (#609)', () => {
   it('names each level for display', () => {
@@ -85,5 +85,20 @@ describe('levelChangeAfterUse (#608)', () => {
     expect(levelChangeAfterUse('full', 0, 16)).toBeNull()
     expect(levelChangeAfterUse('partially_used', 0, 16)).toBeNull()
     expect(levelChangeAfterUse('almost_empty', 0, 16)).toBeNull()
+  })
+})
+
+describe('suggestLevelForSizes (#713, units)', () => {
+  it('converts current into the original unit before suggesting', () => {
+    expect(suggestLevelForSizes({ size: 16, unit: 'g' }, { size: 16, unit: 'oz' })).toBe('almost_empty')
+    expect(suggestLevelForSizes({ size: 1, unit: 'lb' }, { size: 16, unit: 'oz' })).toBe('full')
+  })
+  it('suggests full for the same unit at or above the original', () => {
+    expect(suggestLevelForSizes({ size: 16, unit: 'oz' }, { size: 16, unit: 'oz' })).toBe('full')
+  })
+  it('never suggests full for units that cannot be converted, unless the units are equal', () => {
+    expect(suggestLevelForSizes({ size: 16, unit: 'slice' }, { size: 16, unit: 'oz' })).not.toBe('full')
+    expect(suggestLevelForSizes({ size: 16, unit: 'oz' }, { size: 16, unit: 'cup' })).not.toBe('full')
+    expect(suggestLevelForSizes({ size: 12, unit: 'slice' }, { size: 12, unit: 'slice' })).toBe('full')
   })
 })
