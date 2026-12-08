@@ -9,6 +9,7 @@ import { calculatePantryStatus } from '@/utils/pantryStatus'
 import { suggestPantryDeduction } from '@/utils/pantryDeduction'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
 import type { PantryGapStock } from '@/utils/pantryGap'
+import { estimateForLevel, FillLevelRequestError } from '@/utils/fillLevel'
 
 const EXPIRING_SOON_THRESHOLD_DAYS = 7
 
@@ -204,12 +205,18 @@ export type CreatePantryItemData = {
   expirationDate?: Date | null
   originalSizeAmount: number
   originalSizeUnit?: string
-  currentSizeAmount: number
+  // Optional only with a fillLevel, where it defaults to the level's estimate (ADR-0038).
+  currentSizeAmount?: number
   currentSizeUnit?: string
+  fillLevel?: FillLevel | null
 }
 
 export async function createPantryItem(data: CreatePantryItemData): Promise<PantryItem> {
   const sourceType = data.sourceType ?? (data.recipeId ? 'recipe' : data.foodId ? 'food' : 'product')
+  const fillLevel = data.fillLevel ?? null
+  if (fillLevel && sourceType === 'recipe') throw new FillLevelRequestError('A Prepared Meal has no Fill Level')
+  const currentSizeAmount = data.currentSizeAmount ?? (fillLevel ? estimateForLevel(data.originalSizeAmount, fillLevel) : undefined)
+  if (currentSizeAmount === undefined) throw new FillLevelRequestError('currentSizeAmount is required')
   const [row] = await db.insert(pantryItems).values({
     userId: data.userId,
     sourceType,
@@ -220,16 +227,19 @@ export async function createPantryItem(data: CreatePantryItemData): Promise<Pant
     expirationDate: data.expirationDate ?? null,
     originalSizeAmount: String(data.originalSizeAmount),
     originalSizeUnit: data.originalSizeUnit,
-    currentSizeAmount: String(data.currentSizeAmount),
+    currentSizeAmount: String(currentSizeAmount),
     currentSizeUnit: data.currentSizeUnit,
+    fillLevel,
   }).returning()
   const item = await getPantryItemById(row.id, data.userId)
   if (!item) throw new Error('Failed to create pantry item')
   return item
 }
 
-export type UpdatePantryItemData = Partial<Omit<CreatePantryItemData, 'userId' | 'foodId' | 'productId' | 'sourceType'>> & {
+export type UpdatePantryItemData = Partial<Omit<CreatePantryItemData, 'userId' | 'foodId' | 'productId' | 'sourceType' | 'fillLevel'>> & {
   frozenDate?: Date | null
+  // 'empty' uses the item up and removes it (#555); null is back to Exact and needs currentSizeAmount.
+  fillLevel?: FillLevel | 'empty' | null
 }
 
 export type DbOrTx = Pick<typeof db, 'select' | 'update'>
@@ -264,6 +274,26 @@ export async function updatePantryItem({ id, userId, data }: { id: number; userI
   if (data.currentSizeAmount !== undefined) updates.currentSizeAmount = String(data.currentSizeAmount)
   if (data.currentSizeUnit !== undefined) updates.currentSizeUnit = data.currentSizeUnit
   if (data.frozenDate !== undefined) updates.frozenDate = data.frozenDate ?? null
+  if (data.fillLevel === null) {
+    if (data.currentSizeAmount === undefined) throw new FillLevelRequestError('currentSizeAmount is required to go back to Exact')
+    updates.fillLevel = null
+  } else if (data.fillLevel) {
+    const [row] = await db
+      .select({ sourceType: pantryItems.sourceType, originalSizeAmount: pantryItems.originalSizeAmount })
+      .from(pantryItems)
+      .where(and(eq(pantryItems.id, id), eq(pantryItems.userId, userId), isNull(pantryItems.dateDeleted)))
+    if (!row) return null
+    if (row.sourceType === 'recipe') throw new FillLevelRequestError('A Prepared Meal has no Fill Level')
+    if (data.fillLevel === 'empty') {
+      updates.currentSizeAmount = '0'
+    } else {
+      updates.fillLevel = data.fillLevel
+      // A level change resets the estimate unless the request brings its own amount (switching from Exact).
+      if (data.currentSizeAmount === undefined) {
+        updates.currentSizeAmount = String(estimateForLevel(data.originalSizeAmount ?? Number(row.originalSizeAmount), data.fillLevel))
+      }
+    }
+  }
   if (Object.keys(updates).length === 0) {
     const item = await getPantryItemById(id, userId)
     return item && { ...item, clearedPantryItems: [] }
@@ -272,7 +302,7 @@ export async function updatePantryItem({ id, userId, data }: { id: number; userI
     const updated = await tx.update(pantryItems).set(updates).where(
       and(eq(pantryItems.id, id), eq(pantryItems.userId, userId), isNull(pantryItems.dateDeleted))
     ).returning({ id: pantryItems.id })
-    return data.currentSizeAmount !== undefined ? clearUsedUpPantryItems(tx, userId, updated.map((r) => r.id)) : []
+    return updates.currentSizeAmount !== undefined ? clearUsedUpPantryItems(tx, userId, updated.map((r) => r.id)) : []
   })
   const item = await getPantryItemById(id, userId, { includeDeleted: cleared.length > 0 })
   return item && { ...item, clearedPantryItems: cleared }

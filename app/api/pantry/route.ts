@@ -3,6 +3,8 @@ import { getPantryItems, createPantryItem, deletePantryItems } from '@/lib/pantr
 import type { PantryQueryOptions } from '@/lib/pantry'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
+import { FillLevelRequestError, isFillLevel } from '@/utils/fillLevel'
+import type { FillLevel } from '@/types/PantryItem'
 
 type CreateBody = {
   sourceType?: 'food' | 'product'
@@ -11,8 +13,10 @@ type CreateBody = {
   expirationDate?: string | null
   originalSizeAmount: number
   originalSizeUnit?: string
-  currentSizeAmount: number
+  // Required unless a fillLevel is sent, which defaults it to the level's estimate.
+  currentSizeAmount?: number
   currentSizeUnit?: string
+  fillLevel?: FillLevel | null
 }
 
 type DeleteBody = {
@@ -65,20 +69,31 @@ export async function POST(request: Request) {
   if (typeof body.originalSizeAmount !== 'number' || body.originalSizeAmount <= 0) {
     return NextResponse.json({ error: 'originalSizeAmount must be a positive number' }, { status: 400 })
   }
-  if (typeof body.currentSizeAmount !== 'number' || body.currentSizeAmount < 0) {
+  // 'empty' is an action on an existing item, never a stored level, so it is not valid here.
+  if (body.fillLevel != null && !isFillLevel(body.fillLevel)) {
+    return NextResponse.json({ error: 'fillLevel must be full, partially_used, almost_empty or null' }, { status: 400 })
+  }
+  // A level without an amount is fine: the data layer defaults it to the level's estimate.
+  const amountOptional = body.currentSizeAmount === undefined && !!body.fillLevel
+  if (!amountOptional && (typeof body.currentSizeAmount !== 'number' || body.currentSizeAmount < 0)) {
     return NextResponse.json({ error: 'currentSizeAmount must be a non-negative number' }, { status: 400 })
   }
   if (body.expirationDate && isNaN(new Date(body.expirationDate).getTime())) {
     return NextResponse.json({ error: 'Invalid expirationDate' }, { status: 400 })
   }
 
-  const item = await taskRunner.run(() => createPantryItem({
-    ...body,
-    sourceType,
-    userId: user.userId,
-    expirationDate: body.expirationDate ? new Date(body.expirationDate) : null,
-  }))
-  return NextResponse.json(item, { status: 201 })
+  try {
+    const item = await taskRunner.run(() => createPantryItem({
+      ...body,
+      sourceType,
+      userId: user.userId,
+      expirationDate: body.expirationDate ? new Date(body.expirationDate) : null,
+    }))
+    return NextResponse.json(item, { status: 201 })
+  } catch (err) {
+    if (err instanceof FillLevelRequestError) return NextResponse.json({ error: err.message }, { status: 400 })
+    throw err
+  }
 }
 
 export async function DELETE(request: Request) {
