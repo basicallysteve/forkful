@@ -33,6 +33,7 @@ import ReviewsTab from '@/views/Recipe/ReviewsTab'
 import GapFillCheckDialog from '@/components/GapFillCheckDialog/GapFillCheckDialog'
 import PrepareMealDialog from '@/components/PrepareMealDialog/PrepareMealDialog'
 import { apiFillPantryGapFromRecipe, type GapFillCheck } from '@/lib/api/shoppingList'
+import type { GapFillInclude } from '@/types/ShoppingList'
 import SignupWall from '@/components/SignupWall/SignupWall'
 import ServingsScaler from '@/components/ServingsScaler/ServingsScaler'
 import { scaleFactor, scaleIngredients, formatScaledQuantity, formatScaleLabel } from '@/utils/scaleIngredients'
@@ -199,8 +200,8 @@ export default function Recipe({ recipe, foods = [], isEditing = false, canEdit 
 
   // Pantry-Gap Fill: add only the ingredients this recipe is short on to the active shopping list. When
   // some pantry stock needs a check (Partially used / Almost empty, ADR-0038) the first call writes
-  // nothing and the Gap-Fill Check prompt opens; its second call carries the chosen Food ids.
-  async function handleFillPantryGap(include?: number[]) {
+  // nothing and the Gap-Fill Check prompt opens; its second call carries the chosen (Food, unit) lines.
+  async function handleFillPantryGap(include?: GapFillInclude[]) {
     setGapFillPending(true)
     try {
       const result = include === undefined ? await apiFillPantryGapFromRecipe(currentRecipe.shortId) : await apiFillPantryGapFromRecipe(currentRecipe.shortId, include)

@@ -10,7 +10,7 @@ import { creditPantryGapShortfall } from '@/utils/pantryGap'
 import { round2 } from '@/utils/number'
 import type { Food, Measurement } from '@/types/Food'
 import type { Product } from '@/types/Product'
-import type { ArchivedShoppingList, GapFillCheck, ArchivedShoppingListSummary, ScanToBuyResult, ScanToBuyOutcome, ShoppingList, ShoppingListItem, ShoppingListItemSourceType, ShoppingTripCompletion } from '@/types/ShoppingList'
+import type { ArchivedShoppingList, GapFillCheck, GapFillInclude, ArchivedShoppingListSummary, ScanToBuyResult, ScanToBuyOutcome, ShoppingList, ShoppingListItem, ShoppingListItemSourceType, ShoppingTripCompletion } from '@/types/ShoppingList'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
 import { hasAtMostTwoDecimals } from '@/utils/decimals'
 
@@ -865,12 +865,12 @@ export type PantryGapFillResult = {
 // quantity. Returns null when the recipe isn't visible to the user (missing, soft-deleted, or private).
 // Only Exact and Full stock counts as cover; Partially used and Almost empty stock counts as nothing and
 // goes into a Gap-Fill Check (ADR-0038). With check items and no `include`, nothing is written and a
-// GapFillCheck is returned; otherwise the clearly missing lines plus each included Food's check line are
-// added (`include: []` skips them; ids not in the check list are ignored).
+// GapFillCheck is returned; otherwise the clearly missing lines plus each included (Food, unit) check line
+// are added (`include: []` skips them; pairs not in the check list are ignored).
 export async function fillPantryGapFromRecipe(
   userId: number,
   recipeShortId: string,
-  options: { include?: number[] } = {},
+  options: { include?: GapFillInclude[] } = {},
 ): Promise<PantryGapFillResult | GapFillCheck | null> {
   // Reuse the canonical recipe-visibility rule (undeleted + owned-or-public) rather than re-deriving it
   // here, so gap-fill can't drift from the rest of the app if that rule changes.
@@ -968,10 +968,10 @@ export async function fillPantryGapFromRecipe(
     return { needsCheck: true, missingCount: lines.length, check }
   }
 
-  const included = new Set(options.include ?? [])
+  const included = new Set((options.include ?? []).map((i) => `${i.foodId}:${i.unit}`))
   const items = await insertOrMergeItems(
     userId,
-    [...lines, ...checkLines.filter((l) => l.foodId != null && included.has(l.foodId))],
+    [...lines, ...checkLines.filter((l) => included.has(`${l.foodId}:${l.unit}`))],
   )
   return { items, skippedFullyStocked }
 }

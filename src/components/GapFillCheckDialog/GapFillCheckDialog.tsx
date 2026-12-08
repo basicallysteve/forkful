@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Checkbox } from 'primereact/checkbox'
 import Modal from '@/components/Modal/Modal'
-import type { GapFillCheck } from '@/types/ShoppingList'
+import type { GapFillCheck, GapFillInclude } from '@/types/ShoppingList'
 import { fillLevelLabel } from '@/utils/fillLevel'
 import './gap-fill-check-dialog.scss'
 
@@ -13,8 +13,8 @@ export interface GapFillCheckDialogProps {
   // Clearly missing lines that are added whatever is ticked here.
   missingCount: number
   submitting: boolean
-  // Add the clearly missing items plus the ticked pantry items (Food ids).
-  onAdd: (foodIds: number[]) => void
+  // Add the clearly missing items plus the ticked pantry rows, each as its (Food, unit).
+  onAdd: (include: GapFillInclude[]) => void
   // Add only the clearly missing items.
   onSkip: () => void
   // Esc or the close icon: add nothing.
@@ -25,7 +25,7 @@ export interface GapFillCheckDialogProps {
 // confirms which of those items still need buying. Every box starts ticked. Mount it only while open so
 // the ticks reset for each check.
 export default function GapFillCheckDialog({ visible, check, missingCount, submitting, onAdd, onSkip, onHide }: GapFillCheckDialogProps) {
-  // The server builds one check line per (Food, unit), so rows are keyed by both; `include` is Food ids.
+  // The server builds one check line per (Food, unit), so rows are keyed by both, and so is `include`.
   const rowKey = (c: GapFillCheck['check'][number]) => `${c.foodId}-${c.unit}`
   const [ticked, setTicked] = useState<Set<string>>(() => new Set(check.map(rowKey)))
   const allTicked = ticked.size === check.length
@@ -44,7 +44,7 @@ export default function GapFillCheckDialog({ visible, check, missingCount, submi
       <button
         type="button"
         className="primary-button"
-        onClick={() => onAdd([...new Set(check.filter((c) => ticked.has(rowKey(c))).map((c) => c.foodId))])}
+        onClick={() => onAdd(check.filter((c) => ticked.has(rowKey(c))).map((c) => ({ foodId: c.foodId, unit: c.unit })))}
         disabled={submitting}
       >
         Add selected
