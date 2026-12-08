@@ -278,7 +278,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
   // Fill Level (#606). A Prepared Meal has none, so it gets no menu entries.
   function levelHandlers(item: PantryItem) {
     if (item.sourceType === 'recipe') return {}
-    return { onSetLevel: () => setLevelTarget(item), onTrackByLevel: item.fillLevel ? undefined : () => handleTrackByLevel(item) }
+    return item.fillLevel ? { onSetLevel: () => setLevelTarget(item) } : { onTrackByLevel: () => handleTrackByLevel(item) }
   }
 
   // The picker opens from the badge or the menu's "Set level".
@@ -591,6 +591,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                             Delete
                           </button>
                         </div>
+                        <PantryRowActions levelOnly itemId={item.id} itemName={itemDisplayName(item)} frozen={false} onFreeze={() => {}} onThaw={() => {}} onDelete={() => {}} {...levelHandlers(item)} />
                         <PantryRowActions
                           itemId={item.id}
                           itemName={itemDisplayName(item)}
@@ -687,7 +688,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                       <div className="card-actions">
                         <div className="card-actions-group">
                           {item.sourceType !== 'recipe' && (
-                            <PantryRowActions levelOnly itemId={item.id} itemName={itemDisplayName(item)} frozen={false} onFreeze={() => {}} onThaw={() => {}} onDelete={() => {}} {...levelHandlers(item)} />
+                            <PantryRowActions levelOnly itemId={item.id} itemName={itemDisplayName(item)} frozen={false} onFreeze={() => {}} onThaw={() => {}} onDelete={() => {}} popupAlignment="left" {...levelHandlers(item)} />
                           )}
                           {ateHandlers.has(item.id) && (
                             <button

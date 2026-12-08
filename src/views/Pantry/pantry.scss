@@ -634,11 +634,15 @@
   // The overflow menu trigger replaces the inline buttons in the mid-width table range; elsewhere it sits
   // beside them (it holds the Fill Level entries, #606). Cards use the level-only menu.
   .pantry-row-actions {
-    display: inline-block;
+    display: none;
     vertical-align: middle;
   }
 
-  .pantry-cards .pantry-row-actions {
+  .pantry-row-actions-level {
+    display: inline-block;
+  }
+
+  .pantry-cards .pantry-row-actions-level {
     display: block;
   }
 
@@ -680,6 +684,10 @@
 
     .pantry-row-actions {
       display: block;
+    }
+
+    .pantry-row-actions-level {
+      display: none;
     }
 
     // Even with the menu the table overflows sideways at 12px padding (measured: 92px at 721px,

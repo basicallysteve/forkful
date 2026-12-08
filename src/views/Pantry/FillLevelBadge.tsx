@@ -1,7 +1,7 @@
 'use client'
 
 import { Tag } from 'primereact/tag'
-import { Dialog } from 'primereact/dialog'
+import Modal from '@/components/Modal/Modal'
 import type { FillLevel } from '@/types/PantryItem'
 import { fillLevelLabel } from '@/utils/fillLevel'
 
@@ -33,7 +33,7 @@ const OPTIONS: (FillLevel | 'empty')[] = ['full', 'partially_used', 'almost_empt
 
 export function FillLevelPicker({ itemName, current, onPick, onHide }: FillLevelPickerProps) {
   return (
-    <Dialog header={itemName ? `Set level: ${itemName}` : 'Set level'} visible={itemName !== null} onHide={onHide} modal dismissableMask className="fill-level-picker" style={{ width: 'min(22rem, 92vw)' }}>
+    <Modal header={itemName ? `Set level: ${itemName}` : 'Set level'} visible={itemName !== null} onHide={onHide} className="fill-level-picker" style={{ width: 'min(22rem, 92vw)' }}>
       <div className="fill-level-options">
         {OPTIONS.map((level) => (
           <button key={level} type="button" className={`fill-level-option${level === current ? ' is-current' : ''}`} aria-pressed={level === current} onClick={() => onPick(level)}>
@@ -42,6 +42,6 @@ export function FillLevelPicker({ itemName, current, onPick, onHide }: FillLevel
         ))}
       </div>
       <p className="fill-level-hint">Empty removes the item. You can undo it.</p>
-    </Dialog>
+    </Modal>
   )
 }
