@@ -1,0 +1,95 @@
+// Jar picker (#716). Colours come only from --fork-* tokens.
+.fill-level-picker {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .fill-level-jar-button {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 6px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--fork-muted);
+    background: none;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    cursor: pointer;
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--fork-focus-ring);
+      outline-offset: 2px;
+    }
+
+    &.is-selected {
+      color: var(--fork-text);
+      font-weight: 600;
+      border-color: var(--fork-accent-text);
+      background: var(--fork-panel-strong);
+
+      &.is-low {
+        border-color: var(--fork-warning-text);
+      }
+    }
+  }
+
+  // Unselected jars are greyed.
+  .fill-level-jar {
+    width: 24px;
+    height: 32px;
+
+    .jar-lid { fill: var(--fork-muted); fill-opacity: 0.85; }
+    .jar-body { fill: var(--fork-panel); stroke: var(--fork-muted); stroke-opacity: 0.85; stroke-width: 1.5; }
+    .jar-fill { fill: var(--fork-muted); fill-opacity: 0.85; }
+  }
+
+  .is-selected .fill-level-jar {
+    .jar-lid { fill: var(--fork-accent-deep); fill-opacity: 1; }
+    .jar-body { stroke: var(--fork-accent-deep); stroke-opacity: 1; }
+    .jar-fill { fill: var(--fork-accent); fill-opacity: 1; }
+  }
+
+  .is-selected.is-low .fill-level-jar {
+    .jar-lid { fill: var(--fork-warning); fill-opacity: 1; }
+    .jar-body { stroke: var(--fork-warning); stroke-opacity: 1; }
+    .jar-fill { fill: var(--fork-warning); fill-opacity: 1; }
+  }
+
+  .fill-level-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fork-text);
+  }
+
+  // The larger picker (form and Level Check): bigger jars with names under them.
+  &:not(.is-compact) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-auto-flow: column;
+    gap: 6px;
+    width: 100%;
+    max-width: 24rem;
+
+    .fill-level-jar-button { min-width: 0; padding: 8px 4px; text-align: center; }
+    .fill-level-jar { width: 34px; height: 46px; }
+  }
+
+  // The list row: small jars only, never wrapping so every row lines up.
+  &.is-compact {
+    flex-wrap: nowrap;
+    gap: 2px 4px;
+
+    .fill-level-jar { width: 18px; height: 24px; }
+  }
+}

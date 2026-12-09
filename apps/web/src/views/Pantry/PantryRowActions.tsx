@@ -17,7 +17,7 @@ type PantryRowActionsProps = {
   // Set only for items that can be logged (#540); adds Log at the top of the menu.
   onAte?: () => void
   // Fill Level entries (#606): absent for a Prepared Meal. onTrackByLevel is set only on Exact rows.
-  onSetLevel?: () => void
+  onUseUp?: () => void
   onTrackByLevel?: () => void
   // A menu with only the level entries, for the card view where the other actions are inline buttons.
   levelOnly?: boolean
@@ -29,7 +29,7 @@ const noop = () => {}
 
 // Overflow menu that replaces the inline Freeze / Edit / Delete buttons in the mid-width table range.
 // Delete sits last, behind a separator, so it can't be hit by a slip meant for Edit.
-export default function PantryRowActions({ itemId, itemName, frozen = false, onFreeze = noop, onThaw = noop, onDelete = noop, onAte, onSetLevel, onTrackByLevel, levelOnly = false, popupAlignment = "right" }: PantryRowActionsProps) {
+export default function PantryRowActions({ itemId, itemName, frozen = false, onFreeze = noop, onThaw = noop, onDelete = noop, onAte, onUseUp, onTrackByLevel, levelOnly = false, popupAlignment = "right" }: PantryRowActionsProps) {
   const menu = useRef<Menu>(null)
   const [open, setOpen] = useState(false)
   const wrapper = useRef<HTMLDivElement>(null)
@@ -71,7 +71,7 @@ export default function PantryRowActions({ itemId, itemName, frozen = false, onF
   }
 
   const levelItems: MenuItem[] = [
-    ...(onSetLevel ? [commandItem('Set level', onSetLevel)] : []),
+    ...(onUseUp ? [commandItem('Use it up', onUseUp)] : []),
     ...(onTrackByLevel ? [commandItem('Track by fill level', onTrackByLevel)] : []),
   ]
   const items: MenuItem[] = levelOnly ? levelItems : [
