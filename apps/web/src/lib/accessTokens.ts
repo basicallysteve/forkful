@@ -120,12 +120,3 @@ export async function revokeAccessToken(token: string): Promise<void> {
     'auth.token_revoke',
   )
 }
-
-/** Revokes every active token of a user (Account Deactivation). */
-export async function revokeAllAccessTokens(userId: number): Promise<void> {
-  await taskRunner.run(
-    () => db.update(accessTokens).set({ revokedAt: new Date() })
-      .where(and(eq(accessTokens.userId, userId), isNull(accessTokens.revokedAt))),
-    'auth.token_revoke_all',
-  )
-}

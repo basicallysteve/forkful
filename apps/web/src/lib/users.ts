@@ -1,10 +1,10 @@
 import { eq, and, gt, gte, isNull, isNotNull, lt, lte, or } from 'drizzle-orm'
 import { db } from '@/db'
-import { users, login_attempts, passwordResetTokens, oauthAccounts, accountFeedback, recipes } from '@/db/schema'
+import { users, login_attempts, passwordResetTokens, oauthAccounts, accountFeedback, recipes, accessTokens } from '@/db/schema'
+import { taskRunner } from '@/lib/TaskRunner'
 import type { User, RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@forkful/core/types/User'
 import bcrypt from 'bcrypt'
 import crypto from 'crypto'
-import { revokeAllAccessTokens } from '@/lib/accessTokens'
 import { sendGoodbyeEmail, sendDeactivationExpiryWarningEmail } from '@/lib/email'
 import { defaultMealSlots } from '@/constants/userPreferences'
 
@@ -336,7 +336,12 @@ export async function deactivateAccount(userId: number): Promise<void> {
         .from(users).where(eq(users.id, userId))
     await db.update(users).set({ dateDeleted: new Date() }).where(eq(users.id, userId))
     // App sessions end with the account (ADR-0040); reactivation needs a fresh sign-in.
-    await revokeAllAccessTokens(userId)
+    // Inline (not via accessTokens.ts, which is server-only and would break unrelated test files).
+    await taskRunner.run(
+        () => db.update(accessTokens).set({ revokedAt: new Date() })
+            .where(and(eq(accessTokens.userId, userId), isNull(accessTokens.revokedAt))),
+        'auth.token_revoke_all',
+    )
     if (user) {
         sendGoodbyeEmail({ to: user.email, username: user.username, action: 'deactivated' }).catch(() => null)
     }
