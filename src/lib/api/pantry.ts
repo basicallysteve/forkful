@@ -1,5 +1,5 @@
 import { apiFetch, ensureOk } from './errors'
-import type { PantryItem, ClearedPantryItem, FillLevel, PantryQueryOptions, IngredientMatch, PantryMatchOption, PreparedMealDeduction } from '@/types/PantryItem'
+import type { PantryItem, ClearedPantryItem, FillLevel, FillLevelChange, PantryQueryOptions, IngredientMatch, PantryMatchOption, PreparedMealDeduction } from '@/types/PantryItem'
 
 type RawPantryItem = Omit<PantryItem, 'expirationDate' | 'addedDate' | 'frozenDate'> & {
   expirationDate: string | null
@@ -136,13 +136,14 @@ export type PrepareMealData = {
   deductions: PreparedMealDeduction[]
 }
 
-export async function apiPrepareMeal(data: PrepareMealData): Promise<PantryItem & { clearedPantryItems: ClearedPantryItem[] }> {
+export async function apiPrepareMeal(data: PrepareMealData): Promise<PantryItem & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {
   const res = await apiFetch('/api/pantry/prepare', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   })
   await ensureOk(res, 'Failed to create prepared meal')
-  const { item, clearedPantryItems } = splitCleared(await res.json())
-  return { ...item, clearedPantryItems }
+  const { levelChanges = [], ...rest }: RawPantryItem & { clearedPantryItems?: ClearedPantryItem[]; levelChanges?: FillLevelChange[] } = await res.json()
+  const { item, clearedPantryItems } = splitCleared(rest)
+  return { ...item, clearedPantryItems, levelChanges }
 }

@@ -1,0 +1,62 @@
+.level-check-dialog {
+  max-width: calc(100vw - 24px);
+
+  .level-check-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .level-check-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 14px;
+    color: var(--fork-text);
+  }
+
+  .level-check-name {
+    font-weight: 600;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .level-check-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .level-select {
+    min-height: 36px;
+    padding: 4px 8px;
+    font: inherit;
+    color: var(--fork-text);
+    background: var(--fork-panel);
+    border: 1px solid var(--fork-border);
+    border-radius: 6px;
+  }
+
+  .level-check-suggested,
+  .level-check-auto {
+    font-size: 13px;
+    color: var(--fork-muted);
+  }
+
+  .level-check-error {
+    margin: 12px 0 0;
+    font-size: 13px;
+    color: var(--fork-danger-text);
+  }
+
+  .level-check-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}

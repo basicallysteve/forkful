@@ -20,6 +20,7 @@ import { Checkbox } from 'primereact/checkbox'
 import PantryRowActions from './PantryRowActions'
 import { Toast, type ToastMessage } from 'primereact/toast'
 import { useUsedUpToast } from '@/hooks/useUsedUpToast'
+import { useLevelCheck } from '@/hooks/useLevelCheck'
 import StatusDot from '@/components/StatusLegend/StatusDot'
 import StatusLegend from '@/components/StatusLegend/StatusLegend'
 import LogFoodDialog from '@/views/Log/LogFoodDialog'
@@ -77,6 +78,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
   const deleteLocked = useRef(false)
   const toast = useRef<Toast>(null)
   const { showUsedUp } = useUsedUpToast({ onRestored: addItem, toast })
+  const { levelCheckDialog, showLevelCheck } = useLevelCheck({ onSaved: refreshAfterLog })
   const toastMessages = useRef(new Map<number, ToastMessage>())
 
   // Rows with a delete waiting out its undo window stay in the store but are hidden from the view,
@@ -764,7 +766,9 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
         onHide={() => setEating(null)}
         onLogged={refreshAfterLog}
         onPantryItemsCleared={showUsedUp}
+        onLevelChanges={showLevelCheck}
       />
+      {levelCheckDialog}
     </div>
   )
 }
