@@ -63,11 +63,13 @@ function itemMacros(s: SuggestionItem): string {
 interface ProductSearchProps {
   value: string
   onChange: (product: Product) => void
+  /** Opt-in: called with the text whenever the user edits or clears the input (not on selection). */
+  onInputChange?: (value: string) => void
   placeholder?: string
   inputAriaLabel?: string
 }
 
-export default function ProductSearch({ value, onChange, placeholder, inputAriaLabel }: ProductSearchProps) {
+export default function ProductSearch({ value, onChange, onInputChange, placeholder, inputAriaLabel }: ProductSearchProps) {
   const [inputValue, setInputValue] = useState(value)
   const [activeTab, setActiveTab] = useState<Tab>('search')
   const [suggestions, setSuggestions] = useState<SuggestionGroup[]>([])
@@ -317,6 +319,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
               const val = e.value as any
               if (typeof val === 'string') {
                 setInputValue(val)
+                onInputChange?.(val)
                 if (!val.trim()) {
                   latestQueryRef.current = ''
                   setSuggestions([])
