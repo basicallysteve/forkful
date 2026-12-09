@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import { Text } from 'react-native';
 import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry';
@@ -140,7 +140,7 @@ describe('hardening', () => {
     store.getItemAsync.mockResolvedValue('tok-saved');
     reply(401, { error: 'Unauthorized' });
     function Probe() {
-      return <Text onPress={() => apiFetchPantryItems().catch(() => {})}>load</Text>;
+      return <Text onPress={() => { void apiFetchPantryItems().catch(() => {}); }}>load</Text>;
     }
     await renderApp(<Probe />);
     await waitFor(() => expect(screen.getByText('status:signedIn')).toBeTruthy());
@@ -172,7 +172,7 @@ describe('hardening', () => {
     store.deleteItemAsync.mockRejectedValue(new Error('keychain locked'));
     reply(401, { error: 'Unauthorized' });
     function Probe() {
-      return <Text onPress={() => apiFetchPantryItems().catch(() => {})}>load</Text>;
+      return <Text onPress={() => { void apiFetchPantryItems().catch(() => {}); }}>load</Text>;
     }
     await renderApp(<Probe />);
     await waitFor(() => expect(screen.getByText('status:signedIn')).toBeTruthy());
@@ -190,8 +190,8 @@ describe('hardening', () => {
       const { signIn } = useAuth();
       return (
         <>
-          <Text onPress={() => apiFetchPantryItems().catch(() => {})}>load</Text>
-          <Text onPress={() => signIn('maya', 'pw')}>again</Text>
+          <Text onPress={() => { void apiFetchPantryItems().catch(() => {}); }}>load</Text>
+          <Text onPress={() => { void signIn('maya', 'pw'); }}>again</Text>
         </>
       );
     }
@@ -202,7 +202,9 @@ describe('hardening', () => {
     await waitFor(() => expect(store.setItemAsync).toHaveBeenCalled());
     resolveStale({ ok: false, status: 401, json: async () => ({}) });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await act(async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    });
     expect(screen.getByText('status:signedIn')).toBeTruthy();
     expect(store.deleteItemAsync).not.toHaveBeenCalled();
   });
