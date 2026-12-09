@@ -14,12 +14,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@expo/vector-icons": "^15.0.2",
     "@forkful/core": "workspace:*",
     "@sentry/react-native": "~8.28.1",
     "expo": "^58.1.2",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.35",
+    "expo-secure-store": "~58.0.4",
     "expo-status-bar": "~58.0.6",
     "nativewind": "^4.2.7",
     "react": "19.3.0",
