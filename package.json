@@ -1,0 +1,41 @@
+{
+  "name": "forkful",
+  "private": true,
+  "license": "UNLICENSED",
+  "version": "0.0.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "bun run --cwd apps/web dev",
+    "build": "bun run --cwd apps/web build",
+    "vercel-build": "bun run --cwd apps/web vercel-build",
+    "start": "bun run --cwd apps/web start",
+    "lint": "bun run --cwd apps/web lint",
+    "test": "bun run --cwd apps/web test",
+    "test:watch": "bun run --cwd apps/web test:watch",
+    "test:integration": "bun run --cwd apps/web test:integration",
+    "email:preview:invite": "bun run --cwd apps/web email:preview:invite",
+    "db:generate": "bun run --cwd apps/web db:generate",
+    "db:push": "bun run --cwd apps/web db:push",
+    "db:migrate": "bun run --cwd apps/web db:migrate",
+    "db:migrate:prod": "bun run --cwd apps/web db:migrate:prod",
+    "db:migrations:status": "bun run --cwd apps/web db:migrations:status",
+    "db:migrations:status:prod": "bun run --cwd apps/web db:migrations:status:prod",
+    "db:studio": "bun run --cwd apps/web db:studio",
+    "seed:usda": "bun run --cwd apps/web seed:usda",
+    "seed:dev-invite": "bun run --cwd apps/web seed:dev-invite",
+    "seed:usda:prod": "bun run --cwd apps/web seed:usda:prod",
+    "seed:usda-branded": "bun run --cwd apps/web seed:usda-branded",
+    "seed:usda-branded:prod": "bun run --cwd apps/web seed:usda-branded:prod",
+    "link:product-foods": "bun run --cwd apps/web link:product-foods",
+    "link:product-foods:prod": "bun run --cwd apps/web link:product-foods:prod",
+    "sandbox:resend": "bun run --cwd apps/web sandbox:resend",
+    "sync:waitlist-contacts": "bun run --cwd apps/web sync:waitlist-contacts",
+    "sync:waitlist-contacts:prod": "bun run --cwd apps/web sync:waitlist-contacts:prod",
+    "apply:foods-v2": "bun run --cwd apps/web apply:foods-v2",
+    "apply:foods-v2:prod": "bun run --cwd apps/web apply:foods-v2:prod",
+    "normalize:usda-names": "bun run --cwd apps/web normalize:usda-names"
+  }
+}

@@ -19,7 +19,13 @@ git push -u origin <branch-name>
 gh pr create --base main
 ```
 
+## Repository layout
+
+Bun workspace (ADR-0039). The Next.js app lives in `apps/web`; `apps/app` (Expo) and `packages/core` come later. **Every path in this file (`src/`, `app/`, `scripts/`, `drizzle/`, `drizzle.config.ts`, `.env.local`, `.env.production`) is relative to `apps/web`.** At the root: `package.json` (workspace root, forwards every script to `apps/web`), `bun.lock`, `.github/`, `.claude/`, `.agents/`, `docs/`, `CLAUDE.md`, `CONTEXT.md`. Run `bun install` once at the root. Env files sit in `apps/web` (where Next.js loads them), never at the root. To run something that isn't a script (e.g. one test file), `cd apps/web` first. Vercel's Root Directory is `apps/web`.
+
 ## Commands
+
+Run from the repo root (each forwards to `apps/web`) or from `apps/web`.
 
 ```bash
 bun dev              # Start Next.js dev server
@@ -29,7 +35,7 @@ bun run test         # Run unit tests (vitest, jsdom) — use "bun run test", NO
 bun run test:watch   # Unit tests in watch mode
 bun run test:integration # Integration tests against a real Postgres DB (requires .env.local)
 
-# Run a single test file
+# Run a single test file (from apps/web)
 bunx vitest run src/stores/pantry.test.ts
 
 # Database schema management
@@ -53,7 +59,7 @@ bun link:product-foods       # AI-link unlinked products to parent foods in .env
 bun link:product-foods:prod  # Deliberately link in production (.env.production); the script refuses the prod URL otherwise
 ```
 
-CI uses Bun (`bun install --frozen-lockfile`, `bunx vitest run --changed`).
+CI uses Bun (`bun install --frozen-lockfile` at the root, then lint, `tsc` and `bunx vitest run --changed` inside `apps/web`).
 
 ## Architecture
 

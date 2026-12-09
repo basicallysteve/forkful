@@ -1,6 +1,6 @@
 import postgres from 'postgres'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
@@ -52,7 +52,10 @@ export async function makeThrowawayDb(admin: ReturnType<typeof postgres>, create
       dbCredentials: { url, ssl: false },
     })}`,
   )
-  const push = spawnSync(join(process.cwd(), 'node_modules/.bin/drizzle-kit'), ['push', '--config', config, '--force'], {
+  // Bun workspaces hoist the binary to the repo root (two levels up from apps/web, #651).
+  const localBin = join(process.cwd(), 'node_modules/.bin/drizzle-kit')
+  const drizzleKit = existsSync(localBin) ? localBin : join(process.cwd(), '../../node_modules/.bin/drizzle-kit')
+  const push = spawnSync(drizzleKit, ['push', '--config', config, '--force'], {
     cwd: dir,
     env: { PATH: process.env.PATH, HOME: dir } as unknown as NodeJS.ProcessEnv,
     encoding: 'utf8',
