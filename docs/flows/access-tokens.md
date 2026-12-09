@@ -1,0 +1,52 @@
+# Access Token flow
+
+How the native App signs in with a username and password and then calls the API with a bearer token. Covers `access_tokens`. Decision record: ADR-0040. Related: ADR-0032 (the Access Lock is checked on every request).
+
+Last verified: 2026-12-09, against the #654 branch.
+
+Key code: `app/api/auth/token/route.ts`, `src/lib/accessTokens.ts` (`issueAccessToken`, `verifyAccessToken`), `src/lib/auth.ts` (`getSessionUser`), `src/lib/users.ts` (`login`, `trackLoginAttempt`), `src/lib/access.ts` (`hasAccess`).
+
+Signing: HS256 with `AUTH_SECRET`, issuer `forkful`, audience `forkful-access-token`. The audience keeps these tokens apart from every other use of the secret. Claims: `sub` = user id, `jti` = `access_tokens.id`, `exp` = 30 days. No token secret is stored.
+
+## Issue a token
+
+```mermaid
+flowchart TD
+    Start(["App posts username and password"]) --> Post["POST /api/auth/token"]
+    Post --> Body{"Both are non-empty strings?"}
+    Body -->|"No"| R400["400"]
+    Body -->|"Yes"| Login["login(): same check as the web login"]
+    Login --> Limit{"5 or more failed attempts in the last hour<br/>for this IP or this user? (login_attempts)"}
+    Limit -->|"Yes"| R429["429 Too many failed login attempts"]
+    Limit -->|"No"| Pw{"Right password?"}
+    Pw -->|"No"| Fail["Insert failed login_attempts row"] --> R401["401 Invalid username or password"]
+    Pw -->|"Yes"| Dead{"Account deactivated?"}
+    Dead -->|"Yes"| R403D["403 ACCOUNT_DEACTIVATED, no row"]
+    Dead -->|"No"| Lock{"hasAccess(user)? (Invite or admin)"}
+    Lock -->|"No"| R403W["403 WAITLISTED, no row"]
+    Lock -->|"Yes"| Ok["Insert successful login_attempts row"]
+    Ok --> Row["taskRunner.run: insert access_tokens row<br/>(expires_at now + 30 days)"]
+    Row --> Sign["Sign JWT with sub, jti = row id, exp"]
+    Sign --> R200["200 token and expiresAt"]
+```
+
+## Use a token
+
+```mermaid
+flowchart TD
+    Req(["Any API request"]) --> Hdr{"Authorization: Bearer header?"}
+    Hdr -->|"No"| Cookie["Auth.js cookie session<br/>(unchanged)"]
+    Hdr -->|"Yes"| Sig{"Signature, issuer, audience and exp valid?"}
+    Sig -->|"No"| R401["No session user: the route answers 401<br/>(never falls back to the cookie)"]
+    Sig -->|"Yes"| Row{"access_tokens row exists for the jti,<br/>belongs to sub, revoked_at null,<br/>expires_at in the future, user not deactivated?"}
+    Row -->|"No"| R401
+    Row -->|"Yes"| Touch["Set last_used_at if null or older than 1 minute"]
+    Touch --> Lock{"hasAccess(user)? (ADR-0032, every request)"}
+    Cookie --> Lock
+    Lock -->|"No"| R401
+    Lock -->|"Yes"| Next(["Session user returned: the route runs unchanged"])
+```
+
+## Not in this slice
+
+Sign-out revoking the token, Account Deactivation revoking all tokens, and the Google and Apple token routes are later slices of #344. Today `revoked_at` is set only by hand or by those later slices.
