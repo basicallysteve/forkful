@@ -111,7 +111,7 @@ describe('Pantry "Log"', () => {
     const check = await screen.findByRole('dialog', { name: "Check what's left" })
 
     vi.mocked(apiFetchPantryItems).mockResolvedValueOnce([item({ id: 5, currentSize: { size: 1, unit: 'cup' } })])
-    fireEvent.change(within(check).getByLabelText('Level of Brown Rice'), { target: { value: 'almost_empty' } })
+    fireEvent.click(within(within(check).getByRole('radiogroup', { name: 'Level of Brown Rice' })).getByRole('radio', { name: 'Almost empty' }))
     fireEvent.click(within(check).getByRole('button', { name: 'Save levels' }))
     await waitFor(() => expect(screen.getAllByText(/3\.00 cup \/ 1\.00 cup/).length).toBeGreaterThan(0))
 

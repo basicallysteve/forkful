@@ -59,16 +59,22 @@ describe('Pantry form Track by switch (#607)', () => {
     expect(screen.queryByRole('button', { name: 'Partially used' })).not.toBeInTheDocument()
   })
 
-  it('Fill level hides Current Size and shows the level buttons (no Empty when adding)', async () => {
+  it('Fill level hides Current Size and shows the 4-jar picker (no Empty when adding)', async () => {
     const user = userEvent.setup()
     setup()
     await user.click(screen.getByRole('button', { name: 'Fill level' }))
     expect(screen.queryByRole('group', { name: 'Current Size' })).not.toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Original Size' })).toBeInTheDocument()
     for (const name of ['Full', 'Partially used', 'Almost empty']) {
-      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name })).toBeInTheDocument()
     }
-    expect(screen.queryByRole('button', { name: 'Empty' })).not.toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: 'Level' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Empty' })).not.toBeInTheDocument()
+  })
+
+  it('editing a Fill Level item shows the Empty jar', async () => {
+    setup(item({ fillLevel: 'partially_used', currentSize: { size: 8, unit: 'oz' } }))
+    expect(screen.getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['Empty', 'Almost empty', 'Partially used', 'Full'])
   })
 
   it('adding a Food by Fill level, 16 oz, Partially used saves current 8 and the level', async () => {
@@ -80,7 +86,7 @@ describe('Pantry form Track by switch (#607)', () => {
     await user.clear(original)
     await user.type(original, '16')
     await user.click(screen.getByRole('button', { name: 'Fill level' }))
-    await user.click(screen.getByRole('button', { name: 'Partially used' }))
+    await user.click(screen.getByRole('radio', { name: 'Partially used' }))
     await user.click(screen.getByRole('button', { name: /add item/i }))
     expect(apiCreatePantryItem).toHaveBeenCalledWith(expect.objectContaining({
       originalSizeAmount: 16, originalSizeUnit: 'oz', currentSizeAmount: 8, currentSizeUnit: 'oz', fillLevel: 'partially_used',
@@ -92,7 +98,7 @@ describe('Pantry form Track by switch (#607)', () => {
     const user = userEvent.setup()
     setup()
     await user.click(screen.getByRole('button', { name: 'Fill level' }))
-    expect(screen.getByRole('button', { name: 'Full' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('Fill level with no original size shows an inline error and does not save', async () => {
@@ -112,7 +118,7 @@ describe('Pantry form Track by switch (#607)', () => {
     vi.mocked(apiUpdatePantryItemWithCleared).mockResolvedValue({ item: item({ currentSize: { size: 6, unit: 'oz' } }), clearedPantryItems: [] })
     setup(existing)
     expect(screen.getByRole('button', { name: 'Fill level' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Partially used' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: 'Partially used' })).toHaveAttribute('aria-checked', 'true')
     await user.click(screen.getByRole('button', { name: 'Exact' }))
     const current = screen.getByLabelText(/current size\s*\*/i)
     expect(current).toHaveValue('8')
@@ -128,8 +134,8 @@ describe('Pantry form Track by switch (#607)', () => {
     vi.mocked(apiUpdatePantryItemWithCleared).mockResolvedValue({ item: item({ fillLevel: 'partially_used' }), clearedPantryItems: [] })
     setup(existing)
     await user.click(screen.getByRole('button', { name: 'Fill level' }))
-    expect(screen.getByRole('button', { name: 'Partially used' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(screen.getByRole('button', { name: 'Almost empty' }))
+    expect(screen.getByRole('radio', { name: 'Partially used' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('radio', { name: 'Almost empty' }))
     await user.click(screen.getByRole('button', { name: /update item/i }))
     expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledWith(1, expect.objectContaining({ fillLevel: 'almost_empty', currentSizeAmount: 12, currentSizeUnit: 'oz' }))
   })

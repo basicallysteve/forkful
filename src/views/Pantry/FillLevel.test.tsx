@@ -43,48 +43,54 @@ function setup(items: PantryItem[]) {
   render(<PantryList />)
 }
 
-async function openPicker(user: ReturnType<typeof userEvent.setup>, name = 'Olive Oil') {
-  const [badge] = await screen.findAllByRole('button', { name: new RegExp(`Fill level of ${name}`) })
-  await user.click(badge)
-  return within(await screen.findByRole('dialog'))
+// The inline jar row on the first card or table row for the item (#716).
+async function levelRow(name = 'Olive Oil') {
+  const [group] = await screen.findAllByRole('radiogroup', { name: `Fill level of ${name}` })
+  return within(group)
 }
+async function pickLevel(user: ReturnType<typeof userEvent.setup>, level: string, name = 'Olive Oil') {
+  await user.click((await levelRow(name)).getByRole('radio', { name: level }))
+}
+const currentLevel = (name = 'Olive Oil') =>
+  screen.getAllByRole('radiogroup', { name: `Fill level of ${name}` })[0].querySelector('[aria-checked="true"]')?.getAttribute('aria-label')
 
-describe('Pantry Fill Level badge (#606)', () => {
+describe('Pantry Fill Level jar row (#606, #716)', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('shows the package size and a level badge on a Fill Level row, and leaves Exact rows unchanged', async () => {
+  it('shows the package size and a jar row on a Fill Level row, and leaves Exact rows unchanged', async () => {
     setup([levelItem, exactItem])
-    const [badge] = await screen.findAllByRole('button', { name: /Fill level of Olive Oil/ })
-    expect(badge).toHaveTextContent('Partially used')
+    const row = await levelRow()
+    expect(row.getByRole('radio', { name: 'Partially used' })).toHaveAttribute('aria-checked', 'true')
+    expect(row.queryByRole('radio', { name: 'Empty' })).not.toBeInTheDocument()
+    expect(screen.getAllByText('Partially used', { selector: '.fill-level-name' }).length).toBeGreaterThan(0)
     expect(screen.getAllByText('16 oz').length).toBeGreaterThan(0)
     expect(screen.queryByText(/16\.00 oz/)).not.toBeInTheDocument()
     expect(screen.getAllByText(/12\.00 each \/ 7\.00 each/).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('button', { name: /Fill level of Eggs/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: /Fill level of Eggs/ })).not.toBeInTheDocument()
   })
 
-  it('picking Almost empty updates the badge and saves the level', async () => {
+  it('tapping the Almost empty jar updates the row and saves the level', async () => {
     const user = userEvent.setup()
     setup([levelItem])
     vi.mocked(apiUpdatePantryItemWithCleared).mockResolvedValue({ item: { ...levelItem, fillLevel: 'almost_empty', currentSize: { size: 2.4, unit: 'oz' } }, clearedPantryItems: [] })
-    const picker = await openPicker(user)
-    await user.click(picker.getByRole('button', { name: 'Almost empty' }))
+    await pickLevel(user, 'Almost empty')
     expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledWith(1, { fillLevel: 'almost_empty' })
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /Fill level of Olive Oil/ })[0]).toHaveTextContent('Almost empty'))
+    await waitFor(() => expect(currentLevel()).toBe('Almost empty'))
   })
 
-  it('picking Empty removes the row with an Undo toast, and Undo restores it', async () => {
+  it('"Use it up" in the menu removes the row with an Undo toast, and Undo restores it', async () => {
     const user = userEvent.setup()
     setup([levelItem])
     vi.mocked(apiUpdatePantryItemWithCleared).mockResolvedValue({ item: levelItem, clearedPantryItems: [{ id: 1, name: 'Olive Oil' }] })
     vi.mocked(apiRestorePantryItem).mockResolvedValue(levelItem)
-    const picker = await openPicker(user)
-    await user.click(picker.getByRole('button', { name: 'Empty' }))
+    await user.click((await screen.findAllByRole('button', { name: 'Level actions for Olive Oil' }))[0])
+    await user.click(within(screen.getByRole('menu', { hidden: true })).getByText('Use it up'))
     expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledWith(1, { fillLevel: 'empty' })
     expect(await screen.findByText('Olive Oil used up, removed from pantry.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Fill level of Olive Oil/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: /Fill level of Olive Oil/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(apiRestorePantryItem).toHaveBeenCalledWith(1)
-    expect((await screen.findAllByRole('button', { name: /Fill level of Olive Oil/ })).length).toBeGreaterThan(0)
+    expect((await screen.findAllByRole('radiogroup', { name: /Fill level of Olive Oil/ })).length).toBeGreaterThan(0)
   })
 
   it('"Track by fill level" on an Exact 12/16 oz item makes it Partially used and keeps 12', async () => {
@@ -95,7 +101,7 @@ describe('Pantry Fill Level badge (#606)', () => {
     await user.click((await screen.findAllByRole('button', { name: 'Actions for Olive Oil' }))[0])
     await user.click(within(screen.getByRole('menu', { hidden: true })).getByText('Track by fill level'))
     expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledWith(2, { fillLevel: 'partially_used', currentSizeAmount: 12 })
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /Fill level of Olive Oil/ })[0]).toHaveTextContent('Partially used'))
+    await waitFor(() => expect(currentLevel()).toBe('Partially used'))
   })
 
   it('"Track by fill level" on an untouched Exact 16/16 oz item makes it Full and keeps 16 (#713)', async () => {
@@ -106,7 +112,7 @@ describe('Pantry Fill Level badge (#606)', () => {
     await user.click((await screen.findAllByRole('button', { name: 'Actions for Olive Oil' }))[0])
     await user.click(within(screen.getByRole('menu', { hidden: true })).getByText('Track by fill level'))
     expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledWith(2, { fillLevel: 'full', currentSizeAmount: 16 })
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /Fill level of Olive Oil/ })[0]).toHaveTextContent('Full'))
+    await waitFor(() => expect(currentLevel()).toBe('Full'))
   })
 
   it('"Track by fill level" on 16 g left of a 16 oz item is not Full (#713)', async () => {
@@ -119,33 +125,33 @@ describe('Pantry Fill Level badge (#606)', () => {
     expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledWith(2, { fillLevel: 'almost_empty', currentSizeAmount: 16 })
   })
 
-  it('"Set level" in the menu opens the picker', async () => {
+  it('the menu offers "Use it up" and no longer "Set level"', async () => {
     const user = userEvent.setup()
     setup([levelItem])
     await user.click((await screen.findAllByRole('button', { name: 'Actions for Olive Oil' }))[0])
-    await user.click(within(screen.getByRole('menu', { hidden: true })).getByText('Set level'))
-    const picker = within(await screen.findByRole('dialog'))
-    for (const name of ['Full', 'Partially used', 'Almost empty', 'Empty']) expect(picker.getByRole('button', { name })).toBeInTheDocument()
+    const menu = within(screen.getByRole('menu', { hidden: true }))
+    expect(menu.getByText('Use it up')).toBeInTheDocument()
+    expect(menu.queryByText('Set level')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('a failed save reverts the badge and shows an error toast', async () => {
+  it('a failed save reverts the jar row and shows an error toast', async () => {
     const user = userEvent.setup()
     setup([levelItem])
     vi.mocked(apiUpdatePantryItemWithCleared).mockRejectedValue(new Error('boom'))
-    const picker = await openPicker(user)
-    await user.click(picker.getByRole('button', { name: 'Full' }))
+    await pickLevel(user, 'Full')
     expect(await screen.findByText(/Could not change the level of Olive Oil/)).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /Fill level of Olive Oil/ })[0]).toHaveTextContent('Partially used')
+    expect(currentLevel()).toBe('Partially used')
   })
 
-  it('a Prepared Meal row has no badge and no level menu entry', async () => {
+  it('a Prepared Meal row has no jar row and no level menu entry', async () => {
     const user = userEvent.setup()
     setup([preparedMeal])
     await user.click((await screen.findAllByRole('button', { name: /^Actions for/ }))[0])
     const menu = within(screen.getByRole('menu', { hidden: true }))
-    expect(menu.queryByText('Set level')).not.toBeInTheDocument()
+    expect(menu.queryByText('Use it up')).not.toBeInTheDocument()
     expect(menu.queryByText('Track by fill level')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Fill level of/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: /Fill level of/ })).not.toBeInTheDocument()
   })
 
   describe('overlapping level changes (round 3)', () => {
@@ -157,22 +163,21 @@ describe('Pantry Fill Level badge (#606)', () => {
       const promise = new Promise<Saved>((res, rej) => { resolve = res; reject = rej })
       return { promise, resolve, reject }
     }
-    const badge = () => screen.getAllByRole('button', { name: /Fill level of Olive Oil/ })[0]
 
-    it('the last pick wins: the second request is sent after the first and the badge ends on it', async () => {
+    it('the last pick wins: the second request is sent after the first and the row ends on it', async () => {
       const user = userEvent.setup()
       setup([levelItem])
       const first = deferred()
       const second = deferred()
       vi.mocked(apiUpdatePantryItemWithCleared).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
-      await user.click((await openPicker(user)).getByRole('button', { name: 'Almost empty' }))
-      await user.click((await openPicker(user)).getByRole('button', { name: 'Full' }))
+      await pickLevel(user, 'Almost empty')
+      await pickLevel(user, 'Full')
       first.resolve(saved('almost_empty'))
       await waitFor(() => expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledTimes(2))
       expect(vi.mocked(apiUpdatePantryItemWithCleared).mock.calls.map((c) => c[1])).toEqual([{ fillLevel: 'almost_empty' }, { fillLevel: 'full' }])
-      expect(badge()).toHaveTextContent('Full')
+      expect(currentLevel()).toBe('Full')
       second.resolve(saved('full'))
-      await waitFor(() => expect(badge()).toHaveTextContent('Full'))
+      await waitFor(() => expect(currentLevel()).toBe('Full'))
     })
 
     it('a failed earlier pick does not undo a later one, and a failed last pick restores the last confirmed level', async () => {
@@ -181,17 +186,17 @@ describe('Pantry Fill Level badge (#606)', () => {
       const first = deferred()
       const second = deferred()
       vi.mocked(apiUpdatePantryItemWithCleared).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
-      await user.click((await openPicker(user)).getByRole('button', { name: 'Almost empty' }))
-      await user.click((await openPicker(user)).getByRole('button', { name: 'Full' }))
+      await pickLevel(user, 'Almost empty')
+      await pickLevel(user, 'Full')
       first.reject(new Error('boom'))
       await waitFor(() => expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledTimes(2))
-      expect(badge()).toHaveTextContent('Full')
+      expect(currentLevel()).toBe('Full')
       second.reject(new Error('boom'))
-      await waitFor(() => expect(badge()).toHaveTextContent('Partially used'))
+      await waitFor(() => expect(currentLevel()).toBe('Partially used'))
     })
   })
 
-  describe('wide-table level menu and picker (round 2)', () => {
+  describe('wide-table level menu (round 2)', () => {
     async function openLevelMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
       await screen.findAllByRole('button', { name: `Level actions for ${name}` })
       const table = document.querySelector<HTMLElement>('.pantry-table')!
@@ -199,11 +204,11 @@ describe('Pantry Fill Level badge (#606)', () => {
       return within(screen.getByRole('menu', { hidden: true }))
     }
 
-    it('the always-visible menu on a Fill Level row shows only "Set level", not Log, Freeze, Edit or Delete', async () => {
+    it('the always-visible menu on a Fill Level row shows only "Use it up", not Log, Freeze, Edit or Delete', async () => {
       const user = userEvent.setup()
       setup([levelItem])
       const menu = await openLevelMenu(user, 'Olive Oil')
-      expect(menu.getByText('Set level')).toBeInTheDocument()
+      expect(menu.getByText('Use it up')).toBeInTheDocument()
       for (const label of ['Log', 'Freeze', 'Thaw', 'Edit', 'Delete', 'Track by fill level']) expect(menu.queryByText(label)).not.toBeInTheDocument()
     })
 
@@ -212,28 +217,13 @@ describe('Pantry Fill Level badge (#606)', () => {
       setup([exactItem])
       const menu = await openLevelMenu(user, 'Eggs')
       expect(menu.getByText('Track by fill level')).toBeInTheDocument()
-      for (const label of ['Set level', 'Log', 'Freeze', 'Edit', 'Delete']) expect(menu.queryByText(label)).not.toBeInTheDocument()
+      for (const label of ['Use it up', 'Log', 'Freeze', 'Edit', 'Delete']) expect(menu.queryByText(label)).not.toBeInTheDocument()
     })
 
     it('a Prepared Meal row gets no level menu', async () => {
       setup([preparedMeal])
       await screen.findAllByRole('button', { name: /^Actions for/ })
       expect(within(document.querySelector<HTMLElement>('.pantry-table')!).queryByRole('button', { name: /^Level actions for/, hidden: true })).not.toBeInTheDocument()
-    })
-
-    it('the level picker has an accessible close button that closes it', async () => {
-      const user = userEvent.setup()
-      setup([levelItem])
-      await openPicker(user)
-      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /close/i }))
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    })
-
-    it('the picker close button renders the app modal close icon', async () => {
-      const user = userEvent.setup()
-      setup([levelItem])
-      await openPicker(user)
-      expect(document.querySelector('.fill-level-picker .p-dialog-header-icon .pi-times')).not.toBeNull()
     })
   })
 })
