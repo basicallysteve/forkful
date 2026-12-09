@@ -11,10 +11,8 @@ export type SessionUser = {
   needsPasswordReset: boolean
 }
 
-export function isAdmin(userId: number): boolean {
-  const adminId = process.env.ADMIN_USER_ID
-  return adminId !== undefined && userId === Number(adminId)
-}
+// The one definition lives in access.ts (which must not import auth.ts); re-exported for callers.
+export { isAdmin } from '@/lib/access'
 
 // Wrapped in React cache() so the layout and the page share one lookup per server request. The
 // memo lives only for that request, so a revoked Invite still applies on the next one.

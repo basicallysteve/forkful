@@ -4,7 +4,7 @@ import { invites, users } from '@/db/schema'
 import { isInviteOnly } from '@/lib/inviteOnly'
 
 /** True for the admin (`ADMIN_USER_ID`), who always has access. */
-function isAdminId(userId: number): boolean {
+export function isAdmin(userId: number): boolean {
   const adminId = process.env.ADMIN_USER_ID
   return adminId !== undefined && userId === Number(adminId)
 }
@@ -23,7 +23,7 @@ function isAdminId(userId: number): boolean {
  */
 export async function hasAccess(userId: number, request?: { headers: Headers }): Promise<boolean> {
   if (!(await isInviteOnly(request))) return true
-  if (isAdminId(userId)) return true
+  if (isAdmin(userId)) return true
   const rows = await db
     .select({ id: invites.id })
     .from(users)
