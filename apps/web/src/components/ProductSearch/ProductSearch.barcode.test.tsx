@@ -17,7 +17,8 @@ vi.mock('@forkful/core/lib/api/openFoodFacts', () => ({
   mapOFFProductToProduct: vi.fn(),
 }))
 
-vi.mock('@/lib/usda', () => ({
+vi.mock('@forkful/core/lib/api/usda', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@forkful/core/lib/api/usda')>()),
   mapUSDABrandedToProduct: vi.fn(),
   importUSDABrandedProduct: vi.fn(),
 }))
