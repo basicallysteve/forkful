@@ -1,7 +1,7 @@
 import { extractTokens, renderTokensFile } from './generateTokens';
 
 const FIXTURE = `
-$tints: ((danger 239 68 68));
+$tints: (danger 239 68 68), (warning 245 158 11);
 @mixin light-vars { --fork-bg: #f8fafc; --fork-text: #0f172a; --accent-hover: red; }
 @mixin dark-vars { --fork-bg: #061812; --fork-text: #ecfdf5; }
 @mixin tint($a) { @each $name, $r, $g, $b in $tints { --fork-#{$name}-bg: rgba(#{$r}, #{$g}, #{$b}, #{$a}); } }
