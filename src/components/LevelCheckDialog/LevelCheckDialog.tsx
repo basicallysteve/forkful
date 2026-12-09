@@ -5,7 +5,7 @@ import Modal from '@/components/Modal/Modal'
 import { apiUpdatePantryItem } from '@/lib/api/pantry'
 import type { FillLevel, FillLevelChange } from '@/types/PantryItem'
 import { fillLevelLabel } from '@/utils/fillLevel'
-import LevelSelect from './LevelSelect'
+import FillLevelPicker from '@/components/FillLevelPicker/FillLevelPicker'
 import './level-check-dialog.scss'
 
 export type LevelCheckDialogProps = {
@@ -65,7 +65,7 @@ export default function LevelCheckDialog({ changes, onClose, onSaved }: LevelChe
             <span className="level-check-name">{c.name}</span>
             {c.needsCheck ? (
               <span className="level-check-control">
-                <LevelSelect itemName={c.name} disabled={saving} value={picks[c.pantryItemId]} onChange={(level) => setPicks((prev) => ({ ...prev, [c.pantryItemId]: level }))} />
+                <FillLevelPicker label={`Level of ${c.name}`} disabled={saving} value={picks[c.pantryItemId]} onChange={(level) => setPicks((prev) => ({ ...prev, [c.pantryItemId]: level as FillLevel }))} />
                 {picks[c.pantryItemId] === c.to && <span className="level-check-suggested">(suggested)</span>}
               </span>
             ) : (

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, act } from '@testing-library/react'
+import { render, screen, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LevelCheckDialog from './LevelCheckDialog'
 import type { FillLevelChange, PantryItem } from '@/types/PantryItem'
@@ -18,6 +18,11 @@ function setup(changes: FillLevelChange[]) {
   return { onClose, onSaved }
 }
 
+const LABEL: Record<string, string> = { full: 'Full', partially_used: 'Partially used', almost_empty: 'Almost empty' }
+const group = (name: string) => within(screen.getByRole('radiogroup', { name: `Level of ${name}` }))
+const choose = (name: string, level: string) => userEvent.click(group(name).getByRole('radio', { name: LABEL[level] }))
+const checkedLevel = (name: string) => group(name).getByRole('radio', { checked: true }).getAttribute('aria-label')
+
 beforeEach(() => {
   apiUpdatePantryItem.mockReset().mockResolvedValue({} as PantryItem)
 })
@@ -28,12 +33,13 @@ describe('LevelCheckDialog (#610)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('shows a picker preset to the suggestion for needsCheck rows, and a plain line for Full rows', () => {
+  it('shows a jar picker preset to the suggestion for needsCheck rows, and a plain line for Full rows', () => {
     setup([oil, cheese, basil])
     expect(screen.getByRole('dialog', { name: "Check what's left" })).toBeTruthy()
-    expect((screen.getByLabelText('Level of Olive Oil') as HTMLSelectElement).value).toBe('partially_used')
-    expect((screen.getByLabelText('Level of Parmesan') as HTMLSelectElement).value).toBe('almost_empty')
-    expect(screen.queryByLabelText('Level of Basil')).toBeNull()
+    expect(checkedLevel('Olive Oil')).toBe('Partially used')
+    expect(checkedLevel('Parmesan')).toBe('Almost empty')
+    expect(group('Parmesan').queryByRole('radio', { name: 'Empty' })).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Level of Basil' })).toBeNull()
     expect(screen.getByText('Full → Partially used')).toBeTruthy()
   })
 
@@ -53,7 +59,7 @@ describe('LevelCheckDialog (#610)', () => {
 
   it('saves only the rows whose level was changed', async () => {
     const { onClose, onSaved } = setup([oil, cheese, basil])
-    await userEvent.selectOptions(screen.getByLabelText('Level of Olive Oil'), 'almost_empty')
+    await choose('Olive Oil', 'almost_empty')
     await userEvent.click(screen.getByRole('button', { name: 'Save levels' }))
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(apiUpdatePantryItem).toHaveBeenCalledTimes(1)
@@ -71,7 +77,7 @@ describe('LevelCheckDialog (#610)', () => {
   it('shows an error and keeps the dialog open when a save fails', async () => {
     apiUpdatePantryItem.mockRejectedValue(new Error('offline'))
     const { onClose, onSaved } = setup([oil])
-    await userEvent.selectOptions(screen.getByLabelText('Level of Olive Oil'), 'almost_empty')
+    await choose('Olive Oil', 'almost_empty')
     await userEvent.click(screen.getByRole('button', { name: 'Save levels' }))
     expect((await screen.findByRole('alert')).textContent).toContain('Could not save')
     expect(onClose).not.toHaveBeenCalled()
@@ -86,8 +92,8 @@ describe('LevelCheckDialog (#610)', () => {
       return {} as PantryItem
     })
     const { onClose } = setup([oil, cheese])
-    await userEvent.selectOptions(screen.getByLabelText('Level of Olive Oil'), 'almost_empty')
-    await userEvent.selectOptions(screen.getByLabelText('Level of Parmesan'), 'partially_used')
+    await choose('Olive Oil', 'almost_empty')
+    await choose('Parmesan', 'partially_used')
     await userEvent.click(screen.getByRole('button', { name: 'Save levels' }))
     await screen.findByRole('alert')
     failParmesan = false
@@ -109,7 +115,7 @@ describe('LevelCheckDialog (#610)', () => {
     it('Esc does not close the dialog', async () => {
       const { onClose } = setup([oil])
       holdSaves()
-      await userEvent.selectOptions(screen.getByLabelText('Level of Olive Oil'), 'almost_empty')
+      await choose('Olive Oil', 'almost_empty')
       await userEvent.click(screen.getByRole('button', { name: 'Save levels' }))
       await screen.findByRole('button', { name: 'Saving…' })
       await userEvent.keyboard('{Escape}')
@@ -117,21 +123,22 @@ describe('LevelCheckDialog (#610)', () => {
       expect(screen.getByRole('dialog')).toBeTruthy()
     })
 
-    it('disables the level selects', async () => {
+    it('disables the jar pickers', async () => {
       setup([oil, cheese])
       holdSaves()
-      await userEvent.selectOptions(screen.getByLabelText('Level of Olive Oil'), 'almost_empty')
+      await choose('Olive Oil', 'almost_empty')
       await userEvent.click(screen.getByRole('button', { name: 'Save levels' }))
       await screen.findByRole('button', { name: 'Saving…' })
-      expect((screen.getByLabelText('Level of Olive Oil') as HTMLSelectElement).disabled).toBe(true)
-      expect((screen.getByLabelText('Level of Parmesan') as HTMLSelectElement).disabled).toBe(true)
+      for (const name of ['Olive Oil', 'Parmesan']) {
+        for (const radio of group(name).getAllByRole('radio')) expect((radio as HTMLButtonElement).disabled).toBe(true)
+      }
     })
 
     it('sends one PUT per row when Save is clicked twice quickly', async () => {
       setup([oil, cheese])
       holdSaves()
-      await userEvent.selectOptions(screen.getByLabelText('Level of Olive Oil'), 'almost_empty')
-      await userEvent.selectOptions(screen.getByLabelText('Level of Parmesan'), 'full')
+      await choose('Olive Oil', 'almost_empty')
+      await choose('Parmesan', 'full')
       const save = screen.getByRole('button', { name: 'Save levels' })
       // Both clicks land before React re-renders, so only a ref guard (not the disabled state) stops the second.
       act(() => { save.click(); save.click() })

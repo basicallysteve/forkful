@@ -28,32 +28,9 @@
 
   .level-check-control {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-  }
-
-  .level-select {
-    min-height: 36px;
-    padding: 4px 32px 4px 10px;
-    font: inherit;
-    color: var(--fork-text);
-    border: 1px solid var(--fork-border);
-    border-radius: 6px;
-    // Native arrow removed: a token-coloured chevron, vertically centred, 12px in from the right border.
-    appearance: none;
-    background-color: var(--fork-panel);
-    background-image:
-      linear-gradient(45deg, transparent 50%, var(--fork-muted) 50%),
-      linear-gradient(135deg, var(--fork-muted) 50%, transparent 50%);
-    background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
-    background-size: 5px 5px, 5px 5px;
-    background-repeat: no-repeat;
-
-    &:focus {
-      outline: none;
-      border-color: var(--fork-accent);
-      box-shadow: var(--focus-ring);
-    }
   }
 
   .level-check-suggested,
