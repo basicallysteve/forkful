@@ -38,6 +38,6 @@ describe('drizzle.config.ts env guard', () => {
   it('uses the .env.local URL when it is a dev database', async () => {
     writeFileSync(join(dir, '.env.local'), 'DATABASE_URL=postgres://dev-host/db\n')
     const config = (await import('../../drizzle.config')).default
-    expect(config.dbCredentials).toMatchObject({ url: 'postgres://dev-host/db' })
+    expect((config as { dbCredentials?: unknown }).dbCredentials).toMatchObject({ url: 'postgres://dev-host/db' })
   })
 })
