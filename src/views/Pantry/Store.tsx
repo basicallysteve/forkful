@@ -28,7 +28,6 @@ type TrackBy = 'exact' | 'level'
 // Empty uses an existing item up, so it is only offered when editing (a new item is never added Empty).
 type FormLevel = FillLevel | 'empty'
 
-
 // Clicking a size heading focuses that box's amount input, as the old <label htmlFor> did.
 function focusSizeInput(event: React.MouseEvent<HTMLElement>) {
   event.currentTarget.closest('.form-section')?.querySelector('input')?.focus()
@@ -210,7 +209,6 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
       setCurrentUnit(unit)
     }
   }
-
 
   const hasValidSelection = sourceMode === 'food' ? !!selectedFood : !!selectedProduct
   const hasValidOriginalSize = originalSize !== null && originalSize > 0

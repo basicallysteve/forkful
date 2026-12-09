@@ -65,7 +65,6 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
   const [actionError, setActionError] = useState<string | null>(null)
   // The Pantry Item the Log dialog is open on (Log), or null when closed (#540).
   const [eating, setEating] = useState<LoggablePantryItem | null>(null)
-  // The Pantry Item the level picker is open on (#606), or null when closed.
   // Per item: the chain of level saves in flight, the last server-confirmed item and how many are queued.
   const levelQueues = useRef(new Map<number, { chain: Promise<void>; confirmed: PantryItem; pending: number }>())
 
