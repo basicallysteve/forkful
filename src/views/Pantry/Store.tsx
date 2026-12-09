@@ -6,11 +6,12 @@ import { usePantryStore } from '@/stores/pantry'
 import { useFoodStore } from '@/stores/food'
 import { apiFetchFoods } from '@/lib/api/foods'
 import { apiCreatePantryItem, apiUpdatePantryItemWithCleared } from '@/lib/api/pantry'
-import type { PantryItem } from '@/types/PantryItem'
+import type { FillLevel, PantryItem } from '@/types/PantryItem'
 import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import FoodSearch from '@/components/FoodSearch/FoodSearch'
 import ProductSearch from '@/components/ProductSearch/ProductSearch'
+import { estimateForLevel, fillLevelLabel, suggestLevelForSizes } from '@/utils/fillLevel'
 import { getTodayDateString, formatUtcDateForInput } from '@/utils/dateHelpers'
 import { canConvert, getAllowedUnits, MASS_UNITS, VOLUME_UNITS, CUSTOM_UNITS } from '@/utils/unitConversion'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
@@ -22,6 +23,11 @@ interface PantryStoreProps {
 }
 
 type SourceMode = 'food' | 'product'
+type TrackBy = 'exact' | 'level'
+// Empty uses an existing item up, so it is only offered when editing (a new item is never added Empty).
+type FormLevel = FillLevel | 'empty'
+
+const LEVEL_OPTIONS: FillLevel[] = ['full', 'partially_used', 'almost_empty']
 
 // Clicking a size heading focuses that box's amount input, as the old <label htmlFor> did.
 function focusSizeInput(event: React.MouseEvent<HTMLElement>) {
@@ -55,6 +61,9 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
       ? formatUtcDateForInput(existingItem.expirationDate)
       : ''
   )
+  const isPreparedMeal = existingItem?.sourceType === 'recipe'
+  const [trackBy, setTrackBy] = useState<TrackBy>(existingItem?.fillLevel ? 'level' : 'exact')
+  const [level, setLevel] = useState<FormLevel>(existingItem?.fillLevel ?? 'full')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -101,6 +110,42 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
     || currentSize !== existingItem.currentSize.size
     || currentUnit !== existingItem.currentSize.unit
 
+  const originalChanged = !!existingItem
+    && (originalSize !== existingItem.originalSize.size || originalUnit !== existingItem.originalSize.unit)
+
+  // What an edit sends about tracking. Fill level -> Exact needs an amount; Exact -> Fill level keeps a valid
+  // typed amount. A Fill level item only gets a level when it changed (a level resets the estimate), and then
+  // its unit is the original's so the reset amount is in that unit.
+  function trackingUpdate(item: PantryItem) {
+    if (trackBy === 'exact') {
+      return item.fillLevel ? { fillLevel: null, currentSizeAmount: currentSize!, currentSizeUnit: currentUnit } : null
+    }
+    if (!item.fillLevel) {
+      // Keep the typed amount only when it passes the Exact checks; otherwise the level sets it from the original.
+      return hasValidCurrentSize && sizeValid
+        ? { fillLevel: level, currentSizeAmount: currentSize!, currentSizeUnit: currentUnit }
+        : { fillLevel: level, currentSizeUnit: originalUnit }
+    }
+    if (level === item.fillLevel && !originalChanged) return {}
+    return { fillLevel: level, currentSizeUnit: originalUnit }
+  }
+
+  // Exact -> Fill level suggests the level from the share left (same rule as the list's "Track by fill level").
+  // Fill level -> Exact prefills the amount with the estimate, unless the item's own amount still applies.
+  function handleTrackBy(next: TrackBy | null) {
+    if (!next || next === trackBy) return
+    if (next === 'level') {
+      const suggested = originalSize
+        ? suggestLevelForSizes({ size: currentSize ?? 0, unit: currentUnit }, { size: originalSize, unit: originalUnit })
+        : 'full'
+      setLevel(suggested === 'empty' ? 'almost_empty' : suggested)
+    } else if (!(existingItem?.fillLevel === level && !originalChanged)) {
+      setCurrentSize(level === 'empty' ? 0 : estimateForLevel(originalSize ?? 0, level))
+      setCurrentUnit(originalUnit)
+    }
+    setTrackBy(next)
+  }
+
   async function handleSave() {
     const hasFood = sourceMode === 'food' && selectedFood
     const hasProduct = sourceMode === 'product' && selectedProduct
@@ -110,11 +155,12 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
     setSaveError(null)
     try {
       if (isEditing) {
+        const tracking = isPreparedMeal ? null : trackingUpdate(existingItem)
         const { item: updated, clearedPantryItems } = await apiUpdatePantryItemWithCleared(existingItem.id, {
           originalSizeAmount: originalSize!,
           originalSizeUnit: originalUnit,
           // Only a size the user changed is written, so saving another field of an item at 0 leaves it listed (#555).
-          ...(sizeChanged ? { currentSizeAmount: currentSize!, currentSizeUnit: currentUnit } : {}),
+          ...(tracking ?? (sizeChanged ? { currentSizeAmount: currentSize!, currentSizeUnit: currentUnit } : {})),
           expirationDate: expirationDate || null,
         })
         // Size 0 means used up: the server removed it, so drop it here and let the Pantry page offer Undo.
@@ -129,8 +175,9 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
           productId: sourceMode === 'product' ? selectedProduct!.id : undefined,
           originalSizeAmount: originalSize!,
           originalSizeUnit: originalUnit,
-          currentSizeAmount: currentSize!,
-          currentSizeUnit: currentUnit,
+          ...(trackBy === 'level' && level !== 'empty'
+            ? { fillLevel: level, currentSizeAmount: estimateForLevel(originalSize!, level), currentSizeUnit: originalUnit }
+            : { currentSizeAmount: currentSize!, currentSizeUnit: currentUnit }),
           expirationDate: expirationDate || null,
         })
         addItem(created)
@@ -170,7 +217,8 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
   const hasValidCurrentSize = currentSize !== null && currentSize >= 0
   const activeDensity = (sourceMode === 'food' ? selectedFood : selectedProduct)?.density
   const sizeValid = canConvert(currentUnit, originalUnit, activeDensity) ? currentSize !== null && originalSize !== null && currentSize <= originalSize : true
-  const isSaveDisabled = saving || !hasValidSelection || !hasValidOriginalSize || !hasValidCurrentSize || !sizeValid
+  const byLevel = trackBy === 'level'
+  const isSaveDisabled = saving || !hasValidSelection || !hasValidOriginalSize || (!byLevel && (!hasValidCurrentSize || !sizeValid))
 
   return (
     <div className="pantry-store-page">
@@ -228,6 +276,23 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
             )}
           </div>
 
+          {!isPreparedMeal && (
+            <div className="form-section" role="group" aria-labelledby="track-by-heading">
+              <span className="field-heading" id="track-by-heading">Track by</span>
+              <SelectButton
+                value={trackBy}
+                onChange={(e) => handleTrackBy(e.value as TrackBy | null)}
+                options={[
+                  { label: 'Exact', value: 'exact' },
+                  { label: 'Fill level', value: 'level' },
+                ]}
+                optionLabel="label"
+                optionValue="value"
+                allowEmpty={false}
+              />
+            </div>
+          )}
+
           <div className="form-section" role="group" aria-labelledby="original-size-heading">
             <span className="field-heading">
               <span id="original-size-heading" onClick={focusSizeInput}>Original Size</span>{' '}
@@ -249,6 +314,23 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
             <small>Original size of each item (e.g., 16 oz box)</small>
           </div>
 
+          {byLevel && (
+            <div className="form-section" role="group" aria-labelledby="level-heading">
+              <span className="field-heading" id="level-heading">Level</span>
+              <SelectButton
+                value={level}
+                onChange={(e) => e.value && setLevel(e.value as FormLevel)}
+                options={[...LEVEL_OPTIONS, ...(isEditing ? ['empty' as const] : [])].map((l) => ({ label: l === 'empty' ? 'Empty' : fillLevelLabel(l), value: l }))}
+                optionLabel="label"
+                optionValue="value"
+                allowEmpty={false}
+              />
+              {level === 'empty' && <small>Empty uses the item up and removes it. You can undo it.</small>}
+              {!hasValidOriginalSize && <small className="form-error" role="alert">Enter the original size to track by fill level.</small>}
+            </div>
+          )}
+
+          {!byLevel && (
           <div className="form-section" role="group" aria-labelledby="current-size-heading">
             <span className="field-heading">
               <span id="current-size-heading" onClick={focusSizeInput}>Current Size</span>{' '}
@@ -269,6 +351,7 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
             </div>
             <small>Remaining size of each item (e.g., 8 oz left)</small>
           </div>
+          )}
 
           <div className="form-section">
             <label htmlFor="expiration-date">

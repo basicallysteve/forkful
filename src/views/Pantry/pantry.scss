@@ -895,6 +895,11 @@
       }
     }
 
+    // Four level buttons are wider than a phone card; let them wrap instead of running past its edge.
+    .p-selectbutton {
+      flex-wrap: wrap;
+    }
+
     .size-input-group {
       display: flex;
       gap: 8px;
