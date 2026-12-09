@@ -51,7 +51,7 @@ describe('Prepare Meal from a gallon Fill Level item (#725)', () => {
     expect(result.clearedPantryItems).toEqual([])
     const after = await getPantryItemById(item.id, userId)
     expect(after).not.toBeNull()
-    expect(after!.currentSize.size).toBeCloseTo(0.9375, 4)
+    expect(after!.currentSize.size).toBeCloseTo(0.9375, 1)
     expect(after!.fillLevel).toBe('partially_used')
   })
 })

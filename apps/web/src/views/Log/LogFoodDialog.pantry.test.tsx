@@ -180,7 +180,7 @@ describe('LogFoodDialog Take from pantry', () => {
     const options = () => Array.from(document.body.querySelectorAll('.p-dropdown-item')).map((el) => el.textContent)
     await waitFor(() => expect(options().length).toBeGreaterThan(0))
     // The pantry unit's whole volume family; grams need a Density this Food does not have.
-    expect(options()).toEqual(['cups', 'milliliters', 'liters', 'tablespoons', 'teaspoons', 'fluid ounces'])
+    expect(options()).toEqual(['cups', 'milliliters', 'liters', 'tablespoons', 'teaspoons', 'fluid ounces', 'gallons', 'quarts', 'pints'])
     fireEvent.click(dropdown)
 
     fireEvent.click(screen.getByRole('checkbox', { name: /Take from pantry/ }))
@@ -227,7 +227,7 @@ describe('LogFoodDialog Take from pantry units (round 2)', () => {
     expect(unitLabel()).toBe('milliliters')
     fireEvent.click(document.body.querySelector('.p-dropdown') as HTMLElement)
     await waitFor(() => expect(unitOptions().length).toBeGreaterThan(0))
-    expect([...unitOptions()].sort()).toEqual(['cups', 'fluid ounces', 'liters', 'milliliters', 'tablespoons', 'teaspoons'])
+    expect([...unitOptions()].sort()).toEqual(['cups', 'fluid ounces', 'gallons', 'liters', 'milliliters', 'pints', 'quarts', 'tablespoons', 'teaspoons'])
   })
 
   it('also offers a food unit with a weight that converts to the pantry unit', async () => {
