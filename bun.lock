@@ -4,6 +4,10 @@
   "workspaces": {
     "": {
       "name": "forkful",
+    },
+    "apps/web": {
+      "name": "@forkful/web",
+      "version": "0.0.0",
       "dependencies": {
         "@anthropic-ai/sdk": "^0.104.2",
         "@codemirror/language": "^6.12.3",
@@ -247,6 +251,8 @@
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.4.1", "", { "dependencies": { "@eslint/core": "^0.17.0", "levn": "^0.4.1" } }, "sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA=="],
 
     "@flags-sdk/vercel": ["@flags-sdk/vercel@1.6.1", "", { "dependencies": { "@vercel/flags-core": "1.11.1" }, "peerDependencies": { "flags": "*" } }, "sha512-vL2gotGF2tSORzDasSIxDxyRDtOo9CCKKAAJoQxG7ZKHNZEY2tzGXowTDvcTN8SCqwWyN+Cl4dWam2Ofe5FvdQ=="],
+
+    "@forkful/web": ["@forkful/web@workspace:apps/web"],
 
     "@humanfs/core": ["@humanfs/core@0.19.1", "", {}, "sha512-5DyQ4+1JEUzejeK1JGICcideyfUbGixgS9jNgex5nqkW+cY7WZhxBigmieN5Qnw9ZosSNVC9KQKyb+GUaGyKUA=="],
 

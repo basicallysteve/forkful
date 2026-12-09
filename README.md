@@ -23,7 +23,7 @@ bun install
 Copy the example env file and fill in your database credentials:
 
 ```bash
-cp .env.example .env.local
+cp apps/web/.env.example apps/web/.env.local
 ```
 
 Required variables:
@@ -65,7 +65,7 @@ npx vercel link
 **3. Pull the token into your local environment:**
 
 ```bash
-npx vercel env pull .env.local
+npx vercel env pull apps/web/.env.local
 ```
 
 This adds `BLOB_READ_WRITE_TOKEN` to `.env.local`. Vercel sets it automatically in production once Blob is enabled.
@@ -96,9 +96,9 @@ bun link:product-foods:prod  # Deliberately link in production (.env.production)
 
 ## Deploys and database migrations
 
-Migration files in `drizzle/` are the only way the production schema changes ([ADR-0033](docs/adr/0033-migration-files-applied-by-locked-script-on-production-build.md)). Every change to `src/db/schema.ts` ships with its generated migration in the same PR. Never hand-run `db:push` on production.
+Migration files in `apps/web/drizzle/` are the only way the production schema changes ([ADR-0033](docs/adr/0033-migration-files-applied-by-locked-script-on-production-build.md)). Every change to `src/db/schema.ts` ships with its generated migration in the same PR. Never hand-run `db:push` on production.
 
-**Production.** Vercel runs `bun run vercel-build`, which runs `bun scripts/migrate.ts` before `next build` only when `VERCEL_ENV=production`. The script applies every pending migration in one transaction guarded by an advisory lock, so overlapping builds can't apply the same migration twice. If a migration fails, the build fails and the previous deploy stays live. To recover, Steve runs `bun db:migrate:prod` by hand. The script connects with full TLS verification using the committed Supabase root CA (`certs/supabase-root-2021.crt`, expires 2031-04-26; replace it before then).
+**Production.** Vercel runs `bun run vercel-build`, which runs `bun scripts/migrate.ts` before `next build` only when `VERCEL_ENV=production`. The script applies every pending migration in one transaction guarded by an advisory lock, so overlapping builds can't apply the same migration twice. If a migration fails, the build fails and the previous deploy stays live. To recover, Steve runs `bun db:migrate:prod` by hand. The script connects with full TLS verification using the committed Supabase root CA (`apps/web/certs/supabase-root-2021.crt`, expires 2031-04-26; replace it before then).
 
 **Previews.** Preview builds run `next build` only (the migrate script also refuses to run on any non-production Vercel build). Previews use the production database, so a branch that adds schema won't work on its preview until it merges. Don't do destructive testing on a preview: it works against real data.
 
@@ -108,18 +108,23 @@ Migration files in `drizzle/` are the only way the production schema changes ([A
 
 ## Project structure
 
+The repo is a Bun workspace (ADR-0039). The Next.js app lives in `apps/web`; every path below, and the env files (`.env.local`, `.env.production`), are relative to it. The `bun` scripts above run from the repo root and forward to it.
+
 ```
-app/              # Next.js App Router pages and API routes
-src/
-  components/     # Shared UI components
-  constants/      # Shared option lists (cuisine, dietary, etc.)
-  db/             # Drizzle schema and DB connection
-  hooks/          # React hooks
-  lib/            # Server-side data functions and client API wrappers
-  stores/         # Zustand stores
-  types/          # TypeScript types
-  utils/          # Utility functions
-  views/          # Page-level client components
+apps/web/
+  app/            # Next.js App Router pages and API routes
+  drizzle/        # Migration files
+  scripts/        # Seed, migrate and tooling scripts
+  src/
+    components/     # Shared UI components
+    constants/      # Shared option lists (cuisine, dietary, etc.)
+    db/             # Drizzle schema and DB connection
+    hooks/          # React hooks
+    lib/            # Server-side data functions and client API wrappers
+    stores/         # Zustand stores
+    types/          # TypeScript types
+    utils/          # Utility functions
+    views/          # Page-level client components
 ```
 
 ## License

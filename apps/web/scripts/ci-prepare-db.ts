@@ -4,7 +4,7 @@
  * Records the base checkout's journal as applied, then applies this checkout's new migrations.
  * The logic lives in src/db/ciPrepare.ts so it can be tested.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
 import { createPostgresRunner, sslFor } from '../src/db/migrate'
@@ -29,7 +29,9 @@ if (sslFor(url, '', false) !== false) {
 }
 const runner = createPostgresRunner(url, false)
 try {
-  const base = readMigrationFiles({ migrationsFolder: join(resolve(baseDir), 'drizzle') })
+  // The base checkout may predate the move into apps/web (#651), so accept either layout.
+  const baseApp = existsSync(join(resolve(baseDir), 'apps/web/drizzle')) ? join(resolve(baseDir), 'apps/web') : resolve(baseDir)
+  const base = readMigrationFiles({ migrationsFolder: join(baseApp, 'drizzle') })
   const prFolder = join(process.cwd(), 'drizzle')
   // readMigrationFiles returns entries in journal order; attach tags so errors name the file.
   const tags = (JSON.parse(readFileSync(join(prFolder, 'meta/_journal.json'), 'utf8')) as { entries: { tag: string }[] }).entries

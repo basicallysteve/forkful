@@ -30,7 +30,7 @@ backend/.env
 .env.production
 
 
-data/usda/*
+apps/web/data/usda/*
 # TypeScript incremental build info
 *.tsbuildinfo
 
