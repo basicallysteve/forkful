@@ -23,9 +23,9 @@ jest.mock('nativewind', () => {
   };
 });
 
-function setScheme(next: typeof mockScheme) {
+async function setScheme(next: typeof mockScheme) {
   mockScheme = next;
-  act(() => mockListeners.forEach((fn) => fn()));
+  await act(async () => mockListeners.forEach((fn) => fn()));
 }
 
 describe('schemeKey', () => {
@@ -52,9 +52,9 @@ describe('useThemeColors', () => {
   it('follows a scheme change', async () => {
     mockScheme = 'light';
     const { result } = await renderHook(() => useThemeColors());
-    setScheme('dark');
+    await setScheme('dark');
     expect(result.current['fork-bg']).toBe(tokens.dark['fork-bg']);
-    setScheme('light');
+    await setScheme('light');
     expect(result.current['fork-bg']).toBe(tokens.light['fork-bg']);
   });
 });
