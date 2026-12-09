@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { apiForgotPassword, apiResetPassword, apiSubmitOnboarding } from './auth'
+import { apiForgotPassword, apiResetPassword, apiSubmitOnboarding, serverMessageOrGeneric, GENERIC_AUTH_ERROR } from './auth'
 import { ApiError } from './errors'
 
 function respond(status: number, body: unknown) {
@@ -74,5 +74,13 @@ describe('apiSubmitOnboarding', () => {
     await expect(apiSubmitOnboarding('u1', prefs)).rejects.toMatchObject({ message: 'Bad cuisine' })
     respond(500, null)
     await expect(apiSubmitOnboarding('u1', prefs)).rejects.toMatchObject({ message: 'Something went wrong. Please try again.' })
+  })
+})
+
+describe('serverMessageOrGeneric', () => {
+  it('uses the server message for API failures, the generic one for network and unknown errors', () => {
+    expect(serverMessageOrGeneric(new ApiError({ status: 400, kind: 'invalid', message: 'Bad token' }))).toBe('Bad token')
+    expect(serverMessageOrGeneric(new ApiError({ status: 0, kind: 'network', message: 'Failed to fetch' }))).toBe(GENERIC_AUTH_ERROR)
+    expect(serverMessageOrGeneric(new SyntaxError('Unexpected token'))).toBe('Something went wrong. Please try again.')
   })
 })
