@@ -24,8 +24,34 @@ const PATTERNS: RegExp[] = [
   new RegExp(`(?<![\\w-])(?:${UTILITY})-(?:(?:${PALETTE})-\\d{2,3}|white|black)(?![\\w-])`, 'g'),
 ];
 
-export function findRawColors(source: string, path: string): RawColor[] {
+/** Blanks out line and block comments (keeping newlines) so `// see #659` is not read as a colour. Strings are left alone. */
+function stripComments(src: string): string {
+  let out = '';
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    const next = src[i + 1];
+    if (c === '"' || c === "'" || c === '`') {
+      let j = i + 1;
+      while (j < src.length && src[j] !== c && !(src[j] === '\n' && c !== '`')) j += src[j] === '\\' ? 2 : 1;
+      out += src.slice(i, j + 1);
+      i = j + 1;
+    } else if (c === '/' && (next === '/' || next === '*')) {
+      const close = next === '/' ? src.indexOf('\n', i) : src.indexOf('*/', i + 2);
+      const stop = close === -1 ? src.length : close + (next === '/' ? 0 : 2);
+      out += src.slice(i, stop).replace(/[^\n]/g, ' ');
+      i = stop;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
+export function findRawColors(raw: string, path: string): RawColor[] {
   if (EXEMPT_FILES.has(path.replace(/\\/g, '/'))) return [];
+  const source = stripComments(raw);
   const found: RawColor[] = [];
   for (const re of PATTERNS) {
     for (const m of source.matchAll(re)) {

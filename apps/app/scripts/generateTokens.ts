@@ -25,7 +25,11 @@ function topLevelRules(css: string): [string, string][] {
   let start = 0;
   let selector = '';
   for (let i = 0; i < css.length; i++) {
-    if (css[i] === '{') {
+    if (css[i] === '"' || css[i] === "'") {
+      // Skip a string so braces inside it do not change the depth.
+      const quote = css[i];
+      for (i++; i < css.length && css[i] !== quote; i++) if (css[i] === '\\') i++;
+    } else if (css[i] === '{') {
       if (depth === 0) {
         selector = css.slice(start, i).trim();
         start = i + 1;
@@ -53,10 +57,14 @@ export function extractTokens(scss: string): Tokens {
   const light: TokenMap = {};
   const darkOverrides: TokenMap = {};
   for (const [selector, body] of rules) {
-    if (selector === ':root') Object.assign(light, forkVars(body));
+    const selectors = selector.split(',').map((s) => s.trim());
+    if (selectors.some((s) => s === ':root' || s === 'html:root')) Object.assign(light, forkVars(body));
     else if (/data-theme\s*=\s*["']?dark["']?/.test(selector)) Object.assign(darkOverrides, forkVars(body));
   }
+  if (Object.keys(light).length === 0) throw new Error('No light tokens found: expected --fork-* variables on :root');
   if (Object.keys(darkOverrides).length === 0) throw new Error("No dark theme found: expected html[data-theme='dark']");
+  const darkOnly = Object.keys(darkOverrides).filter((k) => !(k in light));
+  if (darkOnly.length > 0) throw new Error(`Dark tokens missing from light (:root): ${darkOnly.join(', ')}`);
   // Tokens shared by both modes (e.g. --fork-info) are only declared on :root.
   return { light, dark: { ...light, ...darkOverrides } };
 }
