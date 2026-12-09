@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LevelCheckDialog from './LevelCheckDialog'
 import type { FillLevelChange, PantryItem } from '@/types/PantryItem'
@@ -46,7 +46,7 @@ describe('LevelCheckDialog (#610)', () => {
 
   it('Esc acts like Skip', async () => {
     const { onClose } = setup([oil])
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(apiUpdatePantryItem).not.toHaveBeenCalled()
   })
