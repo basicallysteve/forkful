@@ -1,4 +1,4 @@
-import { ForbiddenError, UnauthorizedError } from './errors'
+import { apiFetch, ForbiddenError, UnauthorizedError } from './errors'
 
 export type WaitlistAdminRow = {
   /** Null for an Invite whose email is not on the Waitlist. */
@@ -19,7 +19,7 @@ export type InviteResult =
 const FALLBACK = 'Something went wrong. Please try again.'
 
 async function request(url: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(url, { credentials: 'same-origin', ...init }).catch(() => {
+  const res = await apiFetch(url, { credentials: 'same-origin', ...init }).catch(() => {
     throw new Error(FALLBACK)
   })
   if (res.status === 401) throw new UnauthorizedError()

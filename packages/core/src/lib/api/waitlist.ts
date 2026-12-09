@@ -1,3 +1,5 @@
+import { apiFetch } from './errors'
+
 export type JoinWaitlistData = {
   email: string
   name: string
@@ -7,7 +9,7 @@ export type JoinWaitlistData = {
 /** Joins the Waitlist. Throws an Error carrying the server's message when it rejects the input. */
 export async function apiJoinWaitlist(data: JoinWaitlistData): Promise<void> {
   const fallback = 'Something went wrong. Please try again.'
-  const res = await fetch('/api/waitlist', {
+  const res = await apiFetch('/api/waitlist', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
