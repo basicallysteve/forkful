@@ -9,7 +9,7 @@ import { calculatePantryStatus } from '@/utils/pantryStatus'
 import { suggestPantryDeduction } from '@/utils/pantryDeduction'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
 import type { PantryGapStock } from '@/utils/pantryGap'
-import { estimateForLevel, FillLevelRequestError, levelChangeAfterUse } from '@/utils/fillLevel'
+import { estimateForLevel, FillLevelRequestError, levelChangeAfterUse, levelOneDown } from '@/utils/fillLevel'
 
 const EXPIRING_SOON_THRESHOLD_DAYS = 7
 
@@ -289,6 +289,18 @@ export async function applyFillLevelChanges(tx: DbOrTx, before: FillLevelBefore[
   return changes
 }
 
+// Fill Level items whose unit doesn't convert to the recipe's: nothing is subtracted, the level takes the
+// one-down suggestion and the User confirms it in the Level Check (#611). Exact items are ignored.
+export async function applyLevelOnlyChanges(tx: DbOrTx, before: FillLevelBefore[]): Promise<FillLevelChange[]> {
+  const changes: FillLevelChange[] = []
+  for (const item of before) {
+    const to = levelOneDown(item.level)
+    await tx.update(pantryItems).set({ fillLevel: to }).where(eq(pantryItems.id, item.id))
+    changes.push({ pantryItemId: item.id, name: item.name, from: item.level, to, needsCheck: true })
+  }
+  return changes
+}
+
 export async function updatePantryItem({ id, userId, data }: { id: number; userId: number; data: UpdatePantryItemData }): Promise<(PantryItem & { clearedPantryItems: ClearedPantryItem[] }) | null> {
   const updates: Partial<typeof pantryItems.$inferInsert> = {}
   if (data.expirationDate !== undefined) updates.expirationDate = data.expirationDate ?? null
@@ -557,12 +569,14 @@ export async function createPreparedMeal({
   servings,
   expirationDate,
   deductions,
+  levelOnlyPantryItemIds = [],
 }: {
   userId: number
   recipeShortId: string
   servings: number
   expirationDate?: Date | null
   deductions: PreparedMealDeduction[]
+  levelOnlyPantryItemIds?: number[]
 }): Promise<PantryItem & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {
   const [recipe] = await db
     .select({ id: recipes.id, name: recipes.name })
@@ -599,6 +613,8 @@ export async function createPreparedMeal({
         .where(and(eq(pantryItems.id, pantryItemId), eq(pantryItems.userId, userId), isNull(pantryItems.dateDeleted)))
     }
     const levelChanges = await applyFillLevelChanges(tx, before)
+    const levelOnly = await readFillLevelItems(tx, userId, levelOnlyPantryItemIds.filter((id) => !touched.includes(id)))
+    levelChanges.push(...await applyLevelOnlyChanges(tx, levelOnly))
     return { cleared: await clearUsedUpPantryItems(tx, userId, touched), levelChanges }
   })
 

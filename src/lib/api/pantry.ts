@@ -134,6 +134,7 @@ export type PrepareMealData = {
   expirationDate?: string | null
   skipDeduction: boolean
   deductions: PreparedMealDeduction[]
+  levelOnlyPantryItemIds?: number[]
 }
 
 export async function apiPrepareMeal(data: PrepareMealData): Promise<PantryItem & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {

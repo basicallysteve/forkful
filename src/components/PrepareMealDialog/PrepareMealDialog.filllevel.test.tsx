@@ -4,10 +4,10 @@ import PrepareMealDialog from './PrepareMealDialog'
 import type { Recipe } from '@/types/Recipe'
 import type { IngredientMatch } from '@/types/PantryItem'
 
-const { apiFetchIngredientPantryMatches } = vi.hoisted(() => ({ apiFetchIngredientPantryMatches: vi.fn() }))
+const { apiFetchIngredientPantryMatches, apiPrepareMeal } = vi.hoisted(() => ({ apiFetchIngredientPantryMatches: vi.fn(), apiPrepareMeal: vi.fn() }))
 vi.mock('@/lib/api/pantry', () => ({
   apiFetchIngredientPantryMatches,
-  apiPrepareMeal: vi.fn(),
+  apiPrepareMeal,
   apiFetchPantryItems: vi.fn().mockResolvedValue([]),
 }))
 vi.mock('@/lib/api/products', () => ({ apiLinkProductToFood: vi.fn() }))
@@ -47,5 +47,34 @@ describe('PrepareMealDialog stock line (#609)', () => {
   it('still shows the amount for an Exact option', async () => {
     const name = await openDeductions(match({ fillLevel: null }))
     expect((name.closest('label') as HTMLElement).textContent).toContain('8.00 oz available')
+  })
+})
+
+describe('PrepareMealDialog level only when units do not convert (#611)', () => {
+  const jar = { ingredientUnit: 'Tbs', ingredientQuantity: 2 }
+  const eachJar = (over: Partial<IngredientMatch['pantryMatches'][number]>) =>
+    ({ ...match({ currentSize: { size: 1, unit: 'each' }, canAutoConvert: false, suggestedDeductAmount: null, ...over }), ...jar })
+
+  beforeEach(() => { apiFetchIngredientPantryMatches.mockReset(); apiPrepareMeal.mockReset() })
+
+  it('shows no amount box for a Fill Level item in each when the recipe line is in Tbs', async () => {
+    await openDeductions(eachJar({ fillLevel: 'partially_used' }))
+    expect(screen.queryByRole('spinbutton')).toBeNull()
+    expect(screen.getByText(/set its level next/i)).toBeTruthy()
+  })
+
+  it('still shows the manual amount box for an Exact uncalibrated item', async () => {
+    await openDeductions(eachJar({ fillLevel: null }))
+    expect(screen.getByRole('spinbutton')).toBeTruthy()
+  })
+
+  it('sends the item as level-only, with no deduction amount', async () => {
+    apiPrepareMeal.mockResolvedValue({ levelChanges: [], clearedPantryItems: [] })
+    await openDeductions(eachJar({ fillLevel: 'full' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save to Pantry' }))
+    await vi.waitFor(() => expect(apiPrepareMeal).toHaveBeenCalled())
+    const req = apiPrepareMeal.mock.calls[0][0]
+    expect(req.deductions).toEqual([])
+    expect(req.levelOnlyPantryItemIds).toEqual([21])
   })
 })

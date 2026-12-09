@@ -183,4 +183,30 @@ describe('Prepare Meal with Fill Level ingredients (#608)', () => {
     expect(await row(beansItem.id)).toEqual({ current: 2, level: 'almost_empty', deleted: false })
     expect(await row(saltItem.id)).toEqual({ current: 15, level: null, deleted: false })
   })
+
+  it.each([
+    ['full', 'partially_used'],
+    ['partially_used', 'almost_empty'],
+    ['almost_empty', 'almost_empty'],
+  ] as const)('prepare: a level-only %s item subtracts nothing and suggests %s (#611)', async (level, suggested) => {
+    const userId = await signedInUser(`lvo${level.slice(0, 4)}`)
+    const jam = await makeFood(`Jam ${level}`)
+    const recipe = await createRecipe({
+      name: `ITestFld Toast ${level}`, meal: 'Breakfast', description: '', serves: 2,
+      ingredients: [{ food: jam, quantity: 2, calories: 100, servingUnit: 'Tbs' }],
+      date_published: null, isPublic: false, userId,
+    })
+    const item = await stock(userId, jam.id, level, 8)
+
+    const res = await PREPARE(new Request('http://localhost/api/pantry/prepare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipeShortId: recipe.shortId, servings: 2, skipDeduction: false, deductions: [], levelOnlyPantryItemIds: [item.id] }),
+    }))
+
+    expect(res.status).toBe(201)
+    const body = await res.json()
+    expect(body.levelChanges).toEqual([{ pantryItemId: item.id, name: `ITestFld Jam ${level}`, from: level, to: suggested, needsCheck: true }])
+    expect((await row(item.id)).current).toBe(8)
+  })
 })

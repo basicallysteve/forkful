@@ -208,7 +208,7 @@ export default function PrepareMealDialog({ recipe, visible, onHide, onCreated }
     }))
   }
 
-  async function submit(deductionList: { pantryItemId: number; amount: number }[]) {
+  async function submit(deductionList: { pantryItemId: number; amount: number }[], levelOnlyPantryItemIds: number[] = []) {
     setSubmitting(true)
     setError(null)
     try {
@@ -218,6 +218,7 @@ export default function PrepareMealDialog({ recipe, visible, onHide, onCreated }
         expirationDate: expirationDate || null,
         skipDeduction: !deductFromPantry,
         deductions: deductionList,
+        levelOnlyPantryItemIds,
       })
       onCreated(item)
       onHide()
@@ -244,7 +245,21 @@ export default function PrepareMealDialog({ recipe, visible, onHide, onCreated }
       })
       .filter((d): d is { pantryItemId: number; amount: number } => d !== null)
 
-    await submit(deductionList)
+    await submit(deductionList, levelOnlyIds())
+  }
+
+  // A Fill Level item whose unit doesn't convert to the recipe line's is re-levelled in the Level Check, not measured here (#611).
+  function isLevelOnly(opt: PantryMatchOption | undefined): boolean {
+    return !!opt?.fillLevel && !opt.canAutoConvert
+  }
+
+  function levelOnlyIds(): number[] {
+    return matches.flatMap(ing => {
+      const state = deductions[ing.ingredientFoodId]
+      if (state?.substitute) return []
+      const selected = ing.pantryMatches.find(o => o.pantryItemId === state?.selectedPantryItemId)
+      return selected && isLevelOnly(selected) ? [selected.pantryItemId] : []
+    })
   }
 
   const hasAnyMatches = matches.some(m => m.pantryMatches.length > 0)
@@ -396,6 +411,13 @@ export default function PrepareMealDialog({ recipe, visible, onHide, onCreated }
                       if (!state?.selectedPantryItemId) return null
                       const selected = ing.pantryMatches.find(o => o.pantryItemId === state.selectedPantryItemId)
                       if (!selected) return null
+                      if (isLevelOnly(selected)) {
+                        return (
+                          <p className="deduction-hint">
+                            {`Recipe needs ${ing.ingredientQuantity} ${ing.ingredientUnit} \u2014 we'll ask you to set its level next`}
+                          </p>
+                        )
+                      }
                       return (
                         <div className="deduction-amount">
                           <label className="deduction-amount-label">
