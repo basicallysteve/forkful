@@ -92,6 +92,36 @@ describe('Pantry "Log"', () => {
     expect(screen.queryAllByText(/3\.00 cup \/ 3\.00 cup/)).toHaveLength(0)
   })
 
+  it('ignores an older refresh that resolves after a newer one (Level Check save)', async () => {
+    setup([item({ id: 5 })])
+    apiCreateFoodLogEntry.mockResolvedValue({
+      id: 1, logDate: '2026-12-07', clearedPantryItems: [],
+      levelChanges: [{ pantryItemId: 5, name: 'Brown Rice', from: 'full', to: 'partially_used', needsCheck: true }],
+    })
+    const { apiUpdatePantryItem } = await import('@/lib/api/pantry')
+    vi.mocked(apiUpdatePantryItem).mockResolvedValue(item({ id: 5 }))
+    const [button] = await screen.findAllByRole('button', { name: 'Log Brown Rice' })
+    fireEvent.click(button)
+    const dialog = await screen.findByRole('dialog')
+
+    // Refresh after the log answers late with the pre-save list; the refresh after Save answers first.
+    let resolveOld: (items: PantryItem[]) => void = () => {}
+    vi.mocked(apiFetchPantryItems).mockReturnValueOnce(new Promise((resolve) => { resolveOld = resolve }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Log to Breakfast' }))
+    const check = await screen.findByRole('dialog', { name: "Check what's left" })
+
+    vi.mocked(apiFetchPantryItems).mockResolvedValueOnce([item({ id: 5, currentSize: { size: 1, unit: 'cup' } })])
+    fireEvent.change(within(check).getByLabelText('Level of Brown Rice'), { target: { value: 'almost_empty' } })
+    fireEvent.click(within(check).getByRole('button', { name: 'Save levels' }))
+    await waitFor(() => expect(screen.getAllByText(/3\.00 cup \/ 1\.00 cup/).length).toBeGreaterThan(0))
+
+    resolveOld([item({ id: 5 })])
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(screen.queryAllByText(/3\.00 cup \/ 3\.00 cup/)).toHaveLength(0)
+    expect(screen.getAllByText(/3\.00 cup \/ 1\.00 cup/).length).toBeGreaterThan(0)
+  })
+
   it('shows the used-up Undo toast and removes the card when the log empties the item', async () => {
     setup([item({ id: 5, currentSize: { size: 1, unit: 'cup' } })])
     apiCreateFoodLogEntry.mockResolvedValue({

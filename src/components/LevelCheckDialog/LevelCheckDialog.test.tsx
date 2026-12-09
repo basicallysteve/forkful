@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LevelCheckDialog from './LevelCheckDialog'
 import type { FillLevelChange, PantryItem } from '@/types/PantryItem'
@@ -96,5 +96,46 @@ describe('LevelCheckDialog (#610)', () => {
     const sentIds = apiUpdatePantryItem.mock.calls.map((c) => c[0])
     expect(sentIds.filter((id) => id === 1)).toHaveLength(1)
     expect(sentIds.filter((id) => id === 2)).toHaveLength(2)
+  })
+
+  describe('while saving', () => {
+    // Hold the PUTs open so the dialog stays in its saving state.
+    function holdSaves() {
+      const releases: Array<() => void> = []
+      apiUpdatePantryItem.mockImplementation(() => new Promise((resolve) => { releases.push(() => resolve({} as PantryItem)) }))
+      return releases
+    }
+
+    it('Esc does not close the dialog', async () => {
+      const { onClose } = setup([oil])
+      holdSaves()
+      await userEvent.selectOptions(screen.getByLabelText('Level of Olive Oil'), 'almost_empty')
+      await userEvent.click(screen.getByRole('button', { name: 'Save levels' }))
+      await screen.findByRole('button', { name: 'Saving…' })
+      await userEvent.keyboard('{Escape}')
+      expect(onClose).not.toHaveBeenCalled()
+      expect(screen.getByRole('dialog')).toBeTruthy()
+    })
+
+    it('disables the level selects', async () => {
+      setup([oil, cheese])
+      holdSaves()
+      await userEvent.selectOptions(screen.getByLabelText('Level of Olive Oil'), 'almost_empty')
+      await userEvent.click(screen.getByRole('button', { name: 'Save levels' }))
+      await screen.findByRole('button', { name: 'Saving…' })
+      expect((screen.getByLabelText('Level of Olive Oil') as HTMLSelectElement).disabled).toBe(true)
+      expect((screen.getByLabelText('Level of Parmesan') as HTMLSelectElement).disabled).toBe(true)
+    })
+
+    it('sends one PUT per row when Save is clicked twice quickly', async () => {
+      setup([oil, cheese])
+      holdSaves()
+      await userEvent.selectOptions(screen.getByLabelText('Level of Olive Oil'), 'almost_empty')
+      await userEvent.selectOptions(screen.getByLabelText('Level of Parmesan'), 'full')
+      const save = screen.getByRole('button', { name: 'Save levels' })
+      // Both clicks land before React re-renders, so only a ref guard (not the disabled state) stops the second.
+      act(() => { save.click(); save.click() })
+      expect(apiUpdatePantryItem).toHaveBeenCalledTimes(2)
+    })
   })
 })
