@@ -65,3 +65,21 @@ describe('apiCreateFoodLogEntry cleared pantry items (#555)', () => {
     expect(entry.clearedPantryItems).toEqual(cleared)
   })
 })
+
+describe('apiCreateFoodLogEntry level changes (#610)', () => {
+  it('returns levelChanges alongside the entry without leaving them or the cleared list on the entry', async () => {
+    const levelChanges = [{ pantryItemId: 3, name: 'Olive Oil', from: 'partially_used', to: 'almost_empty', needsCheck: true }]
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ id: 1, dateAdded: '2026-12-03T10:00:00Z', clearedPantryItems: [], levelChanges }), { status: 201 }))
+    const { clearedPantryItems, levelChanges: returned, ...entry } = await apiCreateFoodLogEntry({ foodId: 1, amount: 1, unit: 'g', logDate: '2026-12-03', mealSlot: 'Breakfast', pantryItemId: 3 })
+    expect(returned).toEqual(levelChanges)
+    expect(clearedPantryItems).toEqual([])
+    expect(entry).not.toHaveProperty('levelChanges')
+    expect(entry).not.toHaveProperty('clearedPantryItems')
+  })
+
+  it('defaults levelChanges to an empty list', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ id: 1, dateAdded: '2026-12-03T10:00:00Z' }), { status: 201 }))
+    const entry = await apiCreateFoodLogEntry({ foodId: 1, amount: 1, unit: 'g', logDate: '2026-12-03', mealSlot: 'Breakfast' })
+    expect(entry.levelChanges).toEqual([])
+  })
+})
