@@ -42,4 +42,12 @@ describe('itemDisplayName', () => {
     expect(itemDisplayName(item({ food: { name: '' } as PantryItem['food'] }))).toBe('item')
     expect(itemDisplayName(item({ sourceType: 'product', product: { name: '' } as PantryItem['product'] }))).toBe('item')
   })
+
+  it('falls back to "item" when the name is only whitespace', () => {
+    expect(itemDisplayName(item({ food: { name: '   ' } as PantryItem['food'] }))).toBe('item')
+  })
+
+  it('trims surrounding whitespace from a real name', () => {
+    expect(itemDisplayName(item({ food: { name: ' Rice ' } as PantryItem['food'] }))).toBe('Rice')
+  })
 })
