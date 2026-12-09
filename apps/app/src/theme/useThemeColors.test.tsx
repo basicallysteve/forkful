@@ -3,8 +3,8 @@ import { act, renderHook } from '@testing-library/react-native';
 import { schemeKey, useThemeColors } from './ThemeProvider';
 import { tokens } from './tokens.generated';
 
-let scheme: 'light' | 'dark' | undefined = 'light';
-const listeners = new Set<() => void>();
+let mockScheme: 'light' | 'dark' | undefined = 'light';
+const mockListeners = new Set<() => void>();
 
 jest.mock('nativewind', () => {
   const actual = jest.requireActual('nativewind');
@@ -15,17 +15,17 @@ jest.mock('nativewind', () => {
       const [, tick] = useState(0);
       useEffect(() => {
         const rerender = () => tick((n: number) => n + 1);
-        listeners.add(rerender);
-        return () => void listeners.delete(rerender);
+        mockListeners.add(rerender);
+        return () => void mockListeners.delete(rerender);
       }, []);
-      return { colorScheme: scheme };
+      return { colorScheme: mockScheme };
     },
   };
 });
 
-function setScheme(next: typeof scheme) {
-  scheme = next;
-  act(() => listeners.forEach((fn) => fn()));
+function setScheme(next: typeof mockScheme) {
+  mockScheme = next;
+  act(() => mockListeners.forEach((fn) => fn()));
 }
 
 describe('schemeKey', () => {
@@ -38,19 +38,19 @@ describe('schemeKey', () => {
 
 describe('useThemeColors', () => {
   it('returns the light tokens for a light scheme', async () => {
-    scheme = 'light';
+    mockScheme = 'light';
     const { result } = await renderHook(() => useThemeColors());
     expect(result.current['fork-bg']).toBe(tokens.light['fork-bg']);
   });
 
   it('returns the dark tokens for a dark scheme', async () => {
-    scheme = 'dark';
+    mockScheme = 'dark';
     const { result } = await renderHook(() => useThemeColors());
     expect(result.current['fork-bg']).toBe(tokens.dark['fork-bg']);
   });
 
   it('follows a scheme change', async () => {
-    scheme = 'light';
+    mockScheme = 'light';
     const { result } = await renderHook(() => useThemeColors());
     setScheme('dark');
     expect(result.current['fork-bg']).toBe(tokens.dark['fork-bg']);

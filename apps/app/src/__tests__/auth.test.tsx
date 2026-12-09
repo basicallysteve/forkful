@@ -84,7 +84,7 @@ describe('sign-in screen', () => {
     await renderApp(<SignInScreen />);
     await submit(' maya ', 'pw');
     await waitFor(() => expect(screen.getByText('status:signedIn')).toBeTruthy());
-    expect(store.setItemAsync).toHaveBeenCalledWith('forkful.accessToken', 'tok-1');
+    expect(store.setItemAsync).toHaveBeenCalledWith('forkful.accessToken', 'tok-1', expect.anything());
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://localhost:3000/api/auth/token');
     expect(JSON.parse(init.body)).toEqual({ username: 'maya', password: 'pw' });
@@ -118,7 +118,7 @@ describe('sign out', () => {
     await renderApp(<ProfileScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
-    expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken');
+    expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken', expect.anything());
   });
 
   it('still clears the keychain when the revoke call fails', async () => {
@@ -127,7 +127,7 @@ describe('sign out', () => {
     await renderApp(<ProfileScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
-    expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken');
+    expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken', expect.anything());
   });
 });
 
