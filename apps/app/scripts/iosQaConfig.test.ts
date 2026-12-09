@@ -1,4 +1,4 @@
-import { buildMaestroEnv, expoGoUrl, parseCredentials, redact } from './iosQaConfig';
+import { buildMaestroEnv, createCleanup, expoGoUrl, parseCredentials, redact, secretForms } from './iosQaConfig';
 
 const accountJson = JSON.stringify({ username: 'qa_user', email: 'qa@example.com', password: 's3cret-pw' });
 
@@ -49,5 +49,61 @@ describe('redact', () => {
 
   it('ignores empty secrets', () => {
     expect(redact('abc', [''])).toBe('abc');
+  });
+});
+
+describe('secretForms', () => {
+  // A fake password with a quote, a backslash, a slash and non-ASCII characters.
+  const tricky = 'pa"ss\\w/ord-é☃';
+
+  it('includes the raw, JSON-escaped, URL-encoded and \\u-escaped forms', () => {
+    const forms = secretForms(tricky);
+    expect(forms).toContain(tricky);
+    expect(forms).toContain(JSON.stringify(tricky).slice(1, -1));
+    expect(forms).toContain(encodeURIComponent(tricky));
+    expect(forms).toContain('pa\\"ss\\\\w/ord-\\u00e9\\u2603');
+  });
+
+  it('has no duplicates for a plain password', () => {
+    expect(secretForms('plainpw')).toEqual(['plainpw']);
+  });
+
+  it('lets redact scrub a password inside Maestro commands.json', () => {
+    const json = JSON.stringify({ inputText: tricky });
+    expect(json).not.toContain(tricky);
+    expect(redact(json, secretForms(tricky))).toBe('{"inputText":"***"}');
+  });
+});
+
+describe('createCleanup', () => {
+  it('redacts first, then stops children', async () => {
+    const calls: string[] = [];
+    const cleanup = createCleanup({
+      redact: async () => void calls.push('redact'),
+      stop: async () => void calls.push('stop'),
+    });
+    await cleanup();
+    expect(calls).toEqual(['redact', 'stop']);
+  });
+
+  it('still stops children when redaction throws, and rethrows', async () => {
+    const calls: string[] = [];
+    const cleanup = createCleanup({
+      redact: async () => {
+        calls.push('redact');
+        throw new Error('boom');
+      },
+      stop: async () => void calls.push('stop'),
+    });
+    await expect(cleanup()).rejects.toThrow('boom');
+    expect(calls).toEqual(['redact', 'stop']);
+  });
+
+  it('runs only once however often it is called (signal plus finally)', async () => {
+    let n = 0;
+    const cleanup = createCleanup({ redact: async () => void n++, stop: async () => {} });
+    await Promise.all([cleanup(), cleanup()]);
+    await cleanup();
+    expect(n).toBe(1);
   });
 });
