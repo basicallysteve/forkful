@@ -35,15 +35,15 @@ async function renderApp(ui: React.ReactElement) {
 }
 
 async function submit(username: string, password: string) {
-  fireEvent.changeText(await screen.findByLabelText('Username'), username);
-  fireEvent.changeText(screen.getByLabelText('Password'), password);
-  fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+  await fireEvent.changeText(await screen.findByLabelText('Username'), username);
+  await fireEvent.changeText(screen.getByLabelText('Password'), password);
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
 }
 
 beforeEach(() => {
   jest.resetAllMocks();
   resetApiClient();
-  global.fetch = fetchMock as unknown as typeof fetch;
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
   store.getItemAsync.mockResolvedValue(null);
 });
 
@@ -55,9 +55,9 @@ describe('sign-in screen', () => {
 
   it('keeps Sign in disabled while the username is empty', async () => {
     await renderApp(<SignInScreen />);
-    fireEvent.changeText(await screen.findByLabelText('Password'), 'secret');
+    await fireEvent.changeText(await screen.findByLabelText('Password'), 'secret');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled();
-    fireEvent.changeText(screen.getByLabelText('Username'), 'maya');
+    await fireEvent.changeText(screen.getByLabelText('Username'), 'maya');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
   });
 
@@ -100,7 +100,7 @@ describe('launch', () => {
     reply(204);
     await renderApp(<ProfileScreen />);
     await waitFor(() => expect(screen.getByText('status:signedIn')).toBeTruthy());
-    fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://localhost:3000/api/auth/token');
@@ -114,7 +114,7 @@ describe('sign out', () => {
     store.getItemAsync.mockResolvedValue('tok-saved');
     reply(204);
     await renderApp(<ProfileScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
     expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken');
   });
@@ -123,7 +123,7 @@ describe('sign out', () => {
     store.getItemAsync.mockResolvedValue('tok-saved');
     fetchMock.mockRejectedValueOnce(new TypeError('offline'));
     await renderApp(<ProfileScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
     expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken');
   });
