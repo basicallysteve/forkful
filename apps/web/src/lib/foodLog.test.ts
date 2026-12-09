@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { computeFrozenMacros } from './foodLog'
-import type { Food } from '@/types/Food'
+import type { Food } from '@forkful/core/types/Food'
 
 // A Food whose nutrition is defined per 100 g, with a calibrated custom "slice" unit (30 g each).
 const bread: Food = {

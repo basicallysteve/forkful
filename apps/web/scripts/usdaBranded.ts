@@ -3,7 +3,7 @@
  * normalisation, density derivation, numeric clamping). No I/O, so they can be
  * unit-tested without a database or the FDC CSV files.
  */
-import type { Measurement } from '@/types/Food'
+import type { Measurement } from '@forkful/core/types/Food'
 
 // A branded product is imported only when its branded_food_category contains at
 // least one of these substrings (case-insensitive). Edit freely.

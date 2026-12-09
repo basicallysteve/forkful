@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import RealLogFoodDialog from './LogFoodDialog'
-import type { Food } from '@/types/Food'
-import { useFoodStore } from '@/stores/food'
-import { UnauthorizedError } from '@/lib/api/errors'
+import type { Food } from '@forkful/core/types/Food'
+import { useFoodStore } from '@forkful/core/stores/food'
+import { UnauthorizedError } from '@forkful/core/lib/api/errors'
 
 const { apiCreateFoodLogEntry, apiSearchLoggables } = vi.hoisted(() => ({ apiCreateFoodLogEntry: vi.fn(), apiSearchLoggables: vi.fn() }))
-vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
+vi.mock('@forkful/core/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
 
 // The dialog's empty-query list comes from the server (#538). The fake server answers an empty query
 // with `pantry.foods` as plain Foods (the In your pantry group is covered in LogFoodDialog.pantry.test.tsx); the wrapper below sets it from a test-only

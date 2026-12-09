@@ -5,12 +5,12 @@ import { useRouter } from 'next/navigation'
 import { signIn } from 'next-auth/react'
 import CreateAccount from './CreateAccount'
 
-vi.mock('@/lib/api/users', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/api/users')>()),
+vi.mock('@forkful/core/lib/api/users', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@forkful/core/lib/api/users')>()),
   apiSignUp: vi.fn(),
 }))
 
-import { apiSignUp, InviteInvalidError } from '@/lib/api/users'
+import { apiSignUp, InviteInvalidError } from '@forkful/core/lib/api/users'
 
 const INVALID_INVITE = "This invite link isn't valid or has already been used. If you think this is a mistake, join the waitlist again."
 

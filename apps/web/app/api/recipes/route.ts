@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server'
 import { getRecipes, createRecipe } from '@/lib/recipes'
 import { taskRunner } from '@/lib/TaskRunner'
 import { getSessionUser } from '@/lib/auth'
-import type { Recipe } from '@/types/Recipe'
+import type { Recipe } from '@forkful/core/types/Recipe'
 import type { RecipeQueryOptions } from '@/lib/recipes'
-import { parseQueryOptions } from '@/utils/queryParams'
-import { isForeignKeyViolation } from '@/utils/dbErrors'
+import { parseQueryOptions } from '@forkful/core/utils/queryParams'
+import { isForeignKeyViolation } from '@forkful/core/utils/dbErrors'
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)

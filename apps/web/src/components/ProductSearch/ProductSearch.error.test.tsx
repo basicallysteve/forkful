@@ -3,13 +3,13 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ProductSearch from './ProductSearch'
 
-vi.mock('@/lib/api/products', () => ({
+vi.mock('@forkful/core/lib/api/products', () => ({
   apiFetchProducts: vi.fn(),
   apiFetchProductByBarcode: vi.fn(),
   apiCreateProduct: vi.fn(),
   apiLinkProductToFood: vi.fn(),
 }))
-vi.mock('@/lib/api/openFoodFacts', () => ({
+vi.mock('@forkful/core/lib/api/openFoodFacts', () => ({
   apiSearchOpenFoodFacts: vi.fn().mockResolvedValue([]),
   mapOFFProductToProduct: vi.fn(),
 }))
@@ -21,7 +21,7 @@ vi.mock('@/components/BarcodeScanner/BarcodeScanner', () => ({
   default: () => <div data-testid="scanner" />,
 }))
 
-import { apiFetchProducts } from '@/lib/api/products'
+import { apiFetchProducts } from '@forkful/core/lib/api/products'
 
 const ERROR = "Couldn't search products."
 

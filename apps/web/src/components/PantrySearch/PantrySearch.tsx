@@ -6,9 +6,9 @@ import type { AutoCompleteCompleteEvent, AutoCompleteSelectEvent, AutoCompleteCh
 import AutocompleteStatus, { resultsMessage } from '@/components/Autocomplete/AutocompleteStatus'
 import { useActiveDescendant } from '@/components/Autocomplete/useActiveDescendant'
 import { useAutocompleteList } from '@/components/Autocomplete/useAutocompleteList'
-import { apiFetchPantryItems } from '@/lib/api/pantry'
-import type { PantryItem } from '@/types/PantryItem'
-import { fillLevelLabel } from '@/utils/fillLevel'
+import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry'
+import type { PantryItem } from '@forkful/core/types/PantryItem'
+import { fillLevelLabel } from '@forkful/core/utils/fillLevel'
 import './pantry-search.scss'
 
 type SuggestionGroup = {

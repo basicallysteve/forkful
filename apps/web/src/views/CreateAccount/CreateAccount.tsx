@@ -4,12 +4,12 @@ import { useState, useMemo, useEffect, useRef } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { signIn } from "next-auth/react"
-import { apiSignUp, InviteInvalidError } from "@/lib/api/users"
+import { apiSignUp, InviteInvalidError } from "@forkful/core/lib/api/users"
 import { InputText } from 'primereact/inputtext'
 import { Password } from 'primereact/password'
 import { cuisineOptions, dietaryOptions } from '@/constants/userPreferences'
 import { useInviteOnly } from '@/components/InviteOnlyProvider'
-import { validatePassword, isPasswordStrong } from '@/utils/password'
+import { validatePassword, isPasswordStrong } from '@forkful/core/utils/password'
 import './createAccount.scss'
 
 const INVALID_INVITE_LEAD = "This invite link isn't valid or has already been used. If you think this is a mistake, "

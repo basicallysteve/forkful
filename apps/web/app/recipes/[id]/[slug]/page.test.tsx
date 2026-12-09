@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
-import type { Recipe } from '@/types/Recipe'
+import type { Recipe } from '@forkful/core/types/Recipe'
 
 const mocks = vi.hoisted(() => ({
   getRecipeByShortId: vi.fn(),

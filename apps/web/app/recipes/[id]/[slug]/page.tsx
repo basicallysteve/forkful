@@ -8,7 +8,7 @@ import { getReviewAggregate } from '@/lib/reviews'
 import { getUser } from '@/lib/users'
 import { buildRecipeJsonLd, buildRecipeMetadata } from '@/lib/recipeSeo'
 import { serializeJsonLd } from '@/lib/seo'
-import { toSlug } from '@/utils/slug'
+import { toSlug } from '@forkful/core/utils/slug'
 import RecipeIndex from '@/views/Recipe/Index'
 import RecipeViewBeacon from '@/components/RecipeViewBeacon/RecipeViewBeacon'
 

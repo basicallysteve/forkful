@@ -3,7 +3,7 @@ import { getFoods, createFood } from '@/lib/foods'
 import { getSessionUser, isAdmin } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { touchesHierarchy, foodErrorResponse } from '@/lib/foodApiGuards'
-import type { Food } from '@/types/Food'
+import type { Food } from '@forkful/core/types/Food'
 import type { FoodQueryOptions } from '@/lib/foods'
 
 export async function GET(request: Request) {

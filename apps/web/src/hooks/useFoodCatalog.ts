@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useFoodStore } from '@/stores/food'
-import { apiFetchFoods } from '@/lib/api/foods'
+import { useFoodStore } from '@forkful/core/stores/food'
+import { apiFetchFoods } from '@forkful/core/lib/api/foods'
 
 export type FoodCatalogStatus = 'loading' | 'loaded' | 'error'
 

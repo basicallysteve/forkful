@@ -2,14 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Store from './Store'
-import { resetRecipeStore } from '@/stores/recipes'
-import { resetFoodStore } from '@/stores/food'
+import { resetRecipeStore } from '@forkful/core/stores/recipes'
+import { resetFoodStore } from '@forkful/core/stores/food'
 
-vi.mock('@/lib/api/recipes', () => ({
+vi.mock('@forkful/core/lib/api/recipes', () => ({
   apiCreateRecipe: vi.fn(),
 }))
 
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiFetchFoods: vi.fn(async () => []),
   apiCreateFood: vi.fn(),
 }))

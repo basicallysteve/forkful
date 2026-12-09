@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Calendar, type CalendarDateTemplateEvent } from 'primereact/calendar'
-import { formatDateForInput, addDaysToLogDate, formatLogDayWithYear, getMonthStart, getMonthEnd, parseLogDate } from '@/utils/dateHelpers'
+import { formatDateForInput, addDaysToLogDate, formatLogDayWithYear, getMonthStart, getMonthEnd, parseLogDate } from '@forkful/core/utils/dateHelpers'
 import './date-navigator.scss'
 
 export interface DateNavigatorProps {

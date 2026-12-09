@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getFoodsByNames } from '@/lib/foods'
 import { getSessionUser } from '@/lib/auth'
-import type { ParsedIngredient } from '@/utils/recipeMarkdownParser'
-import type { ResolvedIngredient } from '@/types/RecipeImport'
+import type { ParsedIngredient } from '@forkful/core/utils/recipeMarkdownParser'
+import type { ResolvedIngredient } from '@forkful/core/types/RecipeImport'
 
 export type { ResolvedIngredient }
 

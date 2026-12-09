@@ -2,11 +2,11 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Store from './Store'
-import { useFoodStore, resetFoodStore } from '@/stores/food'
-import type { Food } from '@/types/Food'
-import type { Recipe } from '@/types/Recipe'
+import { useFoodStore, resetFoodStore } from '@forkful/core/stores/food'
+import type { Food } from '@forkful/core/types/Food'
+import type { Recipe } from '@forkful/core/types/Recipe'
 
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiCreateFood: vi.fn(async (f) => ({ ...f, id: 999 })),
   apiUpdateFood: vi.fn(async (f) => f),
 }))
@@ -260,7 +260,7 @@ describe('Food Store Page - Add Food', () => {
 
     it('sends a single create request when Save Food is double-clicked (#317)', async () => {
       const user = userEvent.setup()
-      const { apiCreateFood } = await import('@/lib/api/foods')
+      const { apiCreateFood } = await import('@forkful/core/lib/api/foods')
       vi.mocked(apiCreateFood).mockClear()
       let resolveCreate: (f: Food) => void = () => {}
       vi.mocked(apiCreateFood).mockImplementationOnce(
@@ -281,7 +281,7 @@ describe('Food Store Page - Add Food', () => {
 
     it('stays busy after a successful save while the page navigates away (#317)', async () => {
       const user = userEvent.setup()
-      const { apiCreateFood } = await import('@/lib/api/foods')
+      const { apiCreateFood } = await import('@forkful/core/lib/api/foods')
       vi.mocked(apiCreateFood).mockClear()
       renderWithProviders(<Store />)
 
@@ -302,7 +302,7 @@ describe('Food Store Page - Add Food', () => {
     it('re-enables Save Food after a failed save and keeps the form (#317)', async () => {
       const user = userEvent.setup()
       vi.spyOn(console, 'error').mockImplementation(() => {})
-      const { apiCreateFood } = await import('@/lib/api/foods')
+      const { apiCreateFood } = await import('@forkful/core/lib/api/foods')
       vi.mocked(apiCreateFood).mockClear()
       vi.mocked(apiCreateFood).mockRejectedValueOnce(new Error('500'))
       renderWithProviders(<Store />)

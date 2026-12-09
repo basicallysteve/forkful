@@ -2,14 +2,14 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Foods from './Index'
-import { useFoodStore, resetFoodStore } from '@/stores/food'
-import { useRecipeStore, resetRecipeStore } from '@/stores/recipes'
-import type { Food } from '@/types/Food'
-import type { Recipe } from '@/types/Recipe'
-import { apiFetchFoods, apiDeleteFood } from '@/lib/api/foods'
-import { ForbiddenError } from '@/lib/api/errors'
+import { useFoodStore, resetFoodStore } from '@forkful/core/stores/food'
+import { useRecipeStore, resetRecipeStore } from '@forkful/core/stores/recipes'
+import type { Food } from '@forkful/core/types/Food'
+import type { Recipe } from '@forkful/core/types/Recipe'
+import { apiFetchFoods, apiDeleteFood } from '@forkful/core/lib/api/foods'
+import { ForbiddenError } from '@forkful/core/lib/api/errors'
 
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiDeleteFood: vi.fn(async () => {}),
   apiFetchFoods: vi.fn(async () => []),
 }))

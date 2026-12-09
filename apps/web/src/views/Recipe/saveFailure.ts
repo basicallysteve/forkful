@@ -1,4 +1,4 @@
-import { ApiError, errorMessageFor } from '@/lib/api/errors'
+import { ApiError, errorMessageFor } from '@forkful/core/lib/api/errors'
 
 export const SAVE_FAILURE_TITLE = 'Could not save recipe'
 /** How long the save-error toast stays on screen before it dismisses itself. */

@@ -2,8 +2,8 @@ import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { db } from '@/db'
 import { ingredients, foods, recipes } from '@/db/schema'
 import { mapFood } from '@/lib/foodMappers'
-import { recipeTotalMacros } from '@/utils/preparedMealNutrition'
-import type { Macros } from '@/types/FoodLogEntry'
+import { recipeTotalMacros } from '@forkful/core/utils/preparedMealNutrition'
+import type { Macros } from '@forkful/core/types/FoodLogEntry'
 
 export type RecipeTotal = { total: Macros; nutritionComplete: boolean }
 

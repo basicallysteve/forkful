@@ -3,14 +3,14 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { cloneElement } from 'react'
 import Recipe from './Index'
-import { useRecipeStore, resetRecipeStore } from '@/stores/recipes'
-import { useFoodStore, resetFoodStore } from '@/stores/food'
-import type { Recipe as RecipeType } from '@/types/Recipe'
-import type { Food } from '@/types/Food'
-import { apiUpdateRecipe } from '@/lib/api/recipes'
-import { ForbiddenError, UnauthorizedError } from '@/lib/api/errors'
+import { useRecipeStore, resetRecipeStore } from '@forkful/core/stores/recipes'
+import { useFoodStore, resetFoodStore } from '@forkful/core/stores/food'
+import type { Recipe as RecipeType } from '@forkful/core/types/Recipe'
+import type { Food } from '@forkful/core/types/Food'
+import { apiUpdateRecipe } from '@forkful/core/lib/api/recipes'
+import { ForbiddenError, UnauthorizedError } from '@forkful/core/lib/api/errors'
 
-vi.mock('@/lib/api/recipes', () => ({
+vi.mock('@forkful/core/lib/api/recipes', () => ({
   apiUpdateRecipe: vi.fn(async (r) => r),
 }))
 

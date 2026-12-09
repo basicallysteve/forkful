@@ -25,8 +25,14 @@ jobs:
       - name: Run Linter
         working-directory: apps/web
         run: bunx eslint . && bun scripts/rawColors.ts
+      - name: Run Linter (packages/core, enforces the portable-code boundary)
+        working-directory: packages/core
+        run: bunx eslint .
       - name: Type check
         working-directory: apps/web
+        run: bunx tsc --noEmit
+      - name: Type check (packages/core)
+        working-directory: packages/core
         run: bunx tsc --noEmit
       # Pull requests run only the tests affected by the diff; main pushes, the weekly schedule and manual
       # runs run everything so a regression in an untouched file shows up (#480).
@@ -43,6 +49,9 @@ jobs:
       - name: Run Vitest
         working-directory: apps/web
         run: bunx vitest run ${{ steps.scope.outputs.args }}
+      - name: Run Vitest (packages/core)
+        working-directory: packages/core
+        run: bunx vitest run --passWithNoTests ${{ steps.scope.outputs.args }}
 
   test-integration:
     runs-on: ubuntu-latest

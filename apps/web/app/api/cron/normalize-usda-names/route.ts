@@ -5,7 +5,7 @@ import { isNull, eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { foods } from '@/db/schema'
 import { normalizeUSDAFoodName, isUSDANameRaw, AIBudgetExhaustedError } from '@/lib/usda'
-import { toSlug } from '@/utils/slug'
+import { toSlug } from '@forkful/core/utils/slug'
 import { taskRunner } from '@/lib/TaskRunner'
 
 export const dynamic = 'force-dynamic'

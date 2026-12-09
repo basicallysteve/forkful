@@ -2,19 +2,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Store from './Store'
-import { apiCreateRecipe } from '@/lib/api/recipes'
-import { useRecipeStore, resetRecipeStore } from '@/stores/recipes'
-import { useFoodStore, resetFoodStore } from '@/stores/food'
-import type { Recipe } from '@/types/Recipe'
-import type { Food } from '@/types/Food'
+import { apiCreateRecipe } from '@forkful/core/lib/api/recipes'
+import { useRecipeStore, resetRecipeStore } from '@forkful/core/stores/recipes'
+import { useFoodStore, resetFoodStore } from '@forkful/core/stores/food'
+import type { Recipe } from '@forkful/core/types/Recipe'
+import type { Food } from '@forkful/core/types/Food'
 
-vi.mock('@/lib/api/recipes', () => ({
+vi.mock('@forkful/core/lib/api/recipes', () => ({
   apiCreateRecipe: vi.fn(async (r) => ({ ...r, id: 3 })),
 }))
 
 const mockApiFetchFoods = vi.fn()
 const mockApiCreateFood = vi.fn()
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiFetchFoods: (...a: unknown[]) => mockApiFetchFoods(...a),
   apiCreateFood: (...a: unknown[]) => mockApiCreateFood(...a),
 }))

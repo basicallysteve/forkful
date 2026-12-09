@@ -1,6 +1,6 @@
 import type { foods, products } from '@/db/schema'
-import type { Food, FoodSource, Measurement } from '@/types/Food'
-import type { Product, ProductSource } from '@/types/Product'
+import type { Food, FoodSource, Measurement } from '@forkful/core/types/Food'
+import type { Product, ProductSource } from '@forkful/core/types/Product'
 
 export function parseMeasurements(raw: unknown): Measurement[] {
   if (!Array.isArray(raw)) return []

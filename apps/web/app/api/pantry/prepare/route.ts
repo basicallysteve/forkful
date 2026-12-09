@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { getIngredientPantryMatches, createPreparedMeal } from '@/lib/pantry'
-import type { PreparedMealDeduction } from '@/types/PantryItem'
+import type { PreparedMealDeduction } from '@forkful/core/types/PantryItem'
 
 export async function GET(request: Request) {
   const user = await getSessionUser()

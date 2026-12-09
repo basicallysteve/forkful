@@ -2,17 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PantryStore from './Store'
-import { usePantryStore, resetPantryStore } from '@/stores/pantry'
-import { useFoodStore, resetFoodStore } from '@/stores/food'
-import type { PantryItem } from '@/types/PantryItem'
-import type { Food } from '@/types/Food'
+import { usePantryStore, resetPantryStore } from '@forkful/core/stores/pantry'
+import { useFoodStore, resetFoodStore } from '@forkful/core/stores/food'
+import type { PantryItem } from '@forkful/core/types/PantryItem'
+import type { Food } from '@forkful/core/types/Food'
 
-vi.mock('@/lib/api/pantry', () => ({
+vi.mock('@forkful/core/lib/api/pantry', () => ({
   apiCreatePantryItem: vi.fn(),
   apiUpdatePantryItemWithCleared: vi.fn(),
 }))
 
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiFetchFoods: vi.fn(),
 }))
 
@@ -45,8 +45,8 @@ vi.mock('@/components/ProductSearch/ProductSearch', () => ({
   ),
 }))
 
-import { apiCreatePantryItem, apiUpdatePantryItemWithCleared } from '@/lib/api/pantry'
-import { apiFetchFoods } from '@/lib/api/foods'
+import { apiCreatePantryItem, apiUpdatePantryItemWithCleared } from '@forkful/core/lib/api/pantry'
+import { apiFetchFoods } from '@forkful/core/lib/api/foods'
 
 const mockFoods: Food[] = [
   {

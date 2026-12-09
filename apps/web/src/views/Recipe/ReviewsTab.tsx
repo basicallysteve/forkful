@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Rating } from 'primereact/rating'
 import Modal from '@/components/Modal/Modal'
-import type { Review, ReviewReportReason } from '@/types/Review'
+import type { Review, ReviewReportReason } from '@forkful/core/types/Review'
 import {
   apiFetchReviews,
   apiCreateReview,
@@ -11,7 +11,7 @@ import {
   apiDeleteReview,
   apiToggleReviewLike,
   apiReportReview,
-} from '@/lib/api/reviews'
+} from '@forkful/core/lib/api/reviews'
 
 interface Props {
   recipeShortId: string

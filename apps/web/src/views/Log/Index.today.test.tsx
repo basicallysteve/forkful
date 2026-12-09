@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import Log from './Index'
-import { resetFoodLogStore } from '@/stores/foodLog'
+import { resetFoodLogStore } from '@forkful/core/stores/foodLog'
 
 const { apiFetchDailyLog } = vi.hoisted(() => ({ apiFetchDailyLog: vi.fn() }))
-vi.mock('@/lib/api/foodLog', () => ({ apiFetchDailyLog, apiFetchLoggedDays: vi.fn().mockResolvedValue([]), apiCreateFoodLogEntry: vi.fn(), apiSearchLoggables: vi.fn().mockResolvedValue({ pantry: [], foods: [], products: [] }), apiDeleteFoodLogEntry: vi.fn(), apiRestoreFoodLogEntry: vi.fn() }))
+vi.mock('@forkful/core/lib/api/foodLog', () => ({ apiFetchDailyLog, apiFetchLoggedDays: vi.fn().mockResolvedValue([]), apiCreateFoodLogEntry: vi.fn(), apiSearchLoggables: vi.fn().mockResolvedValue({ pantry: [], foods: [], products: [] }), apiDeleteFoodLogEntry: vi.fn(), apiRestoreFoodLogEntry: vi.fn() }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useIsMobile: () => false }))
 
 const SLOTS = ['Breakfast', 'Brunch']

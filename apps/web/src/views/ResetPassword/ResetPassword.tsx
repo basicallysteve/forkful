@@ -5,8 +5,8 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { Password } from 'primereact/password'
-import { apiResetPassword, serverMessageOrGeneric } from '@/lib/api/auth'
-import { validatePassword, isPasswordStrong } from '@/utils/password'
+import { apiResetPassword, serverMessageOrGeneric } from '@forkful/core/lib/api/auth'
+import { validatePassword, isPasswordStrong } from '@forkful/core/utils/password'
 
 type State =
   | { phase: 'idle' }

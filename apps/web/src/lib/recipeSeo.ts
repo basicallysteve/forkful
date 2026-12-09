@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import type { Recipe } from '@/types/Recipe'
-import type { ReviewAggregate } from '@/types/Review'
+import type { Recipe } from '@forkful/core/types/Recipe'
+import type { ReviewAggregate } from '@forkful/core/types/Review'
 import { absoluteUrl, DEFAULT_OG_IMAGE_PATH } from '@/lib/seo'
-import { toSlug } from '@/utils/slug'
+import { toSlug } from '@forkful/core/utils/slug'
 
 const MAX_DESCRIPTION_LENGTH = 160
 const FALLBACK_DESCRIPTION = 'A recipe on EatForkful, recipes worth repeating.'

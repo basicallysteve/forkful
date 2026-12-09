@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { apiJoinWaitlist } from '@/lib/api/waitlist'
+import { apiJoinWaitlist } from '@forkful/core/lib/api/waitlist'
 import styles from './Waitlist.module.scss'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

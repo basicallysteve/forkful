@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import Log from './Index'
-import { resetFoodLogStore } from '@/stores/foodLog'
-import type { FoodLogEntry } from '@/types/FoodLogEntry'
+import { resetFoodLogStore } from '@forkful/core/stores/foodLog'
+import type { FoodLogEntry } from '@forkful/core/types/FoodLogEntry'
 
 const { apiFetchDailyLog, apiFetchLoggedDays, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry, push, nav } = vi.hoisted(() => ({
   apiFetchDailyLog: vi.fn(),
@@ -12,10 +12,10 @@ const { apiFetchDailyLog, apiFetchLoggedDays, apiDeleteFoodLogEntry, apiRestoreF
   push: vi.fn(),
   nav: { query: '' },
 }))
-vi.mock('@/lib/api/foodLog', () => ({
+vi.mock('@forkful/core/lib/api/foodLog', () => ({
   apiFetchDailyLog, apiFetchLoggedDays, apiCreateFoodLogEntry: vi.fn(), apiDeleteFoodLogEntry, apiRestoreFoodLogEntry,
 }))
-vi.mock('@/lib/api/foods', () => ({ apiFetchFoods: vi.fn().mockResolvedValue([]) }))
+vi.mock('@forkful/core/lib/api/foods', () => ({ apiFetchFoods: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useIsMobile: () => false }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn() }),

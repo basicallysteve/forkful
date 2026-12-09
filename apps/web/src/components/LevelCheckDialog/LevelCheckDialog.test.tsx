@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LevelCheckDialog from './LevelCheckDialog'
-import type { FillLevelChange, PantryItem } from '@/types/PantryItem'
+import type { FillLevelChange, PantryItem } from '@forkful/core/types/PantryItem'
 
 const { apiUpdatePantryItem } = vi.hoisted(() => ({ apiUpdatePantryItem: vi.fn() }))
-vi.mock('@/lib/api/pantry', () => ({ apiUpdatePantryItem }))
+vi.mock('@forkful/core/lib/api/pantry', () => ({ apiUpdatePantryItem }))
 
 const oil: FillLevelChange = { pantryItemId: 1, name: 'Olive Oil', from: 'partially_used', to: 'partially_used', needsCheck: true }
 const cheese: FillLevelChange = { pantryItemId: 2, name: 'Parmesan', from: 'partially_used', to: 'almost_empty', needsCheck: true }

@@ -21,7 +21,7 @@ gh pr create --base main
 
 ## Repository layout
 
-Bun workspace (ADR-0039). The Next.js app lives in `apps/web`; `apps/app` (Expo) and `packages/core` come later. **Every path in this file (`src/`, `app/`, `scripts/`, `drizzle/`, `drizzle.config.ts`, `.env.local`, `.env.production`) is relative to `apps/web`.** At the root: `package.json` (workspace root, forwards every script to `apps/web`), `bun.lock`, `.github/`, `.claude/`, `.agents/`, `docs/`, `CLAUDE.md`, `CONTEXT.md`. Run `bun install` once at the root. Env files sit in `apps/web` (where Next.js loads them), never at the root. To run something that isn't a script (e.g. one test file), `cd apps/web` first. Vercel's Root Directory is `apps/web`.
+Bun workspace (ADR-0039). The Next.js app lives in `apps/web`; `apps/app` (Expo) comes later. `packages/core` (`@forkful/core`) holds the portable code (#652): `src/{types,utils,stores,lib/api}`, consumed as TypeScript source with no build step (web sets `transpilePackages`). Import it as `@forkful/core/utils/slug`, `@forkful/core/stores/recipes`, `@forkful/core/lib/api/foods`, `@forkful/core/types/Recipe`. Core must not use `@/`, `next/*`, `@/db`, server-only `@/lib/*`, PrimeReact, SCSS or DOM globals; `packages/core/eslint.config.js` enforces it. Core has its own vitest config (jsdom) and tsconfig. **Every other path in this file (`src/`, `app/`, `scripts/`, `drizzle/`, `drizzle.config.ts`, `.env.local`, `.env.production`) is relative to `apps/web`; core paths are written `packages/core/...`.** At the root: `package.json` (workspace root, forwards scripts to `apps/web`; `lint` and `test` also run `packages/core`), `bun.lock`, `.github/`, `.claude/`, `.agents/`, `docs/`, `CLAUDE.md`, `CONTEXT.md`. Run `bun install` once at the root. Env files sit in `apps/web` (where Next.js loads them), never at the root. To run something that isn't a script (e.g. one test file), `cd apps/web` first. Vercel's Root Directory is `apps/web`.
 
 ## Commands
 
@@ -36,7 +36,7 @@ bun run test:watch   # Unit tests in watch mode
 bun run test:integration # Integration tests against a real Postgres DB (requires .env.local)
 
 # Run a single test file (from apps/web)
-bunx vitest run src/stores/pantry.test.ts
+bunx vitest run src/stores/pantry.test.ts   # core tests: cd packages/core first
 
 # Database schema management
 bun db:generate      # Generate new Drizzle migration from schema changes
@@ -59,7 +59,7 @@ bun link:product-foods       # AI-link unlinked products to parent foods in .env
 bun link:product-foods:prod  # Deliberately link in production (.env.production); the script refuses the prod URL otherwise
 ```
 
-CI uses Bun (`bun install --frozen-lockfile` at the root, then lint, `tsc` and `bunx vitest run --changed` inside `apps/web`).
+CI uses Bun (`bun install --frozen-lockfile` at the root, then lint, `tsc` and `bunx vitest run --changed` inside `apps/web` and again inside `packages/core`).
 
 ## Architecture
 
@@ -67,7 +67,7 @@ CI uses Bun (`bun install --frozen-lockfile` at the root, then lint, `tsc` and `
 Next.js 15 App Router, TypeScript (strict), Drizzle ORM, Zustand, PrimeReact, SCSS.
 
 ### Path alias
-`@/` resolves to `./src/`. All internal imports should use this.
+`@/` resolves to `apps/web/src/`; use it for web code. Code in `@forkful/core` is imported by package path, and core's own files use relative imports.
 
 ### Colors
 Colors come only from `--fork-*` tokens defined in `src/assets/styles/theme.scss`. `bun lint` also runs `scripts/rawColors.ts`, which fails on raw hex, `rgb()`/`hsl()` and named colors in other SCSS files (allowlist and reasons are in that script).
@@ -80,7 +80,7 @@ Drizzle table definitions. Entities: `foods`, `recipes`, `ingredients`, `pantryI
 **2. Server-side data functions** — `src/lib/{foods,recipes,pantry,users}.ts`  
 Pure async functions that query the DB directly. Used only in Next.js Server Components and API route handlers. Each file exports `get*`, `create*`, `update*`, `delete*` functions.
 
-**3. Client-side API wrappers** — `src/lib/api/{foods,recipes,pantry,users}.ts`  
+**3. Client-side API wrappers** — `packages/core/src/lib/api/{foods,recipes,pantry,users}.ts`  
 Thin `fetch` wrappers that call the Next.js API routes (`/api/…`). Used by client components and Zustand stores to mutate data.
 
 ### Next.js App Router conventions
@@ -89,7 +89,7 @@ Thin `fetch` wrappers that call the Next.js API routes (`/api/…`). Used by cli
 - Client views receive `initialRecipes` / `initialFoods`, hydrate the Zustand store in a `useEffect`, then operate entirely on the store thereafter.
 - `app/layout.tsx` is `force-dynamic`; it fetches recipes server-side and passes them to `ClientLayout` to build the nav menu.
 
-### Zustand stores — `src/stores/`
+### Zustand stores — `packages/core/src/stores/`
 - `useRecipeStore`, `useFoodStore`, `usePantryStore`, `useSettingsStore`
 - Stores are the single source of truth for client-side state after initial hydration.
 - Each store exports a `reset*Store()` helper used in tests.
@@ -106,10 +106,10 @@ Uses `postgres` (postgres.js) with `{ prepare: false }` via a Supabase Transacti
 Most entities (recipes, pantry items, users) are never hard-deleted. Set `dateDeleted = new Date()` and filter with `isNull(table.dateDeleted)` in queries. `deleteFood` is currently a hard delete (exception).
 
 ### Slug convention
-URLs use slugs derived from names (`toSlug()` in `src/utils/slug.ts`). Slugs are auto-generated on create/update whenever `name` changes. API routes accept slugs as path params (e.g., `/api/recipes/[slug]`).
+URLs use slugs derived from names (`toSlug()` in `packages/core/src/utils/slug.ts`). Slugs are auto-generated on create/update whenever `name` changes. API routes accept slugs as path params (e.g., `/api/recipes/[slug]`).
 
 ### Unit conversion
-`src/utils/unitConversion.ts` handles mass (g/kg/oz/lb/mg) and volume (ml/l/cup/Tbs/tsp/fl-oz) conversions. Custom units (slice, piece, etc.) are not convertible. `calculateCalories()` returns `null` when cross-category conversion is attempted.
+`packages/core/src/utils/unitConversion.ts` handles mass (g/kg/oz/lb/mg) and volume (ml/l/cup/Tbs/tsp/fl-oz) conversions. Custom units (slice, piece, etc.) are not convertible. `calculateCalories()` returns `null` when cross-category conversion is attempted.
 
 ## Testing
 

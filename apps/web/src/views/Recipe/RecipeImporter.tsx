@@ -1,9 +1,9 @@
 'use client'
 import { useState, useMemo } from 'react'
 import { InputText } from 'primereact/inputtext'
-import { apiScrapeRecipeFromUrl } from '@/lib/api/recipes'
+import { apiScrapeRecipeFromUrl } from '@forkful/core/lib/api/recipes'
 import RecipeImportPreview from './RecipeImportPreview'
-import type { ParsedRecipe } from '@/utils/recipeMarkdownParser'
+import type { ParsedRecipe } from '@forkful/core/utils/recipeMarkdownParser'
 import './recipeImporter.scss'
 
 type Stage = 'url' | 'scraping' | 'preview'

@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { Rating } from 'primereact/rating'
-import type { ReviewReport } from '@/types/Review'
-import { apiDismissReport, apiAdminDeleteReview } from '@/lib/api/reviews'
+import type { ReviewReport } from '@forkful/core/types/Review'
+import { apiDismissReport, apiAdminDeleteReview } from '@forkful/core/lib/api/reviews'
 import '@/views/Admin/admin.scss'
 
 interface Props {

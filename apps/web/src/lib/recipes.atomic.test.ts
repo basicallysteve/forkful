@@ -81,7 +81,7 @@ vi.mock('@/db', async () => {
 })
 
 import { createRecipe, updateRecipe } from './recipes'
-import type { CreateRecipeInput } from '@/types/Recipe'
+import type { CreateRecipeInput } from '@forkful/core/types/Recipe'
 
 function ingredient(foodId: number) {
   return { food: { id: foodId }, quantity: 1, servingUnit: 'g', calories: 10 }

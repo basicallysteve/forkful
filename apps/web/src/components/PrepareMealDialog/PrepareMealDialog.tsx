@@ -5,12 +5,12 @@ import Modal from '@/components/Modal/Modal'
 import PantrySearch from '@/components/PantrySearch/PantrySearch'
 import './prepare-meal-dialog.scss'
 import { Checkbox } from 'primereact/checkbox'
-import type { Recipe } from '@/types/Recipe'
-import type { IngredientMatch, PantryMatchOption } from '@/types/PantryItem'
-import { apiFetchIngredientPantryMatches, apiPrepareMeal } from '@/lib/api/pantry'
-import { apiLinkProductToFood } from '@/lib/api/products'
-import type { PantryItem, ClearedPantryItem, FillLevelChange } from '@/types/PantryItem'
-import { fillLevelLabel } from '@/utils/fillLevel'
+import type { Recipe } from '@forkful/core/types/Recipe'
+import type { IngredientMatch, PantryMatchOption } from '@forkful/core/types/PantryItem'
+import { apiFetchIngredientPantryMatches, apiPrepareMeal } from '@forkful/core/lib/api/pantry'
+import { apiLinkProductToFood } from '@forkful/core/lib/api/products'
+import type { PantryItem, ClearedPantryItem, FillLevelChange } from '@forkful/core/types/PantryItem'
+import { fillLevelLabel } from '@forkful/core/utils/fillLevel'
 
 interface Props {
   recipe: Recipe

@@ -23,10 +23,10 @@ import {
   apiDeactivateAccount,
   apiDeleteAccount,
   apiSubmitAccountFeedback,
-} from '@/lib/api/users'
-import type { User, RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@/types/User'
-import { isValidGoalValue } from '@/types/User'
-import { validatePassword, isPasswordStrong } from '@/utils/password'
+} from '@forkful/core/lib/api/users'
+import type { User, RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@forkful/core/types/User'
+import { isValidGoalValue } from '@forkful/core/types/User'
+import { validatePassword, isPasswordStrong } from '@forkful/core/utils/password'
 import './profile.scss'
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_-]{3,30}$/

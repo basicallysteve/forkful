@@ -1,7 +1,7 @@
 'use client'
 
 import SortableList from '@/components/SortableList/SortableList'
-import type { RecipeStep } from '@/types/RecipeStep'
+import type { RecipeStep } from '@forkful/core/types/RecipeStep'
 import RecipeStepBlock from './RecipeStepBlock'
 
 interface Props {

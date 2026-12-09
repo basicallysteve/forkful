@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { Card } from 'primereact/card'
-import { formatPrice } from '@/utils/currency'
-import { formatDisplayDate } from '@/utils/dateHelpers'
-import type { ArchivedShoppingListSummary } from '@/types/ShoppingList'
+import { formatPrice } from '@forkful/core/utils/currency'
+import { formatDisplayDate } from '@forkful/core/utils/dateHelpers'
+import type { ArchivedShoppingListSummary } from '@forkful/core/types/ShoppingList'
 
 // Read-only price-history index: every completed (archived) Shopping List, most recent first, as a card
 // grid mirroring the Foods/Recipes browse pages. Each card taps through to that trip's detail. Rendered

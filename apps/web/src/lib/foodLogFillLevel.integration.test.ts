@@ -7,7 +7,7 @@ import { signUp } from './users'
 import { createFood } from './foods'
 import { createRecipe } from './recipes'
 import { createPantryItem } from './pantry'
-import type { FillLevel } from '@/types/PantryItem'
+import type { FillLevel } from '@forkful/core/types/PantryItem'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
 

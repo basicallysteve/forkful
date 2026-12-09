@@ -2,6 +2,8 @@ import type { NextConfig } from 'next'
 import { withSentryConfig } from '@sentry/nextjs'
 
 const nextConfig: NextConfig = {
+  // @forkful/core ships TypeScript source (no build step), so Next compiles it (#652).
+  transpilePackages: ['@forkful/core'],
   // /sitemap.xml is the sitemap index. A route handler can't live at that path (it collides with
   // app/sitemap.ts's generateSitemaps routes), so it is served from /sitemap-index.xml.
   async rewrites() {

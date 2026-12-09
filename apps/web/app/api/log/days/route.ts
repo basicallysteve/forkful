@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getLoggedDates } from '@/lib/foodLog'
 import { getSessionUser } from '@/lib/auth'
-import { isValidLogDate } from '@/utils/dateHelpers'
+import { isValidLogDate } from '@forkful/core/utils/dateHelpers'
 
 // A calendar month plus a little padding; keeps one request from scanning the whole history.
 const MAX_RANGE_DAYS = 62

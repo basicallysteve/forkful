@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { fetchFoodDetail, mapPortionsToData } from '@/lib/usda'
 import { getSessionUser } from '@/lib/auth'
-import type { Measurement } from '@/types/Food'
+import type { Measurement } from '@forkful/core/types/Food'
 
 export interface USDAFoodPortionsResponse {
   measurements: Measurement[]

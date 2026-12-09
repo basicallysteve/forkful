@@ -1,6 +1,6 @@
 import type { RecipeObject } from 'recipe-scrapers'
-import type { ParsedRecipe, ParsedIngredient } from '@/utils/recipeMarkdownParser'
-import { parseIngredientLine, normalizeUnitToken } from '@/utils/recipeMarkdownParser'
+import type { ParsedRecipe, ParsedIngredient } from '@forkful/core/utils/recipeMarkdownParser'
+import { parseIngredientLine, normalizeUnitToken } from '@forkful/core/utils/recipeMarkdownParser'
 
 const MEAL_OPTIONS = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert'] as const
 

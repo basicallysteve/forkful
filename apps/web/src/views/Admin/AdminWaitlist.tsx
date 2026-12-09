@@ -10,7 +10,7 @@ import {
   apiRevokeInvite,
   apiSendWaitlistNotice,
   type WaitlistAdminRow,
-} from '@/lib/api/waitlistAdmin'
+} from '@forkful/core/lib/api/waitlistAdmin'
 import '@/views/Admin/admin.scss'
 import '@/views/Admin/adminWaitlist.scss'
 

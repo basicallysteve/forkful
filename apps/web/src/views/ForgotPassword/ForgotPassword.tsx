@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { InputText } from 'primereact/inputtext'
-import { apiForgotPassword, serverMessageOrGeneric } from '@/lib/api/auth'
+import { apiForgotPassword, serverMessageOrGeneric } from '@forkful/core/lib/api/auth'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 

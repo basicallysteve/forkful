@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { getRecipeByShortId, loadOwnedRecipe, updateRecipe, deleteRecipe } from '@/lib/recipes'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
-import { isForeignKeyViolation } from '@/utils/dbErrors'
-import type { Recipe } from '@/types/Recipe'
+import { isForeignKeyViolation } from '@forkful/core/utils/dbErrors'
+import type { Recipe } from '@forkful/core/types/Recipe'
 
 type Params = { params: Promise<{ id: string }> }
 
