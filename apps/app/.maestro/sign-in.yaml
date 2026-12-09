@@ -1,0 +1,33 @@
+# Signs the dev test account in on the iOS Simulator and lands on the tabs, then signs out so the
+# next run starts signed out. Run it with `bun run qa:ios` (scripts/iosQa.ts), which sets the
+# MAESTRO_* env vars (credentials come from the test account file, never from this repo).
+appId: host.exp.Exponent
+---
+- openLink: ${MAESTRO_EXPO_URL}
+# A previous run may have left a session; sign out so the flow always starts on the sign-in screen.
+- runFlow:
+    when:
+      visible: Profile
+    commands:
+      - tapOn: Profile
+      - tapOn: Sign out
+- extendedWaitUntil:
+    visible: Welcome Back
+    timeout: 60000
+- tapOn: Username
+- inputText: ${MAESTRO_USERNAME}
+- tapOn: Password
+- inputText: ${MAESTRO_PASSWORD}
+- hideKeyboard
+- tapOn: Sign in
+- extendedWaitUntil:
+    visible: Pantry
+    timeout: 30000
+- assertVisible: Log
+- assertVisible: Profile
+- takeScreenshot: signed-in-tabs
+- tapOn: Profile
+- tapOn: Sign out
+- extendedWaitUntil:
+    visible: Welcome Back
+    timeout: 15000
