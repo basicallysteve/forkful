@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { login, trackLoginAttempt } from '@/lib/users'
 import { hasAccess } from '@/lib/access'
-import { issueAccessToken } from '@/lib/accessTokens'
+import { issueAccessToken, revokeAccessToken } from '@/lib/accessTokens'
 import { getClientIp } from '@/lib/ip'
 import { captureError, logInfo } from '@/lib/logger'
 
@@ -49,4 +49,22 @@ export async function POST(request: Request) {
     captureError(error, { area: 'auth' })
     return NextResponse.json({ error: 'Something went wrong' }, { status: 500 })
   }
+}
+
+/**
+ * App sign-out: revokes the bearer token in the Authorization header. Always 204 (idempotent):
+ * a missing, invalid or already revoked token answers the same, so this reveals nothing about
+ * which tokens exist. Web sessions are cookies and are not touched here.
+ */
+export async function DELETE(request: Request) {
+  const token = request.headers.get('authorization')?.match(/^Bearer +(\S+)$/i)?.[1]
+  if (token) {
+    try {
+      await revokeAccessToken(token)
+    } catch (error) {
+      captureError(error, { area: 'auth' })
+      return NextResponse.json({ error: 'Something went wrong' }, { status: 500 })
+    }
+  }
+  return new NextResponse(null, { status: 204 })
 }

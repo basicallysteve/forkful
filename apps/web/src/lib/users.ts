@@ -4,6 +4,7 @@ import { users, login_attempts, passwordResetTokens, oauthAccounts, accountFeedb
 import type { User, RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@forkful/core/types/User'
 import bcrypt from 'bcrypt'
 import crypto from 'crypto'
+import { revokeAllAccessTokens } from '@/lib/accessTokens'
 import { sendGoodbyeEmail, sendDeactivationExpiryWarningEmail } from '@/lib/email'
 import { defaultMealSlots } from '@/constants/userPreferences'
 
@@ -334,6 +335,8 @@ export async function deactivateAccount(userId: number): Promise<void> {
     const [user] = await db.select({ email: users.email, username: users.username })
         .from(users).where(eq(users.id, userId))
     await db.update(users).set({ dateDeleted: new Date() }).where(eq(users.id, userId))
+    // App sessions end with the account (ADR-0040); reactivation needs a fresh sign-in.
+    await revokeAllAccessTokens(userId)
     if (user) {
         sendGoodbyeEmail({ to: user.email, username: user.username, action: 'deactivated' }).catch(() => null)
     }

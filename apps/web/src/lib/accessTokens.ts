@@ -97,3 +97,35 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenUser 
     needsOnboarding: !row.password && !row.onboardingCompletedAt,
   }
 }
+
+/**
+ * Revokes the token row behind a bearer token (sign-out). Idempotent: an invalid, expired or
+ * already revoked token is a no-op, so a caller learns nothing about the token's state. The
+ * signature is checked but expiry is not, so an expired token's row is still marked revoked.
+ */
+export async function revokeAccessToken(token: string): Promise<void> {
+  let tokenId: string
+  try {
+    const { payload } = await jwtVerify(token, signingKey(), {
+      issuer: ISSUER, audience: AUDIENCE, algorithms: ['HS256'], clockTolerance: TOKEN_LIFETIME_MS / 1000,
+    })
+    if (!payload.jti) return
+    tokenId = payload.jti
+  } catch {
+    return
+  }
+  await taskRunner.run(
+    () => db.update(accessTokens).set({ revokedAt: new Date() })
+      .where(and(eq(accessTokens.id, tokenId), isNull(accessTokens.revokedAt))),
+    'auth.token_revoke',
+  )
+}
+
+/** Revokes every active token of a user (Account Deactivation). */
+export async function revokeAllAccessTokens(userId: number): Promise<void> {
+  await taskRunner.run(
+    () => db.update(accessTokens).set({ revokedAt: new Date() })
+      .where(and(eq(accessTokens.userId, userId), isNull(accessTokens.revokedAt))),
+    'auth.token_revoke_all',
+  )
+}
