@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import { Text } from 'react-native';
+import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -8,6 +9,7 @@ import SignInScreen from '../app/index';
 import ProfileScreen from '../app/(tabs)/profile';
 
 jest.mock('expo-secure-store', () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY',
   getItemAsync: jest.fn(),
   setItemAsync: jest.fn(),
   deleteItemAsync: jest.fn(),
@@ -126,5 +128,50 @@ describe('sign out', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
     expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken');
+  });
+});
+
+describe('hardening (#740)', () => {
+  it('a 401 on an API call clears the keychain and returns to signed out', async () => {
+    store.getItemAsync.mockResolvedValue('tok-saved');
+    reply(401, { error: 'Unauthorized' });
+    function Probe() {
+      return <Text onPress={() => apiFetchPantryItems().catch(() => {})}>load</Text>;
+    }
+    await renderApp(<Probe />);
+    await waitFor(() => expect(screen.getByText('status:signedIn')).toBeTruthy());
+    await fireEvent.press(screen.getByText('load'));
+    await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
+    expect(store.deleteItemAsync).toHaveBeenCalled();
+  });
+
+  it('a wrong password does not clear the keychain or loop', async () => {
+    reply(401, { error: 'Invalid username or password' });
+    await renderApp(<SignInScreen />);
+    await submit('maya', 'bad');
+    expect(await screen.findByText('Invalid username or password')).toBeTruthy();
+    expect(store.deleteItemAsync).not.toHaveBeenCalled();
+  });
+
+  it('signOut ends signed out even if clearToken throws', async () => {
+    store.getItemAsync.mockResolvedValue('tok-saved');
+    store.deleteItemAsync.mockRejectedValue(new Error('keychain locked'));
+    reply(204);
+    await renderApp(<ProfileScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
+  });
+
+  it('revokes the new token when saving it fails, and stays signed out', async () => {
+    reply(200, { token: 'tok-new', expiresAt: '2027-01-01T00:00:00.000Z' });
+    reply(204);
+    store.setItemAsync.mockRejectedValue(new Error('keychain full'));
+    await renderApp(<SignInScreen />);
+    await submit('maya', 'pw');
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const [, init] = fetchMock.mock.calls[1];
+    expect(init.method).toBe('DELETE');
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok-new');
+    expect(screen.getByText('status:signedOut')).toBeTruthy();
   });
 });
