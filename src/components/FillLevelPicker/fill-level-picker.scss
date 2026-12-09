@@ -49,9 +49,9 @@
     width: 24px;
     height: 32px;
 
-    .jar-lid { fill: var(--fork-muted); fill-opacity: 0.45; }
-    .jar-body { fill: var(--fork-panel); stroke: var(--fork-muted); stroke-opacity: 0.45; stroke-width: 1.5; }
-    .jar-fill { fill: var(--fork-muted); fill-opacity: 0.45; }
+    .jar-lid { fill: var(--fork-muted); fill-opacity: 0.85; }
+    .jar-body { fill: var(--fork-panel); stroke: var(--fork-muted); stroke-opacity: 0.85; stroke-width: 1.5; }
+    .jar-fill { fill: var(--fork-muted); fill-opacity: 0.85; }
   }
 
   .is-selected .fill-level-jar {
