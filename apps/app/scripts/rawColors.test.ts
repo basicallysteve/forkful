@@ -25,6 +25,24 @@ describe('findRawColors (app)', () => {
     expect(findRawColors(`'fork-bg': '#f8fafc'`, 'src/theme/tokens.generated.ts')).toEqual([]);
   });
 
+  it('ignores issue and PR numbers in line and block comments', () => {
+    expect(hits(`// see #659\nconst a = 1;`)).toEqual([]);
+    expect(hits(`const a = 1; // PR #738`)).toEqual([]);
+    expect(hits(`/* #344 and #123456 */\nconst a = 1;`)).toEqual([]);
+    expect(hits(`/**\n * Tokens (#657)\n */`)).toEqual([]);
+  });
+
+  it('still flags hex colours in code next to comments, and keeps line numbers', () => {
+    expect(hits(`const a = '#fff'; // #659`)).toEqual(['#fff']);
+    expect(hits(`const a = '#123456';`)).toEqual(['#123456']);
+    expect(hits(`style={{ color: '#abc' }}`)).toEqual(['#abc']);
+    expect(findRawColors(`/* a\n b */\nconst c = '#fff';`, 'src/x.ts')[0].line).toBe(3);
+  });
+
+  it('does not treat // inside a string (a URL) as a comment', () => {
+    expect(hits(`const u = 'https://x.test'; const c = '#fff';`)).toEqual(['#fff']);
+  });
+
   it('reports the line number', () => {
     expect(findRawColors(`a\nb '#abc'`, 'src/x.ts')[0].line).toBe(2);
   });

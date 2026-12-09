@@ -34,6 +34,27 @@ describe('extractTokens', () => {
   it('throws when there is no dark theme', () => {
     expect(() => extractTokens(':root { --fork-bg: #fff; }')).toThrow(/dark/);
   });
+
+  it('throws when there are no light tokens', () => {
+    expect(() => extractTokens(`html[data-theme='dark'] { --fork-bg: #000; }`)).toThrow(/light/);
+    expect(() => extractTokens(`:root { --other: 1; } html[data-theme='dark'] { --fork-bg: #000; }`)).toThrow(/light/);
+  });
+
+  it('throws, naming the keys, when dark has a token that light lacks', () => {
+    const scss = `:root { --fork-bg: #fff; } html[data-theme='dark'] { --fork-bg: #000; --fork-extra: #111; }`;
+    expect(() => extractTokens(scss)).toThrow(/fork-extra/);
+  });
+
+  it('finds :root in a selector list and survives braces inside strings', () => {
+    const scss = `
+      :root, html:root { --fork-bg: #fff; --fork-label: "a } b { c"; }
+      html[data-theme='dark'] { --fork-bg: #000; }
+      .x::after { content: "}"; }`;
+    const { light, dark } = extractTokens(scss);
+    expect(light['fork-bg']).toBe('#fff');
+    expect(light['fork-label']).toBe('"a } b { c"');
+    expect(dark['fork-bg']).toBe('#000');
+  });
 });
 
 describe('renderTokensFile', () => {
