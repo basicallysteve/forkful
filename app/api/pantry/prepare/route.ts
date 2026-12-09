@@ -23,6 +23,7 @@ type PrepareBody = {
   expirationDate?: string | null
   skipDeduction: boolean
   deductions: PreparedMealDeduction[]
+  levelOnlyPantryItemIds?: number[]
 }
 
 export async function POST(request: Request) {
@@ -50,6 +51,10 @@ export async function POST(request: Request) {
     }
   }
 
+  const levelOnlyPantryItemIds = !body.skipDeduction && Array.isArray(body.levelOnlyPantryItemIds)
+    ? body.levelOnlyPantryItemIds.filter((id) => Number.isInteger(id) && id > 0)
+    : []
+
   try {
     const item = await taskRunner.run(() =>
       createPreparedMeal({
@@ -58,6 +63,7 @@ export async function POST(request: Request) {
         servings: body.servings,
         expirationDate: body.expirationDate ? new Date(body.expirationDate) : null,
         deductions,
+        levelOnlyPantryItemIds,
       }),
       'pantry.prepare',
     )

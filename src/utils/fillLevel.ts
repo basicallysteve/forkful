@@ -50,6 +50,11 @@ export function suggestLevelForSizes(current: { size: number; unit?: string }, o
   return raw === 'full' ? 'partially_used' : raw
 }
 
+/** The suggestion when a use can't be measured (units don't convert): one level down, Almost empty stays (A2, #611). */
+export function levelOneDown(level: FillLevel): FillLevel {
+  return level === 'full' ? 'partially_used' : 'almost_empty'
+}
+
 const STORED_LEVELS: readonly string[] = ['full', 'partially_used', 'almost_empty']
 
 export function isFillLevel(value: unknown): value is FillLevel {
