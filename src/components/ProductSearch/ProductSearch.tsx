@@ -6,6 +6,7 @@ import type { AutoCompleteCompleteEvent, AutoCompleteSelectEvent } from 'primere
 import { useSession } from 'next-auth/react'
 import { SelectButton } from 'primereact/selectbutton'
 import { apiFetchProducts, apiFetchProductByBarcode, apiCreateProduct } from '@/lib/api/products'
+import { apiSearchUsdaBranded } from '@/lib/api/usda'
 import { apiSearchOpenFoodFacts, mapOFFProductToProduct } from '@/lib/api/openFoodFacts'
 import { mapUSDABrandedToProduct, importUSDABrandedProduct } from '@/lib/usda'
 import type { Product } from '@/types/Product'
@@ -125,15 +126,8 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
         // Fetch local, USDA branded, and OFF in parallel — USDA shown before OFF
         const [localResult, usdaResult, offResult] = await Promise.allSettled([
           apiFetchProducts({ search: query }),
-          fetch(`/api/usda/search?q=${encodeURIComponent(query)}&type=branded`).then(async r => {
-            if (r.ok) return r.json()
-            // 503 + { unavailable: true } means no API key; any other failure stays silent
-            if (r.status === 503) {
-              const body = await r.json().catch(() => null)
-              if (body?.unavailable) return { products: [], unavailable: true }
-            }
-            return { products: [] }
-          }),
+          // A 503 + { unavailable: true } means no API key; any other failure stays silent
+          apiSearchUsdaBranded<USDABrandedItem>(query),
           apiSearchOpenFoodFacts(query),
         ])
 
@@ -148,7 +142,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
 
         const localItems = localResult.value.slice(0, 6)
         const usdaItems: USDABrandedItem[] = usdaResult.status === 'fulfilled'
-          ? ((usdaResult.value.products ?? []) as USDABrandedItem[]).slice(0, 8)
+          ? (usdaResult.value.products ?? []).slice(0, 8)
           : []
         const usdaUnavailable = usdaResult.status === 'fulfilled' && usdaResult.value.unavailable === true
         const offItems: OFFProduct[] = offResult.status === 'fulfilled' ? offResult.value : []

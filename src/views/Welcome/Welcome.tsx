@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
+import { apiSubmitOnboarding, serverMessageOrGeneric } from '@/lib/api/auth'
 import { cuisineOptions, dietaryOptions } from '@/constants/userPreferences'
 import './welcome.scss'
 
@@ -33,21 +34,11 @@ export default function Welcome() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`/api/users/${session.user.id}/onboarding`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...preferences, marketingEmailOptIn }),
-        credentials: 'same-origin',
-      })
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
-        setError(body.error ?? 'Something went wrong. Please try again.')
-        return
-      }
+      await apiSubmitOnboarding(session.user.id, { ...preferences, marketingEmailOptIn })
       await update({ needsOnboarding: false })
       router.push('/')
-    } catch {
-      setError('Something went wrong. Please try again.')
+    } catch (err) {
+      setError(serverMessageOrGeneric(err))
     } finally {
       setLoading(false)
     }
