@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import type { PantryItem, PantryItemStatus, ClearedPantryItem } from '@/types/PantryItem'
-import { calculatePantryStatus } from '@/utils/pantryStatus'
+import type { PantryItem, PantryItemStatus, ClearedPantryItem } from '../types/PantryItem'
+import { calculatePantryStatus } from '../utils/pantryStatus'
 
 type PantryStore = {
   items: PantryItem[]

@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import type { DailyLog, FoodLogEntry, Macros } from '@/types/FoodLogEntry'
+import type { DailyLog, FoodLogEntry, Macros } from '../types/FoodLogEntry'
 // Re-exported so existing consumers (the Log view, tests) keep importing `sumMacros` from the store,
 // while the one canonical implementation lives in a db-free util shared with the server data layer.
-import { sumMacros } from '@/utils/macros'
+import { sumMacros } from '../utils/macros'
 
 export { sumMacros }
 

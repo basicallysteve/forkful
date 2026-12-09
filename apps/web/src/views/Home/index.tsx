@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import SignupCta from '@/components/SignupCta/SignupCta'
 import RecipeCard from '@/components/RecipeCard/RecipeCard'
-import type { Recipe } from '@/types/Recipe'
-import type { PantryItem } from '@/types/PantryItem'
+import type { Recipe } from '@forkful/core/types/Recipe'
+import type { PantryItem } from '@forkful/core/types/PantryItem'
 import styles from './Home.module.scss'
 
 interface HomeProps {

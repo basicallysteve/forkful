@@ -1,6 +1,6 @@
 import { StreamLanguage } from '@codemirror/language'
 import type { StreamParser, StringStream } from '@codemirror/language'
-import { MASS_UNITS, VOLUME_UNITS } from '@/utils/unitConversion'
+import { MASS_UNITS, VOLUME_UNITS } from '@forkful/core/utils/unitConversion'
 
 const KNOWN_UNITS = new Set([...MASS_UNITS, ...VOLUME_UNITS].map(u => u.toLowerCase()))
 const METADATA_KEYS = new Set(['meal', 'serves', 'preptime', 'cooktime', 'totaltime'])

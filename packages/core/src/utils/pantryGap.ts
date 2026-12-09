@@ -1,6 +1,6 @@
 import { convertAcrossSides } from './pantryDeduction'
 import { round2 } from './number'
-import type { Measurement } from '@/types/Food'
+import type { Measurement } from '../types/Food'
 
 // A single matching Pantry stock entry for an ingredient: the current amount in the Pantry Item's own
 // unit, plus the calibration data (density, Measurements) needed to bridge that unit to the ingredient's.

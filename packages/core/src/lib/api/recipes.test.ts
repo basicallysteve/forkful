@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { apiFetchRecipes, apiFetchRecipe, apiCreateRecipe, apiUpdateRecipe, apiDeleteRecipe, apiFetchSavedRecipes, apiSaveRecipe, apiUnsaveRecipe, apiIsRecipeSaved, apiFetchRecipeSteps, apiCreateRecipeStep, apiUpdateRecipeStep, apiDeleteRecipeStep, apiReorderRecipeSteps, apiUploadImage, apiScrapeRecipeFromUrl } from './recipes'
 import { ForbiddenError, UnauthorizedError, isUnauthorizedError } from './errors'
-import type { Recipe } from '@/types/Recipe'
-import type { RecipeStep } from '@/types/RecipeStep'
+import type { Recipe } from '../../types/Recipe'
+import type { RecipeStep } from '../../types/RecipeStep'
 
 const mockRecipe: Recipe = {
   id: 1,

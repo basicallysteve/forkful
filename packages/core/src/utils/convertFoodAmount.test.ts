@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { convertFoodAmount } from '@/utils/convertFoodAmount'
-import type { Food } from '@/types/Food'
+import { convertFoodAmount } from './convertFoodAmount'
+import type { Food } from '../types/Food'
 
 type ConvFood = Pick<Food, 'measurements' | 'density'>
 

@@ -1,6 +1,6 @@
-import type { OFFProduct } from '@/types/OpenFoodFacts'
-import type { Food } from '@/types/Food'
-import type { Product } from '@/types/Product'
+import type { OFFProduct } from '../types/OpenFoodFacts'
+import type { Food } from '../types/Food'
+import type { Product } from '../types/Product'
 
 /**
  * Parse a gram value from an OFF product's serving fields.

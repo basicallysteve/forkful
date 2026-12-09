@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { caloriesFor, macrosFor, unitResolvesForFood } from '@/utils/foodNutrition'
+import { caloriesFor, macrosFor, unitResolvesForFood } from './foodNutrition'
 
 // Per 100 g: 250 kcal. One slice weighs 28 g, so a slice is 70 kcal (the figure the server computes).
 const bread = {

@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getAllPosts } from '@/lib/mdx'
 import { absoluteUrl, DEFAULT_OG_IMAGE_PATH } from '@/lib/seo'
-import { formatPostDate } from '@/utils/formatPostDate'
+import { formatPostDate } from '@forkful/core/utils/formatPostDate'
 import styles from './page.module.scss'
 
 export const metadata: Metadata = {

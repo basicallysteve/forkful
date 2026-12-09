@@ -1,5 +1,5 @@
-import type { Food } from '@/types/Food'
-import { toSlug } from '@/utils/slug'
+import type { Food } from '../../types/Food'
+import { toSlug } from '../../utils/slug'
 import { assertWriteOk, ensureOk } from './errors'
 
 export type FoodQueryOptions = {

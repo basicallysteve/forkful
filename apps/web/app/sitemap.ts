@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next'
 import { getAllPosts } from '@/lib/mdx'
 import { countPublicRecipes, getPublicRecipeSitemapRows } from '@/lib/recipes'
 import { absoluteUrl } from '@/lib/seo'
-import { toRecipeUrl } from '@/utils/slug'
+import { toRecipeUrl } from '@forkful/core/utils/slug'
 
 /** Re-query hourly rather than freezing the list at build time. */
 export const revalidate = 3600

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { scanToBuyShoppingListItem } from '@/lib/shoppingList'
-import { isPositiveInteger } from '@/utils/number'
+import { isPositiveInteger } from '@forkful/core/utils/number'
 
 type ScanBody = {
   productId?: unknown

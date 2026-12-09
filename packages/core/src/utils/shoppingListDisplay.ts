@@ -1,5 +1,5 @@
-import { formatUnitForAmount } from '@/utils/unitConversion'
-import type { ShoppingListItem } from '@/types/ShoppingList'
+import { formatUnitForAmount } from './unitConversion'
+import type { ShoppingListItem } from '../types/ShoppingList'
 
 // The quantity label for a Shopping List line, shared by the active list and the archived (history)
 // views so they read identically. Amount only shows when it carries meaning: with a unit, or when it

@@ -1,5 +1,5 @@
-import type { PantryItem } from '@/types/PantryItem'
-import type { LoggablePantryItem } from '@/types/FoodLogEntry'
+import type { PantryItem } from '../types/PantryItem'
+import type { LoggablePantryItem } from '../types/FoodLogEntry'
 
 // A Pantry item as the Log dialog's In your pantry row, for "Log" (#540). Null when it can't be
 // logged this way: a Prepared Meal (its per-serving nutrition isn't on the Pantry list) or a Parent Food.

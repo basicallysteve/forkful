@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import type { Food } from '@/types/Food'
-import type { Recipe } from '@/types/Recipe'
+import type { Food } from '../types/Food'
+import type { Recipe } from '../types/Recipe'
 
 type FoodStore = {
     foods: Food[]

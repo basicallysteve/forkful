@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Editor } from 'primereact/editor'
 import { FileUpload, type FileUploadHandlerEvent } from 'primereact/fileupload'
 import { sanitizeRichText } from '@/lib/sanitize'
-import type { RecipeStep } from '@/types/RecipeStep'
+import type { RecipeStep } from '@forkful/core/types/RecipeStep'
 
 interface RecipeStepBlockProps {
   step: RecipeStep

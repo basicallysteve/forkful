@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { usePantryStore, resetPantryStore } from './pantry'
-import type { PantryItem } from '@/types/PantryItem'
-import type { Food } from '@/types/Food'
+import type { PantryItem } from '../types/PantryItem'
+import type { Food } from '../types/Food'
 
 const mockFood1: Food = {
   id: 1,

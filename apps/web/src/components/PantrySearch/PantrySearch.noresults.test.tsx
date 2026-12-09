@@ -3,11 +3,11 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PantrySearch from './PantrySearch'
 
-vi.mock('@/lib/api/pantry', () => ({
+vi.mock('@forkful/core/lib/api/pantry', () => ({
   apiFetchPantryItems: vi.fn(),
 }))
 
-import { apiFetchPantryItems } from '@/lib/api/pantry'
+import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry'
 
 const MESSAGE = 'Nothing in your pantry matches'
 

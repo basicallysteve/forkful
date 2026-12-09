@@ -1,5 +1,5 @@
 import { apiFetch, ensureOk } from './errors'
-import type { Review, ReviewReportReason, ReviewReport } from '@/types/Review'
+import type { Review, ReviewReportReason, ReviewReport } from '../../types/Review'
 
 export async function apiFetchReviews(recipeShortId: string): Promise<Review[]> {
   const res = await apiFetch(`/api/recipes/${recipeShortId}/reviews`)

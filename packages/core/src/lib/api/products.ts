@@ -1,5 +1,5 @@
 import { apiFetch, ensureOk } from './errors'
-import type { Product } from '@/types/Product'
+import type { Product } from '../../types/Product'
 
 export async function apiFetchProducts(options: { search?: string } = {}): Promise<Product[]> {
   const params = new URLSearchParams()

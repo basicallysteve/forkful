@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { notFound } from 'next/navigation'
-import { usePantryStore } from '@/stores/pantry'
-import { apiFetchPantryItem } from '@/lib/api/pantry'
+import { usePantryStore } from '@forkful/core/stores/pantry'
+import { apiFetchPantryItem } from '@forkful/core/lib/api/pantry'
 import PantryStore from '@/views/Pantry/Store'
-import type { PantryItem } from '@/types/PantryItem'
+import type { PantryItem } from '@forkful/core/types/PantryItem'
 
 export default function EditPantryItemPage() {
   const params = useParams()

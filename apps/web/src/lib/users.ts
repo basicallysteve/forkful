@@ -1,7 +1,7 @@
 import { eq, and, gt, gte, isNull, isNotNull, lt, lte, or } from 'drizzle-orm'
 import { db } from '@/db'
 import { users, login_attempts, passwordResetTokens, oauthAccounts, accountFeedback, recipes } from '@/db/schema'
-import type { User, RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@/types/User'
+import type { User, RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@forkful/core/types/User'
 import bcrypt from 'bcrypt'
 import crypto from 'crypto'
 import { sendGoodbyeEmail, sendDeactivationExpiryWarningEmail } from '@/lib/email'

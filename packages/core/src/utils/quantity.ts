@@ -1,6 +1,6 @@
 // Framework-free quantity parsing/formatting (en-US only), kept free of React so the iOS port can reuse it.
 
-import { getUnitCategory } from '@/utils/unitConversion'
+import { getUnitCategory } from './unitConversion'
 
 const FRACTION_GLYPHS: Record<string, number> = {
   '⅛': 1 / 8,

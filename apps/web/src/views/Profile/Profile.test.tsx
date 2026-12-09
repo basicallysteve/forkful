@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Profile from './Profile'
-import type { User } from '@/types/User'
+import type { User } from '@forkful/core/types/User'
 
 const { mockUpdate } = vi.hoisted(() => ({ mockUpdate: vi.fn() }))
 
@@ -11,7 +11,7 @@ vi.mock('next-auth/react', () => ({
   signOut: vi.fn().mockResolvedValue(undefined),
 }))
 
-vi.mock('@/lib/api/users', () => ({
+vi.mock('@forkful/core/lib/api/users', () => ({
   apiUpdatePreferences: vi.fn().mockResolvedValue(undefined),
   apiUpdateMealSlots: vi.fn(),
   apiUpdateEmail: vi.fn().mockResolvedValue(undefined),
@@ -36,7 +36,7 @@ import {
   apiDeactivateAccount,
   apiDeleteAccount,
   apiSubmitAccountFeedback,
-} from '@/lib/api/users'
+} from '@forkful/core/lib/api/users'
 
 const mockUser: User = {
   id: '1',

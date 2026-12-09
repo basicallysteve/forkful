@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { getProductByBarcode, createProduct } from '@/lib/products'
 import { getOpenFoodFactsProduct } from '@/lib/openFoodFacts'
-import { mapOFFProductToProduct } from '@/utils/openFoodFactsMapping'
+import { mapOFFProductToProduct } from '@forkful/core/utils/openFoodFactsMapping'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 

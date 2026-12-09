@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import LogFoodDialog from './LogFoodDialog'
 
 const { apiSearchLoggables } = vi.hoisted(() => ({ apiSearchLoggables: vi.fn() }))
-vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry: vi.fn(), apiSearchLoggables }))
+vi.mock('@forkful/core/lib/api/foodLog', () => ({ apiCreateFoodLogEntry: vi.fn(), apiSearchLoggables }))
 
 function open() {
   return <LogFoodDialog visible mealSlot={null} mealSlots={[]} onHide={() => {}} onLogged={() => {}} />

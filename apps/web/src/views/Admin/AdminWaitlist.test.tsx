@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AdminWaitlist from './AdminWaitlist'
-import type { WaitlistAdminRow } from '@/lib/api/waitlistAdmin'
+import type { WaitlistAdminRow } from '@forkful/core/lib/api/waitlistAdmin'
 
 const api = vi.hoisted(() => ({
   apiListWaitlist: vi.fn(),
@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   apiDeleteWaitlistEntry: vi.fn(),
   apiSendWaitlistNotice: vi.fn(),
 }))
-vi.mock('@/lib/api/waitlistAdmin', () => api)
+vi.mock('@forkful/core/lib/api/waitlistAdmin', () => api)
 
 function row(over: Partial<WaitlistAdminRow>): WaitlistAdminRow {
   return {

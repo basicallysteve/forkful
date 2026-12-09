@@ -1,5 +1,5 @@
-import type { Macros } from '@/types/FoodLogEntry'
-import { round2 } from '@/utils/number'
+import type { Macros } from '../types/FoodLogEntry'
+import { round2 } from './number'
 
 export const ZERO_MACROS: Macros = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
 

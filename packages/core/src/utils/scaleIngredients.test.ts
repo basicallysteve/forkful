@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { scaleIngredients, formatFraction, formatScaledQuantity, formatScaleLabel, scaleFactor } from '@/utils/scaleIngredients'
-import type { Ingredient } from '@/types/Ingredient'
-import type { Food } from '@/types/Food'
+import { scaleIngredients, formatFraction, formatScaledQuantity, formatScaleLabel, scaleFactor } from './scaleIngredients'
+import type { Ingredient } from '../types/Ingredient'
+import type { Food } from '../types/Food'
 
 const food = { id: 1, name: 'Thing', calories: 100, protein: 0, carbs: 0, fat: 0, fiber: 0, servingSize: 1, servingUnit: 'g' } as Food
 const ing = (quantity: number, servingUnit: string, calories = 100): Ingredient => ({ food, quantity, servingUnit, calories })

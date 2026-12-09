@@ -3,11 +3,11 @@
 import { useState, useEffect } from 'react'
 import Modal from '@/components/Modal/Modal'
 import FoodSearch from '@/components/FoodSearch/FoodSearch'
-import { apiLinkProductToFood } from '@/lib/api/products'
-import { useFoodStore } from '@/stores/food'
-import { apiFetchFoods } from '@/lib/api/foods'
-import type { Product } from '@/types/Product'
-import type { Food } from '@/types/Food'
+import { apiLinkProductToFood } from '@forkful/core/lib/api/products'
+import { useFoodStore } from '@forkful/core/stores/food'
+import { apiFetchFoods } from '@forkful/core/lib/api/foods'
+import type { Product } from '@forkful/core/types/Product'
+import type { Food } from '@forkful/core/types/Food'
 
 interface LinkFoodModalProps {
   product: Product

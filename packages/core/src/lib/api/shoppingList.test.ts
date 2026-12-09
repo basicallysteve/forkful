@@ -7,7 +7,7 @@ import {
   apiUpdateShoppingListItemDetails,
   apiUpdateShoppingListItemStatus,
 } from './shoppingList'
-import type { ShoppingListItem } from '@/types/ShoppingList'
+import type { ShoppingListItem } from '../../types/ShoppingList'
 
 const mockFood = {
   id: 1,

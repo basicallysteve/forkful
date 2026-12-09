@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { isNutritionComplete } from '@/utils/foodNutrition'
-import type { Food } from '@/types/Food'
+import { isNutritionComplete } from './foodNutrition'
+import type { Food } from '../types/Food'
 
 function food(over: Partial<Food> = {}): Food {
   return {

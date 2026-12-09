@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { apiFetchFoods, apiFetchFood, apiCreateFood, apiUpdateFood, apiDeleteFood } from './foods'
 import { UnauthorizedError, ForbiddenError, isUnauthorizedError } from './errors'
-import type { Food } from '@/types/Food'
+import type { Food } from '../../types/Food'
 
 const mockFood: Food = {
   id: 1,

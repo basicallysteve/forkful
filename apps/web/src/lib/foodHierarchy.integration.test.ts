@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll, afterEach } from 'vitest'
 import { Pool } from 'pg'
 import { createFood, updateFood, getFoodById, FoodHierarchyError } from './foods'
-import type { Food } from '@/types/Food'
+import type { Food } from '@forkful/core/types/Food'
 
 const databaseUrl = process.env.DATABASE_URL || `postgresql://${process.env.DATABASE_USER}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`
 const pool = new Pool({ connectionString: databaseUrl })

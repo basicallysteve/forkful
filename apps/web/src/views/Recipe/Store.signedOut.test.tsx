@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Store from './Store'
-import { useFoodStore, resetFoodStore } from '@/stores/food'
+import { useFoodStore, resetFoodStore } from '@forkful/core/stores/food'
 
 vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: null, status: 'unauthenticated', update: vi.fn() }),

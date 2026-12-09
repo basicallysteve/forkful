@@ -1,6 +1,6 @@
 import { apiFetch, ensureOk } from './errors'
-import type { GapFillCheck } from '@/types/ShoppingList'
-import type { ScanToBuyOutcome, ScanToBuyResult, ShoppingListItem, ShoppingListItemStatus, ShoppingTripCompletion } from '@/types/ShoppingList'
+import type { GapFillCheck } from '../../types/ShoppingList'
+import type { ScanToBuyOutcome, ScanToBuyResult, ShoppingListItem, ShoppingListItemStatus, ShoppingTripCompletion } from '../../types/ShoppingList'
 
 type RawShoppingListItem = Omit<ShoppingListItem, 'addedDate' | 'expirationDate'> & {
   addedDate: string
@@ -75,7 +75,7 @@ export async function apiCreateShoppingListItem(input: CreateShoppingListItemInp
 // The server folds it onto the active list and reports the resulting line plus what happened —
 // 'upgraded' (a planned Food line promoted to this Product), 'checked' (a planned Product line marked
 // bought), or 'impulse' (a fresh bought Product line for an off-list scan). The outcome/result types are
-// shared via @/types/ShoppingList (as ShoppingTripCompletion is), so the layers can't drift.
+// shared via @forkful/core/types/ShoppingList (as ShoppingTripCompletion is), so the layers can't drift.
 export async function apiScanToBuyShoppingListItem(productId: number): Promise<ScanToBuyResult> {
   const res = await apiFetch('/api/shopping-list/scan', {
     method: 'POST',

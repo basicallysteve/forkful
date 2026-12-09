@@ -3,9 +3,9 @@
 import { useState, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import { recipeLanguage } from './recipeLanguage'
-import { parseRecipeMarkdown } from '@/utils/recipeMarkdownParser'
+import { parseRecipeMarkdown } from '@forkful/core/utils/recipeMarkdownParser'
 import RecipeImportPreview from './RecipeImportPreview'
-import type { ParsedRecipe } from '@/utils/recipeMarkdownParser'
+import type { ParsedRecipe } from '@forkful/core/utils/recipeMarkdownParser'
 
 const CodeMirror = dynamic(() => import('@uiw/react-codemirror'), { ssr: false })
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { hasValidQuantities } from './ingredientQuantities'
-import type { Ingredient } from '@/types/Ingredient'
+import type { Ingredient } from '@forkful/core/types/Ingredient'
 
 const row = (quantity: number) => ({ quantity }) as Ingredient
 

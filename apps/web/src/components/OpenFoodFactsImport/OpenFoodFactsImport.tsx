@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from 'react'
 import Modal from '@/components/Modal/Modal'
 import { InputText } from 'primereact/inputtext'
-import { apiSearchOpenFoodFacts, mapOFFProductToFood } from '@/lib/api/openFoodFacts'
-import { apiCreateFood } from '@/lib/api/foods'
-import { isUnauthorizedError, SIGN_IN_REQUIRED_MESSAGE } from '@/lib/api/errors'
-import type { OFFProduct } from '@/types/OpenFoodFacts'
-import type { Food } from '@/types/Food'
+import { apiSearchOpenFoodFacts, mapOFFProductToFood } from '@forkful/core/lib/api/openFoodFacts'
+import { apiCreateFood } from '@forkful/core/lib/api/foods'
+import { isUnauthorizedError, SIGN_IN_REQUIRED_MESSAGE } from '@forkful/core/lib/api/errors'
+import type { OFFProduct } from '@forkful/core/types/OpenFoodFacts'
+import type { Food } from '@forkful/core/types/Food'
 
 interface OpenFoodFactsImportProps {
   visible: boolean

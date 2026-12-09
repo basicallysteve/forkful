@@ -1,5 +1,5 @@
-import type { Measurement } from '@/types/Food'
-import { convertFoodAmount } from '@/utils/convertFoodAmount'
+import type { Measurement } from '../types/Food'
+import { convertFoodAmount } from './convertFoodAmount'
 
 export type PantryDeductionInput = {
   ingredientQuantity: number

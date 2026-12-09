@@ -1,5 +1,5 @@
-import type { FillLevel } from '@/types/PantryItem'
-import { convertUnit } from '@/utils/unitConversion'
+import type { FillLevel } from '../types/PantryItem'
+import { convertUnit } from './unitConversion'
 
 // Fill Level rules (CONTEXT.md, ADR-0038). 'empty' is a suggestion only: it is never stored.
 export type SuggestedLevel = FillLevel | 'empty'

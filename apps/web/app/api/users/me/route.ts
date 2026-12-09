@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { getUser } from '@/lib/users'
-import type { MeProfile } from '@/types/MeProfile'
+import type { MeProfile } from '@forkful/core/types/MeProfile'
 
 // The signed-in User's profile. Auth goes only through getSessionUser, so the invite-only lock
 // (ADR-0032) and, later, bearer Access Tokens (ADR-0040) apply here with no change to this route.

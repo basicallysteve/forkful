@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from 'react'
 import { InputText } from 'primereact/inputtext'
 import './quantity-input.scss'
-import { parseQuantity, formatQuantity, stepQuantity } from '@/utils/quantity'
+import { parseQuantity, formatQuantity, stepQuantity } from '@forkful/core/utils/quantity'
 
 interface QuantityInputProps {
   // Parsed amount, or null while the text is empty/invalid.

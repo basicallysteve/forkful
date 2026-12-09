@@ -1,5 +1,5 @@
 import pluralize from 'pluralize'
-import { MASS_UNITS, VOLUME_UNITS } from '@/utils/unitConversion'
+import { MASS_UNITS, VOLUME_UNITS } from './unitConversion'
 
 export interface ParsedIngredient {
   raw: string

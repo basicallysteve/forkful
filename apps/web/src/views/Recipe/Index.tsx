@@ -1,6 +1,6 @@
 'use client'
 
-import { describeSaveFailure } from '@/lib/api/errors'
+import { describeSaveFailure } from '@forkful/core/lib/api/errors'
 import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { Toast } from 'primereact/toast'
@@ -10,33 +10,33 @@ import { Tag } from 'primereact/tag'
 import { Dropdown } from 'primereact/dropdown'
 import Autocomplete from '@/components/Autocomplete/Autocomplete'
 import RecipeStepList from '@/components/RecipeStepBlock/RecipeStepList'
-import { type Recipe } from '@/types/Recipe'
-import type { RecipeStep } from '@/types/RecipeStep'
-import type { Ingredient } from '@/types/Ingredient'
-import type { Food } from '@/types/Food'
-import { useRecipeStore } from '@/stores/recipes'
+import { type Recipe } from '@forkful/core/types/Recipe'
+import type { RecipeStep } from '@forkful/core/types/RecipeStep'
+import type { Ingredient } from '@forkful/core/types/Ingredient'
+import type { Food } from '@forkful/core/types/Food'
+import { useRecipeStore } from '@forkful/core/stores/recipes'
 import {
   apiUpdateRecipe, apiSaveRecipe, apiUnsaveRecipe,
   apiCreateRecipeStep, apiUpdateRecipeStep, apiDeleteRecipeStep,
   apiReorderRecipeSteps, apiUploadImage,
-} from '@/lib/api/recipes'
-import { apiFetchFoods } from '@/lib/api/foods'
+} from '@forkful/core/lib/api/recipes'
+import { apiFetchFoods } from '@forkful/core/lib/api/foods'
 import { Editor } from 'primereact/editor'
 import FoodSearch from '@/components/FoodSearch/FoodSearch'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
-import { MAX_QUANTITY } from '@/utils/quantity'
+import { MAX_QUANTITY } from '@forkful/core/utils/quantity'
 import { getQuantitiesBlocker } from '@/views/Recipe/saveRequirements'
-import { getAllowedUnits } from "@/utils/unitConversion"
-import { caloriesFor, macrosFor } from "@/utils/foodNutrition"
+import { getAllowedUnits } from "@forkful/core/utils/unitConversion"
+import { caloriesFor, macrosFor } from "@forkful/core/utils/foodNutrition"
 import { sanitizeRichText } from '@/lib/sanitize'
 import { cuisineOptions, dietaryOptions } from '@/constants/userPreferences'
 import ReviewsTab from '@/views/Recipe/ReviewsTab'
 import GapFillCheckDialog from '@/components/GapFillCheckDialog/GapFillCheckDialog'
 import PrepareMealDialog from '@/components/PrepareMealDialog/PrepareMealDialog'
-import { apiFillPantryGapFromRecipe, type GapFillCheck } from '@/lib/api/shoppingList'
+import { apiFillPantryGapFromRecipe, type GapFillCheck } from '@forkful/core/lib/api/shoppingList'
 import SignupWall from '@/components/SignupWall/SignupWall'
 import ServingsScaler from '@/components/ServingsScaler/ServingsScaler'
-import { scaleFactor, scaleIngredients, formatScaledQuantity, formatScaleLabel } from '@/utils/scaleIngredients'
+import { scaleFactor, scaleIngredients, formatScaledQuantity, formatScaleLabel } from '@forkful/core/utils/scaleIngredients'
 
 const mealOptions: Recipe["meal"][] = ["Breakfast", "Lunch", "Dinner", "Snack", "Dessert"]
 const DEFAULT_SERVING_UNIT = 'g'

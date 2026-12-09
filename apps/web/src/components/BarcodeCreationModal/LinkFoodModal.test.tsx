@@ -2,18 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LinkFoodModal from './LinkFoodModal'
-import type { Product } from '@/types/Product'
-import type { Food } from '@/types/Food'
+import type { Product } from '@forkful/core/types/Product'
+import type { Food } from '@forkful/core/types/Food'
 
-vi.mock('@/lib/api/products', () => ({
+vi.mock('@forkful/core/lib/api/products', () => ({
   apiLinkProductToFood: vi.fn(),
 }))
 
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiFetchFoods: vi.fn().mockResolvedValue([]),
 }))
 
-vi.mock('@/stores/food', () => ({
+vi.mock('@forkful/core/stores/food', () => ({
   useFoodStore: vi.fn((selector: (s: { foods: Food[]; setFoods: () => void }) => unknown) =>
     selector({ foods: [], setFoods: vi.fn() })
   ),
@@ -29,7 +29,7 @@ vi.mock('@/components/FoodSearch/FoodSearch', () => ({
   ),
 }))
 
-import { apiLinkProductToFood } from '@/lib/api/products'
+import { apiLinkProductToFood } from '@forkful/core/lib/api/products'
 
 const productWithSlug: Product = {
   id: 2,

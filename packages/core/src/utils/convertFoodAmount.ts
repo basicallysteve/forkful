@@ -1,5 +1,5 @@
-import type { Food } from '@/types/Food'
-import { MASS_UNITS, VOLUME_UNITS, allowedUnitsForFood, convertUnit, getUnitCategory } from '@/utils/unitConversion'
+import type { Food } from '../types/Food'
+import { MASS_UNITS, VOLUME_UNITS, allowedUnitsForFood, convertUnit, getUnitCategory } from './unitConversion'
 
 type Kind = 'mass' | 'volume'
 type Canonical = { kind: Kind; value: number }

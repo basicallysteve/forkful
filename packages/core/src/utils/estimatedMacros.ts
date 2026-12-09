@@ -1,5 +1,5 @@
-import type { Macros } from '@/types/FoodLogEntry'
-import { round2 } from '@/utils/number'
+import type { Macros } from '../types/FoodLogEntry'
+import { round2 } from './number'
 
 // The five macros of Estimated Nutrition, in form order. Calories is the only required one.
 export const ESTIMATE_FIELDS: readonly { key: keyof Macros; label: string }[] = [

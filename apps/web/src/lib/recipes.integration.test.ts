@@ -3,8 +3,8 @@ import { Pool } from 'pg'
 import { getRecipes, getRecipeByShortId, createRecipe, updateRecipe, deleteRecipe, saveRecipe, unsaveRecipe, getSavedRecipes, isSaved, getTopRecipes, incrementRecipeView } from './recipes'
 import { createFood } from './foods'
 import { signUp } from './users'
-import type { Food } from '@/types/Food'
-import type { User } from '@/types/User'
+import type { Food } from '@forkful/core/types/Food'
+import type { User } from '@forkful/core/types/User'
 
 const connectionString = process.env.DATABASE_URL ||
   `postgresql://${process.env.DATABASE_USER}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`

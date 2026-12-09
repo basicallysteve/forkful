@@ -2,8 +2,8 @@
 
 import { useCallback, useRef, type ReactNode, type RefObject } from 'react'
 import { Toast, type ToastMessage } from 'primereact/toast'
-import { apiRestorePantryItem } from '@/lib/api/pantry'
-import type { ClearedPantryItem, PantryItem } from '@/types/PantryItem'
+import { apiRestorePantryItem } from '@forkful/core/lib/api/pantry'
+import type { ClearedPantryItem, PantryItem } from '@forkful/core/types/PantryItem'
 
 // How long the Undo toast stays up. The removal is already saved (soft-deleted), so Undo is a restore.
 const UNDO_WINDOW_MS = 8000

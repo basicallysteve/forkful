@@ -1,4 +1,4 @@
-import type { FoodLogEntry } from '@/types/FoodLogEntry'
+import type { FoodLogEntry } from '../types/FoodLogEntry'
 
 export type MealSlotGroup = {
   // 'slot' = one of the User's current Meal Slots; 'other' = entries whose label is no longer in the

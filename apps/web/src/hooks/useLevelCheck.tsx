@@ -2,7 +2,7 @@
 
 import { useCallback, useState, type ReactNode } from 'react'
 import LevelCheckDialog from '@/components/LevelCheckDialog/LevelCheckDialog'
-import type { FillLevelChange } from '@/types/PantryItem'
+import type { FillLevelChange } from '@forkful/core/types/PantryItem'
 
 type Options = {
   /** Called after the User saved changed levels, so a screen that lists Pantry Items can reload them. */

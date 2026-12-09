@@ -1,4 +1,4 @@
-import type { FoodLogEntry } from '@/types/FoodLogEntry'
+import type { FoodLogEntry } from '../types/FoodLogEntry'
 
 /**
  * True for a stored entry whose nutrition could not be computed at all: Nutrition Incomplete with calories and

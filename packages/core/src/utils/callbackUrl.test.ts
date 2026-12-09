@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { getCallbackUrl } from '@/utils/callbackUrl'
+import { getCallbackUrl } from './callbackUrl'
 
 function setSearch(url: string) {
   window.history.pushState({}, '', url)

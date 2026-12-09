@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ShoppingListItem } from '@/types/ShoppingList'
+import type { ShoppingListItem } from '../types/ShoppingList'
 
 type ShoppingListStore = {
   items: ShoppingListItem[]

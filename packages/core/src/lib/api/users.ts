@@ -1,6 +1,6 @@
 import { apiErrorFor, apiFetch, ensureOk } from './errors'
-import type { RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@/types/User'
-import type { MeProfile } from '@/types/MeProfile'
+import type { RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '../../types/User'
+import type { MeProfile } from '../../types/MeProfile'
 
 export type SignUpData = {
   username: string

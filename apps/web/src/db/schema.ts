@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { pgTable, serial, varchar, text, integer, numeric, timestamp, date, jsonb, boolean, pgEnum, unique, index, uniqueIndex, check, type AnyPgColumn } from 'drizzle-orm/pg-core';
-import type { Measurement } from '@/types/Food'
+import type { Measurement } from '@forkful/core/types/Food'
 
 export const foodSourceEnum = pgEnum('food_source', ['manual', 'open_food_facts', 'usda']);
 export const foodAlternativeNameSourceEnum = pgEnum('food_alternative_name_source', ['sheet', 'rename', 'import']);

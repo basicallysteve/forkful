@@ -1,8 +1,8 @@
-import type { Food, Measurement } from '@/types/Food'
+import type { Food, Measurement } from '@forkful/core/types/Food'
 import { complete, Models, AIBudgetExhaustedError } from '@/lib/ai'
 export { AIBudgetExhaustedError } from '@/lib/ai'
-import type { Product } from '@/types/Product'
-import { convertUnit, getUnitCategory } from '@/utils/unitConversion'
+import type { Product } from '@forkful/core/types/Product'
+import { convertUnit, getUnitCategory } from '@forkful/core/utils/unitConversion'
 
 const USDA_BASE = 'https://api.nal.usda.gov/fdc/v1'
 

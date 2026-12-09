@@ -1,5 +1,5 @@
 import { apiFetch, ensureOk } from './errors'
-import type { OFFProduct } from '@/types/OpenFoodFacts'
+import type { OFFProduct } from '../../types/OpenFoodFacts'
 
 export async function apiSearchOpenFoodFacts(query: string): Promise<OFFProduct[]> {
   const res = await apiFetch(`/api/openfoodfacts/search?q=${encodeURIComponent(query)}`)
@@ -16,4 +16,4 @@ export async function apiGetProductByBarcode(barcode: string): Promise<OFFProduc
   return data.product ?? null
 }
 
-export { mapOFFProductToFood, mapOFFProductToProduct } from '@/utils/openFoodFactsMapping'
+export { mapOFFProductToFood, mapOFFProductToProduct } from '../../utils/openFoodFactsMapping'

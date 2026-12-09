@@ -1,4 +1,4 @@
-import { ForbiddenError, UnauthorizedError } from '@/lib/api/errors'
+import { ForbiddenError, UnauthorizedError } from './errors'
 
 export type WaitlistAdminRow = {
   /** Null for an Invite whose email is not on the Waitlist. */

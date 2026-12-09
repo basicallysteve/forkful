@@ -8,8 +8,8 @@ import {
   getOrCreateActiveShoppingList,
   getShoppingListItems,
 } from '@/lib/shoppingList'
-import type { ShoppingListItem, ShoppingListItemSourceType } from '@/types/ShoppingList'
-import { isPositiveInteger } from '@/utils/number'
+import type { ShoppingListItem, ShoppingListItemSourceType } from '@forkful/core/types/ShoppingList'
+import { isPositiveInteger } from '@forkful/core/utils/number'
 
 type CreateBody = {
   sourceType?: ShoppingListItemSourceType

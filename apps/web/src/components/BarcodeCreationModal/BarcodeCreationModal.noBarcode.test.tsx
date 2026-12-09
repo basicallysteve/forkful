@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BarcodeCreationModal from './BarcodeCreationModal'
-import type { Food } from '@/types/Food'
+import type { Food } from '@forkful/core/types/Food'
 
-vi.mock('@/lib/api/products', () => ({ apiCreateProduct: vi.fn() }))
-vi.mock('@/lib/api/foods', () => ({ apiFetchFoods: vi.fn().mockResolvedValue([]) }))
-vi.mock('@/stores/food', () => ({
+vi.mock('@forkful/core/lib/api/products', () => ({ apiCreateProduct: vi.fn() }))
+vi.mock('@forkful/core/lib/api/foods', () => ({ apiFetchFoods: vi.fn().mockResolvedValue([]) }))
+vi.mock('@forkful/core/stores/food', () => ({
   useFoodStore: vi.fn((selector: (s: { foods: Food[]; setFoods: () => void }) => unknown) =>
     selector({ foods: [], setFoods: vi.fn() })
   ),
@@ -17,7 +17,7 @@ vi.mock('@/components/FoodSearch/FoodSearch', () => ({
   ),
 }))
 
-import { apiCreateProduct } from '@/lib/api/products'
+import { apiCreateProduct } from '@forkful/core/lib/api/products'
 
 describe('BarcodeCreationModal without a barcode', () => {
   beforeEach(() => {

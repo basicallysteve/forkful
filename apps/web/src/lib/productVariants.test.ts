@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { collapseProductVariants } from './productVariants'
-import type { Product } from '@/types/Product'
+import type { Product } from '@forkful/core/types/Product'
 
 function p(id: number, name: string, externalId?: string): Product {
   return {

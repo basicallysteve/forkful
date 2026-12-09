@@ -4,7 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { foodErrorResponse } from '@/lib/foodApiGuards'
 import { captureError } from '@/lib/logger'
-import type { Product } from '@/types/Product'
+import type { Product } from '@forkful/core/types/Product'
 import type { ProductQueryOptions } from '@/lib/products'
 
 export async function GET(request: Request) {

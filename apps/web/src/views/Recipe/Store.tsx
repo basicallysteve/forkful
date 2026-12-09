@@ -8,21 +8,21 @@ import { useSubmitGuard } from "@/hooks/useSubmitGuard"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
-import type { Recipe, CreateRecipeInput } from "@/types/Recipe"
-import type { Ingredient } from "@/types/Ingredient"
-import type { Food } from "@/types/Food"
+import type { Recipe, CreateRecipeInput } from "@forkful/core/types/Recipe"
+import type { Ingredient } from "@forkful/core/types/Ingredient"
+import type { Food } from "@forkful/core/types/Food"
 import Autocomplete from "@/components/Autocomplete/Autocomplete"
 import QuickAddFoodModal from "@/components/QuickAddFoodModal/QuickAddFoodModal"
-import { toRecipeUrl } from "@/utils/slug"
-import { getAllowedUnits } from "@/utils/unitConversion"
-import { caloriesFor } from "@/utils/foodNutrition"
-import { useRecipeStore } from "@/stores/recipes"
-import { useFoodStore } from "@/stores/food"
-import { apiCreateRecipe } from "@/lib/api/recipes"
+import { toRecipeUrl } from "@forkful/core/utils/slug"
+import { getAllowedUnits } from "@forkful/core/utils/unitConversion"
+import { caloriesFor } from "@forkful/core/utils/foodNutrition"
+import { useRecipeStore } from "@forkful/core/stores/recipes"
+import { useFoodStore } from "@forkful/core/stores/food"
+import { apiCreateRecipe } from "@forkful/core/lib/api/recipes"
 import { InputText } from 'primereact/inputtext'
 import { InputNumber } from 'primereact/inputnumber'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
-import { MAX_QUANTITY } from '@/utils/quantity'
+import { MAX_QUANTITY } from '@forkful/core/utils/quantity'
 import { Dropdown } from 'primereact/dropdown'
 import { Button } from 'primereact/button'
 import { Tag } from 'primereact/tag'

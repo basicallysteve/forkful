@@ -1,4 +1,4 @@
-import type { User } from '@/types/User'
+import type { User } from './User'
 
 /**
  * Response body of `GET /api/users/me`: the signed-in User's profile, limited to what the

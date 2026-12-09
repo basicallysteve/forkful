@@ -23,7 +23,7 @@ import { isNull, eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { foods } from '@/db/schema'
 import { normalizeUSDAFoodName, isUSDANameRaw, AIBudgetExhaustedError } from '@/lib/usda'
-import { toSlug } from '@/utils/slug'
+import { toSlug } from '@forkful/core/utils/slug'
 
 const { values: args } = parseArgs({
   args: process.argv.slice(2),

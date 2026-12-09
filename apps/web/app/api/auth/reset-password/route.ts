@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { redeemPasswordResetToken, forceResetPassword } from '@/lib/users'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
-import { isPasswordStrong, PASSWORD_RULE_ERROR } from '@/utils/password'
+import { isPasswordStrong, PASSWORD_RULE_ERROR } from '@forkful/core/utils/password'
 
 export async function POST(request: Request) {
   try {

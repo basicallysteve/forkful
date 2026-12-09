@@ -1,5 +1,5 @@
-import { type Ingredient } from "@/types/Ingredient"
-import { type RecipeStep } from "@/types/RecipeStep"
+import { type Ingredient } from "./Ingredient"
+import { type RecipeStep } from "./RecipeStep"
 
 export type CreateRecipeInput = Omit<Recipe, 'id' | 'shortId' | 'nutritionComplete'>
 

@@ -1,5 +1,5 @@
-import type { Food } from '@/types/Food'
-import type { ParsedIngredient } from '@/utils/recipeMarkdownParser'
+import type { Food } from './Food'
+import type { ParsedIngredient } from '../utils/recipeMarkdownParser'
 
 export interface ResolvedIngredient {
   raw: string

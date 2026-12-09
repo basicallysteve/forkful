@@ -10,7 +10,7 @@ import {
   apiPrepareMeal,
   apiRestorePantryItem,
 } from './pantry'
-import type { PantryItem } from '@/types/PantryItem'
+import type { PantryItem } from '../../types/PantryItem'
 
 const mockFood = { id: 1, name: 'Chicken Breast', calories: 165, protein: 31, carbs: 0, fat: 3.6, fiber: 0, servingSize: 100, servingUnit: 'g', measurements: [{ unit: 'g' }, { unit: 'oz' }] }
 

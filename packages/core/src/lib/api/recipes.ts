@@ -1,7 +1,7 @@
 import { apiFetch, ensureOk } from './errors'
-import type { Recipe, CreateRecipeInput } from '@/types/Recipe'
-import type { RecipeStep } from '@/types/RecipeStep'
-import type { ParsedRecipe } from '@/utils/recipeMarkdownParser'
+import type { Recipe, CreateRecipeInput } from '../../types/Recipe'
+import type { RecipeStep } from '../../types/RecipeStep'
+import type { ParsedRecipe } from '../../utils/recipeMarkdownParser'
 
 export type RecipeQueryOptions = {
   ingredient?: string

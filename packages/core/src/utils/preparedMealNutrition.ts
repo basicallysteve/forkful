@@ -1,7 +1,7 @@
-import type { Macros } from '@/types/FoodLogEntry'
-import { macrosFor, type NutritionSource } from '@/utils/foodNutrition'
-import { ZERO_MACROS } from '@/utils/macros'
-import { round2 } from '@/utils/number'
+import type { Macros } from '../types/FoodLogEntry'
+import { macrosFor, type NutritionSource } from './foodNutrition'
+import { ZERO_MACROS } from './macros'
+import { round2 } from './number'
 
 /**
  * A Recipe's total nutrition: the sum of every Ingredient's macros. An Ingredient whose unit can't be

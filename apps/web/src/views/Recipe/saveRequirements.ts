@@ -1,5 +1,5 @@
-import type { Recipe } from '@/types/Recipe'
-import type { Ingredient } from '@/types/Ingredient'
+import type { Recipe } from '@forkful/core/types/Recipe'
+import type { Ingredient } from '@forkful/core/types/Ingredient'
 import { hasValidQuantities } from './ingredientQuantities'
 
 export type SaveBlockerField = 'name' | 'meal' | 'description' | 'quantities'

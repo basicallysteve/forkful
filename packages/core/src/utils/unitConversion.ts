@@ -1,6 +1,6 @@
 import convert from 'convert-units'
 import pluralize from 'pluralize'
-import type { Food } from '@/types/Food'
+import type { Food } from '../types/Food'
 
 /**
  * The synthetic, app-wide count unit meaning "one item / one package" (see ADR-0022). It is an

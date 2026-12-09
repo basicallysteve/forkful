@@ -1,6 +1,6 @@
-import { formatAmountWithUnit } from '@/utils/unitConversion'
-import { fillLevelLabel } from '@/utils/fillLevel'
-import type { FillLevel } from '@/types/PantryItem'
+import { formatAmountWithUnit } from './unitConversion'
+import { fillLevelLabel } from './fillLevel'
+import type { FillLevel } from '../types/PantryItem'
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 

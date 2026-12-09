@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useFoodLogStore, resetFoodLogStore, sumMacros } from './foodLog'
-import type { FoodLogEntry } from '@/types/FoodLogEntry'
+import type { FoodLogEntry } from '../types/FoodLogEntry'
 
 function makeEntry(id: number, macros: Partial<FoodLogEntry>): FoodLogEntry {
   return {

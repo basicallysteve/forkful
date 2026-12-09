@@ -4,7 +4,7 @@ import { captureError } from '@/lib/logger'
 import { getSessionUser } from '@/lib/auth'
 import { createReviewReport } from '@/lib/reviews'
 import { taskRunner } from '@/lib/TaskRunner'
-import type { ReviewReportReason } from '@/types/Review'
+import type { ReviewReportReason } from '@forkful/core/types/Review'
 
 type Params = { params: Promise<{ reviewId: string }> }
 

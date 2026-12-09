@@ -1,6 +1,6 @@
-import type { Food } from '@/types/Food'
-import type { Macros } from '@/types/FoodLogEntry'
-import { convertFoodAmount } from '@/utils/convertFoodAmount'
+import type { Food } from '../types/Food'
+import type { Macros } from '../types/FoodLogEntry'
+import { convertFoodAmount } from './convertFoodAmount'
 
 /**
  * Anything Food-shaped: stored macros per serving, the serving anchor, and the calibrations that let

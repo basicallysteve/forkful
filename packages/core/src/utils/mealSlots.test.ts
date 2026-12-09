@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { groupEntriesBySlot, pickSlotForTime, formatClockTime } from './mealSlots'
-import type { FoodLogEntry } from '@/types/FoodLogEntry'
+import type { FoodLogEntry } from '../types/FoodLogEntry'
 
 function entry(id: number, mealSlot: string): FoodLogEntry {
   return {

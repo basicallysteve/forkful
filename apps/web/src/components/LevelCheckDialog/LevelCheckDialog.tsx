@@ -2,9 +2,9 @@
 
 import { useRef, useState } from 'react'
 import Modal from '@/components/Modal/Modal'
-import { apiUpdatePantryItem } from '@/lib/api/pantry'
-import type { FillLevel, FillLevelChange } from '@/types/PantryItem'
-import { fillLevelLabel } from '@/utils/fillLevel'
+import { apiUpdatePantryItem } from '@forkful/core/lib/api/pantry'
+import type { FillLevel, FillLevelChange } from '@forkful/core/types/PantryItem'
+import { fillLevelLabel } from '@forkful/core/utils/fillLevel'
 import FillLevelPicker from '@/components/FillLevelPicker/FillLevelPicker'
 import './level-check-dialog.scss'
 

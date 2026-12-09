@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatPostDate } from '@/utils/formatPostDate'
+import { formatPostDate } from './formatPostDate'
 
 describe('formatPostDate', () => {
   it('shows the calendar date as written, with no time-zone shift', () => {

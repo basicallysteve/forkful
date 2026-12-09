@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ParsedRecipe } from '@/utils/recipeMarkdownParser'
+import type { ParsedRecipe } from '@forkful/core/utils/recipeMarkdownParser'
 
 const scrapeMock = vi.fn()
 
-vi.mock('@/lib/api/recipes', () => ({
+vi.mock('@forkful/core/lib/api/recipes', () => ({
   apiScrapeRecipeFromUrl: (url: string) => scrapeMock(url),
 }))
 

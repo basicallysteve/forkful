@@ -1,4 +1,4 @@
-import type { Food } from '@/types/Food'
+import type { Food } from './Food'
 
 export type Ingredient = {
   food: Food

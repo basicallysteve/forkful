@@ -1,5 +1,5 @@
-import type { Ingredient } from '@/types/Ingredient'
-import { getUnitCategory } from '@/utils/unitConversion'
+import type { Ingredient } from '../types/Ingredient'
+import { getUnitCategory } from './unitConversion'
 
 const FRACTIONS: [number, string][] = [[0, ''], [0.25, '¼'], [1 / 3, '⅓'], [0.5, '½'], [2 / 3, '⅔'], [0.75, '¾'], [1, '']]
 const EIGHTHS: [number, string][] = [[0.125, '⅛'], [0.375, '⅜'], [0.625, '⅝'], [0.875, '⅞']]

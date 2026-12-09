@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { recipeTotalMacros, preparedMealServingMacros } from './preparedMealNutrition'
-import type { Food } from '@/types/Food'
+import type { Food } from '../types/Food'
 
 const stew: Food = {
   id: 1, name: 'Stew', calories: 500, protein: 20, carbs: 40, fat: 10, fiber: 4,

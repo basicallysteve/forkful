@@ -1,7 +1,7 @@
-import type { DailyLog, FoodLogEntry, LoggableSearchResult, Macros } from '@/types/FoodLogEntry'
-import type { ClearedPantryItem, FillLevelChange } from '@/types/PantryItem'
+import type { DailyLog, FoodLogEntry, LoggableSearchResult, Macros } from '../../types/FoodLogEntry'
+import type { ClearedPantryItem, FillLevelChange } from '../../types/PantryItem'
 import { assertWriteOk } from './errors'
-import { getTodayDateString } from '@/utils/dateHelpers'
+import { getTodayDateString } from '../../utils/dateHelpers'
 
 type RawFoodLogEntry = Omit<FoodLogEntry, 'dateAdded'> & { dateAdded: string }
 type RawDailyLog = Omit<DailyLog, 'entries'> & { entries: RawFoodLogEntry[] }

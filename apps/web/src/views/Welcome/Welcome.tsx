@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { apiSubmitOnboarding, serverMessageOrGeneric } from '@/lib/api/auth'
+import { apiSubmitOnboarding, serverMessageOrGeneric } from '@forkful/core/lib/api/auth'
 import { cuisineOptions, dietaryOptions } from '@/constants/userPreferences'
 import './welcome.scss'
 

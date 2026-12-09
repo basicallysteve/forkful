@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import type { PantryItem } from '@/types/PantryItem'
+import type { PantryItem } from '../types/PantryItem'
 import { itemDisplayName } from './pantryItemName'
 
 function item(overrides: Partial<PantryItem>): PantryItem {

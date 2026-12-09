@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useSettingsStore } from './settings'
-import type { User } from '@/types/User'
+import type { User } from '../types/User'
 
 const makeUser = (overrides: Partial<User> = {}): User => ({
   id: 'user_123',
