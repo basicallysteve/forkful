@@ -134,6 +134,33 @@ describe('Pantry form Track by switch (#607)', () => {
     expect(apiUpdatePantryItemWithCleared).toHaveBeenCalledWith(1, expect.objectContaining({ fillLevel: 'almost_empty', currentSizeAmount: 12, currentSizeUnit: 'oz' }))
   })
 
+  it('an Exact item with its Current Size cleared, switched to Fill level, sends no amount (the level sets it)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(apiUpdatePantryItemWithCleared).mockResolvedValue({ item: item({ fillLevel: 'full' }), clearedPantryItems: [] })
+    setup(item())
+    await user.clear(screen.getByLabelText(/current size\s*\*/i))
+    await user.click(screen.getByRole('button', { name: 'Fill level' }))
+    await user.click(screen.getByRole('button', { name: /update item/i }))
+    const sent = vi.mocked(apiUpdatePantryItemWithCleared).mock.calls[0][1]
+    expect(sent.fillLevel).toBeDefined()
+    expect(sent).toMatchObject({ currentSizeUnit: 'oz' })
+    expect(sent.currentSizeAmount).toBeUndefined()
+  })
+
+  it('an Exact item with Current Size above Original, switched to Fill level, sends no amount', async () => {
+    const user = userEvent.setup()
+    vi.mocked(apiUpdatePantryItemWithCleared).mockResolvedValue({ item: item({ fillLevel: 'full' }), clearedPantryItems: [] })
+    setup(item())
+    const current = screen.getByLabelText(/current size\s*\*/i)
+    await user.clear(current)
+    await user.type(current, '20')
+    await user.click(screen.getByRole('button', { name: 'Fill level' }))
+    await user.click(screen.getByRole('button', { name: /update item/i }))
+    const sent = vi.mocked(apiUpdatePantryItemWithCleared).mock.calls[0][1]
+    expect(sent.fillLevel).toBeDefined()
+    expect(sent.currentSizeAmount).toBeUndefined()
+  })
+
   it('saving an unchanged Fill level item sends no level, so uses already counted are kept', async () => {
     const user = userEvent.setup()
     const existing = item({ fillLevel: 'partially_used', currentSize: { size: 5, unit: 'oz' } })
