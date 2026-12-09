@@ -234,3 +234,15 @@ A rich, creamy curry with tender chicken pieces.
     expect(result.steps).toHaveLength(0)
   })
 })
+
+describe('pt and qt aliases (#725)', () => {
+  it('does not take a capitalised proper name as a unit', () => {
+    expect(parseIngredientLine('1 Pt Reyes cheese')).toMatchObject({ unit: null, foodName: 'Pt Reyes cheese' })
+  })
+  it('parses lowercase pt, qt (with or without a dot) and full words in any case', () => {
+    expect(parseIngredientLine('2 pt milk')).toMatchObject({ unit: 'pt', foodName: 'milk' })
+    expect(parseIngredientLine('2 qt. milk')).toMatchObject({ unit: 'qt', foodName: 'milk' })
+    expect(parseIngredientLine('1 Quart stock')).toMatchObject({ unit: 'qt', foodName: 'stock' })
+    expect(parseIngredientLine('1 Pint cream')).toMatchObject({ unit: 'pt', foodName: 'cream' })
+  })
+})
