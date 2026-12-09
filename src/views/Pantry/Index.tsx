@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useMemo, useEffectEvent, type ReactNode } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, useEffectEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 
 import { Card } from 'primereact/card'
@@ -102,31 +102,35 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
   const fetchSeq = useRef(0)
   const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // One path for every list fetch: it takes the next number, and only the newest response may write the
+  // items, the loading flag and the error state together, so a stale one can't leave "Loading" stuck.
+  const loadItems = useCallback((onError: () => void) => {
+    const requestId = ++fetchSeq.current
+    const isLatest = () => requestId === fetchSeq.current
+    apiFetchPantryItems({ search: searchTerm || undefined, status: statusFilter, sortBy, sortDir: sortDirection })
+      .then((fetched) => { if (isLatest()) { setItems(fetched); setFetchError(false) } })
+      .catch(() => { if (isLatest()) onError() })
+      .finally(() => { if (isLatest()) setLoading(false) })
+  }, [searchTerm, statusFilter, sortBy, sortDirection, setItems])
+
   useEffect(() => {
     // Debounce search input; all other filter changes apply immediately
     if (searchDebounce.current) clearTimeout(searchDebounce.current)
     const delay = searchTerm ? 300 : 0
     searchDebounce.current = setTimeout(() => {
-      const requestId = ++fetchSeq.current
       setLoading(true)
       setFetchError(false)
-      apiFetchPantryItems({ search: searchTerm || undefined, status: statusFilter, sortBy, sortDir: sortDirection })
-        .then((fetched) => { if (requestId === fetchSeq.current) setItems(fetched) })
-        .catch(() => { if (requestId === fetchSeq.current) setFetchError(true) })
-        .finally(() => { if (requestId === fetchSeq.current) setLoading(false) })
+      loadItems(() => setFetchError(true))
     }, delay)
     return () => {
       if (searchDebounce.current) clearTimeout(searchDebounce.current)
     }
-  }, [searchTerm, statusFilter, sortBy, sortDirection, setItems])
+  }, [searchTerm, loadItems])
 
   // After logging from the pantry the server has lowered (or removed) the item: reload the list so the
   // card shows the new amount, keeping the current search, filter and sort.
   function refreshAfterLog() {
-    const requestId = ++fetchSeq.current
-    apiFetchPantryItems({ search: searchTerm || undefined, status: statusFilter, sortBy, sortDir: sortDirection })
-      .then((fetched) => { if (requestId === fetchSeq.current) setItems(fetched) })
-      .catch(() => { if (requestId === fetchSeq.current) setActionError('Logged, but the pantry list could not be refreshed. Please reload the page.') })
+    loadItems(() => setActionError('Logged, but the pantry list could not be refreshed. Please reload the page.'))
   }
 
   // Computed once per item per render, shared by the row button, overflow menu and card.
