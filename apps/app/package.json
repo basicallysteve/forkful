@@ -12,7 +12,8 @@
     "test": "jest",
     "lint": "eslint . && bun scripts/rawColors.ts && bun scripts/generateTokens.ts --check",
     "tokens": "bun scripts/generateTokens.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "qa:ios": "bun scripts/iosQa.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
