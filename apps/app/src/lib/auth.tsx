@@ -2,9 +2,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { apiCreateToken, apiRevokeToken } from '@forkful/core/lib/api/auth';
 import { configureApiClient } from '@forkful/core/lib/api/client';
 
+import * as Sentry from '@sentry/react-native';
+
+import { resolveApiUrl } from '@/lib/apiUrl';
 import { clearToken, getStoredToken, saveToken } from '@/lib/tokenStorage';
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
+export const API_URL = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, __DEV__);
+
+/** Keychain errors we swallow so the user still ends signed out; reported (no PII, never the token) so they are not invisible. */
+function reportKeychainError(err: unknown): void {
+  Sentry.captureException(err);
+}
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
 
@@ -28,7 +36,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const tokenRef = useRef<string | null>(null);
 
   useEffect(() => {
-    configureApiClient({ baseUrl: API_URL, getToken: () => tokenRef.current });
+    configureApiClient({
+      baseUrl: API_URL,
+      getToken: () => tokenRef.current,
+      // An expired or revoked token: forget it and go back to sign-in. Only authenticated 401s get here,
+      // so a wrong password (no token yet) shows its message instead.
+      onUnauthorized: (sentToken) => {
+        // A late 401 for an old token must not sign out a newer session.
+        if (tokenRef.current !== sentToken) return;
+        tokenRef.current = null;
+        setStatus('signedOut');
+        clearToken().catch(reportKeychainError);
+      },
+    });
     let cancelled = false;
     getStoredToken().then((token) => {
       if (cancelled) return;
@@ -42,8 +62,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = useCallback(async (username: string, password: string) => {
     const { token } = await apiCreateToken(username, password);
-    await saveToken(token);
     tokenRef.current = token;
+    try {
+      await saveToken(token);
+    } catch (err) {
+      // The server issued a token we could not keep: revoke it (best effort) and surface the error.
+      await apiRevokeToken().catch(() => {});
+      tokenRef.current = null;
+      throw err;
+    }
     setStatus('signedIn');
   }, []);
 
@@ -53,9 +80,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Offline or server trouble: still sign out here; the token expires on its own.
     }
-    await clearToken();
-    tokenRef.current = null;
-    setStatus('signedOut');
+    try {
+      await clearToken();
+    } catch (err) {
+      reportKeychainError(err);
+      // Keychain trouble: the token stays on disk but is forgotten here, and it expires or is revoked server-side.
+    } finally {
+      // Always end signed out locally, even if the keychain throws.
+      tokenRef.current = null;
+      setStatus('signedOut');
+    }
   }, []);
 
   const value = useMemo(() => ({ status, signIn, signOut }), [status, signIn, signOut]);

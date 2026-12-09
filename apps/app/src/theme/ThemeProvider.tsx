@@ -6,6 +6,9 @@ import { tokens } from './tokens.generated';
 
 type Mode = keyof typeof tokens;
 
+/** The one place a system colour scheme (possibly undefined) becomes a token set. */
+export const schemeKey = (colorScheme: string | null | undefined): Mode => (colorScheme === 'dark' ? 'dark' : 'light');
+
 const toVars = (map: Record<string, string>) =>
   Object.fromEntries(Object.entries(map).map(([name, value]) => [`--${name}`, value]));
 
@@ -21,7 +24,7 @@ const styles = { light: vars(themeVars.light), dark: vars(themeVars.dark) };
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { colorScheme } = useColorScheme();
   return (
-    <View className="flex-1" style={styles[colorScheme === 'dark' ? 'dark' : 'light']}>
+    <View className="flex-1" style={styles[schemeKey(colorScheme)]}>
       {children}
     </View>
   );
@@ -30,5 +33,5 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 /** Resolved token values (e.g. `colors['fork-bg']`) for the current scheme, for props that need a colour string. */
 export function useThemeColors(): Record<string, string> {
   const { colorScheme } = useColorScheme();
-  return tokens[colorScheme === 'dark' ? 'dark' : 'light'];
+  return tokens[schemeKey(colorScheme)];
 }
