@@ -131,7 +131,7 @@ describe('sign out', () => {
   });
 });
 
-describe('hardening (#740)', () => {
+describe('hardening', () => {
   it('a 401 on an API call clears the keychain and returns to signed out', async () => {
     store.getItemAsync.mockResolvedValue('tok-saved');
     reply(401, { error: 'Unauthorized' });
