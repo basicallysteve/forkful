@@ -35,3 +35,5 @@ apps/web/data/usda/*
 *.tsbuildinfo
 
 prod-ca-2021.crt
+# Expo
+.expo
