@@ -10,7 +10,7 @@ export default async function ShoppingListPage() {
   if (!sessionUser) redirect('/login')
 
   // Ensure the user has an active shopping list before its items are read.
-  await taskRunner.run(() => getOrCreateActiveShoppingList(sessionUser.userId))
+  await taskRunner.run(() => getOrCreateActiveShoppingList(sessionUser.userId), 'shopping.get-or-create-list')
 
   // Only the user's own list items are fetched server-side — they're the page's actual content. The
   // (global, unbounded) food catalog that powers FoodSearch's instant suggestions is loaded lazily on

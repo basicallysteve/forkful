@@ -59,7 +59,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid username or password' }, { status: 401 })
     }
 
-    await taskRunner.run(() => reactivateAccount(user.id))
+    await taskRunner.run(() => reactivateAccount(user.id), 'auth.reactivate')
     await trackLoginAttempt({ userId: user.id, ipAddress, successful: true })
     return NextResponse.json({ ok: true })
   } catch {

@@ -21,7 +21,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       cuisinePreferences: isStringArray(body.cuisinePreferences) ? body.cuisinePreferences : [],
       dietaryRestrictions: isStringArray(body.dietaryRestrictions) ? body.dietaryRestrictions : [],
       marketingEmailOptIn: body.marketingEmailOptIn === true,
-    }))
+    }),
+      'user.complete-onboarding')
     return NextResponse.json({ ok: true })
   } catch {
     return NextResponse.json({ error: 'Failed to complete onboarding' }, { status: 500 })

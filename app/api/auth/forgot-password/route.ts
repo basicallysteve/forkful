@@ -29,7 +29,7 @@ export async function POST(request: Request) {
 
     const email = body.email.toLowerCase().trim()
 
-    const tokenResult = await taskRunner.run(() => createPasswordResetToken(email))
+    const tokenResult = await taskRunner.run(() => createPasswordResetToken(email), 'auth.password-reset-token')
 
     if (tokenResult) {
       const baseUrl = process.env.AUTH_URL ?? process.env.NEXTAUTH_URL

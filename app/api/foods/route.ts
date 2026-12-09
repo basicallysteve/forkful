@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   // Parent Foods and null nutrition shape the shared catalog, so they are admin-only (ADR-0036).
   if (touchesHierarchy(body) && !isAdmin(user.userId)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
-    const food = await taskRunner.run(() => createFood(body))
+    const food = await taskRunner.run(() => createFood(body), 'food.create')
     return NextResponse.json(food, { status: 201 })
   } catch (err) {
     const invalid = foodErrorResponse(err)

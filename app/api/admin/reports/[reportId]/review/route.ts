@@ -14,6 +14,6 @@ export async function DELETE(_request: Request, { params }: Params) {
   const report = await getReportById(Number(reportId))
   if (!report) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  await taskRunner.run(() => deleteReview(report.reviewId))
+  await taskRunner.run(() => deleteReview(report.reviewId), 'report.delete-review')
   return new NextResponse(null, { status: 204 })
 }

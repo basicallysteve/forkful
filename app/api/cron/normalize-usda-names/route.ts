@@ -102,7 +102,8 @@ export async function GET(request: Request) {
         await taskRunner.run(() =>
           db.update(foods)
             .set({ name: newName, slug, dateUpdated: new Date() })
-            .where(eq(foods.id, row.id))
+            .where(eq(foods.id, row.id)),
+          'food.normalize-usda-name',
         )
 
         normalized++

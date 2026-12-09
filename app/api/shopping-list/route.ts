@@ -36,7 +36,7 @@ export async function GET() {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  await taskRunner.run(() => getOrCreateActiveShoppingList(user.userId))
+  await taskRunner.run(() => getOrCreateActiveShoppingList(user.userId), 'shopping.get-or-create-list')
   const items = await getShoppingListItems(user.userId)
   return NextResponse.json(items)
 }
@@ -74,7 +74,8 @@ export async function POST(request: Request) {
         foodId: body.foodId as number,
         amount: body.amount as number,
         unit: (body.unit as string).trim(),
-      }))
+      }),
+        'shopping.create-food-item')
     } else if (sourceType === 'product') {
       if (!isPositiveInteger(body.productId)) {
         return NextResponse.json({ error: 'productId must be a positive integer' }, { status: 400 })
@@ -87,7 +88,8 @@ export async function POST(request: Request) {
         productId: body.productId as number,
         amount: body.amount as number,
         unit: (body.unit as string).trim(),
-      }))
+      }),
+        'shopping.create-product-item')
     } else if (sourceType === 'freeform') {
       if (typeof body.name !== 'string' || body.name.trim().length === 0) {
         return NextResponse.json({ error: 'name is required' }, { status: 400 })
@@ -98,7 +100,8 @@ export async function POST(request: Request) {
         name: body.name as string,
         amount: body.amount as number,
         unit,
-      }))
+      }),
+        'shopping.create-freeform-item')
     } else {
       return NextResponse.json({ error: 'Invalid sourceType' }, { status: 400 })
     }

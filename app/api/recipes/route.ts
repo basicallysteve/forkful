@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     isPublic: body.isPublic ?? false,
   }
   try {
-    const recipe = await taskRunner.run(() => createRecipe(recipeData))
+    const recipe = await taskRunner.run(() => createRecipe(recipeData), 'recipe.create')
     return NextResponse.json(recipe, { status: 201 })
   } catch (err) {
     if (isForeignKeyViolation(err)) {

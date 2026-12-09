@@ -13,7 +13,7 @@ export async function POST(_request: Request, { params }: Params) {
   const id = Number((await params).id)
   if (!isPositiveInteger(id)) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
 
-  const item = await taskRunner.run(() => restorePantryItem(id, user.userId))
+  const item = await taskRunner.run(() => restorePantryItem(id, user.userId), 'pantry.restore')
   if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json(item)
 }

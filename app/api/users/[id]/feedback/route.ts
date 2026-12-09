@@ -44,7 +44,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       action: body.action,
       reasons: body.reasons,
       comment: body.comment ?? undefined,
-    }))
+    }),
+      'user.feedback')
     // After the response: emailing the admin must never slow or fail the feedback (it never throws).
     after(() => recordAdminEvent('feedback', targetId).catch((error) => captureError(error, { area: 'admin-signals' })))
     return NextResponse.json({ ok: true })

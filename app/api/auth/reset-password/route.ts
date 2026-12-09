@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       if (typeof body.token !== 'string') {
         return NextResponse.json({ error: 'Invalid token' }, { status: 400 })
       }
-      await taskRunner.run(() => redeemPasswordResetToken(body.token!, body.newPassword!))
+      await taskRunner.run(() => redeemPasswordResetToken(body.token!, body.newPassword!), 'auth.reset-password')
       return NextResponse.json({ type: 'success' })
     }
 
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    await taskRunner.run(() => forceResetPassword(session.userId, body.newPassword!))
+    await taskRunner.run(() => forceResetPassword(session.userId, body.newPassword!), 'auth.force-reset-password')
     return NextResponse.json({ type: 'success', passwordChangedAt: new Date().toISOString() })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Something went wrong'

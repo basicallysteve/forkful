@@ -72,7 +72,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const ext = EXT_MAP[file.type]
   const blob = await put(`avatars/${targetId}-${Date.now()}.${ext}`, file, { access: 'public', contentType: file.type })
 
-  await taskRunner.run(() => updateUserAvatar({ userId: targetId, avatarUrl: blob.url, oldAvatarUrl }))
+  await taskRunner.run(() => updateUserAvatar({ userId: targetId, avatarUrl: blob.url, oldAvatarUrl }), 'user.update-avatar')
   await reissueSession(sessionUser, blob.url)
 
   return NextResponse.json({ url: blob.url })
@@ -91,7 +91,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const user = await getUser(targetId)
   const oldAvatarUrl = user?.avatarUrl ?? null
 
-  await taskRunner.run(() => deleteUserAvatar(targetId, oldAvatarUrl))
+  await taskRunner.run(() => deleteUserAvatar(targetId, oldAvatarUrl), 'user.delete-avatar')
   await reissueSession(sessionUser, null)
 
   return NextResponse.json({ ok: true })

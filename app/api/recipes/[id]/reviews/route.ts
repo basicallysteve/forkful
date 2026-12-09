@@ -36,7 +36,8 @@ export async function POST(request: Request, { params }: Params) {
 
   try {
     const review = await taskRunner.run(() =>
-      createReview({ userId: session.userId, recipeId: recipe.id, rating, body: reviewBody })
+      createReview({ userId: session.userId, recipeId: recipe.id, rating, body: reviewBody }),
+      'review.create',
     )
     return NextResponse.json(review, { status: 201 })
   } catch (err) {

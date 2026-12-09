@@ -35,7 +35,8 @@ export async function POST(request: Request) {
 
   try {
     const result = await taskRunner.run(() =>
-      fillPantryGapFromRecipe(user.userId, (body.recipeShortId as string).trim(), { include })
+      fillPantryGapFromRecipe(user.userId, (body.recipeShortId as string).trim(), { include }),
+      'shopping.gap-fill',
     )
 
     if (result === null) return NextResponse.json({ error: 'Recipe not found' }, { status: 404 })

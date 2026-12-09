@@ -12,7 +12,8 @@ export async function POST(_request: Request, { params }: Params) {
 
   try {
     const result = await taskRunner.run(() =>
-      toggleReviewLike(session.userId, Number(reviewId))
+      toggleReviewLike(session.userId, Number(reviewId)),
+      'review.like',
     )
     return NextResponse.json(result)
   } catch (err) {

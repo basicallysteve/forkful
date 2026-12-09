@@ -95,7 +95,7 @@ export async function POST(request: Request, { params }: Params) {
   }
 
   try {
-    const items = await taskRunner.run(() => splitShoppingListItem(id, user.userId, portions, options))
+    const items = await taskRunner.run(() => splitShoppingListItem(id, user.userId, portions, options), 'shopping.split-item')
     if (!items) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json(items)
   } catch (error) {

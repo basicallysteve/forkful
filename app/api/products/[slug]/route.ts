@@ -25,7 +25,7 @@ export async function PUT(
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const body = await request.json()
   try {
-    const updated = await taskRunner.run(() => updateProduct(existing.id, body))
+    const updated = await taskRunner.run(() => updateProduct(existing.id, body), 'product.update')
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json(updated)
   } catch (err) {
@@ -47,7 +47,7 @@ export async function DELETE(
   const existing = await getProductBySlug(slug)
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   try {
-    await taskRunner.run(() => deleteProduct(existing.id))
+    await taskRunner.run(() => deleteProduct(existing.id), 'product.delete')
   } catch (err) {
     if (err instanceof Error && err.message.includes('pantry')) {
       return NextResponse.json({ error: err.message }, { status: 409 })
