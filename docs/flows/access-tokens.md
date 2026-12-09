@@ -2,7 +2,7 @@
 
 How the native App signs in with a username and password and then calls the API with a bearer token. Covers `access_tokens`. Decision record: ADR-0040. Related: ADR-0032 (the Access Lock is checked on every request).
 
-Last verified: 2026-12-09, against the #654 branch.
+Last verified: 2026-12-09, against the #655 branch.
 
 Key code: `app/api/auth/token/route.ts`, `src/lib/accessTokens.ts` (`issueAccessToken`, `verifyAccessToken`), `src/lib/auth.ts` (`getSessionUser`), `src/lib/users.ts` (`login`, `trackLoginAttempt`), `src/lib/access.ts` (`hasAccess`).
 
@@ -47,6 +47,34 @@ flowchart TD
     Lock -->|"Yes"| Next(["Session user returned: the route runs unchanged"])
 ```
 
+## Revoke a token (sign-out)
+
+```mermaid
+flowchart TD
+    Out(["App signs out"]) --> Del["DELETE /api/auth/token with Authorization: Bearer"]
+    Del --> Has{"Bearer header present?"}
+    Has -->|"No"| R204["204, nothing changed"]
+    Has -->|"Yes"| Sig{"Signature, issuer and audience valid?"}
+    Sig -->|"No"| R204
+    Sig -->|"Yes"| Upd["taskRunner.run auth.token_revoke:<br/>set revoked_at where id = jti and revoked_at is null"]
+    Upd --> R204
+```
+
+Always 204 (idempotent), so a repeat DELETE, a bad token or no token reveals nothing. Expiry is not checked, so an expired token's row is still marked revoked.
+
+## Revoke all tokens (Account Deactivation)
+
+```mermaid
+flowchart TD
+    Start(["User deactivates, or leaves the waitlist"]) --> Fn["deactivateAccount(userId)"]
+    Fn --> Soft["Set users.date_deleted"]
+    Soft --> Rev["taskRunner.run auth.token_revoke_all:<br/>set revoked_at on every active access_tokens row of the user"]
+    Rev --> Mail["Send goodbye email (best effort)"]
+    Rev --> Next(["Later bearer requests: 401"])
+```
+
+Account Deletion hard-deletes the user, and the `access_tokens` rows go with it (ON DELETE CASCADE).
+
 ## Not in this slice
 
-Sign-out revoking the token, Account Deactivation revoking all tokens, and the Google and Apple token routes are later slices of #344. Today `revoked_at` is set only by hand or by those later slices.
+The Google and Apple token routes are later slices of #344.

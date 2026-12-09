@@ -4,14 +4,15 @@ const mockLogin = vi.fn()
 const mockTrack = vi.fn()
 const mockHasAccess = vi.fn()
 const mockIssue = vi.fn()
+const mockRevoke = vi.fn()
 vi.mock('@/lib/users', () => ({
   login: (a: unknown) => mockLogin(a),
   trackLoginAttempt: (a: unknown) => mockTrack(a),
 }))
 vi.mock('@/lib/access', () => ({ hasAccess: (id: number) => mockHasAccess(id) }))
-vi.mock('@/lib/accessTokens', () => ({ issueAccessToken: (id: number) => mockIssue(id) }))
+vi.mock('@/lib/accessTokens', () => ({ issueAccessToken: (id: number) => mockIssue(id), revokeAccessToken: (t: string) => mockRevoke(t) }))
 
-import { POST } from './route'
+import { POST, DELETE } from './route'
 
 function req(body: unknown) {
   return new Request('http://localhost/api/auth/token', {
@@ -22,7 +23,7 @@ function req(body: unknown) {
 }
 
 beforeEach(() => {
-  for (const m of [mockLogin, mockTrack, mockHasAccess, mockIssue]) m.mockReset()
+  for (const m of [mockLogin, mockTrack, mockHasAccess, mockIssue, mockRevoke]) m.mockReset()
 })
 
 describe('POST /api/auth/token', () => {
@@ -74,5 +75,29 @@ describe('POST /api/auth/token', () => {
     expect((await POST(req({ username: 'sam' }))).status).toBe(400)
     expect((await POST(req({ username: 1, password: 'x' }))).status).toBe(400)
     expect(mockLogin).not.toHaveBeenCalled()
+  })
+})
+
+describe('DELETE /api/auth/token', () => {
+  const del = (authorization?: string) =>
+    new Request('http://localhost/api/auth/token', { method: 'DELETE', headers: authorization ? { authorization } : {} })
+
+  it('revokes the presented bearer token and returns 204', async () => {
+    mockRevoke.mockResolvedValue(undefined)
+    const res = await DELETE(del('Bearer abc.def.ghi'))
+    expect(res.status).toBe(204)
+    expect(mockRevoke).toHaveBeenCalledWith('abc.def.ghi')
+  })
+
+  it('returns 204 again for a repeat DELETE of an already revoked token', async () => {
+    mockRevoke.mockResolvedValue(undefined)
+    expect((await DELETE(del('Bearer abc.def.ghi'))).status).toBe(204)
+    expect((await DELETE(del('Bearer abc.def.ghi'))).status).toBe(204)
+  })
+
+  it('returns 204 without touching anything when there is no bearer header', async () => {
+    const res = await DELETE(del())
+    expect(res.status).toBe(204)
+    expect(mockRevoke).not.toHaveBeenCalled()
   })
 })
