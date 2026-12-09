@@ -68,6 +68,23 @@ flowchart TD
     Anon --> Kept
 ```
 
+## Planned: Households (#59, February 2027)
+
+Not built yet; the ADR-0007 amendment adds this branch to Account Deletion (see `households.md`). Account Deactivation and the Waitlisted state change no membership.
+
+```mermaid
+flowchart TD
+    Del(["deleteAccount(userId)"]) --> Priv["Hard-delete the User's private Pantries and<br/>private Shopping Lists with their items"]
+    Priv --> Rm["Remove the User from every Household"]
+    Rm --> Added["Set Added By (user_id, added_by_user_id) to null<br/>on items in shared Pantries and Lists"]
+    Added --> Last{"Was the User the last member?"}
+    Last -->|"Yes"| Drop["Delete the Household with its shared Pantry and List"]
+    Last -->|"No"| Own{"Was the User a Household Owner?"}
+    Own -->|"Yes"| Pass["Ownership passes to the longest-standing remaining member"]
+    Own -->|"No"| Stay["Household and its shared Pantry and List stay"]
+    Pass --> Stay
+```
+
 ## Notes
 
 - The Profile dialog saves feedback first, then closes the account; if feedback validation fails the account is not closed. The feedback route is authenticated, so the order matters: after deletion the session is gone.

@@ -20,3 +20,6 @@ Users need two ways to close their account: reversible deactivation and permanen
 - Deactivated users attempting to log in must see an explicit reactivation prompt rather than being silently restored.
 - A background job must periodically find users where `dateDeleted` is older than 12 months and promote them to full Account Deletion (same rules: anonymise public recipes, hard-delete everything else).
 - A Deactivation Expiry Warning email is sent at ~11 months of deactivation (30 days before the deletion job would fire). It is transactional and sends regardless of Marketing Email Opt-in status.
+
+## Amendment (2026-12, #59): Households
+Account Deletion hard-deletes the User's private Pantries and private Shopping Lists with their items. Shared Pantries and Shared Shopping Lists stay with their Household. The deleted User's Added By on shared items is set to null, and they are removed from every Household. If they were a Household Owner, ownership passes to the longest-standing remaining member. If they were the last member, the Household is deleted along with its shared Pantry and List. Account Deactivation and the Waitlisted state change no membership.

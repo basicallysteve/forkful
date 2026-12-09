@@ -1,0 +1,295 @@
+@use 'theme' as *;
+
+// Quill / Editor theme overrides.
+//
+// PrimeReact's Editor wraps Quill whose Snow theme has light defaults.
+// In light mode the defaults work fine; in dark mode we override them
+// to restore readability on dark backgrounds.
+//
+// Each mixin is included under both the @media and html[data-theme]
+// selectors so the manual toggle and OS preference stay in sync.
+
+$border-dark:   var(--surface-border);
+$bg-dark:       var(--surface-a);
+$text-main:     var(--text-color);
+$text-muted:    var(--text-color-secondary);
+$focus-shadow:  var(--focus-ring);
+$hover-bg:      var(--surface-hover);
+$text-strong:   var(--fork-text);
+
+// ── Quill override mixins ─────────────────────────────────────────────────────
+
+@mixin quill-dark {
+  [data-pc-name="editor"] {
+    .ql-toolbar.ql-snow {
+      background: var(--surface-c);
+      border-color: $border-dark;
+      border-radius: 8px 8px 0 0;
+
+      button {
+        background: none;
+        border: none;
+        border-radius: 4px;
+        padding: 3px 5px;
+        height: 24px;
+        width: 28px;
+
+        &:hover,
+        &.ql-active {
+          background: $hover-bg;
+        }
+      }
+
+      .ql-stroke { stroke: $text-main; }
+      .ql-fill   { fill:   $text-main; }
+
+      button:hover,
+      button.ql-active,
+      .ql-picker-label:hover,
+      .ql-picker-label.ql-active {
+        .ql-stroke { stroke: $text-strong; }
+        .ql-fill   { fill:   $text-strong; }
+      }
+
+      .ql-picker {
+        color: $text-main;
+
+        .ql-picker-label {
+          color: $text-main;
+          border-color: $border-dark;
+          &:hover { color: $text-strong; }
+        }
+
+        .ql-picker-options {
+          background: $bg-dark;
+          border-color: $border-dark;
+          border-radius: 6px;
+          box-shadow: 0 4px 12px var(--fork-shadow-raised);
+
+          .ql-picker-item {
+            color: $text-main;
+
+            &:hover,
+            &.ql-selected {
+              color: $text-strong;
+              background: $hover-bg;
+              border-radius: 4px;
+            }
+          }
+        }
+      }
+    }
+
+    .ql-container.ql-snow {
+      background: var(--surface-c);
+      border-color: $border-dark;
+      border-radius: 0 0 8px 8px;
+      border-top: none;
+
+      .ql-editor {
+        color: $text-main;
+        line-height: 1.6;
+        font-family: inherit;
+        font-size: 14px;
+
+        &.ql-blank::before {
+          color: $text-muted;
+          font-style: normal;
+        }
+      }
+    }
+  }
+}
+
+@mixin quill-light {
+  [data-pc-name="editor"] {
+    .ql-toolbar.ql-snow {
+      border-color: var(--surface-border);
+      border-radius: 8px 8px 0 0;
+    }
+
+    .ql-container.ql-snow {
+      border-color: var(--surface-border);
+      border-radius: 0 0 8px 8px;
+    }
+  }
+}
+
+// ── Apply via OS preference (no manual override stored) ───────────────────────
+
+@media (prefers-color-scheme: dark)  { @include quill-dark;  }
+@media (prefers-color-scheme: light) { @include quill-light; }
+
+// ── Apply via manual html[data-theme] toggle (takes precedence) ───────────────
+
+html[data-theme='dark']  { @include quill-dark;  }
+html[data-theme='light'] { @include quill-light; }
+
+// ── PrimeReact password field ─────────────────────────────────────────────────
+
+.p-password {
+  .p-password-input {
+    width: 100%;
+  }
+
+  .p-icon-field-right {
+    width: 100%;
+  }
+
+  // The lara-dark-blue PrimeReact theme hardcodes many colours as white, so
+  // the toggle icon inherits a white fill in light mode and becomes invisible.
+  // Explicitly pin the icon colour to a readable muted tone for both modes.
+  .p-password-show-icon,
+  .p-password-hide-icon {
+    color: var(--text-color-secondary);
+  }
+}
+
+// ── Input background alignment ────────────────────────────────────────────────
+// Override every PrimeReact input surface so all fields share the same
+// background colour from our CSS variables.
+
+.ingredient-unit-select.p-dropdown .p-dropdown-label{
+  background: inherit;
+}
+
+
+.p-inputtext,
+.p-inputnumber-input,
+.p-dropdown,
+.p-password .p-inputtext {
+  background: var(--surface-a);
+  color: var(--text-color);
+}
+
+// lara-dark-blue sets the placeholder to white at 60%, which vanishes on the white light-mode input.
+.p-inputtext::placeholder,
+.p-inputnumber-input::placeholder,
+.p-password .p-inputtext::placeholder {
+  color: var(--fork-muted);
+  opacity: 1;
+}
+
+// ── Compact dropdown (filter controls) ───────────────────────────────────────
+
+.filter-select.p-dropdown {
+  padding: 0;
+
+  .p-dropdown-label {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+}
+
+// ── Editor wrapper ────────────────────────────────────────────────────────────
+
+.recipe-editor {
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+// ── DatePicker (Calendar) popup ───────────────────────────────────────────────
+// lara-dark-blue paints the calendar popup with its own blue accent and chrome, so it clashes with the
+// app's surfaces. Retame the panel with our tokens (they are theme-aware, so this covers light + dark),
+// and put the green app accent on the selected day and "today" so it matches the rest of the UI.
+
+.p-datepicker {
+  background: var(--surface-a);
+  border: 1px solid var(--surface-border);
+  color: var(--text-color);
+
+  .p-datepicker-header {
+    background: transparent;
+    border-bottom: 1px solid var(--surface-border);
+    color: var(--text-color);
+  }
+
+  // Month / year title buttons and prev/next arrows.
+  .p-datepicker-title .p-datepicker-month,
+  .p-datepicker-title .p-datepicker-year {
+    color: var(--text-color);
+
+    &:enabled:hover {
+      color: var(--fork-accent);
+    }
+  }
+
+  .p-datepicker-prev,
+  .p-datepicker-next {
+    color: var(--text-color-secondary);
+
+    &:enabled:hover {
+      color: var(--fork-accent);
+      background: var(--surface-hover);
+    }
+  }
+
+  // Weekday header row.
+  .p-datepicker-calendar th > span {
+    color: var(--text-color-secondary);
+  }
+
+  // Day cells.
+  .p-datepicker-calendar td > span {
+    color: var(--text-color);
+    border-radius: 8px;
+
+    &:not(.p-disabled):not(.p-highlight):hover {
+      background: var(--surface-hover);
+    }
+
+    &.p-highlight {
+      background: var(--fork-accent-solid);
+      color: var(--fork-on-solid);
+    }
+
+    &:focus-visible {
+      box-shadow: 0 0 0 2px var(--surface-hover);
+    }
+  }
+
+  // Today marker (when not the selected day): a subtle accent ring instead of lara's fill.
+  .p-datepicker-calendar td.p-datepicker-today > span:not(.p-highlight) {
+    background: transparent;
+    border: 1px solid var(--fork-accent);
+    color: var(--text-color);
+  }
+
+  // Month / year quick-pickers share the selected-day highlight.
+  .p-monthpicker .p-monthpicker-month.p-highlight,
+  .p-yearpicker .p-yearpicker-year.p-highlight {
+    background: var(--fork-accent-solid);
+    color: var(--fork-on-solid);
+  }
+
+  // Today / Clear button bar.
+  .p-datepicker-buttonbar {
+    border-top: 1px solid var(--surface-border);
+
+    .p-button.p-button-text {
+      color: var(--fork-accent);
+
+      &:enabled:hover {
+        background: var(--surface-hover);
+      }
+    }
+  }
+}
+
+// Shared tooltip style: add className="fork-tooltip" to a portaled tooltip box (see NutritionStatusIcon).
+// The component sets left and top; max-width wraps long lines and keeps an 8px gap at both edges.
+.fork-tooltip {
+  position: fixed;
+  z-index: 1100;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 16px));
+  background: var(--fork-panel);
+  color: var(--fork-text);
+  border: 1px solid var(--fork-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 4px 16px var(--fork-shadow-raised);
+}

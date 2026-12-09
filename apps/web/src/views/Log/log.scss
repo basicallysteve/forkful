@@ -1,0 +1,883 @@
+.daily-log {
+  padding: 24px;
+
+  .daily-log-content {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+
+  .daily-log-header {
+    margin-bottom: 20px;
+  }
+
+  .daily-log-label {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 12px;
+    color: var(--fork-muted);
+    margin: 0;
+  }
+
+  .daily-log-title {
+    margin: 4px 0;
+    font-size: 28px;
+    color: var(--fork-text);
+  }
+
+  // "Back to today" chip under the DateNavigator.
+  .daily-log-today-chip {
+    font-family: inherit;
+    background: var(--fork-panel);
+    cursor: pointer;
+    margin-top: 8px;
+    padding: 6px 14px;
+    border: 1px solid var(--fork-accent);
+    border-radius: 999px;
+    color: var(--fork-accent);
+    font-size: 13px;
+
+    &:hover {
+      background: var(--accent-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--fork-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .daily-log-total {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  // The mobile swipeable variant of the totals (PrimeReact Carousel).
+  .daily-log-total-carousel {
+    margin-bottom: 24px;
+
+    .p-carousel-item {
+      padding: 0 4px;
+    }
+  }
+
+  // Shared by the desktop grid cells and the carousel slides.
+  .macro-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 14px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel);
+    position: relative; // anchors the Calories status icon in the corner, so it never shifts the layout
+  }
+
+  // The Calories card's "includes estimates / missing nutrition" icon (D12).
+  .macro-stat-status {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: var(--fork-warning-text);
+    font-size: 16px;
+    line-height: 1;
+    cursor: help;
+
+    &:focus-visible {
+      outline: 2px solid var(--fork-accent);
+      outline-offset: 1px;
+      border-radius: 50%;
+    }
+  }
+
+  .macro-stat-value {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--fork-accent);
+  }
+
+  .macro-stat-label {
+    margin-top: 4px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--fork-muted);
+  }
+
+  .daily-log-meals {
+    display: grid;
+    // One section per Meal Slot, stacked: each lists its entries as rows, so the stack suits any slot count.
+    grid-template-columns: minmax(0, 1fr); // minmax(0, ...) so a nowrap row line can never widen the page
+    gap: 12px;
+
+    .daily-log-meal {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--fork-border);
+      background: var(--fork-panel);
+    }
+
+    .daily-log-meal-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--fork-text);
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .daily-log-meal-title {
+      margin: 0;
+      font-size: 16px;
+      color: var(--fork-text);
+    }
+
+    .daily-log-meal-chevron {
+      font-size: 12px;
+      color: var(--fork-muted);
+    }
+
+    .daily-log-meal-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .daily-log-rows {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .daily-log-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--fork-border);
+      font-size: 14px;
+      color: var(--fork-text);
+
+      &:last-child {
+        border-bottom: none;
+      }
+    }
+
+    .daily-log-row-content {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    // Wide screens: an always-visible icon button at the row's end.
+    .daily-log-row-delete {
+      flex: 0 0 auto;
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--fork-border);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--fork-danger-text, var(--fork-muted));
+      cursor: pointer;
+
+      &:hover {
+        background: var(--fork-danger-solid);
+        color: var(--fork-on-solid);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--fork-accent);
+        outline-offset: 2px;
+      }
+    }
+
+    // Wide screens hide the text label; only the icon shows.
+    .daily-log-row-delete-label {
+      display: none;
+    }
+
+    // Below 720px (the Shopping List cutoff) a left swipe (or keyboard focus) slides the row content left by
+    // the button's width. The red button is full height, flush with the row's right edge, and sits beside the
+    // content (parked off-screen until open), so it covers nothing.
+    @media (max-width: 720px) {
+      .daily-log-row {
+        overflow: hidden;
+        padding: 0;
+      }
+
+      .daily-log-row-content {
+        padding: 8px 0;
+        transition: padding-right 0.2s ease;
+      }
+
+      .daily-log-row-delete {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 72px;
+        height: auto;
+        flex-direction: column;
+        gap: 2px;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        background: var(--fork-danger-solid);
+        color: var(--fork-on-solid);
+        transform: translateX(100%);
+        transition: transform 0.2s ease;
+      }
+
+      .daily-log-row-delete-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      // Open: the content area shrinks to end 12px before the 72px button. The name and macros wrap inside the
+      // narrower space (no ellipsis), so the row grows as needed and the button stretches with it.
+      .daily-log-row.is-open .daily-log-row-content {
+        padding-right: 84px;
+      }
+
+      // The name takes the full narrowed width and wraps (no ellipsis); amount and kcal drop to the line below.
+      .daily-log-row.is-open .daily-log-row-main {
+        flex-wrap: wrap;
+      }
+
+      .daily-log-row.is-open .daily-log-row-name {
+        flex-basis: 100%;
+      }
+
+      // Inset focus ring: the row clips overflow, so an outside outline would be cut off.
+      .daily-log-row-delete:focus-visible {
+        outline: 2px solid var(--fork-on-solid);
+        outline-offset: -4px;
+      }
+
+      .daily-log-row.is-open .daily-log-row-delete {
+        transform: translateX(0);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .daily-log-row-content,
+        .daily-log-row-delete {
+          transition: none;
+        }
+      }
+    }
+
+    // Name, amount and kcal share one line; the long macro line wraps beneath, so nothing needs sideways scroll.
+    .daily-log-row-main {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .daily-log-row-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .daily-log-row-amount,
+    .daily-log-row-cal {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+
+    .daily-log-row-cal {
+      font-weight: 600;
+    }
+
+    .daily-log-row-macros {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--fork-muted);
+    }
+
+    // "From pantry" (D12): text plus an outline, so it never relies on colour alone.
+    .daily-log-row-source {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 0 6px;
+      border: 1px solid var(--fork-accent-text);
+      border-radius: 999px;
+      color: var(--fork-accent-text);
+      font-size: 0.7rem;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    // Nutrition Status tags (D12) beside the name: text plus an outline, never colour alone.
+    .daily-log-row-status {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 0 6px;
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      line-height: 1.5;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .daily-log-row-status--estimated {
+      color: var(--fork-warning-text);
+      background: color-mix(in srgb, var(--fork-warning) 14%, transparent);
+    }
+
+    .daily-log-row-status--incomplete {
+      color: var(--fork-danger-text);
+      background: color-mix(in srgb, var(--fork-danger) 12%, transparent);
+    }
+
+    .daily-log-meal-add {
+      align-self: flex-start;
+      border-radius: 8px;
+      border: 1px dashed var(--fork-accent);
+      background: transparent;
+      color: var(--fork-accent);
+      padding: 8px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background-color 120ms ease;
+
+      &:hover {
+        background: var(--accent-hover);
+      }
+    }
+  }
+
+  .daily-log-error {
+    color: var(--fork-danger-text);
+    margin: 8px 0 0;
+    font-size: 14px;
+  }
+
+  .daily-log-error {
+    color: var(--fork-danger-text, var(--fork-text));
+    text-align: center;
+  }
+
+  .daily-log-empty {
+    color: var(--fork-muted);
+    padding: 24px;
+    text-align: center;
+    border: 1px dashed var(--fork-border);
+    border-radius: 12px;
+  }
+
+  @media (max-width: 640px) {
+    padding: 16px;
+
+    .daily-log-total {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+  }
+}
+
+// The log dialog's backdrop. The 60px sticky toolbar sits under the dimmed mask, so pad the mask to
+// frame the dialog below the header (top) and above the floating "Report an issue" button (bottom).
+// Declared at the top level because the mask is portaled to <body> too.
+.p-dialog-mask.log-food-mask {
+  --log-dialog-top: 76px;
+  --log-dialog-bottom: 72px;
+  box-sizing: border-box;
+  padding: var(--log-dialog-top) 12px var(--log-dialog-bottom);
+
+  // Short (landscape phone) viewports: the feedback button sits in the bottom-right corner, so reserve
+  // a right-hand band for it instead of a bottom one, which leaves height for more than four results.
+  @media (max-height: 600px) {
+    --log-dialog-top: 62px;
+    --log-dialog-bottom: 6px;
+    padding-right: 180px;
+  }
+}
+
+// The log dialog is portaled to <body> by PrimeReact, outside the `.daily-log` tree, so its styles
+// live at the top level rather than nested under `.daily-log`.
+.log-food-dialog {
+  &.p-dialog {
+    margin: 0;
+    max-height: 100%;
+  }
+
+  .p-dialog-content {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .log-food-picker,
+  .log-food-confirm {
+    min-height: 0;
+  }
+
+  .log-food-picker {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    gap: 12px;
+  }
+
+  .log-food-search {
+    width: 100%;
+  }
+
+  // The results list takes whatever height the dialog has left (the dialog is capped to the padded mask)
+  // and scrolls inside it, so the header and search box stay put.
+  .log-food-results {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    border: 1px solid var(--fork-border);
+    border-radius: 8px;
+  }
+
+  .log-food-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li:last-child .log-food-item {
+      border-bottom: none;
+    }
+  }
+
+  // Group header ("Foods", "Products"): the same accent label as the grouped autocompletes (#524, theme.scss
+  // `.p-autocomplete-item-group`), which only applies inside an autocomplete panel.
+  .log-food-group {
+    margin: 0;
+    padding: 8px 12px 4px;
+    color: var(--fork-accent-text);
+    border-bottom: 1px solid var(--fork-border);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+
+  }
+
+  .log-food-section + .log-food-section {
+    margin-top: 4px;
+  }
+
+  // A Prepared Meal's confirm step: the computed calories and what is left, shown before saving (#133).
+  .log-food-calories {
+    margin: 12px 0 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--fork-text);
+  }
+
+  .log-food-take-note {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--fork-muted);
+  }
+
+  // "Take from pantry" checkbox on the confirm step; the label wraps on a narrow dialog.
+  .log-food-take {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0 0;
+    font-size: 14px;
+    cursor: pointer;
+
+    input {
+      flex: 0 0 auto;
+      margin-top: 3px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--fork-accent);
+    }
+
+    span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .log-food-hint,
+  .log-food-empty {
+    margin: 0;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--fork-muted);
+  }
+
+  .log-food-hint {
+    border-top: 1px solid var(--fork-border);
+  }
+
+  // No panel of its own: the strip sits on the dialog surface.
+  .log-food-empty {
+    background: transparent;
+    text-align: center;
+
+    a {
+      color: var(--fork-accent);
+    }
+  }
+
+  // Muted helper text under the search box while the query is too short to search the catalog.
+  .log-food-short-hint {
+    margin: 0;
+    font-size: 13px;
+    color: var(--fork-muted);
+  }
+
+  .log-food-search-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-left: 3px solid var(--fork-danger);
+    border-radius: 4px;
+    background: var(--fork-danger-bg);
+    color: var(--fork-text);
+    font-size: 14px;
+  }
+
+  .log-food-retry {
+    border: 1px solid var(--fork-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--fork-accent);
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .log-food-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    text-align: left;
+    padding: 12px;
+    border: none;
+    border-bottom: 1px solid var(--fork-border);
+    background: transparent;
+    color: var(--fork-text);
+    font-family: inherit;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+
+    &:hover {
+      background: var(--accent-hover);
+    }
+  }
+
+  .log-food-item-name {
+    font-size: 15px;
+  }
+
+  .log-food-item-macros {
+    font-size: 12px;
+    color: var(--fork-muted);
+  }
+
+  // Macros left, the info-only "N variants" label right (#574).
+  .log-food-item-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .log-food-item-variants {
+    flex: none;
+    font-size: 12px;
+    color: var(--fork-muted);
+  }
+
+  // Scrolls on its own if the amount step is taller than the space the dialog has.
+  .log-food-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-width: 0;
+  }
+
+  .daily-log-error {
+    color: var(--fork-danger-text);
+    margin: 0;
+    font-size: 14px;
+  }
+
+  .log-food-warning {
+    margin: 0;
+    padding: 8px 12px;
+    border-left: 3px solid var(--fork-warning);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--fork-warning) 12%, transparent);
+    color: var(--fork-text);
+    font-size: 14px;
+  }
+
+  // Estimate nutrition (ADR-0025 amendment): the entry's own macros, typed when they cannot be computed.
+  .log-food-estimate-button {
+    align-self: flex-start;
+    border: 1px solid var(--fork-accent);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--fork-accent);
+    padding: 8px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .log-food-estimate {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 12px;
+    min-width: 0;
+    border: 1px solid var(--fork-border);
+    border-radius: 8px;
+
+    legend {
+      padding: 0 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--fork-text);
+    }
+
+    .log-food-estimate-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+      gap: 10px;
+    }
+
+    .log-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+
+      span {
+        font-size: 12px;
+        color: var(--fork-muted);
+      }
+
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 12px;
+        font-size: 14px;
+      }
+    }
+
+    .log-food-take-note {
+      margin: 0;
+    }
+  }
+
+  .log-food-back {
+    align-self: flex-start;
+    border: none;
+    background: transparent;
+    color: var(--fork-accent);
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .log-food-selected {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--fork-text);
+    overflow-wrap: anywhere;
+  }
+
+  .log-food-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+
+    // Permanent room for QuantityInput's out-of-flow hint under the Amount box (rows wrap on narrow dialogs).
+    &:has(.quantity-input-hint) {
+      row-gap: 18px;
+    }
+
+    .log-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1 1 0;
+      // Without this a long unit name sets the field's minimum width and pushes the row past the dialog (#264, #265).
+      min-width: min(100%, 8rem);
+
+      &.log-field--slot {
+        flex-basis: 100%;
+      }
+
+      span {
+        font-size: 12px;
+        color: var(--fork-muted);
+      }
+
+      // The red asterisk on a required field (Meal slot, #638).
+      .log-field-required {
+        color: var(--fork-danger-text);
+      }
+
+      // The fixed unit of a Prepared Meal ("servings"), in the Unit field's place.
+      .log-field-static {
+        font-size: 16px;
+        color: var(--fork-text);
+        padding: 8px 0;
+      }
+
+      // Match Amount (InputNumber) and Unit (Dropdown) heights — same pattern as shoppingList.scss.
+      .p-inputnumber,
+      .p-dropdown {
+        width: 100%;
+      }
+
+      .p-inputnumber-input,
+      .p-dropdown .p-dropdown-label {
+        font-size: 14px;
+        line-height: normal;
+        padding: 10px 12px;
+
+        // iOS Safari zooms on focus below 16px (#274); beats the 14px above, touch only.
+        @media (pointer: coarse) {
+          font-size: 16px;
+        }
+      }
+
+      .p-dropdown {
+        padding: 0;
+        max-width: 100%;
+        min-width: 0;
+      }
+
+      // A very long unit name wraps inside the select (and its options) instead of widening the row, so the full text stays readable.
+      .p-dropdown .p-dropdown-label {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+    }
+  }
+
+  .log-food-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  @media (max-height: 600px) {
+    // Doubled class so these beat modal.scss's `.app-modal .p-dialog-*` regardless of load order.
+    &.app-modal .p-dialog-header {
+      padding: 6px 14px;
+    }
+
+    &.app-modal .p-dialog-content {
+      padding: 8px 14px;
+      gap: 6px;
+    }
+
+    .log-food-picker {
+      gap: 6px;
+    }
+
+    // The Amount hint's room is always reserved, so tighten the confirm step to keep Cancel/Log in view.
+    .log-food-confirm {
+      gap: 8px;
+    }
+
+    .log-food-search {
+      padding-top: 6px;
+      padding-bottom: 6px;
+    }
+
+    .log-food-item {
+      padding: 3px 10px;
+      line-height: 1.15;
+    }
+  }
+
+  .log-food-cancel,
+  .log-food-submit {
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+
+  .log-food-cancel {
+    border: 1px solid var(--fork-border);
+    background: transparent;
+    color: var(--fork-text);
+  }
+
+  .log-food-submit {
+    border: 1px solid var(--fork-accent-solid);
+    background: var(--fork-accent-solid);
+    color: var(--fork-on-solid);
+  }
+}
+
+// The Unit and Meal slot lists float over the dialog from <body> (so opening one never changes the dialog's
+// height), hence their styles live outside .log-food-dialog.
+.log-food-list-panel {
+  // A very long unit name wraps inside its option instead of widening the list.
+  .p-dropdown-item {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  // Short windows: cap the list so it fits beside the trigger; it scrolls inside.
+  @media (max-height: 600px) {
+    .p-dropdown-items-wrapper {
+      max-height: 170px !important;
+    }
+
+    // Compact rows so the default four slots plus "No slot" show without scrolling the list.
+    .p-dropdown-item {
+      padding-top: 5px;
+      padding-bottom: 5px;
+    }
+  }
+}

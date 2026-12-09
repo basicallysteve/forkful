@@ -22,16 +22,16 @@ flowchart TD
     Orphan -->|"No"| WithFood["Entry returned with its Food"]
     NoFood --> Total
     WithFood --> Total["total = sum of the entries' frozen macros<br/>(no daily_logs table)"]
-    Total --> Group["Client groups entries by Meal Slot:<br/>one section per slot, then Other<br/>(unknown label) and Unsorted (no slot)"]
+    Total --> Group["Client groups entries by Meal Slot:<br/>one section per slot, then Other<br/>(label no longer in the set); no Unsorted group"]
 
-    Group --> Add["User picks a Food, amount, unit and optional slot<br/>in LogFoodDialog"]
+    Group --> Add["User picks a Food, amount, unit and slot<br/>in LogFoodDialog (slot defaults to the launch<br/>slot, else the User's first slot)"]
     Add --> Warn{"Unit resolves to the Food's serving?"}
     Warn -->|"No"| Notice["Dialog warns that calories cannot be calculated;<br/>logging is still allowed"]
     Warn -->|"Yes"| Submit
     Notice --> Submit["POST /api/log<br/>foodId, amount, unit, logDate, mealSlot"]
     Submit --> Auth{"Signed in?"}
     Auth -->|"No"| R401["401 Unauthorized"]
-    Auth -->|"Yes"| Valid{"foodId positive integer, amount above 0,<br/>unit non-empty, logDate real date,<br/>mealSlot null or 1 to 50 chars?"}
+    Auth -->|"Yes"| Valid{"foodId positive integer, amount above 0,<br/>unit non-empty, logDate real date,<br/>mealSlot present, 1 to 50 chars<br/>(missing, null or blank is a 400)?"}
     Valid -->|"No"| R400b["400 with the field message"]
     Valid -->|"Yes"| Create["createFoodLogEntry (inside taskRunner)"]
     Create --> FoodRow{"Food exists and is not soft-deleted?"}
@@ -130,9 +130,50 @@ flowchart TD
     Ok -->|"Offline or 500"| Keep["Dialog stays open with its values and shows an error"]
 ```
 
+## Logging a Prepared Meal
+
+A Prepared Meal row in **In your pantry** (a Pantry Item with `sourceType: 'recipe'`, matched by its Recipe name) opens a servings-only confirm step with the computed calories. One serving is the Recipe's total nutrition divided by the servings the User said they made (the Pantry Item's original size), not by Serves (ADR-0025 amendment, D4). The body is `sourceType: prepared_meal`, `pantryItemId`, `unit: serving`; any other unit, or a `foodId`/`productId`, is a 400.
+
+```mermaid
+flowchart TD
+    Pick["User picks a Prepared Meal in In your pantry"] --> Show["Confirm step: servings input,<br/>kcal = Recipe total / servings made x servings"]
+    Show --> Complete{"Recipe Nutrition Complete?"}
+    Complete -->|"No"| Partial["Shows a partial-count note"]
+    Complete -->|"Yes"| Save
+    Partial --> Save["POST /api/log<br/>sourceType prepared_meal, pantryItemId, amount, unit serving"]
+    Save --> Unit{"unit is serving?"}
+    Unit -->|"No"| R400["400 Invalid unit"]
+    Unit -->|"Yes"| Find{"Live pantry item of this user,<br/>sourceType recipe, Recipe row exists?"}
+    Find -->|"No"| R404["404"]
+    Find -->|"Yes"| Made{"servings made > 0?"}
+    Made -->|"No"| R400b["400 no servings made, nothing logged"]
+    Made -->|"Yes"| Total["loadRecipeTotals: sum the Ingredients' macros<br/>(a soft-deleted Recipe still counts)"]
+    Total --> Tx["One transaction: deduct servings floored at 0,<br/>remove the item if it reached 0 (Undo toast),<br/>insert entry with recipe_id, pantry_item_id,<br/>nutrition_status complete or incomplete"]
+    Tx --> R201["201 entry plus clearedPantryItems.<br/>Raw ingredient Pantry Items are never touched"]
+```
+
+## Estimating nutrition
+
+When an entry's nutrition cannot be fully computed, the confirm step offers **Estimate nutrition** (ADR-0025 amendment, D7/D9). That is a Prepared Meal whose Recipe is not Nutrition Complete, or a Food or Product logged in a unit with no weight or volume. The five macros are prefilled with what could be computed; calories are required, the others are optional (blank is 0), and none may be negative. The estimate is for the whole amount logged, applies to that entry only, and is never written back to the Recipe, Food or Product. Remaining-budget sums count every entry's frozen macros whatever its status (ADR-0026).
+
+```mermaid
+flowchart TD
+    Pick["Confirm step knows nutrition is incomplete"] --> Offer["Estimate nutrition button"]
+    Offer -->|"Skip, or never opened"| Plain["POST /api/log without estimatedMacros"]
+    Offer -->|"Opened: five macros prefilled,<br/>Log disabled while calories blank"| Typed["POST /api/log with estimatedMacros"]
+    Plain --> Inc["Entry saved with nutrition_status incomplete<br/>and the partial macros"]
+    Typed --> Valid{"calories present, no negatives?"}
+    Valid -->|"No"| R400["400, nothing logged"]
+    Valid -->|"Yes"| Comp{"Source's macros can be computed?"}
+    Comp -->|"Yes (Complete source)"| R400b["400, nothing logged"]
+    Comp -->|"No"| Est["Entry saved with nutrition_status estimated<br/>and the typed macros; Recipe, Food and Product unchanged"]
+    Inc --> Rows["Daily Log row tagged Nutrition incomplete;<br/>day total says incomplete"]
+    Est --> Rows2["Daily Log row tagged Est.;<br/>day total says includes estimates"]
+```
+
 ## Notes
 
 - The macros are frozen when the entry is created and never recomputed on read, so editing a Food later does not change past totals (ADR-0025, Decision 2).
-- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code today writes `source_type = food` or `product`, and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. `recipe_id`, `pantry_item_id` and `nutrition_status` (`complete`, `estimated`, `incomplete`; default `complete`) exist in the schema, but only `pantry_item_id` is written today (when the request carries `pantryItemId`) and no deducted amount is stored (#301). All three are `ON DELETE SET NULL` or defaulted. This diagram shows what runs today.
+- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code writes `source_type = food`, `product` or `prepared_meal` (the last also writes `recipe_id`; #133), and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. `recipe_id`, `pantry_item_id` and `nutrition_status` (`complete`, `estimated`, `incomplete`; default `complete`) exist in the schema, but only `pantry_item_id` is written today (when the request carries `pantryItemId`) and no deducted amount is stored (#301). All three are `ON DELETE SET NULL` or defaulted. This diagram shows what runs today.
 - `food_id` is `ON DELETE SET NULL` and the entry survives on its frozen macros; `user_id` cascades, so deleting an account removes its log.
-- `meal_slot` is a text snapshot, not a foreign key: renaming or removing a slot in the profile never rewrites past entries, which then show under Other.
+- `meal_slot` is required (NOT NULL, #637) and a text snapshot, not a foreign key: renaming or removing a slot in the profile never rewrites past entries, which then show under Other. Migration 0046 backfilled older slot-less rows to the owner's first slot (Breakfast when the User had none).

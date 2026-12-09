@@ -1,0 +1,542 @@
+import { eq, and, isNull, isNotNull, asc, desc, ilike, sql, gte, lte, notInArray, or } from 'drizzle-orm'
+import { db } from '@/db'
+import { MIN_CATALOG_SEARCH_LENGTH } from '@/utils/logSearch'
+import { foodLogEntries, foods, products, pantryItems } from '@/db/schema'
+import { loadRecipeTotals } from '@/lib/recipeTotals'
+import type { Food } from '@/types/Food'
+import type { Product } from '@/types/Product'
+import type { DailyLog, FoodLogEntry, LoggableSearchResult, LoggableSuggestion, Macros } from '@/types/FoodLogEntry'
+import { mapFood, mapProduct } from '@/lib/foodMappers'
+import { searchProductGroups } from '@/lib/products'
+import { clearUsedUpPantryItems, readFillLevelItems, applyFillLevelChanges } from '@/lib/pantry'
+import type { ClearedPantryItem, FillLevel, FillLevelChange } from '@/types/PantryItem'
+import { dbSpan } from '@/lib/sentry/dbSpan'
+import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
+import { allowedUnitsForFood } from '@/utils/unitConversion'
+import { convertFoodAmount, unitsForPantryItem } from '@/utils/convertFoodAmount'
+import { macrosFor } from '@/utils/foodNutrition'
+import { ZERO_MACROS, sumMacros } from '@/utils/macros'
+import { round2 } from '@/utils/number'
+import { preparedMealServingMacros } from '@/utils/preparedMealNutrition'
+
+function mapEntry(row: typeof foodLogEntries.$inferSelect, food: Food | null, product: Product | null = null): FoodLogEntry {
+  return {
+    id: row.id,
+    sourceType: row.sourceType,
+    foodId: row.foodId ?? null,
+    food,
+    productId: row.productId ?? null,
+    product,
+    nameSnapshot: row.nameSnapshot ?? null,
+    nutritionStatus: row.nutritionStatus,
+    amount: Number(row.amount),
+    unit: row.unit ?? null,
+    calories: Number(row.calories),
+    protein: Number(row.protein),
+    carbs: Number(row.carbs),
+    fat: Number(row.fat),
+    fiber: Number(row.fiber),
+    logDate: row.logDate,
+    mealSlot: row.mealSlot,
+    pantryItemId: row.pantryItemId ?? null,
+    recipeId: row.recipeId ?? null,
+    dateAdded: row.dateAdded,
+  }
+}
+
+/**
+ * Compute the five frozen macros for logging `amount` of `unit` of a Food, by scaling the Food's
+ * per-serving nutrition uniformly (see ADR-0025 Decision 2). Returns all-zero macros when the amount
+ * can't be resolved to the Food's serving unit — logging never blocks on an uncalibrated unit, it
+ * records zero (the flow is expected to offer calibration before reaching this point).
+ */
+export function computeFrozenMacros(food: Food | Product, amount: number, unit: string): Macros {
+  const macros = macrosFor(food, amount, unit)
+  if (macros === null) return { ...ZERO_MACROS }
+  return {
+    calories: round2(macros.calories),
+    protein: round2(macros.protein),
+    carbs: round2(macros.carbs),
+    fat: round2(macros.fat),
+    fiber: round2(macros.fiber),
+  }
+}
+
+export type CreateFoodLogEntryData = {
+  userId: number
+  // Exactly one source: a Food or a Product.
+  foodId?: number
+  productId?: number
+  amount: number
+  unit: string
+  // The user-local calendar day (YYYY-MM-DD), derived on the client and sent with the write.
+  logDate: string
+  // Required Meal Slot label snapshot (#637); a label no longer in the User's set is still accepted.
+  mealSlot: string
+  // Optional Pantry Item to take from (D2/D11, ADR-0025 amendment). The converted amount is deducted in
+  // the same transaction as the insert; nothing about the deduction is stored on the entry.
+  pantryItemId?: number
+  // Estimated Nutrition typed for this entry only (D7/D9); valid only when the macros cannot be computed.
+  estimatedMacros?: Macros
+}
+
+export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {
+  // Resolve the source: a live Food or a live Product (both carry the Serving Definition, ADR-0028).
+  let food: Food | null = null
+  let product: Product | null = null
+  if (data.productId != null) {
+    const [productRow] = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.id, data.productId), isNull(products.dateDeleted)))
+    if (!productRow) throw new Error('Product not found')
+    product = mapProduct(productRow)
+  } else {
+    const [foodRow] = await db
+      .select()
+      .from(foods)
+      .where(and(eq(foods.id, data.foodId!), isNull(foods.dateDeleted)))
+    if (!foodRow) throw new Error('Food not found')
+    food = mapFood(foodRow)
+  }
+  const source = (product ?? food)!
+
+  // Reject a unit the source doesn't offer. An offered-but-uncalibrated custom unit still logs (zero
+  // macros, per ADR-0025 — logging is never a dead end); an entirely unknown unit is a bad request.
+  const allowed = allowedUnitsForFood(source)
+  // Taking from a Pantry Item also accepts the units that convert to its unit; that is checked below.
+  if (data.pantryItemId == null && allowed.length > 0 && !allowed.includes(data.unit)) {
+    throw new Error('Invalid unit')
+  }
+
+  // Complete when the amount resolves to the source's serving unit; an estimate is only for the rest.
+  const computable = macrosFor(source, data.amount, data.unit) !== null
+  if (data.estimatedMacros && computable) throw new Error('Estimate not allowed')
+  const macros = data.estimatedMacros ?? computeFrozenMacros(source, data.amount, data.unit)
+  const nutritionStatus = computable ? 'complete' : data.estimatedMacros ? 'estimated' : 'incomplete'
+
+  let clearedPantryItems: ClearedPantryItem[] = []
+  let levelChanges: FillLevelChange[] = []
+  const row = await db.transaction(async (tx) => {
+    if (data.pantryItemId != null) {
+      // Ownership and liveness first (404), then the source match (400), then unit conversion (400).
+      // Frozen and expired items are deducted like any other; frozenDate is never touched.
+      const [item] = await tx
+        .select()
+        .from(pantryItems)
+        .where(and(
+          eq(pantryItems.id, data.pantryItemId),
+          eq(pantryItems.userId, data.userId),
+          isNull(pantryItems.dateDeleted),
+        ))
+      if (!item) throw new Error('Pantry item not found')
+      const matches = product ? item.productId === product.id : item.foodId === food!.id
+      if (!matches) throw new Error('Pantry item does not match')
+      if (!allowed.includes(data.unit) && !(item.currentSizeUnit && unitsForPantryItem(source, item.currentSizeUnit).includes(data.unit))) {
+        throw new Error('Invalid unit')
+      }
+      const converted = item.currentSizeUnit
+        ? convertFoodAmount(source, data.amount, data.unit, item.currentSizeUnit)
+        : null
+      if (converted === null) throw new Error('Unit not convertible to pantry item')
+      const before = await readFillLevelItems(tx, data.userId, [item.id])
+      // Atomic floor at 0: a short pantry is allowed and is not recorded (ADR-0025 amendment).
+      await tx
+        .update(pantryItems)
+        .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(Math.round(converted * 1e6) / 1e6)})` })
+        .where(eq(pantryItems.id, item.id))
+      // A Fill Level item moves to its new level (ADR-0038); an Exact item is not in `before`.
+      levelChanges = await applyFillLevelChanges(tx, before)
+      // Taking the rest uses the item up: remove it in this transaction (#555). The entry keeps its
+      // pantryItemId, so the ledger is unchanged (ADR-0025).
+      clearedPantryItems = await clearUsedUpPantryItems(tx, data.userId, [item.id])
+    }
+
+    const [inserted] = await tx
+      .insert(foodLogEntries)
+      .values({
+        pantryItemId: data.pantryItemId ?? null,
+        userId: data.userId,
+        sourceType: product ? 'product' : 'food',
+        foodId: food ? food.id : null,
+        productId: product ? product.id : null,
+        nameSnapshot: source.name,
+        nutritionStatus,
+        amount: String(data.amount),
+        unit: data.unit,
+        calories: String(macros.calories),
+        protein: String(macros.protein),
+        carbs: String(macros.carbs),
+        fat: String(macros.fat),
+        fiber: String(macros.fiber),
+        logDate: data.logDate,
+        mealSlot: data.mealSlot,
+      })
+      .returning()
+    return inserted
+  })
+
+  return { ...mapEntry(row, food, product), clearedPantryItems, levelChanges }
+}
+
+export type CreatePreparedMealLogEntryData = {
+  userId: number
+  // The Prepared Meal: a live pantry item of this user with sourceType 'recipe'.
+  pantryItemId: number
+  amount: number
+  unit: string
+  logDate: string
+  mealSlot: string
+  // Estimated Nutrition for the whole amount logged; valid only for a Recipe that is not Nutrition Complete.
+  estimatedMacros?: Macros
+}
+
+/**
+ * Log servings of a Prepared Meal (#133, ADR-0025 amendment). One serving is the source Recipe's total
+ * nutrition divided by the servings the User said they made (the item's original size), not by Serves. The
+ * Recipe may be soft-deleted. A Recipe that is not Nutrition Complete logs its partial total as
+ * 'incomplete'. The servings are deducted (floored at 0) in the same transaction; raw ingredients are never
+ * touched, and the deduction is not stored on the entry.
+ */
+export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {
+  if (data.unit !== 'serving') throw new Error('Invalid unit')
+  let clearedPantryItems: ClearedPantryItem[] = []
+  const row = await db.transaction(async (tx) => {
+    const [item] = await tx
+      .select()
+      .from(pantryItems)
+      .where(and(
+        eq(pantryItems.id, data.pantryItemId),
+        eq(pantryItems.userId, data.userId),
+        eq(pantryItems.sourceType, 'recipe'),
+        isNull(pantryItems.dateDeleted),
+      ))
+    if (!item) throw new Error('Pantry item not found')
+    if (item.recipeId == null) throw new Error('Recipe not found')
+    // Without a positive servings made there is no per-serving size: refuse rather than log 0 kcal.
+    if (!(Number(item.originalSizeAmount) > 0)) throw new Error('Prepared meal has no servings made')
+    const totals = await loadRecipeTotals([item.recipeId])
+    const recipeTotal = totals.get(item.recipeId)
+    if (!recipeTotal) throw new Error('Recipe not found')
+    if (data.estimatedMacros && recipeTotal.nutritionComplete) throw new Error('Estimate not allowed')
+    const macros = data.estimatedMacros ?? preparedMealServingMacros(recipeTotal.total, Number(item.originalSizeAmount), data.amount)
+
+    await tx
+      .update(pantryItems)
+      .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(data.amount)})` })
+      .where(eq(pantryItems.id, item.id))
+    clearedPantryItems = await clearUsedUpPantryItems(tx, data.userId, [item.id])
+
+    const [inserted] = await tx
+      .insert(foodLogEntries)
+      .values({
+        userId: data.userId,
+        sourceType: 'prepared_meal',
+        recipeId: item.recipeId,
+        pantryItemId: item.id,
+        nameSnapshot: item.recipeNameSnapshot,
+        nutritionStatus: recipeTotal.nutritionComplete ? 'complete' : data.estimatedMacros ? 'estimated' : 'incomplete',
+        amount: String(data.amount),
+        unit: 'serving',
+        calories: String(macros.calories),
+        protein: String(macros.protein),
+        carbs: String(macros.carbs),
+        fat: String(macros.fat),
+        fiber: String(macros.fiber),
+        logDate: data.logDate,
+        mealSlot: data.mealSlot,
+      })
+      .returning()
+    return inserted
+  })
+  // A Prepared Meal never has a Fill Level (ADR-0038), so there is nothing to change.
+  return { ...mapEntry(row, null), clearedPantryItems, levelChanges: [] }
+}
+
+/**
+ * The Daily Log for a single user-local day — a derived view (no daily_logs table). Returns the day's
+ * live (non-deleted) entries oldest-first plus their summed macro total, computed on the fly from each
+ * entry's frozen macros.
+ */
+export async function getDailyLog(userId: number, logDate: string): Promise<DailyLog> {
+  const rows = await db
+    .select()
+    .from(foodLogEntries)
+    .leftJoin(foods, eq(foodLogEntries.foodId, foods.id))
+    .leftJoin(products, eq(foodLogEntries.productId, products.id))
+    .where(and(
+      eq(foodLogEntries.userId, userId),
+      eq(foodLogEntries.logDate, logDate),
+      isNull(foodLogEntries.dateDeleted),
+    ))
+    .orderBy(asc(foodLogEntries.dateAdded), asc(foodLogEntries.id))
+
+  // A soft-deleted referent (dateDeleted set) is treated as absent: the entry stands on its frozen
+  // macros with food = null, per the FoodLogEntry contract — never leak a hidden Food into the UI.
+  const entries = rows.map((r) =>
+    mapEntry(
+      r.food_log_entries,
+      r.foods && !r.foods.dateDeleted ? mapFood(r.foods) : null,
+      r.products && !r.products.dateDeleted ? mapProduct(r.products) : null,
+    )
+  )
+  return { logDate, entries, total: sumMacros(entries) }
+}
+
+/**
+ * The distinct days in [from, to] (YYYY-MM-DD, inclusive) on which the user has at least one live entry,
+ * oldest first. Drives the Daily Log calendar's dots; uses the (user_id, log_date, date_deleted) index.
+ */
+export async function getLoggedDates(userId: number, from: string, to: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ logDate: foodLogEntries.logDate })
+    .from(foodLogEntries)
+    .where(and(
+      eq(foodLogEntries.userId, userId),
+      gte(foodLogEntries.logDate, from),
+      lte(foodLogEntries.logDate, to),
+      isNull(foodLogEntries.dateDeleted),
+    ))
+    .orderBy(asc(foodLogEntries.logDate))
+  return rows.map((r) => r.logDate)
+}
+
+/**
+ * Soft-delete one of the user's log entries (sets `dateDeleted`). Returns false when there is no such
+ * live entry for this user, so a missing id and someone else's id are indistinguishable (404).
+ * Pantry stock is never touched: the ledger is decoupled from the pantry (ADR-0025).
+ */
+export async function deleteFoodLogEntry(id: number, userId: number): Promise<boolean> {
+  const rows = await db
+    .update(foodLogEntries)
+    .set({ dateDeleted: new Date() })
+    .where(and(eq(foodLogEntries.id, id), eq(foodLogEntries.userId, userId), isNull(foodLogEntries.dateDeleted)))
+    .returning({ id: foodLogEntries.id })
+  return rows.length > 0
+}
+
+/** Undo a soft-delete (clears `dateDeleted`). Returns the entry, or null when the user has no deleted entry with this id. */
+export async function restoreFoodLogEntry(id: number, userId: number): Promise<FoodLogEntry | null> {
+  const rows = await db
+    .update(foodLogEntries)
+    .set({ dateDeleted: null })
+    .where(and(eq(foodLogEntries.id, id), eq(foodLogEntries.userId, userId), isNotNull(foodLogEntries.dateDeleted)))
+    .returning()
+  if (rows.length === 0) return null
+  const [foodRow] = rows[0].foodId
+    ? await db.select().from(foods).where(and(eq(foods.id, rows[0].foodId), isNull(foods.dateDeleted)))
+    : []
+  const [productRow] = rows[0].productId
+    ? await db.select().from(products).where(and(eq(products.id, rows[0].productId), isNull(products.dateDeleted)))
+    : []
+  return mapEntry(rows[0], foodRow ? mapFood(foodRow) : null, productRow ? mapProduct(productRow) : null)
+}
+
+const SEARCH_LIMIT = 20
+
+// Suggestions (#525): the most often logged items for a Meal Slot over the last 30 days, at most 8.
+export const SUGGESTION_WINDOW_DAYS = 30
+export const MAX_SUGGESTIONS = 8
+
+/**
+ * The user's suggested Foods and Products for one Meal Slot, most often logged first and, on a tie, the
+ * most recently logged first. One aggregate query over this user's live entries in the window (it uses the
+ * (user_id, log_date, date_deleted) index), grouped per item, with LIMIT. `last*` come from the item's
+ * newest entry. Soft-deleted entries and items and Parent Foods are left out. A non-empty `phrase` keeps
+ * only the items whose name matches, before the cap. No slot, no suggestions.
+ * The window starts SUGGESTION_WINDOW_DAYS before the user's local `today` (YYYY-MM-DD, sent by the client),
+ * the same day basis as `log_date`; without a valid one it falls back to the server's UTC date.
+ */
+async function getSuggestions(userId: number, slot: string | undefined, phrase: string, today?: string): Promise<LoggableSuggestion[]> {
+  if (!slot) return []
+  const base = today && /^\d{4}-\d{2}-\d{2}$/.test(today) && !Number.isNaN(Date.parse(today)) ? new Date(`${today}T00:00:00Z`) : new Date()
+  base.setUTCDate(base.getUTCDate() - SUGGESTION_WINDOW_DAYS)
+  const since = base.toISOString().slice(0, 10)
+  const newestFirst = sql`ORDER BY ${foodLogEntries.dateAdded} DESC, ${foodLogEntries.id} DESC`
+  const times = sql<number>`count(*)`
+  const lastLogged = sql`max(${foodLogEntries.dateAdded})`
+  const rows = await db
+    .select({
+      food: foods,
+      product: products,
+      lastAmount: sql<string>`(array_agg(${foodLogEntries.amount} ${newestFirst}))[1]`,
+      lastUnit: sql<string | null>`(array_agg(${foodLogEntries.unit} ${newestFirst}))[1]`,
+      lastLogDate: sql<string>`(array_agg(${foodLogEntries.logDate}::text ${newestFirst}))[1]`,
+    })
+    .from(foodLogEntries)
+    .leftJoin(foods, eq(foodLogEntries.foodId, foods.id))
+    .leftJoin(products, eq(foodLogEntries.productId, products.id))
+    .where(and(
+      eq(foodLogEntries.userId, userId),
+      gte(foodLogEntries.logDate, since),
+      isNull(foodLogEntries.dateDeleted),
+      eq(foodLogEntries.mealSlot, slot),
+      or(
+        and(isNotNull(foodLogEntries.foodId), isNull(foods.dateDeleted), eq(foods.isParent, false), phrase ? buildWordAndCondition(phrase) ?? undefined : undefined),
+        and(isNotNull(foodLogEntries.productId), isNull(products.dateDeleted), phrase ? ilike(products.name, `%${phrase}%`) : undefined),
+      ),
+    ))
+    .groupBy(foods.id, products.id)
+    .orderBy(desc(times), desc(lastLogged))
+    .limit(MAX_SUGGESTIONS)
+  return rows.map((r) => {
+    const product = r.product ? mapProduct(r.product) : null
+    const food = product == null && r.food ? mapFood(r.food) : null
+    return { name: (product ?? food)!.name, food, product, lastAmount: Number(r.lastAmount), lastUnit: r.lastUnit, lastLogDate: r.lastLogDate, pantry: null, pantryTotal: null }
+  })
+}
+
+type StockRow = { id: number; foodId: number | null; productId: number | null; amount: string | number; unit: string | null; fillLevel: FillLevel | null; expirationDate: Date | null; frozenDate: Date | null }
+
+/**
+ * Gives each suggestion its soonest-expiring stocked Pantry Item (no date last, then lowest id; the order
+ * #539 uses), from the stock read searchLoggables already did, plus `pantryTotal`: the amount across all
+ * its stocked batches, summed in the soonest batch's unit. A batch in another unit is converted with
+ * convertFoodAmount; one that cannot convert (no Density or calibration) is left out, so the total is the
+ * convertible amount only. A Product matches its own items; a Food the items with no Product.
+ */
+function attachStock(suggested: LoggableSuggestion[], stockRows: StockRow[]): LoggableSuggestion[] {
+  const order = [...stockRows].sort((a, b) =>
+    (a.expirationDate?.getTime() ?? Infinity) - (b.expirationDate?.getTime() ?? Infinity) || a.id - b.id)
+  return suggested.map((s) => {
+    const matches = order.filter((r) => (s.product ? r.productId === s.product.id : r.productId == null && r.foodId === s.food!.id))
+    const item = matches[0]
+    if (!item) return s
+    const unit = item.unit ?? null
+    const source = s.product ?? s.food!
+    const pantryTotal = round2(matches.reduce((sum, r) => {
+      const amount = Number(r.amount)
+      if ((r.unit ?? null) === unit) return sum + amount
+      if (!unit || !r.unit) return sum
+      const converted = convertFoodAmount(source, amount, r.unit, unit)
+      return converted === null ? sum : sum + converted
+    }, 0))
+    return {
+      ...s,
+      pantryTotal,
+      pantry: {
+        pantryItemId: item.id,
+        name: s.name,
+        food: s.food,
+        product: s.product,
+        amountLeft: Number(item.amount),
+        unit: item.unit ?? null,
+        fillLevel: item.fillLevel ?? null,
+        expirationDate: item.expirationDate ? item.expirationDate.toISOString() : null,
+        frozen: item.frozenDate != null,
+      },
+    }
+  })
+}
+
+/**
+ * The Log food search, in three groups (#539). `pantry`: one row per live Pantry Item of this user with
+ * stock left (quantity > 0) whose Food or Product matches `q`, soonest-expiring first (no date last);
+ * expired and frozen items are listed. `foods` and `products`: the other matches, so a Food or Product
+ * the user has in stock appears only in `pantry` (a Product in the pantry does not lift its linked Food).
+ * `suggested` (#525) comes first: see getSuggestions; it needs a `slot`.
+ * An empty query returns only `suggested` and `pantry` (all stocked items), and nothing when both are empty.
+ * A query of 1 or 2 characters (trimmed) returns only the pantry matches: the catalog is not searched
+ * (a trigram index cannot serve it).
+ *
+ * Shape (#554): one uncorrelated read of the user's stocked ids, one pantry read joined to its Food or
+ * Product, and the catalog reads with a LIMIT. No per-row correlated subquery.
+ */
+export async function searchLoggables(userId: number, q: string, slot?: string, today?: string): Promise<LoggableSearchResult> {
+  const phrase = q.trim()
+  // The suggestions run beside the stock read; they need nothing from it.
+  const suggestedPromise = dbSpan('log.search.suggestions', () => getSuggestions(userId, slot, phrase, today))
+
+  const stockWhere = and(
+    eq(pantryItems.userId, userId),
+    isNull(pantryItems.dateDeleted),
+    sql`${pantryItems.currentSizeAmount} > 0`,
+  )
+  const stockRows = await dbSpan('log.search.stock', () => db
+    .select({ id: pantryItems.id, foodId: pantryItems.foodId, productId: pantryItems.productId, amount: pantryItems.currentSizeAmount, unit: pantryItems.currentSizeUnit, fillLevel: pantryItems.fillLevel, expirationDate: pantryItems.expirationDate, frozenDate: pantryItems.frozenDate })
+    .from(pantryItems)
+    .where(stockWhere))
+  const suggested = attachStock(await suggestedPromise, stockRows)
+  const stockedFoodIds = [...new Set(stockRows.flatMap((r) => (r.foodId == null ? [] : [r.foodId])))]
+  const stockedProductIds = [...new Set(stockRows.flatMap((r) => (r.productId == null ? [] : [r.productId])))]
+  if (stockRows.length === 0 && !phrase) return { suggested, pantry: [], foods: [], products: [] }
+
+  // 1-2 characters search the pantry only (see MIN_CATALOG_SEARCH_LENGTH).
+  const searchCatalog = phrase.length >= MIN_CATALOG_SEARCH_LENGTH
+
+  const foodMatch = phrase ? buildWordAndCondition(phrase) ?? undefined : undefined
+  const productMatch = phrase ? ilike(products.name, `%${phrase}%`) : undefined
+  const foodOrder = phrase ? buildRelevanceOrderBy(phrase) : [asc(foods.name)]
+
+  const pantryRows = stockRows.length === 0 ? [] : await dbSpan('log.search.pantry', () => db
+    .select({ item: pantryItems, food: foods, product: products })
+    .from(pantryItems)
+    .leftJoin(foods, eq(pantryItems.foodId, foods.id))
+    .leftJoin(products, eq(pantryItems.productId, products.id))
+    .where(and(
+      stockWhere,
+      or(
+        and(isNotNull(pantryItems.productId), isNull(products.dateDeleted), productMatch),
+        and(isNull(pantryItems.productId), isNotNull(pantryItems.foodId), isNull(foods.dateDeleted), foodMatch),
+        // A Prepared Meal has no Food or Product: it matches by the Recipe name it was made under.
+        and(eq(pantryItems.sourceType, 'recipe'), phrase ? ilike(pantryItems.recipeNameSnapshot, `%${phrase}%`) : undefined),
+      ),
+    ))
+    .orderBy(sql`${pantryItems.expirationDate} ASC NULLS LAST`, asc(pantryItems.id))
+    .limit(SEARCH_LIMIT))
+
+  // Per-serving nutrition for each Prepared Meal row, from its Recipe's total (one batch read).
+  const mealRecipeIds = [...new Set(pantryRows.flatMap(({ item }) => (item.sourceType === 'recipe' && item.recipeId != null ? [item.recipeId] : [])))]
+  const recipeTotals = await dbSpan('log.search.recipeTotals', () => loadRecipeTotals(mealRecipeIds))
+
+  // A name already shown under Suggested or In your pantry hides its whole group from Products (#574).
+  const shownProductNames = new Set([
+    ...suggested.flatMap((s) => (s.product ? [s.product.name.toLowerCase()] : [])),
+    ...pantryRows.flatMap(({ item, product }) => (item.productId != null && product ? [product.name.toLowerCase()] : [])),
+  ])
+
+  const [foodRows, productRows] = searchCatalog
+    ? await Promise.all([
+        dbSpan('log.search.foods', () => db.select().from(foods)
+          .where(and(isNull(foods.dateDeleted), foodMatch, stockedFoodIds.length ? notInArray(foods.id, stockedFoodIds) : undefined))
+          .orderBy(...foodOrder).limit(SEARCH_LIMIT)),
+        searchProductGroups(phrase, { userId, excludeIds: stockedProductIds, hiddenNames: shownProductNames }),
+      ])
+    : [[], []]
+
+  // A suggested Food or Product is listed once, in the suggestions (a stocked one with its stock).
+  const suggestedFoodIds = new Set(suggested.flatMap((s) => (s.food ? [s.food.id] : [])))
+  const suggestedProductIds = new Set(suggested.flatMap((s) => (s.product ? [s.product.id] : [])))
+  const inSuggested = (item: { productId: number | null; foodId: number | null }) =>
+    item.productId != null ? suggestedProductIds.has(item.productId) : item.foodId != null && suggestedFoodIds.has(item.foodId)
+
+  return {
+    suggested,
+    pantry: pantryRows.filter(({ item }) => !inSuggested(item)).map(({ item, food, product }) => {
+      const mappedProduct = item.productId != null && product ? mapProduct(product) : null
+      const mappedFood = mappedProduct == null && food ? mapFood(food) : null
+      const recipeTotal = item.sourceType === 'recipe' && item.recipeId != null ? recipeTotals.get(item.recipeId) : undefined
+      const preparedMeal = item.sourceType === 'recipe'
+        ? {
+            recipeId: item.recipeId!,
+            perServing: preparedMealServingMacros(recipeTotal?.total ?? ZERO_MACROS, Number(item.originalSizeAmount), 1),
+            nutritionStatus: recipeTotal?.nutritionComplete === true ? ('complete' as const) : ('incomplete' as const),
+          }
+        : null
+      return {
+        pantryItemId: item.id,
+        name: item.sourceType === 'recipe' ? (item.recipeNameSnapshot ?? 'Prepared meal') : (mappedProduct ?? mappedFood)!.name,
+        food: mappedFood,
+        product: mappedProduct,
+        amountLeft: Number(item.currentSizeAmount),
+        unit: item.currentSizeUnit ?? null,
+        fillLevel: item.fillLevel ?? null,
+        expirationDate: item.expirationDate ? item.expirationDate.toISOString() : null,
+        frozen: item.frozenDate != null,
+        ...(preparedMeal ? { preparedMeal } : {}),
+      }
+    }),
+    foods: foodRows.filter((f) => !suggestedFoodIds.has(f.id)).map(mapFood),
+    products: productRows,
+  }
+}

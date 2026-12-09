@@ -1,0 +1,717 @@
+.profile {
+  color: var(--fork-text);
+  width: 100%;
+  box-sizing: border-box;
+
+  .profile-content {
+    padding: 22px 22px 18px;
+    background: linear-gradient(180deg, var(--fork-panel), var(--fork-panel-strong));
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .profile-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--fork-border);
+  }
+
+  .profile-avatar {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--fork-accent-solid);
+    color: var(--fork-on-solid);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 600;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px var(--accent-glow);
+    cursor: pointer;
+    border: none;
+    padding: 0;
+    overflow: hidden;
+
+    &__img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+    }
+
+    &__initial {
+      font-size: 22px;
+      font-weight: 600;
+    }
+
+    &__overlay {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: var(--maskbg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      opacity: 0;
+      transition: opacity 120ms ease;
+    }
+
+    &__input {
+      display: none;
+    }
+
+    &:hover .profile-avatar__overlay,
+    &:focus-visible .profile-avatar__overlay {
+      opacity: 1;
+    }
+
+    &--uploading .profile-avatar__overlay {
+      opacity: 1;
+    }
+  }
+
+  .profile-label {
+    margin: 0;
+    color: var(--fork-muted);
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+
+  .profile-name {
+    margin: 4px 0 0;
+    font-size: 22px;
+    color: var(--fork-text);
+  }
+
+  .profile-email-display {
+    margin: 2px 0 0;
+    color: var(--fork-muted);
+    font-size: 13px;
+  }
+
+  .profile-panel {
+    border: 1px solid var(--fork-border);
+    border-radius: 12px;
+    background: var(--fork-panel-deep);
+
+    &--muted {
+      opacity: 0.7;
+    }
+  }
+
+  .panel-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
+    border-radius: 12px 12px 0 0;
+  }
+
+  .toolbar-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tab {
+    cursor: default;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--fork-muted);
+    background: transparent;
+    border: 1px solid transparent;
+
+    &.is-active {
+      border-color: var(--fork-accent);
+      background: var(--fork-panel);
+      color: var(--fork-text);
+      box-shadow: 0 2px 8px var(--accent-glow);
+    }
+  }
+
+  .coming-soon-badge {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: var(--fork-panel);
+    border: 1px solid var(--fork-border);
+    color: var(--fork-muted);
+    letter-spacing: 0.3px;
+  }
+
+  .panel-content {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .pref-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .field-hint {
+    font-size: 12px;
+    color: var(--fork-muted);
+    margin: 0 0 4px;
+  }
+
+  .nutrition-goal-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 16px;
+  }
+
+  .nutrition-goal-input {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .p-inputtext { width: 100%; }
+  }
+
+  .nutrition-goal-unit {
+    font-size: 12px;
+    color: var(--fork-muted);
+    white-space: nowrap;
+  }
+
+  .field-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--fork-text);
+    display: block;
+  }
+
+  .checkbox-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .checkbox-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--fork-text);
+    user-select: none;
+    transition: border-color 120ms ease, background-color 120ms ease;
+
+    &.is-active {
+      border-color: var(--fork-accent);
+      background: var(--accent-hover);
+      color: var(--fork-text);
+
+      .checkbox-indicator {
+        border-color: var(--fork-accent);
+        background: var(--fork-accent);
+      }
+    }
+  }
+
+  .checkbox-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 3px;
+    border: 2px solid var(--fork-muted);
+    transition: border-color 120ms ease, background-color 120ms ease;
+    flex-shrink: 0;
+  }
+
+  .field-hint {
+    display: block;
+    font-size: 12px;
+    color: var(--fork-muted);
+    line-height: 1.5;
+  }
+
+  .meal-slot-add {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+
+    .meal-slot-input {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  // Reorderable list (@dnd-kit sortable): a focusable drag handle that works by
+  // mouse and touch, and by keyboard (Space to pick up, arrows, Space/Enter to drop).
+  .meal-slot-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .meal-slot-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border: 1px solid var(--fork-border);
+    border-radius: 8px;
+    background: var(--fork-panel-strong);
+
+    position: relative;
+
+    &.is-dragging {
+      z-index: 1;
+      border-color: var(--fork-accent);
+      box-shadow: 0 6px 18px var(--fork-shadow-raised);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none !important;
+    }
+
+    .meal-slot-handle {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      padding: 0;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--fork-muted);
+      cursor: grab;
+      touch-action: none; // let the finger drag instead of scrolling the page
+      user-select: none;
+
+      &:hover {
+        color: var(--fork-text);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--fork-focus-ring);
+        outline-offset: 1px;
+      }
+    }
+
+    // Grow the touch target to 44x44 without making the row taller.
+    .meal-slot-handle::before {
+      content: '';
+      position: absolute;
+      inset: -7px;
+    }
+
+    &.is-dragging .meal-slot-handle {
+      cursor: grabbing;
+    }
+
+    .meal-slot-name {
+      flex: 1;
+      min-width: 0;
+      font-size: 14px;
+      color: var(--fork-text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
+    color: var(--fork-text);
+    cursor: pointer;
+    font-size: 13px;
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+
+    &:hover:not(:disabled) {
+      border-color: var(--fork-accent);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.4;
+    }
+
+    &--danger:hover:not(:disabled) {
+      border-color: var(--fork-danger);
+      color: var(--fork-danger);
+    }
+  }
+
+  .meal-slot-empty {
+    font-size: 13px;
+    color: var(--fork-muted);
+    padding: 4px 0;
+    margin: 0;
+  }
+
+  .account-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    &.has-error .p-inputtext,
+    &.has-error .p-password input {
+      border-color: var(--fork-danger-text);
+    }
+  }
+
+  .field-error {
+    font-size: 12px;
+    color: var(--fork-danger-text);
+  }
+
+  .success-text {
+    font-size: 12px;
+    color: var(--fork-success);
+  }
+
+  .panel-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 10px 0 0;
+  }
+
+  .primary-button {
+    border-radius: 8px;
+    border: 1px solid var(--fork-accent-solid);
+    padding: 9px 14px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--fork-on-solid);
+    background: var(--fork-accent-solid);
+    cursor: pointer;
+    box-shadow: 0 4px 12px var(--accent-glow);
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  .password-requirements {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    font-size: 12px;
+    color: var(--fork-danger-text);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .section-divider {
+    border: none;
+    border-top: 1px solid var(--fork-border);
+    margin: 4px 0;
+  }
+
+  .oauth-account-note {
+    margin: 0;
+    padding: 16px;
+    color: var(--fork-muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .billing-placeholder {
+    align-items: center;
+    justify-content: center;
+    padding: 32px 16px;
+    text-align: center;
+    gap: 10px;
+  }
+
+  .billing-icon {
+    font-size: 32px;
+    opacity: 0.5;
+  }
+
+  .billing-message {
+    margin: 0;
+    color: var(--fork-muted);
+    font-size: 14px;
+  }
+
+  .danger-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .danger-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+
+    &__title {
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--fork-text);
+    }
+
+    &__desc {
+      margin: 0;
+      font-size: 13px;
+      color: var(--fork-muted);
+      line-height: 1.4;
+    }
+  }
+
+  .secondary-button {
+    border-radius: 8px;
+    border: 1px solid var(--fork-accent);
+    padding: 9px 14px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--fork-accent);
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+
+    &:hover {
+      background: var(--accent-hover);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  .danger-button {
+    border-radius: 8px;
+    border: 1px solid var(--fork-danger);
+    padding: 9px 14px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--fork-danger);
+    background: var(--fork-danger-bg);
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+
+    &:hover {
+      background: var(--fork-danger-solid);
+      color: var(--fork-on-solid);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  .ghost-button {
+    border-radius: 8px;
+    border: 1px solid var(--fork-border);
+    padding: 9px 14px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--fork-text);
+    background: transparent;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
+
+    &:hover {
+      border-color: var(--fork-accent);
+      background: var(--accent-hover);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .profile-header {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+}
+
+// Closure modal inner content — scoped to .closure-modal (set as className on Modal).
+// Lives outside .profile {} because PrimeReact appends Dialog to <body>.
+.closure-modal {
+  .modal__body {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--fork-text);
+  }
+
+  .modal__section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .field-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--fork-text);
+    display: block;
+  }
+
+  .checkbox-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .checkbox-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--fork-text);
+    user-select: none;
+    transition: border-color 120ms ease, background-color 120ms ease;
+
+    &.is-active {
+      border-color: var(--fork-accent);
+      background: var(--accent-hover);
+
+      .checkbox-indicator {
+        border-color: var(--fork-accent);
+        background: var(--fork-accent);
+      }
+    }
+  }
+
+  .checkbox-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 3px;
+    border: 2px solid var(--fork-muted);
+    flex-shrink: 0;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .modal__textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 8px;
+    border: 1px solid var(--fork-border);
+    background: var(--fork-panel-strong);
+    color: var(--fork-text);
+    font-size: 13px;
+    font-family: inherit;
+
+    // iOS Safari zooms on focus below 16px (#274); touch only.
+    @media (pointer: coarse) {
+      font-size: 16px;
+    }
+    padding: 8px 10px;
+    resize: vertical;
+    outline: none;
+    transition: border-color 120ms ease;
+
+    &:focus {
+      border-color: var(--fork-accent);
+      box-shadow:   var(--focus-ring);
+    }
+  }
+
+  .field-error {
+    font-size: 12px;
+    color: var(--fork-danger-text);
+    margin: 0;
+  }
+}
+
+.dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 0 0;
+
+  .ghost-button {
+    border-radius: 8px;
+    border: 1px solid var(--fork-border);
+    padding: 9px 14px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--fork-text);
+    background: transparent;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
+
+    &:hover { border-color: var(--fork-accent); background: var(--accent-hover); }
+    &:disabled { cursor: not-allowed; opacity: 0.5; }
+  }
+
+  .secondary-button {
+    border-radius: 8px;
+    border: 1px solid var(--fork-accent);
+    padding: 9px 14px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--fork-accent);
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+
+    &:hover { background: var(--accent-hover); }
+    &:disabled { cursor: not-allowed; opacity: 0.5; }
+  }
+
+  .danger-button {
+    border-radius: 8px;
+    border: 1px solid var(--fork-danger-text);
+    padding: 9px 14px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--fork-danger-text);
+    background: var(--fork-danger-bg);
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+
+    &:hover { background: var(--fork-danger-solid); color: var(--fork-on-solid); }
+    &:disabled { cursor: not-allowed; opacity: 0.5; }
+  }
+}

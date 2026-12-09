@@ -1,0 +1,246 @@
+// ── All @use rules must appear before any CSS ─────────────────────────────────
+@use '../src/assets/styles/theme';
+@use '../src/assets/styles/primereact-dark';
+@use '../src/components/toolbar';
+@use '../src/components/Autocomplete/autocomplete';
+@use '../src/views/Login/login';
+@use '../src/views/CreateAccount/createAccount';
+@use '../src/views/Recipes/recipes';
+@use '../src/views/Recipe/recipe';
+@use '../src/views/Recipe/store';
+@use '../src/views/Foods/foods';
+@use '../src/views/Food/food';
+@use '../src/views/Food/store' as food-store;
+@use '../src/views/Pantry/pantry';
+@use '../src/views/Log/log';
+@use '../src/views/ShoppingList/shoppingList';
+@use '../src/components/OpenFoodFactsImport/off-import';
+
+// ── Touch inputs (#274, #707) ─────────────────────────────────────────────────
+// iOS Safari zooms the page when a focused field is under 16px. Touch devices only (desktop sizes are
+// unchanged). !important is deliberate: screen rules like `.foo .bar input` outrank any global selector,
+// and chasing each one would let the next new input regress; the floor must win everywhere.
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea,
+  .p-inputtext,
+  .p-dropdown-label,
+  .p-autocomplete-input,
+  .p-inputnumber-input {
+    font-size: 16px !important;
+  }
+}
+
+// ── Global element resets ─────────────────────────────────────────────────────
+:root {
+  // One height for form controls (inputs, dropdowns, selects, dates) so rows line up (#223)
+  --control-height: 42px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color-scheme: light dark;
+  color: var(--text-color);
+  background-color: var(--fork-bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  padding: 0;
+  background-color: var(--fork-bg);
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.marketing-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+
+  > main {
+    flex: 1;
+  }
+}
+
+.page-content {
+  flex: 1;
+  padding: 32px 40px;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+a {
+  font-weight: 500;
+  color: var(--fork-accent);
+  text-decoration: inherit;
+  &:hover { color: var(--fork-accent-deep); }
+}
+
+button {
+  border-radius: 8px;
+  border: 1px solid transparent;
+  padding: 0.6em 1.2em;
+  font-size: 1em;
+  font-weight: 500;
+  font-family: inherit;
+  background-color: var(--fork-panel);
+  cursor: pointer;
+  transition: border-color 0.25s;
+  &:hover { border-color: var(--fork-accent); }
+  // Keyboard focus only (the global :focus-visible ring in theme.scss applies); a bare :focus
+  // showed the browser-default ring on mouse clicks.
+}
+
+.p-toast-icon-close {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  &:hover { border-color: transparent; }
+}
+
+// Toasts (PrimeReact): a solid, opaque card for every severity (#337). The default translucent
+// severity tints were unreadable over page content in light mode. Accent bar, title and icon use
+// the severity's text token (>= 4.5:1 on --fork-panel in both themes); body text stays --fork-text.
+.p-toast {
+  // PrimeReact sizes the container as calc(100% - var(--toast-indent, 0px)) but pins it 20px from the
+  // right, so on a phone it hung ~20px off the left edge. Reserve the 20px inset on both sides.
+  --toast-indent: 40px;
+}
+
+.p-toast .p-toast-message {
+  background: var(--fork-panel);
+  color: var(--fork-text);
+  backdrop-filter: none;
+  border: 1px solid var(--fork-border);
+  border-left: 6px solid var(--fork-border);
+  box-shadow: 0 4px 16px var(--fork-shadow-raised);
+
+  .p-toast-message-text,
+  .p-toast-detail { color: var(--fork-text); }
+  .p-toast-icon-close { color: var(--fork-text); }
+
+  &.p-toast-message-success { border-left-color: var(--fork-success-text); }
+  &.p-toast-message-error   { border-left-color: var(--fork-danger-text); }
+  &.p-toast-message-warn    { border-left-color: var(--fork-warning-text); }
+  &.p-toast-message-info    { border-left-color: var(--fork-info-text); }
+
+  &.p-toast-message-success .p-toast-summary,
+  &.p-toast-message-success .p-toast-message-icon { color: var(--fork-success-text); }
+  &.p-toast-message-error .p-toast-summary,
+  &.p-toast-message-error .p-toast-message-icon { color: var(--fork-danger-text); }
+  &.p-toast-message-warn .p-toast-summary,
+  &.p-toast-message-warn .p-toast-message-icon { color: var(--fork-warning-text); }
+  &.p-toast-message-info .p-toast-summary,
+  &.p-toast-message-info .p-toast-message-icon { color: var(--fork-info-text); }
+}
+
+@media (max-width: 720px) {
+  .page-content { padding: 16px; }
+}
+
+// ── Native-input utilities ────────────────────────────────────────────────────
+
+.text-input,
+.text-area {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--border-radius);
+  padding: 10px 12px;
+  background: var(--surface-a);
+  color: var(--text-color);
+  font-size: 14px;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+
+  &::placeholder { color: var(--text-color-secondary); }
+
+  &:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    background: var(--accent-hover);
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.text-area {
+  min-height: 140px;
+  resize: vertical;
+}
+
+// ── Radio group (custom, not a PrimeReact component) ─────────────────────────
+
+.radio-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.radio-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--surface-border);
+  background: transparent;
+  color: var(--text-color-secondary);
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease,
+    color 120ms ease;
+
+  &:hover {
+    border-color: var(--primary-color);
+    color: var(--text-color);
+  }
+
+  &.is-active {
+    border-color: var(--primary-color);
+    color: var(--text-color);
+    background: var(--accent-hover);
+    box-shadow: 0 6px 18px var(--accent-glow);
+
+    .radio-dot {
+      border-color: var(--primary-color);
+      background: var(--primary-color);
+    }
+  }
+}
+
+.radio-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.radio-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--text-color-secondary);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
