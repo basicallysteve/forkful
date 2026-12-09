@@ -19,13 +19,27 @@ export function resetApiClient(): void {
   options = null
 }
 
+function isSameOrigin(input: Parameters<typeof fetch>[0], baseUrl: string): boolean {
+  try {
+    const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    return new URL(raw).origin === new URL(baseUrl).origin
+  } catch {
+    return false
+  }
+}
+
 /** fetch through the configured base URL and token. Unconfigured, it is plain `fetch`. */
 export async function apiRequest(...args: Parameters<typeof fetch>): Promise<Response> {
   if (!options) return fetch(...args)
   const [input, init] = args
+  const baseUrl = options.baseUrl.replace(/\/+$/, '')
+  const isRelative = typeof input === 'string' && input.startsWith('/')
+  // The token goes only to our own origin: a relative path, or an absolute URL on the configured origin.
+  if (!isRelative && !isSameOrigin(input, baseUrl)) return fetch(input, init)
   const token = await options.getToken()
-  const url = typeof input === 'string' && input.startsWith('/') ? options.baseUrl.replace(/\/+$/, '') + input : input
-  const headers = new Headers(init?.headers)
+  const url = isRelative ? baseUrl + input : input
+  const headers = new Headers(input instanceof Request ? input.headers : undefined)
+  new Headers(init?.headers).forEach((value, key) => headers.set(key, value))
   if (token) headers.set('Authorization', `Bearer ${token}`)
   return fetch(url, { ...init, headers })
 }
