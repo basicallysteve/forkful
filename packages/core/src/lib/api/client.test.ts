@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { configureApiClient, resetApiClient } from './client'
+import { configureApiClient, resetApiClient, apiRequest } from './client'
 import { apiFetchPantryItems } from './pantry'
 import { apiFetchFoods, apiCreateFood, apiDeleteFood } from './foods'
 import { apiFetchDailyLog } from './foodLog'
@@ -66,6 +66,37 @@ describe('configureApiClient', () => {
       expect(String(url).startsWith('https://x/api/')).toBe(true)
       expect(new Headers(init.headers).get('Authorization')).toBe('Bearer abc')
     }
+  })
+
+  it('sends no token and no prefix to a foreign absolute string URL', async () => {
+    configureApiClient({ baseUrl: 'https://x', getToken: () => 'abc' })
+    await apiRequest('https://evil.example/api/pantry')
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://evil.example/api/pantry')
+    expect(new Headers(init?.headers).has('Authorization')).toBe(false)
+  })
+
+  it('sends no token to a foreign URL object', async () => {
+    configureApiClient({ baseUrl: 'https://x', getToken: () => 'abc' })
+    await apiRequest(new URL('https://evil.example/api/pantry'))
+    const [, init] = fetchMock.mock.calls[0]
+    expect(new Headers(init?.headers).has('Authorization')).toBe(false)
+  })
+
+  it('sends the token to a same-origin absolute URL', async () => {
+    configureApiClient({ baseUrl: 'https://x', getToken: () => 'abc' })
+    await apiRequest('https://x/api/pantry')
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://x/api/pantry')
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer abc')
+  })
+
+  it('keeps the headers of a Request input', async () => {
+    configureApiClient({ baseUrl: 'https://x', getToken: () => 'abc' })
+    await apiRequest(new Request('https://x/api/pantry', { headers: { 'X-Custom': '1' } }))
+    const headers = new Headers(fetchMock.mock.calls[0][1].headers)
+    expect(headers.get('X-Custom')).toBe('1')
+    expect(headers.get('Authorization')).toBe('Bearer abc')
   })
 
   it('resetApiClient returns to relative requests', async () => {
