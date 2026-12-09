@@ -67,7 +67,7 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Lint
         working-directory: apps/app
-        run: bunx eslint .
+        run: bun run lint # eslint, raw-colour lint, generated tokens up to date
       - name: Type check
         working-directory: apps/app
         run: bunx tsc --noEmit

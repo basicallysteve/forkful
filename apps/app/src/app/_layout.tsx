@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { initSentry } from '@/lib/sentry';
+import { ThemeProvider } from '@/theme/ThemeProvider';
 
 initSentry(process.env.EXPO_PUBLIC_SENTRY_DSN);
 
@@ -25,8 +26,10 @@ function RootStack() {
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <RootStack />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <RootStack />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

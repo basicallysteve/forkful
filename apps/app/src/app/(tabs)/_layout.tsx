@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 
+import { useThemeColors } from '@/theme/ThemeProvider';
+
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 function icon(name: IconName) {
-  // Tab bar colours come from the navigator; #657 owns the theme tokens.
   const TabIcon = ({ color, size }: { color: unknown; size: number }) => (
     <Ionicons name={name} size={size} color={typeof color === 'string' ? color : undefined} />
   );
@@ -12,8 +13,17 @@ function icon(name: IconName) {
 }
 
 export default function TabsLayout() {
+  const colors = useThemeColors();
   return (
-    <Tabs>
+    <Tabs
+      screenOptions={{
+        headerStyle: { backgroundColor: colors['fork-panel'] },
+        headerTintColor: colors['fork-text'],
+        tabBarActiveTintColor: colors['fork-accent-text'],
+        tabBarInactiveTintColor: colors['fork-muted'],
+        tabBarStyle: { backgroundColor: colors['fork-panel'], borderTopColor: colors['fork-border'] },
+      }}
+    >
       <Tabs.Screen name="log" options={{ title: 'Log', tabBarIcon: icon('book-outline') }} />
       <Tabs.Screen name="pantry" options={{ title: 'Pantry', tabBarIcon: icon('basket-outline') }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-outline') }} />
