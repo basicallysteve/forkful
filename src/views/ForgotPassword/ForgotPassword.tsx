@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { InputText } from 'primereact/inputtext'
+import { apiForgotPassword, serverMessageOrGeneric } from '@/lib/api/auth'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -31,23 +32,14 @@ function ForgotPassword() {
     if (!canSubmit) return
     setState({ phase: 'loading' })
     try {
-      const res = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        setState({ phase: 'error', message: data.error ?? 'Something went wrong' })
-        return
-      }
+      const data = await apiForgotPassword(email)
       if (data.type === 'oauth') {
         setState({ phase: 'oauth', providers: data.providers })
       } else {
         setState({ phase: 'success' })
       }
-    } catch {
-      setState({ phase: 'error', message: 'Something went wrong. Please try again.' })
+    } catch (err) {
+      setState({ phase: 'error', message: serverMessageOrGeneric(err) })
     }
   }
 

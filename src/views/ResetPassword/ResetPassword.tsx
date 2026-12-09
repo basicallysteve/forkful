@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { Password } from 'primereact/password'
+import { apiResetPassword, serverMessageOrGeneric } from '@/lib/api/auth'
 import { validatePassword, isPasswordStrong } from '@/utils/password'
 
 type State =
@@ -38,21 +39,7 @@ function ResetPassword() {
     if (!canSubmit) return
     setState({ phase: 'loading' })
     try {
-      const body = isTokenMode
-        ? { token, newPassword }
-        : { newPassword }
-
-      const res = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      const data = await res.json()
-
-      if (!res.ok) {
-        setState({ phase: 'error', message: data.error ?? 'Something went wrong' })
-        return
-      }
+      const data = await apiResetPassword(isTokenMode ? { token, newPassword } : { newPassword })
 
       if (!isTokenMode && data.passwordChangedAt) {
         // Forced mode: refresh the session to clear needsPasswordReset
@@ -62,8 +49,8 @@ function ResetPassword() {
       }
 
       setState({ phase: 'success' })
-    } catch {
-      setState({ phase: 'error', message: 'Something went wrong. Please try again.' })
+    } catch (err) {
+      setState({ phase: 'error', message: serverMessageOrGeneric(err) })
     }
   }
 

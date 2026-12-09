@@ -10,6 +10,7 @@ import { useRecipeStore } from '@/stores/recipes'
 import { useFoodStore } from '@/stores/food'
 import { apiCreateRecipe, apiCreateRecipeSteps } from '@/lib/api/recipes'
 import { apiFetchFoods } from '@/lib/api/foods'
+import { apiResolveImportIngredients } from '@/lib/api/recipeImport'
 import { toRecipeUrl } from '@/utils/slug'
 import { getAllowedUnits } from '@/utils/unitConversion'
 import { caloriesFor } from '@/utils/foodNutrition'
@@ -73,16 +74,10 @@ export default function RecipeImportPreview({
     setResolving(true)
     setError(null)
     try {
-      const res = await fetch('/api/recipes/import/resolve-ingredients', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ingredients: parsed.ingredients }),
-      })
-      if (!res.ok) throw new Error('Failed to resolve ingredients')
-      const data = await res.json()
-      setResolved(data.results)
+      const results = await apiResolveImportIngredients<ParsedRecipe['ingredients'][number], ResolvedIngredient>(parsed.ingredients)
+      setResolved(results)
       setOverrides(
-        data.results.map((r: ResolvedIngredient) => ({
+        results.map(r => ({
           skipped: false,
           selectedFood: null,
           searchText: '',
