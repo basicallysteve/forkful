@@ -9,7 +9,7 @@
  * Per run it writes <out>/run-N/{video.mp4,video.webm?,app.log,maestro.log,maestro/}.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
+import { createWriteStream, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { buildMaestroEnv, expoGoUrl, parseCredentials, redact } from './iosQaConfig';
@@ -23,6 +23,15 @@ function accountFile(): string {
   if (process.env.QA_ACCOUNT_FILE) return process.env.QA_ACCOUNT_FILE;
   const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' });
   return join(dirname(common.stdout.trim()), '.claude/team/test-account.json');
+}
+
+/** Maestro's debug output (commands.json, maestro.log) echoes typed text, so scrub it after each run. */
+function redactTree(dir: string, secrets: string[]) {
+  for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true })) {
+    if (!entry.isFile() || !/\.(json|log|txt)$/.test(entry.name)) continue;
+    const file = join(entry.parentPath, entry.name);
+    writeFileSync(file, redact(readFileSync(file, 'utf8'), secrets));
+  }
 }
 
 function stop(child: ChildProcess): Promise<void> {
@@ -48,7 +57,7 @@ async function runOnce(n: number, flow: string, outDir: string, metroPort: numbe
 
   const started = Date.now();
   const env = buildMaestroEnv(creds, { EXPO_URL: expoGoUrl(metroPort) }, process.env);
-  const maestro = spawn('maestro', ['test', flow, '--test-output-dir', join(dir, 'maestro')], { env });
+  const maestro = spawn('maestro', ['test', flow, '--test-output-dir', join(dir, 'maestro')], { env: env as NodeJS.ProcessEnv });
   const maestroLog = createWriteStream(join(dir, 'maestro.log'));
   maestro.stdout.on('data', (d) => maestroLog.write(redact(String(d), secrets)));
   maestro.stderr.on('data', (d) => maestroLog.write(redact(String(d), secrets)));
@@ -59,6 +68,8 @@ async function runOnce(n: number, flow: string, outDir: string, metroPort: numbe
   await stop(log);
   appLog.end();
   maestroLog.end();
+  await new Promise((r) => setTimeout(r, 500));
+  redactTree(dir, secrets);
   if (spawnSync('which', ['ffmpeg']).status === 0) {
     spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dir, 'video.mp4'), '-c:v', 'libvpx-vp9', join(dir, 'video.webm')]);
   } else if (n === 1) {
