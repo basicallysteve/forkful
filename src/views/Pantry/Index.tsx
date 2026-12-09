@@ -330,7 +330,9 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
     void applyLevel(item, suggested === 'empty' ? 'almost_empty' : suggested, true)
   }
 
+  // Fill Level items show only the jars; Exact items show original / current.
   function sizeText(item: PantryItem): ReactNode {
+    if (item.fillLevel) return levelRow(item)
     return `${item.originalSize.size.toFixed(2)} ${displayUnit(item.originalSize.size, item.originalSize.unit)} / ${item.currentSize.size.toFixed(2)} ${displayUnit(item.currentSize.size, item.currentSize.unit)}`
   }
 
@@ -574,7 +576,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                           <Link href={`/pantry/${item.id}/edit`}>{item.product?.name}</Link>
                         )}
                       </td>
-                      <td>{item.fillLevel ? levelRow(item) : sizeText(item)}</td>
+                      <td>{sizeText(item)}</td>
                       <td>{item.purchasePrice != null ? formatPrice(item.purchasePrice) : '—'}</td>
                       <td>
                         {item.frozenDate ? (
@@ -680,17 +682,10 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                       </div>
 
                       <div className="card-details">
-                        {item.fillLevel ? (
-                          <div className="detail-row">
-                            <span className="detail-label">Level:</span>
-                            <span className="detail-value">{levelRow(item)}</span>
-                          </div>
-                        ) : (
-                          <div className="detail-row">
-                            <span className="detail-label">Size:</span>
-                            <span className="detail-value">{sizeText(item)}</span>
-                          </div>
-                        )}
+                        <div className="detail-row">
+                          <span className="detail-label">{item.fillLevel ? 'Level:' : 'Size:'}</span>
+                          <span className="detail-value">{sizeText(item)}</span>
+                        </div>
                         <div className="detail-row">
                           <span className="detail-label">
                             {item.frozenDate ? 'Frozen:' : 'Expires:'}
