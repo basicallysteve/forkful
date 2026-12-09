@@ -47,3 +47,28 @@ export function expoGoUrl(metroPort: number): string {
 export function redact(text: string, secrets: string[]): string {
   return secrets.filter(Boolean).reduce((out, s) => out.split(s).join('***'), text);
 }
+
+/** Every form a password can take in Maestro output: raw, JSON-escaped, URL-encoded, \uXXXX-escaped. */
+export function secretForms(secret: string): string[] {
+  const json = JSON.stringify(secret).slice(1, -1);
+  const unicode = json.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  return [...new Set([secret, json, encodeURIComponent(secret), unicode])];
+}
+
+/**
+ * Cleanup that runs once however many times it is called (finally plus a signal handler):
+ * redact the output first, then stop the child processes, even when redaction throws.
+ */
+export function createCleanup(steps: { redact: () => Promise<void>; stop: () => Promise<void> }): () => Promise<void> {
+  let running: Promise<void> | undefined;
+  return () => {
+    running ??= (async () => {
+      try {
+        await steps.redact();
+      } finally {
+        await steps.stop();
+      }
+    })();
+    return running;
+  };
+}
