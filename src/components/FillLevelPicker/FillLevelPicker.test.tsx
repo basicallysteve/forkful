@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FillLevelPicker from './FillLevelPicker'
@@ -63,12 +64,17 @@ describe('FillLevelPicker (#716)', () => {
   })
 
   it('arrow keys move to the neighbouring jar', async () => {
-    const { onChange } = setup()
+    const onChange = vi.fn()
+    function Controlled() {
+      const [value, setValue] = useState<React.ComponentProps<typeof FillLevelPicker>['value']>('partially_used')
+      return <FillLevelPicker label="Level of Olive Oil" value={value} onChange={(l) => { onChange(l); setValue(l) }} />
+    }
+    render(<Controlled />)
     screen.getByRole('radio', { name: 'Partially used' }).focus()
     await userEvent.keyboard('{ArrowRight}')
     expect(onChange).toHaveBeenLastCalledWith('full')
     await userEvent.keyboard('{ArrowLeft}')
-    expect(onChange).toHaveBeenLastCalledWith('almost_empty')
+    expect(onChange).toHaveBeenLastCalledWith('partially_used')
   })
 
   it('ArrowRight on the last jar wraps to the first', async () => {
