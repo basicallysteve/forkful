@@ -26,3 +26,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     </View>
   );
 }
+
+/** Resolved token values (e.g. `colors['fork-bg']`) for the current scheme, for props that need a colour string. */
+export function useThemeColors(): Record<string, string> {
+  const { colorScheme } = useColorScheme();
+  return tokens[colorScheme === 'dark' ? 'dark' : 'light'];
+}

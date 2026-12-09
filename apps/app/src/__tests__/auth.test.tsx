@@ -1,0 +1,130 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as SecureStore from 'expo-secure-store';
+import { Text } from 'react-native';
+import { resetApiClient } from '@forkful/core/lib/api/client';
+
+import { AuthProvider, useAuth } from '@/lib/auth';
+import SignInScreen from '../app/index';
+import ProfileScreen from '../app/(tabs)/profile';
+
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(),
+  setItemAsync: jest.fn(),
+  deleteItemAsync: jest.fn(),
+}));
+
+const store = SecureStore as jest.Mocked<typeof SecureStore>;
+const fetchMock = jest.fn();
+
+function reply(status: number, body?: unknown) {
+  fetchMock.mockResolvedValueOnce({ ok: status < 300, status, json: async () => body });
+}
+
+function Status() {
+  const { status } = useAuth();
+  return <Text>{`status:${status}`}</Text>;
+}
+
+async function renderApp(ui: React.ReactElement) {
+  await render(
+    <AuthProvider>
+      <Status />
+      {ui}
+    </AuthProvider>,
+  );
+}
+
+async function submit(username: string, password: string) {
+  await fireEvent.changeText(await screen.findByLabelText('Username'), username);
+  await fireEvent.changeText(screen.getByLabelText('Password'), password);
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+}
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  resetApiClient();
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  store.getItemAsync.mockResolvedValue(null);
+});
+
+describe('sign-in screen', () => {
+  it('shows the EatForkful heading', async () => {
+    await renderApp(<SignInScreen />);
+    expect(await screen.findByRole('header', { name: 'EatForkful' })).toBeTruthy();
+  });
+
+  it('keeps Sign in disabled while the username is empty', async () => {
+    await renderApp(<SignInScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Password'), 'secret');
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText('Username'), 'maya');
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  });
+
+  it('shows the server message for a wrong password', async () => {
+    reply(401, { error: 'Invalid username or password' });
+    await renderApp(<SignInScreen />);
+    await submit('maya', 'bad');
+    expect(await screen.findByText('Invalid username or password')).toBeTruthy();
+    expect(store.setItemAsync).not.toHaveBeenCalled();
+  });
+
+  it('shows the waitlist message for a waitlisted account', async () => {
+    const msg = "Your account is on the waitlist. We'll email you when your invite is ready.";
+    reply(403, { error: msg, code: 'WAITLISTED' });
+    await renderApp(<SignInScreen />);
+    await submit('maya', 'pw');
+    expect(await screen.findByText(msg)).toBeTruthy();
+  });
+
+  it('stores the token in SecureStore and becomes signed in', async () => {
+    reply(200, { token: 'tok-1', expiresAt: '2027-01-01T00:00:00.000Z' });
+    await renderApp(<SignInScreen />);
+    await submit(' maya ', 'pw');
+    await waitFor(() => expect(screen.getByText('status:signedIn')).toBeTruthy());
+    expect(store.setItemAsync).toHaveBeenCalledWith('forkful.accessToken', 'tok-1');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost:3000/api/auth/token');
+    expect(JSON.parse(init.body)).toEqual({ username: 'maya', password: 'pw' });
+  });
+});
+
+describe('launch', () => {
+  it('is signed out when SecureStore is empty', async () => {
+    await renderApp(<SignInScreen />);
+    await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
+  });
+
+  it('is signed in when SecureStore holds a token, and sends it as a bearer token', async () => {
+    store.getItemAsync.mockResolvedValue('tok-saved');
+    reply(204);
+    await renderApp(<ProfileScreen />);
+    await waitFor(() => expect(screen.getByText('status:signedIn')).toBeTruthy());
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost:3000/api/auth/token');
+    expect(init.method).toBe('DELETE');
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok-saved');
+  });
+});
+
+describe('sign out', () => {
+  it('calls DELETE, clears the keychain and returns to signed out', async () => {
+    store.getItemAsync.mockResolvedValue('tok-saved');
+    reply(204);
+    await renderApp(<ProfileScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
+    expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken');
+  });
+
+  it('still clears the keychain when the revoke call fails', async () => {
+    store.getItemAsync.mockResolvedValue('tok-saved');
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    await renderApp(<ProfileScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
+    expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken');
+  });
+});

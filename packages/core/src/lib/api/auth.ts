@@ -28,6 +28,18 @@ export async function apiResetPassword(input: { token?: string; newPassword: str
   return jsonOrThrow(await postJson('/api/auth/reset-password', input))
 }
 
+export type AccessToken = { token: string; expiresAt: string }
+
+/** App sign-in (ADR-0040): trades a username and password for an Access Token. Throws an ApiError carrying the server's message. */
+export async function apiCreateToken(username: string, password: string): Promise<AccessToken> {
+  return jsonOrThrow(await postJson('/api/auth/token', { username, password }))
+}
+
+/** App sign-out: revokes the Access Token that the configured API client sends. */
+export async function apiRevokeToken(): Promise<void> {
+  await ensureOk(await apiFetch('/api/auth/token', { method: 'DELETE' }), GENERIC_AUTH_ERROR)
+}
+
 export type OnboardingInput = {
   cuisinePreferences: string[]
   dietaryRestrictions: string[]
