@@ -1,3 +1,5 @@
+import { apiRequest } from './client'
+
 export type ApiErrorKind = 'unauthorized' | 'forbidden' | 'not_found' | 'invalid' | 'server' | 'network'
 
 /** A failed API call: the HTTP status (0 for network failures), what kind of failure it was, and a message. */
@@ -63,7 +65,7 @@ export const SIGN_IN_REQUIRED_MESSAGE = 'Please sign in to make changes to foods
 /** fetch that reports a network failure (offline, DNS, CORS) as an ApiError of kind `network`. */
 export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Response> {
   try {
-    return await fetch(...args)
+    return await apiRequest(...args)
   } catch (err) {
     if (err instanceof TypeError) throw networkError(err.message)
     throw err
