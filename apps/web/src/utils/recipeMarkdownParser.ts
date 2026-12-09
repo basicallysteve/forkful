@@ -103,6 +103,9 @@ function parseLeadingQuantity(text: string): { value: number; rest: string } | n
 // Normalise a candidate unit token (case / plural / common alias) to a canonical unit, or null
 // when it is not a recognised unit — in which case it belongs to the food name (see ADR-0024).
 export function normalizeUnitToken(token: string): string | null {
+  // pt and qt collide with names like "Pt Reyes": only the lowercase abbreviation (optionally with a
+  // dot) is a unit. Full words (Pint, Quart) stay case-insensitive.
+  if (/^(pt|qt)\.?$/i.test(token)) return /^(pt|qt)\.?$/.test(token) ? UNIT_ALIASES[token.replace('.', '')] : null
   const lower = token.toLowerCase()
   return UNIT_ALIASES[lower] ?? UNIT_ALIASES[pluralize.singular(lower)] ?? null
 }
