@@ -1,0 +1,91 @@
+// Jar picker (#716). Colours come only from --fork-* tokens.
+.fill-level-picker {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .fill-level-jar-button {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 6px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--fork-muted);
+    background: none;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    cursor: pointer;
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--fork-focus-ring);
+      outline-offset: 2px;
+    }
+
+    &.is-selected {
+      color: var(--fork-text);
+      font-weight: 600;
+      border-color: var(--fork-accent-text);
+      background: var(--fork-panel-strong);
+
+      &.is-low {
+        border-color: var(--fork-warning-text);
+      }
+    }
+  }
+
+  // Unselected jars are greyed.
+  .fill-level-jar {
+    width: 24px;
+    height: 32px;
+
+    .jar-lid { fill: var(--fork-border); }
+    .jar-body { fill: var(--fork-panel); stroke: var(--fork-border); stroke-width: 1.5; }
+    .jar-fill { fill: var(--fork-border); }
+  }
+
+  .is-selected .fill-level-jar {
+    .jar-lid { fill: var(--fork-accent-deep); }
+    .jar-body { stroke: var(--fork-accent-deep); }
+    .jar-fill { fill: var(--fork-accent); }
+  }
+
+  .is-selected.is-low .fill-level-jar {
+    .jar-lid { fill: var(--fork-warning); }
+    .jar-body { stroke: var(--fork-warning); }
+    .jar-fill { fill: var(--fork-warning); }
+  }
+
+  .fill-level-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fork-text);
+  }
+
+  // The larger picker (form and Level Check): bigger jars with names under them.
+  &:not(.is-compact) {
+    gap: 10px;
+
+    .fill-level-jar-button { min-width: 64px; padding: 8px 10px; }
+    .fill-level-jar { width: 34px; height: 46px; }
+  }
+
+  // The list row: small jars with the name to the right.
+  &.is-compact {
+    gap: 2px 4px;
+    flex-wrap: nowrap;
+
+    .fill-level-jar { width: 18px; height: 24px; }
+    .fill-level-name { margin-left: 6px; white-space: nowrap; }
+  }
+}

@@ -11,10 +11,11 @@ import type { Food } from '@/types/Food'
 import type { Product } from '@/types/Product'
 import FoodSearch from '@/components/FoodSearch/FoodSearch'
 import ProductSearch from '@/components/ProductSearch/ProductSearch'
-import { estimateForLevel, fillLevelLabel, suggestLevelForSizes } from '@/utils/fillLevel'
+import { estimateForLevel, suggestLevelForSizes } from '@/utils/fillLevel'
 import { getTodayDateString, formatUtcDateForInput } from '@/utils/dateHelpers'
 import { canConvert, getAllowedUnits, MASS_UNITS, VOLUME_UNITS, CUSTOM_UNITS } from '@/utils/unitConversion'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
+import FillLevelPicker from '@/components/FillLevelPicker/FillLevelPicker'
 import { Dropdown } from 'primereact/dropdown'
 import { SelectButton } from 'primereact/selectbutton'
 
@@ -27,7 +28,6 @@ type TrackBy = 'exact' | 'level'
 // Empty uses an existing item up, so it is only offered when editing (a new item is never added Empty).
 type FormLevel = FillLevel | 'empty'
 
-const LEVEL_OPTIONS: FillLevel[] = ['full', 'partially_used', 'almost_empty']
 
 // Clicking a size heading focuses that box's amount input, as the old <label htmlFor> did.
 function focusSizeInput(event: React.MouseEvent<HTMLElement>) {
@@ -317,14 +317,7 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
           {byLevel && (
             <div className="form-section" role="group" aria-labelledby="level-heading">
               <span className="field-heading" id="level-heading">Level</span>
-              <SelectButton
-                value={level}
-                onChange={(e) => e.value && setLevel(e.value as FormLevel)}
-                options={[...LEVEL_OPTIONS, ...(isEditing ? ['empty' as const] : [])].map((l) => ({ label: l === 'empty' ? 'Empty' : fillLevelLabel(l), value: l }))}
-                optionLabel="label"
-                optionValue="value"
-                allowEmpty={false}
-              />
+              <FillLevelPicker label="Level" value={level} onChange={(l) => setLevel(l as FormLevel)} includeEmpty={isEditing} />
               {level === 'empty' && <small>Empty uses the item up and removes it. You can undo it.</small>}
               {!hasValidOriginalSize && <small className="form-error" role="alert">Enter the original size to track by fill level.</small>}
             </div>

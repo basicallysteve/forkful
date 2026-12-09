@@ -653,27 +653,12 @@
   }
 
   .pantry-table td:last-child,
-  .pantry-table td:has(.fill-level-badge) {
+  .pantry-table td:has(.fill-level-cell) {
     white-space: nowrap;
   }
 
-  .fill-level-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 4px;
-    margin-left: 4px;
-    background: none;
-    border: 0;
-    cursor: pointer;
-    border-radius: 8px;
-
-    &:focus-visible {
-      outline: 2px solid var(--fork-focus-ring);
-      outline-offset: 2px;
-    }
+  .fill-level-cell {
+    margin-top: 2px;
   }
 
   // Mid-width table range (721-960px): too narrow for three inline buttons per row, so collapse them
@@ -1135,42 +1120,4 @@
     outline: 2px solid var(--fork-focus-ring);
     outline-offset: 2px;
   }
-}
-
-// Level picker dialog (rendered in a portal, so outside .pantry-list).
-.fill-level-options {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.fill-level-option {
-  min-height: 44px;
-  padding: 0 14px;
-  text-align: left;
-  font: inherit;
-  color: var(--fork-text);
-  background: var(--fork-panel-strong);
-  border: 1px solid var(--fork-border);
-  border-radius: 8px;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--accent-hover);
-  }
-
-  &.is-current {
-    border-color: var(--fork-focus-ring);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--fork-focus-ring);
-    outline-offset: 2px;
-  }
-}
-
-.fill-level-hint {
-  margin: 12px 0 0;
-  font-size: 0.85rem;
-  color: var(--fork-muted);
 }

@@ -8,7 +8,7 @@ import { Tag } from 'primereact/tag'
 import { usePantryStore } from '@/stores/pantry'
 import type { FillLevel, PantryItem, PantryItemStatus, PantryQueryOptions } from '@/types/PantryItem'
 import { suggestLevelForSizes } from '@/utils/fillLevel'
-import { FillLevelBadge, FillLevelPicker } from './FillLevelBadge'
+import FillLevelPicker from '@/components/FillLevelPicker/FillLevelPicker'
 import { toSlug } from '@/utils/slug'
 import { itemDisplayName } from '@/utils/pantryItemName'
 import { formatPrice } from '@/utils/currency'
@@ -66,7 +66,6 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
   // The Pantry Item the Log dialog is open on (Log), or null when closed (#540).
   const [eating, setEating] = useState<LoggablePantryItem | null>(null)
   // The Pantry Item the level picker is open on (#606), or null when closed.
-  const [levelTarget, setLevelTarget] = useState<PantryItem | null>(null)
   // Per item: the chain of level saves in flight, the last server-confirmed item and how many are queued.
   const levelQueues = useRef(new Map<number, { chain: Promise<void>; confirmed: PantryItem; pending: number }>())
 
@@ -291,10 +290,10 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
   // Fill Level (#606). A Prepared Meal has none, so it gets no menu entries.
   function levelHandlers(item: PantryItem) {
     if (item.sourceType === 'recipe') return {}
-    return item.fillLevel ? { onSetLevel: () => setLevelTarget(item) } : { onTrackByLevel: () => handleTrackByLevel(item) }
+    return item.fillLevel ? { onUseUp: () => void applyLevel(item, 'empty') } : { onTrackByLevel: () => handleTrackByLevel(item) }
   }
 
-  // The picker opens from the badge or the menu's "Set level". Changes to one item are sent one after
+  // Changes from the jar row or the menu's "Use it up" (Empty). Changes to one item are sent one after
   // another, so the last pick is the last request and wins on screen and on the server. A failure
   // restores the last level the server confirmed, but only if no later pick is waiting behind it.
   async function applyLevel(item: PantryItem, level: FillLevel | 'empty', keepAmount = false) {
@@ -326,12 +325,6 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
     await state.chain
   }
 
-  function handlePickLevel(level: FillLevel | 'empty') {
-    const item = levelTarget
-    setLevelTarget(null)
-    if (item) void applyLevel(item, level)
-  }
-
   // Keeps the amount and suggests the level from the share left (Exact -> Fill Level).
   function handleTrackByLevel(item: PantryItem) {
     const suggested = suggestLevelForSizes(item.currentSize, item.originalSize)
@@ -340,10 +333,14 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
 
   function sizeText(item: PantryItem): ReactNode {
     const orig = `${+item.originalSize.size.toFixed(2)} ${displayUnit(item.originalSize.size, item.originalSize.unit)}`.trim()
-    if (item.fillLevel) {
-      return <>{orig} <FillLevelBadge level={item.fillLevel} itemName={itemDisplayName(item)} onOpen={() => setLevelTarget(item)} /></>
-    }
+    if (item.fillLevel) return orig
     return `${item.originalSize.size.toFixed(2)} ${displayUnit(item.originalSize.size, item.originalSize.unit)} / ${item.currentSize.size.toFixed(2)} ${displayUnit(item.currentSize.size, item.currentSize.unit)}`
+  }
+
+  // The inline jar row (#716): three jars, the chosen one coloured. Empty stays in the menu as "Use it up".
+  function levelRow(item: PantryItem): ReactNode {
+    if (!item.fillLevel) return null
+    return <FillLevelPicker compact label={`Fill level of ${itemDisplayName(item)}`} value={item.fillLevel} onChange={(level) => void applyLevel(item, level)} />
   }
 
   // Frozen date is a real instant (local time); expiration is a date-only value stored at UTC midnight.
@@ -580,7 +577,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                           <Link href={`/pantry/${item.id}/edit`}>{item.product?.name}</Link>
                         )}
                       </td>
-                      <td>{sizeText(item)}</td>
+                      <td>{sizeText(item)}{item.fillLevel && <div className="fill-level-cell">{levelRow(item)}</div>}</td>
                       <td>{item.purchasePrice != null ? formatPrice(item.purchasePrice) : '—'}</td>
                       <td>
                         {item.frozenDate ? (
@@ -690,6 +687,12 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                           <span className="detail-label">Size:</span>
                           <span className="detail-value">{sizeText(item)}</span>
                         </div>
+                        {item.fillLevel && (
+                          <div className="detail-row">
+                            <span className="detail-label">Level:</span>
+                            <span className="detail-value">{levelRow(item)}</span>
+                          </div>
+                        )}
                         <div className="detail-row">
                           <span className="detail-label">
                             {item.frozenDate ? 'Frozen:' : 'Expires:'}
@@ -765,7 +768,6 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
           )}
         </div>
       </div>
-      <FillLevelPicker itemName={levelTarget ? itemDisplayName(levelTarget) : null} current={levelTarget?.fillLevel ?? null} onPick={handlePickLevel} onHide={() => setLevelTarget(null)} />
       <Toast ref={toast} position="bottom-left" className="pantry-toast" />
       <LogFoodDialog
         visible={eating !== null}
