@@ -1,3 +1,5 @@
+// @vitest-environment node
+// jose rejects jsdom's Uint8Array realm, so this file runs in node.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { SignJWT } from 'jose'
 
