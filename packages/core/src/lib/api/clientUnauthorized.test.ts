@@ -23,6 +23,14 @@ describe('onUnauthorized', () => {
     expect(onUnauthorized).toHaveBeenCalledTimes(1)
   })
 
+  it('passes the token that was sent, so a caller can ignore a stale one', async () => {
+    const onUnauthorized = vi.fn()
+    fetchMock.mockResolvedValue(reply(401))
+    configureApiClient({ baseUrl: 'https://x', getToken: () => 'abc', onUnauthorized })
+    await apiRequest('/api/pantry')
+    expect(onUnauthorized).toHaveBeenCalledWith('abc')
+  })
+
   it.each([200, 204, 400, 403, 404, 500])('is not called for a %i', async (status) => {
     const onUnauthorized = vi.fn()
     fetchMock.mockResolvedValue(reply(status))

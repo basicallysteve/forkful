@@ -4,6 +4,8 @@ import { Text } from 'react-native';
 import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 
+import * as Sentry from '@sentry/react-native';
+
 import { AuthProvider, useAuth } from '@/lib/auth';
 import SignInScreen from '../app/index';
 import ProfileScreen from '../app/(tabs)/profile';
@@ -14,6 +16,8 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(),
   deleteItemAsync: jest.fn(),
 }));
+
+jest.mock('@sentry/react-native', () => ({ captureException: jest.fn() }));
 
 const store = SecureStore as jest.Mocked<typeof SecureStore>;
 const fetchMock = jest.fn();
@@ -84,7 +88,7 @@ describe('sign-in screen', () => {
     await renderApp(<SignInScreen />);
     await submit(' maya ', 'pw');
     await waitFor(() => expect(screen.getByText('status:signedIn')).toBeTruthy());
-    expect(store.setItemAsync).toHaveBeenCalledWith('forkful.accessToken', 'tok-1', expect.anything());
+    expect(store.setItemAsync).toHaveBeenCalledWith('forkful.accessToken', 'tok-1', expect.objectContaining({ keychainAccessible: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY' }));
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://localhost:3000/api/auth/token');
     expect(JSON.parse(init.body)).toEqual({ username: 'maya', password: 'pw' });
@@ -118,7 +122,7 @@ describe('sign out', () => {
     await renderApp(<ProfileScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
-    expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken', expect.anything());
+    expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken', expect.objectContaining({ keychainAccessible: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY' }));
   });
 
   it('still clears the keychain when the revoke call fails', async () => {
@@ -127,7 +131,7 @@ describe('sign out', () => {
     await renderApp(<ProfileScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
-    expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken', expect.anything());
+    expect(store.deleteItemAsync).toHaveBeenCalledWith('forkful.accessToken', expect.objectContaining({ keychainAccessible: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY' }));
   });
 });
 
@@ -160,6 +164,47 @@ describe('hardening', () => {
     await renderApp(<ProfileScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a keychain failure during a 401 sign-out', async () => {
+    store.getItemAsync.mockResolvedValue('tok-saved');
+    store.deleteItemAsync.mockRejectedValue(new Error('keychain locked'));
+    reply(401, { error: 'Unauthorized' });
+    function Probe() {
+      return <Text onPress={() => apiFetchPantryItems().catch(() => {})}>load</Text>;
+    }
+    await renderApp(<Probe />);
+    await waitFor(() => expect(screen.getByText('status:signedIn')).toBeTruthy());
+    await fireEvent.press(screen.getByText('load'));
+    await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
+    await waitFor(() => expect(Sentry.captureException).toHaveBeenCalledTimes(1));
+  });
+
+  it('ignores a late 401 for an old token after a new sign-in', async () => {
+    store.getItemAsync.mockResolvedValue('tok-old');
+    let resolveStale: (value: unknown) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (resolveStale = resolve)));
+    reply(200, { token: 'tok-new', expiresAt: '2027-01-01T00:00:00.000Z' });
+    function Probe() {
+      const { signIn } = useAuth();
+      return (
+        <>
+          <Text onPress={() => apiFetchPantryItems().catch(() => {})}>load</Text>
+          <Text onPress={() => signIn('maya', 'pw')}>again</Text>
+        </>
+      );
+    }
+    await renderApp(<Probe />);
+    await waitFor(() => expect(screen.getByText('status:signedIn')).toBeTruthy());
+    await fireEvent.press(screen.getByText('load'));
+    await fireEvent.press(screen.getByText('again'));
+    await waitFor(() => expect(store.setItemAsync).toHaveBeenCalled());
+    resolveStale({ ok: false, status: 401, json: async () => ({}) });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByText('status:signedIn')).toBeTruthy();
+    expect(store.deleteItemAsync).not.toHaveBeenCalled();
   });
 
   it('revokes the new token when saving it fails, and stays signed out', async () => {
