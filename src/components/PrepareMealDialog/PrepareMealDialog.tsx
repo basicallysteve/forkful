@@ -414,7 +414,7 @@ export default function PrepareMealDialog({ recipe, visible, onHide, onCreated }
                       if (isLevelOnly(selected)) {
                         return (
                           <p className="deduction-hint">
-                            Recipe needs {ing.ingredientQuantity} {ing.ingredientUnit} — we&apos;ll ask you to set its level next
+                            {`Recipe needs ${ing.ingredientQuantity} ${ing.ingredientUnit} \u2014 we'll ask you to set its level next`}
                           </p>
                         )
                       }
