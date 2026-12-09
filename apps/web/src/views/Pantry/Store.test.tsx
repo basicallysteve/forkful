@@ -36,8 +36,9 @@ vi.mock('@/components/FoodSearch/FoodSearch', () => ({
 }))
 
 vi.mock('@/components/ProductSearch/ProductSearch', () => ({
-  default: ({ onChange }: { value: string; onChange: (p: unknown) => void; placeholder?: string; inputAriaLabel?: string }) => (
+  default: ({ onChange, onInputChange }: { value: string; onChange: (p: unknown) => void; onInputChange?: (v: string) => void; placeholder?: string; inputAriaLabel?: string }) => (
     <div data-testid="product-search">
+      <input aria-label="Mock product text" onChange={(e) => onInputChange?.(e.target.value)} />
       <button type="button" onClick={() => onChange({ id: 99, name: 'Mock Product', calories: 200, protein: 10, carbs: 20, fat: 5, fiber: 0, servingSize: 100, servingUnit: 'g', measurements: [] })}>
         Select Mock Product
       </button>
@@ -458,6 +459,42 @@ describe('Pantry Store Page', () => {
       renderWithProviders(<PantryStore />)
       await user.click(screen.getByRole('button', { name: /specific product/i }))
       expect(screen.getByTestId('product-search')).toBeInTheDocument()
+    })
+  })
+
+  describe('Stale product selection (#461)', () => {
+    async function selectProduct() {
+      const user = userEvent.setup()
+      renderWithProviders(<PantryStore />)
+      await user.click(screen.getByRole('button', { name: /specific product/i }))
+      await user.click(screen.getByRole('button', { name: 'Select Mock Product' }))
+      return user
+    }
+
+    it('enables Add Item once a product is selected', async () => {
+      await selectProduct()
+      expect(screen.getByRole('button', { name: 'Add Item' })).toBeEnabled()
+    })
+
+    it('disables Add Item when the search text is edited after selecting', async () => {
+      const user = await selectProduct()
+      await user.type(screen.getByLabelText('Mock product text'), 'x')
+      expect(screen.getByRole('button', { name: 'Add Item' })).toBeDisabled()
+    })
+
+    it('disables Add Item when the search text is cleared after selecting', async () => {
+      const user = await selectProduct()
+      const input = screen.getByLabelText('Mock product text')
+      await user.type(input, 'x')
+      await user.clear(input)
+      expect(screen.getByRole('button', { name: 'Add Item' })).toBeDisabled()
+    })
+
+    it('re-enables Add Item when the same product is selected again', async () => {
+      const user = await selectProduct()
+      await user.type(screen.getByLabelText('Mock product text'), 'x')
+      await user.click(screen.getByRole('button', { name: 'Select Mock Product' }))
+      expect(screen.getByRole('button', { name: 'Add Item' })).toBeEnabled()
     })
   })
 })

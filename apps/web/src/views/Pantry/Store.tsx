@@ -95,6 +95,12 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
     }
   }
 
+  function handleProductInputChange(text: string) {
+    setProductSearchValue(text)
+    // Editing or clearing the text invalidates the selected product, so Add stays disabled until one is re-selected.
+    if (selectedProduct && text !== selectedProduct.name) setSelectedProduct(null)
+  }
+
   function handleProductSelected(product: Product) {
     setSelectedProduct(product)
     setProductSearchValue(product.name)
@@ -268,6 +274,7 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
               <ProductSearch
                 value={productSearchValue}
                 onChange={handleProductSelected}
+                onInputChange={handleProductInputChange}
                 placeholder="Search or scan a product"
                 inputAriaLabel="Product"
               />
