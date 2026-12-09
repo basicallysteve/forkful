@@ -6,7 +6,7 @@ import { InputText } from 'primereact/inputtext'
 import { Dropdown } from 'primereact/dropdown'
 import Modal from '@/components/Modal/Modal'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
-import type { ClearedPantryItem } from '@/types/PantryItem'
+import type { ClearedPantryItem, FillLevelChange } from '@/types/PantryItem'
 import { apiCreateFoodLogEntry, apiSearchLoggables } from '@/lib/api/foodLog'
 import { isUnauthorizedError } from '@/lib/api/errors'
 import { defaultMealSlots } from '@/constants/userPreferences'
@@ -37,6 +37,8 @@ interface LogFoodDialogProps {
   onLogged: (entry: FoodLogEntry) => void
   /** Pantry Items the log used up and the server removed (#555), for the screen's Undo toast. */
   onPantryItemsCleared?: (items: ClearedPantryItem[]) => void
+  // Fill Level items this log changed (#610); the screen opens the Level Check with them.
+  onLevelChanges?: (changes: FillLevelChange[]) => void
   /** Opens straight on this Pantry Item's confirm step, as if picked from In your pantry (#540). */
   initialPantryItem?: LoggablePantryItem | null
 }
@@ -76,7 +78,7 @@ function initialSlot(mealSlot: string | null, mealSlots: string[]): { slot: stri
   return picked ? { slot: picked, pickedAt: now } : { slot: defaultMealSlots[0], pickedAt: null }
 }
 
-export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, onHide, onLogged, onPantryItemsCleared, initialPantryItem }: LogFoodDialogProps) {
+export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, onHide, onLogged, onPantryItemsCleared, onLevelChanges, initialPantryItem }: LogFoodDialogProps) {
   const [query, setQuery] = useState('')
   const [suggested, setSuggested] = useState<LoggableSuggestion[]>([])
   const [pantryRows, setPantryRows] = useState<LoggablePantryItem[]>([])
@@ -355,9 +357,10 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
       const taking = preparedPick
         ? { pantryItemId: preparedPick.pantryItemId }
         : pantryPick && takeFromPantry ? { pantryItemId: pantryPick.pantryItemId } : {}
-      const { clearedPantryItems, ...entry } = await apiCreateFoodLogEntry({ ...source, ...taking, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot, ...(estimate ? { estimatedMacros: estimate } : {}) })
+      const { clearedPantryItems, levelChanges, ...entry } = await apiCreateFoodLogEntry({ ...source, ...taking, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot, ...(estimate ? { estimatedMacros: estimate } : {}) })
       onLogged(entry)
       if (clearedPantryItems.length > 0) onPantryItemsCleared?.(clearedPantryItems)
+      if (levelChanges.length > 0) onLevelChanges?.(levelChanges)
       onHide()
     } catch (err) {
       setError(isUnauthorizedError(err) ? 'Please sign in to log food.' : 'Could not log that. Please try again.')

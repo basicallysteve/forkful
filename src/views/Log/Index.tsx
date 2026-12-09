@@ -19,6 +19,7 @@ import DateNavigator from '@/components/DateNavigator/DateNavigator'
 import LogFoodDialog from './LogFoodDialog'
 import NutritionStatusIcon from './NutritionStatusIcon'
 import { useUsedUpToast } from '@/hooks/useUsedUpToast'
+import { useLevelCheck } from '@/hooks/useLevelCheck'
 
 type MacroField = { key: keyof Macros; label: string; unit: string }
 
@@ -140,6 +141,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   const [actionError, setActionError] = useState<string | null>(null)
   const toast = useRef<Toast>(null)
   const { showUsedUp } = useUsedUpToast({ toast })
+  const { levelCheckDialog, showLevelCheck } = useLevelCheck()
   const toastTimers = useRef(new Set<ReturnType<typeof setTimeout>>())
   const toastMessages = useRef(new Map<number, ToastMessage>())
   const nextToastKey = useRef(0)
@@ -393,7 +395,9 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
         onHide={() => setDialog(null)}
         onLogged={handleLogged}
         onPantryItemsCleared={showUsedUp}
+        onLevelChanges={showLevelCheck}
       />
+      {levelCheckDialog}
     </div>
   )
 }

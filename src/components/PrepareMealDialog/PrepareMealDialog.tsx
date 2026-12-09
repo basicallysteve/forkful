@@ -9,14 +9,14 @@ import type { Recipe } from '@/types/Recipe'
 import type { IngredientMatch, PantryMatchOption } from '@/types/PantryItem'
 import { apiFetchIngredientPantryMatches, apiPrepareMeal } from '@/lib/api/pantry'
 import { apiLinkProductToFood } from '@/lib/api/products'
-import type { PantryItem, ClearedPantryItem } from '@/types/PantryItem'
+import type { PantryItem, ClearedPantryItem, FillLevelChange } from '@/types/PantryItem'
 import { fillLevelLabel } from '@/utils/fillLevel'
 
 interface Props {
   recipe: Recipe
   visible: boolean
   onHide: () => void
-  onCreated: (item: PantryItem & { clearedPantryItems: ClearedPantryItem[] }) => void
+  onCreated: (item: PantryItem & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }) => void
 }
 
 type SubstituteState = {

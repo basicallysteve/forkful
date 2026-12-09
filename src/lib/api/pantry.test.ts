@@ -176,6 +176,21 @@ describe('remove at zero (#555) client wrappers', () => {
     expect(meal.clearedPantryItems).toEqual(cleared)
   })
 
+  it('apiPrepareMeal returns levelChanges and keeps them off the item (#610)', async () => {
+    const levelChanges = [{ pantryItemId: 3, name: 'Olive Oil', from: 'full', to: 'partially_used', needsCheck: false }]
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ ...mockRawItem, clearedPantryItems: [], levelChanges }), { status: 201 }))
+    const { levelChanges: returned, clearedPantryItems, ...meal } = await apiPrepareMeal({ recipeShortId: 'abc', servings: 2, skipDeduction: false, deductions: [] })
+    expect(returned).toEqual(levelChanges)
+    expect(clearedPantryItems).toEqual([])
+    expect(meal).not.toHaveProperty('levelChanges')
+  })
+
+  it('apiPrepareMeal defaults levelChanges to an empty list (#610)', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ ...mockRawItem, clearedPantryItems: [] }), { status: 201 }))
+    const meal = await apiPrepareMeal({ recipeShortId: 'abc', servings: 2, skipDeduction: false, deductions: [] })
+    expect(meal.levelChanges).toEqual([])
+  })
+
   it('apiRestorePantryItem posts to the restore route and parses the item', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(mockRawItem), { status: 200 }))
     const item = await apiRestorePantryItem(1)
