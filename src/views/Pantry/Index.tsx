@@ -97,6 +97,9 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
     showUsedUp(notice)
   }, [showUsedUp])
 
+  // Last request wins: every list fetch takes the next number and only the newest may write the list, so a
+  // slow older response (e.g. the refresh after a log, then the one after Level Check Save) can't overwrite it.
+  const fetchSeq = useRef(0)
   const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -104,12 +107,13 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
     if (searchDebounce.current) clearTimeout(searchDebounce.current)
     const delay = searchTerm ? 300 : 0
     searchDebounce.current = setTimeout(() => {
+      const requestId = ++fetchSeq.current
       setLoading(true)
       setFetchError(false)
       apiFetchPantryItems({ search: searchTerm || undefined, status: statusFilter, sortBy, sortDir: sortDirection })
-        .then(setItems)
-        .catch(() => setFetchError(true))
-        .finally(() => setLoading(false))
+        .then((fetched) => { if (requestId === fetchSeq.current) setItems(fetched) })
+        .catch(() => { if (requestId === fetchSeq.current) setFetchError(true) })
+        .finally(() => { if (requestId === fetchSeq.current) setLoading(false) })
     }, delay)
     return () => {
       if (searchDebounce.current) clearTimeout(searchDebounce.current)
@@ -119,9 +123,10 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
   // After logging from the pantry the server has lowered (or removed) the item: reload the list so the
   // card shows the new amount, keeping the current search, filter and sort.
   function refreshAfterLog() {
+    const requestId = ++fetchSeq.current
     apiFetchPantryItems({ search: searchTerm || undefined, status: statusFilter, sortBy, sortDir: sortDirection })
-      .then(setItems)
-      .catch(() => setActionError('Logged, but the pantry list could not be refreshed. Please reload the page.'))
+      .then((fetched) => { if (requestId === fetchSeq.current) setItems(fetched) })
+      .catch(() => { if (requestId === fetchSeq.current) setActionError('Logged, but the pantry list could not be refreshed. Please reload the page.') })
   }
 
   // Computed once per item per render, shared by the row button, overflow menu and card.

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Modal from '@/components/Modal/Modal'
 import { apiUpdatePantryItem } from '@/lib/api/pantry'
 import type { FillLevel, FillLevelChange } from '@/types/PantryItem'
@@ -24,14 +24,18 @@ export default function LevelCheckDialog({ changes, onClose, onSaved }: LevelChe
   // The level the server holds for a row: the suggestion, or a pick that already saved.
   const [stored, setStored] = useState<Record<number, FillLevel>>(() => Object.fromEntries(changes.map((c) => [c.pantryItemId, c.to])))
   const [saving, setSaving] = useState(false)
+  // Set synchronously so two clicks in the same tick can't start two saves (state alone updates a render later).
+  const savingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   async function save() {
+    if (savingRef.current) return
     const dirty = changes.filter((c) => c.needsCheck && picks[c.pantryItemId] !== stored[c.pantryItemId])
     if (dirty.length === 0) {
       onClose()
       return
     }
+    savingRef.current = true
     setSaving(true)
     setError(null)
     const results = await Promise.allSettled(dirty.map((c) => apiUpdatePantryItem(c.pantryItemId, { fillLevel: picks[c.pantryItemId] })))
@@ -40,6 +44,7 @@ export default function LevelCheckDialog({ changes, onClose, onSaved }: LevelChe
       setStored((prev) => ({ ...prev, ...Object.fromEntries(savedNow.map((c) => [c.pantryItemId, picks[c.pantryItemId]])) }))
       onSaved?.()
     }
+    savingRef.current = false
     setSaving(false)
     if (savedNow.length === dirty.length) onClose()
     else setError('Could not save every level. Please try again.')
@@ -53,14 +58,14 @@ export default function LevelCheckDialog({ changes, onClose, onSaved }: LevelChe
   )
 
   return (
-    <Modal header="Check what's left" visible={changes.length > 0} onHide={onClose} footer={footer} className="level-check-dialog" style={{ width: '460px' }}>
+    <Modal header="Check what's left" visible={changes.length > 0} onHide={() => { if (!savingRef.current) onClose() }} footer={footer} className="level-check-dialog" style={{ width: '460px' }}>
       <ul className="level-check-list">
         {changes.map((c) => (
           <li key={c.pantryItemId} className="level-check-row">
             <span className="level-check-name">{c.name}</span>
             {c.needsCheck ? (
               <span className="level-check-control">
-                <LevelSelect itemName={c.name} value={picks[c.pantryItemId]} onChange={(level) => setPicks((prev) => ({ ...prev, [c.pantryItemId]: level }))} />
+                <LevelSelect itemName={c.name} disabled={saving} value={picks[c.pantryItemId]} onChange={(level) => setPicks((prev) => ({ ...prev, [c.pantryItemId]: level }))} />
                 {picks[c.pantryItemId] === c.to && <span className="level-check-suggested">(suggested)</span>}
               </span>
             ) : (
