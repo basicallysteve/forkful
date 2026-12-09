@@ -39,7 +39,7 @@ type FillLevelPickerProps = {
   /** Offer the Empty jar (the edit form). Off for the list row. */
   includeEmpty?: boolean
   disabled?: boolean
-  /** The list row: smaller jars, the level name to the right. The default is the larger picker with names under the jars. */
+  /** The list row: smaller jars only (the name is each jar's title). The default is the larger picker with names under the jars. */
   compact?: boolean
   /** Show the current level's name beside the jars. */
   showName?: boolean
@@ -76,6 +76,7 @@ export default function FillLevelPicker({ label, value, onChange, includeEmpty =
           role="radio"
           aria-checked={level === value}
           aria-label={labelFor(level)}
+          title={compact ? labelFor(level) : undefined}
           tabIndex={level === tabStop ? 0 : -1}
           disabled={disabled}
           className={`fill-level-jar-button${level === value ? ' is-selected' : ''}${level === 'almost_empty' ? ' is-low' : ''}`}
@@ -86,7 +87,7 @@ export default function FillLevelPicker({ label, value, onChange, includeEmpty =
           {!compact && <span className="fill-level-jar-name" aria-hidden="true">{labelFor(level)}</span>}
         </button>
       ))}
-      {(compact || showName) && <span className="fill-level-name">{labelFor(value)}</span>}
+      {showName && <span className="fill-level-name">{labelFor(value)}</span>}
     </div>
   )
 }

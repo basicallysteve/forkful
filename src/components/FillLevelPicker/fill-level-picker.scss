@@ -85,12 +85,11 @@
     .fill-level-jar { width: 34px; height: 46px; }
   }
 
-  // The list row: small jars with the name to the right.
+  // The list row: small jars only, never wrapping so every row lines up.
   &.is-compact {
+    flex-wrap: nowrap;
     gap: 2px 4px;
-    justify-content: flex-end;
 
     .fill-level-jar { width: 18px; height: 24px; }
-    .fill-level-name { margin-left: 2px; white-space: nowrap; }
   }
 }

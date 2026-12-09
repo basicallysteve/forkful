@@ -331,8 +331,6 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
   }
 
   function sizeText(item: PantryItem): ReactNode {
-    const orig = `${+item.originalSize.size.toFixed(2)} ${displayUnit(item.originalSize.size, item.originalSize.unit)}`.trim()
-    if (item.fillLevel) return orig
     return `${item.originalSize.size.toFixed(2)} ${displayUnit(item.originalSize.size, item.originalSize.unit)} / ${item.currentSize.size.toFixed(2)} ${displayUnit(item.currentSize.size, item.currentSize.unit)}`
   }
 
@@ -538,7 +536,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                       />
                     </th>
                     <th>Food Item</th>
-                    <th>Size (Orig/Curr)</th>
+                    <th>Amount</th>
                     <th>Price Paid</th>
                     <th>Expiration Date</th>
                     <th>Status</th>
@@ -576,7 +574,7 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                           <Link href={`/pantry/${item.id}/edit`}>{item.product?.name}</Link>
                         )}
                       </td>
-                      <td>{sizeText(item)}{item.fillLevel && <div className="fill-level-cell">{levelRow(item)}</div>}</td>
+                      <td>{item.fillLevel ? levelRow(item) : sizeText(item)}</td>
                       <td>{item.purchasePrice != null ? formatPrice(item.purchasePrice) : '—'}</td>
                       <td>
                         {item.frozenDate ? (
@@ -682,14 +680,15 @@ export default function Pantry({ mealSlots = [] }: { mealSlots?: string[] }) {
                       </div>
 
                       <div className="card-details">
-                        <div className="detail-row">
-                          <span className="detail-label">Size:</span>
-                          <span className="detail-value">{sizeText(item)}</span>
-                        </div>
-                        {item.fillLevel && (
+                        {item.fillLevel ? (
                           <div className="detail-row">
                             <span className="detail-label">Level:</span>
                             <span className="detail-value">{levelRow(item)}</span>
+                          </div>
+                        ) : (
+                          <div className="detail-row">
+                            <span className="detail-label">Size:</span>
+                            <span className="detail-value">{sizeText(item)}</span>
                           </div>
                         )}
                         <div className="detail-row">
