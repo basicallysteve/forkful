@@ -23,6 +23,6 @@ export async function GET(
   const offProduct = await getOpenFoodFactsProduct(code)
   if (!offProduct) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const created = await taskRunner.run(() => createProduct(mapOFFProductToProduct(offProduct)))
+  const created = await taskRunner.run(() => createProduct(mapOFFProductToProduct(offProduct)), 'product.create-from-barcode')
   return NextResponse.json(created, { status: 201 })
 }

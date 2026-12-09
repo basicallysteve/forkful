@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body: Omit<Product, 'id'> = await request.json()
   try {
-    const product = await taskRunner.run(() => createProduct(body))
+    const product = await taskRunner.run(() => createProduct(body), 'product.create')
     return NextResponse.json(product, { status: 201 })
   } catch (err) {
     const invalid = foodErrorResponse(err)

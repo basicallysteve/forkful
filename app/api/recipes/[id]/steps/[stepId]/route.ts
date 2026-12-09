@@ -13,7 +13,7 @@ export async function PUT(request: Request, { params }: Params) {
   const recipe = owned.recipe
 
   const body: { title?: string | null; content?: string } = await request.json()
-  const step = await taskRunner.run(() => updateRecipeStep({ stepId: Number(stepId), recipeId: recipe.id, data: body }))
+  const step = await taskRunner.run(() => updateRecipeStep({ stepId: Number(stepId), recipeId: recipe.id, data: body }), 'recipe-step.update')
   if (!step) return NextResponse.json({ error: 'Step not found' }, { status: 404 })
   return NextResponse.json(step)
 }
@@ -25,6 +25,6 @@ export async function DELETE(_request: Request, { params }: Params) {
   if ('error' in owned) return NextResponse.json({ error: owned.error }, { status: owned.status })
   const recipe = owned.recipe
 
-  await taskRunner.run(() => deleteRecipeStep(Number(stepId), recipe.id))
+  await taskRunner.run(() => deleteRecipeStep(Number(stepId), recipe.id), 'recipe-step.delete')
   return new NextResponse(null, { status: 204 })
 }

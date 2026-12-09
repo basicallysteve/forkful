@@ -24,7 +24,7 @@ export async function PUT(request: Request, { params }: Params) {
 
   const body: Partial<Omit<Recipe, 'id'>> = await request.json()
   try {
-    const updated = await taskRunner.run(() => updateRecipe(existing.id, body))
+    const updated = await taskRunner.run(() => updateRecipe(existing.id, body), 'recipe.update')
     return NextResponse.json(updated)
   } catch (err) {
     if (isForeignKeyViolation(err)) {
@@ -40,6 +40,6 @@ export async function DELETE(_request: Request, { params }: Params) {
   const owned = await loadOwnedRecipe(id, session)
   if ('error' in owned) return NextResponse.json({ error: owned.error }, { status: owned.status })
 
-  await taskRunner.run(() => deleteRecipe(owned.recipe.id))
+  await taskRunner.run(() => deleteRecipe(owned.recipe.id), 'recipe.delete')
   return new NextResponse(null, { status: 204 })
 }

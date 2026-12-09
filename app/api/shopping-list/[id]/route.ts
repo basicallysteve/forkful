@@ -91,7 +91,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   const { id: rawId } = await params
   const id = parseId(rawId)
   if (!id) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
-  const deleted = await taskRunner.run(() => deleteShoppingListItem(id, user.userId))
+  const deleted = await taskRunner.run(() => deleteShoppingListItem(id, user.userId), 'shopping.delete-item')
   if (!deleted) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return new NextResponse(null, { status: 204 })
 }
@@ -125,7 +125,7 @@ export async function PATCH(request: Request, { params }: Params) {
       return NextResponse.json({ error: 'status must be one of to_buy, bought, unavailable' }, { status: 400 })
     }
 
-    const updated = await taskRunner.run(() => updateShoppingListItemStatus(id, user.userId, body.status as ShoppingListItemStatus))
+    const updated = await taskRunner.run(() => updateShoppingListItemStatus(id, user.userId, body.status as ShoppingListItemStatus), 'shopping.update-status')
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json(updated)
   }
@@ -136,7 +136,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 
   try {
-    const updated = await taskRunner.run(() => updateShoppingListItemDetails(id, user.userId, parsed.details))
+    const updated = await taskRunner.run(() => updateShoppingListItemDetails(id, user.userId, parsed.details), 'shopping.update-details')
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json(updated)
   } catch (error) {

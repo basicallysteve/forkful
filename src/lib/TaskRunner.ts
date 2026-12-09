@@ -12,7 +12,7 @@ import * as Sentry from '@sentry/nextjs'
 type TaskFn<T> = () => Promise<T>
 
 export class TaskRunner {
-  async run<T>(task: TaskFn<T>, name = 'task'): Promise<T> {
+  async run<T>(task: TaskFn<T>, name: string): Promise<T> {
     return await Sentry.startSpan({ name, op: 'db.write' }, task)
   }
 }

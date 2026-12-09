@@ -88,7 +88,8 @@ export async function POST(request: Request) {
       sourceType,
       userId: user.userId,
       expirationDate: body.expirationDate ? new Date(body.expirationDate) : null,
-    }))
+    }),
+      'pantry.create')
     return NextResponse.json(item, { status: 201 })
   } catch (err) {
     if (err instanceof FillLevelRequestError) return NextResponse.json({ error: err.message }, { status: 400 })
@@ -118,6 +119,6 @@ export async function DELETE(request: Request) {
     }
   }
   
-  const deletedIds = await taskRunner.run(() => deletePantryItems(body.ids, user.userId))
+  const deletedIds = await taskRunner.run(() => deletePantryItems(body.ids, user.userId), 'pantry.delete-many')
   return NextResponse.json({ deletedIds }, { status: 200 })
 }

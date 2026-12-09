@@ -64,7 +64,7 @@ async function update(request: Request, { params }: Params) {
     return NextResponse.json({ error: 'currentSizeAmount is required when fillLevel is null' }, { status: 400 })
   }
   try {
-    const updated = await taskRunner.run(() => updatePantryItem({ id, userId: user.userId, data: parseUpdateBody(body) }))
+    const updated = await taskRunner.run(() => updatePantryItem({ id, userId: user.userId, data: parseUpdateBody(body) }), 'pantry.update')
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json(updated)
   } catch (err) {
@@ -82,7 +82,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   const { id: rawId } = await params
   const id = parseId(rawId)
   if (!id) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
-  const deleted = await taskRunner.run(() => deletePantryItem(id, user.userId))
+  const deleted = await taskRunner.run(() => deletePantryItem(id, user.userId), 'pantry.delete')
   if (!deleted) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return new NextResponse(null, { status: 204 })
 }

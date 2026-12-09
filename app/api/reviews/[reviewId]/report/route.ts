@@ -27,7 +27,8 @@ export async function POST(request: Request, { params }: Params) {
 
   try {
     await taskRunner.run(() =>
-      createReviewReport({ userId: session.userId, reviewId: Number(reviewId), reason, comment })
+      createReviewReport({ userId: session.userId, reviewId: Number(reviewId), reason, comment }),
+      'review.report',
     )
     // After the response: emailing the admin must never slow or fail the report (it never throws).
     after(() => recordAdminEvent('review-report').catch((error) => captureError(error, { area: 'admin-signals' })))

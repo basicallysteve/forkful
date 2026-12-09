@@ -58,7 +58,8 @@ export async function POST(request: Request) {
         servings: body.servings,
         expirationDate: body.expirationDate ? new Date(body.expirationDate) : null,
         deductions,
-      })
+      }),
+      'pantry.prepare',
     )
     return NextResponse.json(item, { status: 201 })
   } catch (err) {

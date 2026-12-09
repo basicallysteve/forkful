@@ -57,7 +57,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       await taskRunner.run(() => updateUserPreferences(targetId, {
         cuisinePreferences: body.cuisinePreferences,
         dietaryRestrictions: body.dietaryRestrictions,
-      }))
+      }),
+        'user.update-preferences')
       return NextResponse.json({ ok: true })
     }
 
@@ -88,7 +89,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (mealSlots.some(s => s.length > 50)) {
         return NextResponse.json({ error: 'Meal slot names must be 50 characters or fewer' }, { status: 400 })
       }
-      await taskRunner.run(() => updateMealSlots(targetId, mealSlots))
+      await taskRunner.run(() => updateMealSlots(targetId, mealSlots), 'user.update-meal-slots')
       return NextResponse.json({ ok: true, mealSlots })
     }
 
@@ -96,7 +97,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (!body.username || !USERNAME_REGEX.test(body.username)) {
         return NextResponse.json({ error: 'Username must be 3–30 characters, alphanumeric with hyphens and underscores allowed' }, { status: 400 })
       }
-      await taskRunner.run(() => updateUsername(targetId, body.username))
+      await taskRunner.run(() => updateUsername(targetId, body.username), 'user.update-username')
       return NextResponse.json({ ok: true })
     }
 
@@ -114,7 +115,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         marketingEmailOptIn: body.marketingEmailOptIn,
         recipeSuggestionFrequency: body.recipeSuggestionFrequency as RecipeSuggestionFrequency,
         pantryExpirationFrequency: body.pantryExpirationFrequency as PantryExpirationFrequency,
-      }))
+      }),
+        'user.update-email-preferences')
       return NextResponse.json({ ok: true })
     }
 
@@ -124,7 +126,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
       await taskRunner.run(() => updateShoppingPreferences(targetId, {
         enableShoppingListPricingCollection: body.enableShoppingListPricingCollection,
-      }))
+      }),
+        'user.update-shopping-preferences')
       return NextResponse.json({ ok: true })
     }
 
@@ -139,7 +142,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         fat: body.fat,
         fiber: body.fiber,
       }
-      await taskRunner.run(() => updateNutritionGoal(targetId, goal))
+      await taskRunner.run(() => updateNutritionGoal(targetId, goal), 'user.update-nutrition-goal')
       return NextResponse.json({ ok: true })
     }
 
@@ -147,7 +150,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (!body.email || !EMAIL_REGEX.test(body.email)) {
         return NextResponse.json({ error: 'A valid email address is required' }, { status: 400 })
       }
-      await taskRunner.run(() => updateUserEmail(targetId, body.email))
+      await taskRunner.run(() => updateUserEmail(targetId, body.email), 'user.update-email')
       return NextResponse.json({ ok: true })
     }
 
@@ -158,19 +161,19 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (!body.newPassword || typeof body.newPassword !== 'string' || !isPasswordStrong(body.newPassword)) {
         return NextResponse.json({ error: PASSWORD_RULE_ERROR }, { status: 400 })
       }
-      await taskRunner.run(() => updateUserPassword({ userId: targetId, currentPassword: body.currentPassword, newPassword: body.newPassword }))
+      await taskRunner.run(() => updateUserPassword({ userId: targetId, currentPassword: body.currentPassword, newPassword: body.newPassword }), 'user.update-password')
       return NextResponse.json({ ok: true })
     }
 
     if (body.action === 'deactivate') {
-      await taskRunner.run(() => deactivateAccount(targetId))
+      await taskRunner.run(() => deactivateAccount(targetId), 'user.deactivate')
       // After the response; never fails the request. This route is the user's own action (the waitlist-leave and 12-month cleanup callers are not).
       after(() => recordAdminEvent('account-deactivated', targetId).catch((error) => captureError(error, { area: 'admin-signals' })))
       return NextResponse.json({ ok: true })
     }
 
     if (body.action === 'delete') {
-      await taskRunner.run(() => deleteAccount(targetId))
+      await taskRunner.run(() => deleteAccount(targetId), 'user.delete')
       // No user id: the row (and any FK target) is already gone.
       after(() => recordAdminEvent('account-deleted').catch((error) => captureError(error, { area: 'admin-signals' })))
       return NextResponse.json({ ok: true })

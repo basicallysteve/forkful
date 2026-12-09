@@ -24,7 +24,7 @@ export async function PUT(request: Request, { params }: Params) {
   // Parent Foods and null nutrition shape the shared catalog, so they are admin-only (ADR-0036).
   if (touchesHierarchy(body, existing) && !isAdmin(user.userId)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
-    const updated = await taskRunner.run(() => updateFood(existing.id, body))
+    const updated = await taskRunner.run(() => updateFood(existing.id, body), 'food.update')
     return NextResponse.json(updated)
   } catch (err) {
     const invalid = foodErrorResponse(err)
@@ -41,6 +41,6 @@ export async function DELETE(_request: Request, { params }: Params) {
   const { slug } = await params
   const existing = await getFoodBySlug(slug)
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  await taskRunner.run(() => deleteFood(existing.id))
+  await taskRunner.run(() => deleteFood(existing.id), 'food.delete')
   return new NextResponse(null, { status: 204 })
 }

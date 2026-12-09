@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'productId must be a positive integer' }, { status: 400 })
   }
 
-  const result = await taskRunner.run(() => scanToBuyShoppingListItem(user.userId, body.productId as number))
+  const result = await taskRunner.run(() => scanToBuyShoppingListItem(user.userId, body.productId as number), 'shopping.scan')
   if (!result) return NextResponse.json({ error: 'Product not found' }, { status: 404 })
 
   return NextResponse.json(result, { status: 201 })

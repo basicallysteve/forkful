@@ -14,7 +14,7 @@ export async function POST(_request: Request, { params }: Params) {
   if (!recipe) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (!recipe.isPublic) return NextResponse.json({ error: 'Cannot save a private recipe' }, { status: 403 })
 
-  await taskRunner.run(() => saveRecipe(session.userId, recipe.id))
+  await taskRunner.run(() => saveRecipe(session.userId, recipe.id), 'recipe.save')
   return NextResponse.json({ saved: true }, { status: 201 })
 }
 
@@ -26,7 +26,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   const recipe = await getRecipeByShortId(id)
   if (!recipe) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  await taskRunner.run(() => unsaveRecipe(session.userId, recipe.id))
+  await taskRunner.run(() => unsaveRecipe(session.userId, recipe.id), 'recipe.unsave')
   return new NextResponse(null, { status: 204 })
 }
 

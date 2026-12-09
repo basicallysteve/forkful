@@ -21,7 +21,8 @@ export async function PUT(request: Request, { params }: Params) {
   }
 
   const updated = await taskRunner.run(() =>
-    updateReview({ reviewId: Number(reviewId), userId: session.userId, input: { rating, body: reviewBody } })
+    updateReview({ reviewId: Number(reviewId), userId: session.userId, input: { rating, body: reviewBody } }),
+    'review.update',
   )
   if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json(updated)
@@ -32,7 +33,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   const session = await getSessionUser()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const result = await taskRunner.run(() => deleteReviewByOwner(Number(reviewId), session.userId))
+  const result = await taskRunner.run(() => deleteReviewByOwner(Number(reviewId), session.userId), 'review.delete')
   if (result === 'not_found') return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (result === 'forbidden') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   return new NextResponse(null, { status: 204 })

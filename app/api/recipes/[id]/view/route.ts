@@ -17,7 +17,7 @@ export async function POST(_request: Request, { params }: Params) {
   try {
     const { id } = await params
     const session = await getSessionUser()
-    await taskRunner.run(() => incrementRecipeView(id, session?.userId))
+    await taskRunner.run(() => incrementRecipeView(id, session?.userId), 'recipe.view')
   } catch (error) {
     console.error('Failed to record recipe view', error)
   }

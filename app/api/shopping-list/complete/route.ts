@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'keepUnbought must be a boolean' }, { status: 400 })
   }
 
-  const result = await taskRunner.run(() => completeShoppingTrip(user.userId, { keepUnbought: body.keepUnbought as boolean }))
+  const result = await taskRunner.run(() => completeShoppingTrip(user.userId, { keepUnbought: body.keepUnbought as boolean }), 'shopping.complete')
   if (!result) return NextResponse.json({ error: 'No active shopping list' }, { status: 404 })
 
   return NextResponse.json(result)

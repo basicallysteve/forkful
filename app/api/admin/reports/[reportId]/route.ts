@@ -11,7 +11,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!isAdmin(session.userId)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  const dismissed = await taskRunner.run(() => dismissReport(Number(reportId)))
+  const dismissed = await taskRunner.run(() => dismissReport(Number(reportId)), 'report.dismiss')
   if (!dismissed) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return new NextResponse(null, { status: 204 })
 }
