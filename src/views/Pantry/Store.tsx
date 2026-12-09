@@ -113,14 +113,19 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
   const originalChanged = !!existingItem
     && (originalSize !== existingItem.originalSize.size || originalUnit !== existingItem.originalSize.unit)
 
-  // What an edit sends about tracking. Fill level -> Exact needs an amount; Exact -> Fill level keeps the
+  // What an edit sends about tracking. Fill level -> Exact needs an amount; Exact -> Fill level keeps a valid
   // typed amount. A Fill level item only gets a level when it changed (a level resets the estimate), and then
   // its unit is the original's so the reset amount is in that unit.
   function trackingUpdate(item: PantryItem) {
     if (trackBy === 'exact') {
       return item.fillLevel ? { fillLevel: null, currentSizeAmount: currentSize!, currentSizeUnit: currentUnit } : null
     }
-    if (!item.fillLevel) return { fillLevel: level, currentSizeAmount: currentSize!, currentSizeUnit: currentUnit }
+    if (!item.fillLevel) {
+      // Keep the typed amount only when it passes the Exact checks; otherwise the level sets it from the original.
+      return hasValidCurrentSize && sizeValid
+        ? { fillLevel: level, currentSizeAmount: currentSize!, currentSizeUnit: currentUnit }
+        : { fillLevel: level, currentSizeUnit: originalUnit }
+    }
     if (level === item.fillLevel && !originalChanged) return {}
     return { fillLevel: level, currentSizeUnit: originalUnit }
   }
