@@ -2,10 +2,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { apiCreateToken, apiRevokeToken } from '@forkful/core/lib/api/auth';
 import { configureApiClient } from '@forkful/core/lib/api/client';
 
+import * as Sentry from '@sentry/react-native';
+
 import { resolveApiUrl } from '@/lib/apiUrl';
 import { clearToken, getStoredToken, saveToken } from '@/lib/tokenStorage';
 
 export const API_URL = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, __DEV__);
+
+/** Keychain errors we swallow so the user still ends signed out; reported (no PII, never the token) so they are not invisible. */
+function reportKeychainError(err: unknown): void {
+  Sentry.captureException(err);
+}
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
 
@@ -34,10 +41,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       getToken: () => tokenRef.current,
       // An expired or revoked token: forget it and go back to sign-in. Only authenticated 401s get here,
       // so a wrong password (no token yet) shows its message instead.
-      onUnauthorized: () => {
+      onUnauthorized: (sentToken) => {
+        // A late 401 for an old token must not sign out a newer session.
+        if (tokenRef.current !== sentToken) return;
         tokenRef.current = null;
         setStatus('signedOut');
-        clearToken().catch(() => {});
+        clearToken().catch(reportKeychainError);
       },
     });
     let cancelled = false;
@@ -73,7 +82,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       await clearToken();
-    } catch {
+    } catch (err) {
+      reportKeychainError(err);
       // Keychain trouble: the token stays on disk but is forgotten here, and it expires or is revoked server-side.
     } finally {
       // Always end signed out locally, even if the keychain throws.

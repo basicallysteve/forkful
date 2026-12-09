@@ -10,7 +10,7 @@ export type ApiClientOptions = {
    * Called once per 401 response to a request that carried a token (expired or revoked): the App clears
    * it and returns to sign-in. A 401 without a token (a wrong password at sign-in) never calls it.
    */
-  onUnauthorized?: () => void
+  onUnauthorized?: (sentToken: string) => void
 }
 
 let options: ApiClientOptions | null = null
@@ -47,6 +47,6 @@ export async function apiRequest(...args: Parameters<typeof fetch>): Promise<Res
   new Headers(init?.headers).forEach((value, key) => headers.set(key, value))
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const res = await fetch(url, { ...init, headers })
-  if (res.status === 401 && token) options.onUnauthorized?.()
+  if (res.status === 401 && token) options.onUnauthorized?.(token)
   return res
 }
