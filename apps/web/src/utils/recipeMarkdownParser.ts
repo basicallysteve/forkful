@@ -44,6 +44,7 @@ const UNIT_ALIASES: Record<string, string> = {
   tablespoon: 'Tbs', tbsp: 'Tbs', tbs: 'Tbs',
   teaspoon: 'tsp', tsp: 'tsp',
   'fluid-ounce': 'fl-oz', 'fl-oz': 'fl-oz', floz: 'fl-oz', fluidounce: 'fl-oz',
+  gallon: 'gal', gal: 'gal', quart: 'qt', qt: 'qt', pint: 'pt', pt: 'pt',
   // custom (see CUSTOM_UNITS in unitConversion)
   slice: 'slice', piece: 'piece', serving: 'serving', portion: 'portion',
   loaf: 'loaf', can: 'can', bottle: 'bottle', package: 'package', pkg: 'package',
@@ -102,6 +103,9 @@ function parseLeadingQuantity(text: string): { value: number; rest: string } | n
 // Normalise a candidate unit token (case / plural / common alias) to a canonical unit, or null
 // when it is not a recognised unit — in which case it belongs to the food name (see ADR-0024).
 export function normalizeUnitToken(token: string): string | null {
+  // pt and qt collide with names like "Pt Reyes": only the lowercase abbreviation (optionally with a
+  // dot) is a unit. Full words (Pint, Quart) stay case-insensitive.
+  if (/^(pt|qt)\.?$/i.test(token)) return /^(pt|qt)\.?$/.test(token) ? UNIT_ALIASES[token.replace('.', '')] : null
   const lower = token.toLowerCase()
   return UNIT_ALIASES[lower] ?? UNIT_ALIASES[pluralize.singular(lower)] ?? null
 }

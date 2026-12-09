@@ -26,10 +26,10 @@ export function formatFraction(n: number, { eighths = false }: { eighths?: boole
   return total === 0 && n > 0 ? decimal(n) : String(total)
 }
 
-const FRACTION_UNITS = ['cup', 'Tbs', 'tsp', 'fl-oz']
+const FRACTION_UNITS = ['cup', 'Tbs', 'tsp', 'fl-oz', 'gal', 'qt', 'pt']
 
 /**
- * Grams: whole numbers, or the nearest 0.5 below 10 g. Cups, spoons, fl-oz and count/custom units:
+ * Grams: whole numbers, or the nearest 0.5 below 10 g. Cups, spoons, fl-oz, gal, qt, pt and count/custom units:
  * nearest fraction. Every other mass or volume unit: up to 2 decimals.
  */
 export function formatScaledQuantity(quantity: number, unit: string): string {

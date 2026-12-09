@@ -11,12 +11,15 @@ import type { Food } from '@/types/Food'
 export const EACH_UNIT = 'each'
 pluralize.addUncountableRule(EACH_UNIT)
 
+// convert-units calls the US pint 'pnt'; the app says 'pt'.
+const toLibraryUnit = (unit: string) => (unit === 'pt' ? 'pnt' : unit)
+
 export type UnitCategory = 'mass' | 'volume' | 'custom'
 
 export const MASS_UNITS = ['g', 'kg', 'oz', 'lb', 'mg'] as const
 export type MassUnit = typeof MASS_UNITS[number]
 
-export const VOLUME_UNITS = ['ml', 'l', 'cup', 'Tbs', 'tsp', 'fl-oz'] as const
+export const VOLUME_UNITS = ['ml', 'l', 'cup', 'Tbs', 'tsp', 'fl-oz', 'gal', 'qt', 'pt'] as const
 export type VolumeUnit = typeof VOLUME_UNITS[number]
 
 export const CUSTOM_UNITS = ['slice', 'piece', 'serving', 'portion', 'loaf', 'can', 'bottle', 'package', 'scoop', 'stick', 'tablet', 'pouch', 'punnet', 'bar', 'packet'] as const
@@ -49,25 +52,25 @@ export function convertUnit({ value, fromUnit, toUnit, density }: { value: numbe
   try {
     if (fromCat === toCat) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return convert(value).from(fromUnit as any).to(toUnit as any)
+      return convert(value).from(toLibraryUnit(fromUnit) as any).to(toLibraryUnit(toUnit) as any)
     }
 
     if (!density || density <= 0) return null
 
     if (fromCat === 'mass' && toCat === 'volume') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const grams = convert(value).from(fromUnit as any).to('g' as any)
+      const grams = convert(value).from(toLibraryUnit(fromUnit) as any).to('g' as any)
       const ml = grams / density
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return convert(ml).from('ml' as any).to(toUnit as any)
+      return convert(ml).from('ml' as any).to(toLibraryUnit(toUnit) as any)
     }
 
     // volume → mass
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const ml = convert(value).from(fromUnit as any).to('ml' as any)
+    const ml = convert(value).from(toLibraryUnit(fromUnit) as any).to('ml' as any)
     const grams = ml * density
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return convert(grams).from('g' as any).to(toUnit as any)
+    return convert(grams).from('g' as any).to(toLibraryUnit(toUnit) as any)
   } catch {
     return null
   }
@@ -149,6 +152,9 @@ export function getUnitLabel(unit: string): string {
     Tbs: 'tablespoons',
     tsp: 'teaspoons',
     'fl-oz': 'fluid ounces',
+    gal: 'gallons',
+    qt: 'quarts',
+    pt: 'pints',
     slice: 'slices',
     piece: 'pieces',
     serving: 'servings',
@@ -181,6 +187,9 @@ const SINGULAR_UNIT_LABELS: Record<string, string> = {
   Tbs: 'tablespoon',
   tsp: 'teaspoon',
   'fl-oz': 'fluid ounce',
+  gal: 'gallon',
+  qt: 'quart',
+  pt: 'pint',
 }
 
 /**

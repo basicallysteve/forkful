@@ -92,3 +92,18 @@ describe('suggestPantryDeduction', () => {
     expect(r).toEqual({ canAutoConvert: false, suggestedDeductAmount: null })
   })
 })
+
+describe('suggestPantryDeduction from a gallon item (#725)', () => {
+  it('suggests 0.0625 gal for 1 cup from a 1 gal item', () => {
+    const r = suggestPantryDeduction({
+      ingredientQuantity: 1,
+      ingredientUnit: 'cup',
+      ingredientMeasurements: [{ unit: 'cup' }],
+      pantryAmount: 1,
+      pantryUnit: 'gal',
+      pantryMeasurements: [{ unit: 'cup' }],
+    })
+    expect(r.canAutoConvert).toBe(true)
+    expect(r.suggestedDeductAmount).toBeCloseTo(0.0625, 4)
+  })
+})

@@ -2,8 +2,7 @@ import type { Food, Measurement } from '@/types/Food'
 import { complete, Models, AIBudgetExhaustedError } from '@/lib/ai'
 export { AIBudgetExhaustedError } from '@/lib/ai'
 import type { Product } from '@/types/Product'
-import { getUnitCategory } from '@/utils/unitConversion'
-import convert from 'convert-units'
+import { convertUnit, getUnitCategory } from '@/utils/unitConversion'
 
 const USDA_BASE = 'https://api.nal.usda.gov/fdc/v1'
 
@@ -67,6 +66,7 @@ const USDA_UNIT_ALIASES: Record<string, string> = {
   tbsp: 'Tbs', tbs: 'Tbs', tablespoon: 'Tbs', tablespoons: 'Tbs',
   tsp: 'tsp', teaspoon: 'tsp', teaspoons: 'tsp',
   'fl oz': 'fl-oz', 'fl-oz': 'fl-oz', 'fluid ounce': 'fl-oz', 'fluid ounces': 'fl-oz',
+  gal: 'gal', gallon: 'gal', gallons: 'gal', qt: 'qt', quart: 'qt', quarts: 'qt', pt: 'pt', pint: 'pt', pints: 'pt',
   ml: 'ml', milliliter: 'ml', milliliters: 'ml', millilitre: 'ml', millilitres: 'ml',
   l: 'l', liter: 'l', liters: 'l', litre: 'l', litres: 'l',
   g: 'g', gram: 'g', grams: 'g',
@@ -102,15 +102,10 @@ export function mapPortionsToData(portions: USDAFoodPortion[]): { measurements: 
       // Known standard unit — use for density derivation if volume
       const category = getUnitCategory(normUnit)
       if (category === 'volume' && density === undefined) {
-        try {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const mlPerUnit = convert(1).from(normUnit as any).to('ml' as any)
-          const mlTotal = mlPerUnit * amount
-          if (mlTotal > 0) {
-            density = Math.round((portion.gramWeight / mlTotal) * 10000) / 10000
-          }
-        } catch {
-          // unknown unit — skip
+        const mlPerUnit = convertUnit({ value: 1, fromUnit: normUnit, toUnit: 'ml' })
+        const mlTotal = (mlPerUnit ?? 0) * amount
+        if (mlTotal > 0) {
+          density = Math.round((portion.gramWeight / mlTotal) * 10000) / 10000
         }
       }
       // mass portions are redundant with standard conversion — skip

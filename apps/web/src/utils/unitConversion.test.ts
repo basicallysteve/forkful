@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CUSTOM_UNITS, EACH_UNIT, formatAmountWithUnit, formatUnitForAmount, getUnitCategory, getUnitLabel, preferredShoppingUnit, shoppingUnitOptions } from './unitConversion'
+import { CUSTOM_UNITS, EACH_UNIT, canConvert, convertUnit, formatAmountWithUnit, getAllowedUnits, formatUnitForAmount, getUnitCategory, getUnitLabel, preferredShoppingUnit, shoppingUnitOptions } from './unitConversion'
 
 describe('formatUnitForAmount', () => {
   it('leaves standard mass and volume symbols unchanged regardless of amount', () => {
@@ -129,5 +129,37 @@ describe('formatAmountWithUnit', () => {
     expect(formatAmountWithUnit(3, null)).toBe('3')
     expect(formatAmountWithUnit(3, '')).toBe('3')
     expect(formatAmountWithUnit(3, undefined)).toBe('3')
+  })
+})
+
+describe('US gallon, quart and pint (#725)', () => {
+  it.each([
+    ['gal', 3785.41, 16],
+    ['qt', 946.353, 4],
+    ['pt', 473.176, 2],
+  ])('converts 1 %s to ml and cups', (unit, ml, cups) => {
+    expect(convertUnit({ value: 1, fromUnit: unit, toUnit: 'ml' })).toBeCloseTo(ml, 1)
+    expect(convertUnit({ value: 1, fromUnit: unit, toUnit: 'cup' })).toBeCloseTo(cups, 3)
+    expect(convertUnit({ value: ml, fromUnit: 'ml', toUnit: unit })).toBeCloseTo(1, 4)
+    expect(convertUnit({ value: cups, fromUnit: 'cup', toUnit: unit })).toBeCloseTo(1, 3)
+  })
+
+  it('treats them as volume units that convert to mass through density', () => {
+    for (const unit of ['gal', 'qt', 'pt']) {
+      expect(getUnitCategory(unit)).toBe('volume')
+      expect(canConvert(unit, 'cup')).toBe(true)
+      expect(getAllowedUnits(unit)).toContain('cup')
+      expect(getAllowedUnits('cup')).toContain(unit)
+    }
+    expect(convertUnit({ value: 1, fromUnit: 'qt', toUnit: 'g', density: 1 })).toBeCloseTo(946.353, 1)
+  })
+
+  it('spells them out', () => {
+    expect(getUnitLabel('gal')).toBe('gallons')
+    expect(getUnitLabel('qt')).toBe('quarts')
+    expect(getUnitLabel('pt')).toBe('pints')
+    expect(formatAmountWithUnit(1, 'gal')).toBe('1 gallon')
+    expect(formatAmountWithUnit(2, 'qt')).toBe('2 quarts')
+    expect(formatAmountWithUnit(1, 'pt')).toBe('1 pint')
   })
 })
