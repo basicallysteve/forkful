@@ -44,6 +44,7 @@ const UNIT_ALIASES: Record<string, string> = {
   tablespoon: 'Tbs', tbsp: 'Tbs', tbs: 'Tbs',
   teaspoon: 'tsp', tsp: 'tsp',
   'fluid-ounce': 'fl-oz', 'fl-oz': 'fl-oz', floz: 'fl-oz', fluidounce: 'fl-oz',
+  gallon: 'gal', gal: 'gal', quart: 'qt', qt: 'qt', pint: 'pt', pt: 'pt',
   // custom (see CUSTOM_UNITS in unitConversion)
   slice: 'slice', piece: 'piece', serving: 'serving', portion: 'portion',
   loaf: 'loaf', can: 'can', bottle: 'bottle', package: 'package', pkg: 'package',

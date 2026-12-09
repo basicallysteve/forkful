@@ -67,6 +67,7 @@ const USDA_UNIT_ALIASES: Record<string, string> = {
   tbsp: 'Tbs', tbs: 'Tbs', tablespoon: 'Tbs', tablespoons: 'Tbs',
   tsp: 'tsp', teaspoon: 'tsp', teaspoons: 'tsp',
   'fl oz': 'fl-oz', 'fl-oz': 'fl-oz', 'fluid ounce': 'fl-oz', 'fluid ounces': 'fl-oz',
+  gal: 'gal', gallon: 'gal', gallons: 'gal', qt: 'qt', quart: 'qt', quarts: 'qt', pt: 'pt', pint: 'pt', pints: 'pt',
   ml: 'ml', milliliter: 'ml', milliliters: 'ml', millilitre: 'ml', millilitres: 'ml',
   l: 'l', liter: 'l', liters: 'l', litre: 'l', litres: 'l',
   g: 'g', gram: 'g', grams: 'g',
