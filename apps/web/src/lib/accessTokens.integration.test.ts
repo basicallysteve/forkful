@@ -2,12 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterAll, afterEach } from 'vites
 import { Pool } from 'pg'
 import { POST } from '../../app/api/auth/token/route'
 import { GET as getPantry } from '../../app/api/pantry/route'
-import { signUp } from './users'
+import { signUp, deactivateAccount } from './users'
+import { DELETE } from '../../app/api/auth/token/route'
 import { auth } from '@/auth'
 
 // Only the Auth.js cookie session is faked; the real bearer path, login and hasAccess run.
 vi.mock('@/auth', () => ({ auth: vi.fn() }))
 vi.mock('server-only', () => ({}))
+// Deactivation sends a goodbye email: never reach Resend from a test.
+vi.mock('@/lib/email', () => ({ sendGoodbyeEmail: vi.fn().mockResolvedValue(undefined), sendDeactivationExpiryWarningEmail: vi.fn() }))
 let authorization: string | null = null
 vi.mock('next/headers', () => ({
   headers: async () => ({ get: (n: string) => (n.toLowerCase() === 'authorization' ? authorization : null) }),
@@ -110,5 +113,39 @@ describe('Access Tokens (integration)', () => {
     await pool.query(`UPDATE access_tokens SET revoked_at = now() WHERE user_id = $1`, [user.id])
     authorization = `Bearer ${token}`
     expect((await getPantry(pantryReq())).status).toBe(401)
+  })
+
+  it('DELETE /api/auth/token revokes the token: 204, then 401 on the API, and a repeat is 204', async () => {
+    const user = await makeUser('itesttokout')
+    await pool.query(`INSERT INTO invites (email, code_hash) VALUES ($1, $2)`, ['itesttokout@test.com', 'itesttokout-hash'])
+    const { token } = await (await POST(tokenReq('itesttokout', 'password123', '10.254.0.6'))).json()
+    authorization = `Bearer ${token}`
+    expect((await getPantry(pantryReq())).status).toBe(200)
+
+    const delReq = () => new Request('http://localhost/api/auth/token', { method: 'DELETE', headers: { authorization: `Bearer ${token}` } })
+    expect((await DELETE(delReq())).status).toBe(204)
+    expect((await getPantry(pantryReq())).status).toBe(401)
+    const { rows } = await pool.query(`SELECT revoked_at FROM access_tokens WHERE user_id = $1`, [user.id])
+    expect(rows[0].revoked_at).not.toBeNull()
+    expect((await DELETE(delReq())).status).toBe(204)
+  })
+
+  it('Account Deactivation revokes every token of the User and leaves others alone', async () => {
+    const user = await makeUser('itesttokdeact')
+    const other = await makeUser('itesttokother')
+    for (const n of ['itesttokdeact', 'itesttokother']) {
+      await pool.query(`INSERT INTO invites (email, code_hash) VALUES ($1, $2)`, [`${n}@test.com`, `${n}-hash`])
+    }
+    await POST(tokenReq('itesttokdeact', 'password123', '10.254.0.7'))
+    await POST(tokenReq('itesttokdeact', 'password123', '10.254.0.7'))
+    await POST(tokenReq('itesttokother', 'password123', '10.254.0.8'))
+
+    await deactivateAccount(Number(user.id))
+
+    const mine = await pool.query(`SELECT revoked_at FROM access_tokens WHERE user_id = $1`, [user.id])
+    expect(mine.rows).toHaveLength(2)
+    expect(mine.rows.every((r) => r.revoked_at !== null)).toBe(true)
+    const theirs = await pool.query(`SELECT revoked_at FROM access_tokens WHERE user_id = $1`, [other.id])
+    expect(theirs.rows[0].revoked_at).toBeNull()
   })
 })
