@@ -330,6 +330,13 @@
       "when": 1796729000000,
       "tag": "0046_meal_slot_required",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796826822191,
+      "tag": "0047_access_tokens",
+      "breakpoints": true
     }
   ]
 }
