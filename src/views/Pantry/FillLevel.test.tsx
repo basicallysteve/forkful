@@ -57,16 +57,32 @@ const currentLevel = (name = 'Olive Oil') =>
 describe('Pantry Fill Level jar row (#606, #716)', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('shows the package size and a jar row on a Fill Level row, and leaves Exact rows unchanged', async () => {
+  it('a Fill Level row shows only the jars (no level text, no size); Exact rows keep their amounts (#716)', async () => {
     setup([levelItem, exactItem])
     const row = await levelRow()
     expect(row.getByRole('radio', { name: 'Partially used' })).toHaveAttribute('aria-checked', 'true')
     expect(row.queryByRole('radio', { name: 'Empty' })).not.toBeInTheDocument()
-    expect(screen.getAllByText('Partially used', { selector: '.fill-level-name' }).length).toBeGreaterThan(0)
-    expect(screen.getAllByText('16 oz').length).toBeGreaterThan(0)
-    expect(screen.queryByText(/16\.00 oz/)).not.toBeInTheDocument()
+    expect(document.querySelector('.fill-level-name')).toBeNull()
+    expect(screen.queryByText('Partially used', { selector: ':not([role="radio"])' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/16(\.00)? oz/)).not.toBeInTheDocument()
     expect(screen.getAllByText(/12\.00 each \/ 7\.00 each/).length).toBeGreaterThan(0)
+    // Only the Exact item's card has a Size row.
+    expect(screen.getAllByText('Size:')).toHaveLength(1)
     expect(screen.queryByRole('radiogroup', { name: /Fill level of Eggs/ })).not.toBeInTheDocument()
+  })
+
+  it('each jar has an accessible name and a matching hover title (#716)', async () => {
+    setup([levelItem])
+    const row = await levelRow()
+    for (const name of ['Almost empty', 'Partially used', 'Full']) {
+      expect(row.getByRole('radio', { name })).toHaveAttribute('title', name)
+    }
+  })
+
+  it('the table header fits both kinds of row (#716)', async () => {
+    setup([levelItem, exactItem])
+    await levelRow()
+    expect(screen.getByRole('columnheader', { name: 'Amount' })).toBeInTheDocument()
   })
 
   it('tapping the Almost empty jar updates the row and saves the level', async () => {
