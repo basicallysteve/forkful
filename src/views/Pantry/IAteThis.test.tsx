@@ -122,6 +122,26 @@ describe('Pantry "Log"', () => {
     expect(screen.getAllByText(/3\.00 cup \/ 1\.00 cup/).length).toBeGreaterThan(0)
   })
 
+  it('clears Loading when the refresh after a log answers while a search fetch is still pending', async () => {
+    setup([item({ id: 5 })])
+    apiCreateFoodLogEntry.mockResolvedValue({ id: 1, logDate: '2026-12-07', clearedPantryItems: [] })
+    const [button] = await screen.findAllByRole('button', { name: 'Log Brown Rice' })
+    fireEvent.click(button)
+    const dialog = await screen.findByRole('dialog')
+
+    // A search starts a fetch that never answers, so the list is in its loading state...
+    vi.mocked(apiFetchPantryItems).mockReturnValueOnce(new Promise(() => {}))
+    fireEvent.change(screen.getByPlaceholderText('Search pantry items...'), { target: { value: 'rice' } })
+    await screen.findByText('Loading pantry...')
+
+    // ...then the refresh after the log is the newest request and answers.
+    vi.mocked(apiFetchPantryItems).mockResolvedValueOnce([item({ id: 5, currentSize: { size: 2, unit: 'cup' } })])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Log to Breakfast' }))
+
+    await waitFor(() => expect(screen.queryByText('Loading pantry...')).not.toBeInTheDocument())
+    expect(screen.getAllByText(/3\.00 cup \/ 2\.00 cup/).length).toBeGreaterThan(0)
+  })
+
   it('shows the used-up Undo toast and removes the card when the log empties the item', async () => {
     setup([item({ id: 5, currentSize: { size: 1, unit: 'cup' } })])
     apiCreateFoodLogEntry.mockResolvedValue({
