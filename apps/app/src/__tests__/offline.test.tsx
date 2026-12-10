@@ -36,8 +36,8 @@ function Screen({ onSave, refetch }: { onSave: () => void; refetch: () => void }
   );
 }
 
-function renderScreen(onSave = jest.fn(), refetch = jest.fn()) {
-  render(
+async function renderScreen(onSave = jest.fn(), refetch = jest.fn()) {
+  await render(
     <OnlineProvider>
       <Screen onSave={onSave} refetch={refetch} />
     </OnlineProvider>,
@@ -47,14 +47,14 @@ function renderScreen(onSave = jest.fn(), refetch = jest.fn()) {
 
 describe('offline state', () => {
   it('shows no banner and an enabled Save button while online', async () => {
-    renderScreen();
+    await renderScreen();
     await emit(online);
     expect(screen.queryByText("You're offline")).toBeNull();
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('shows the banner and disables Save when the network goes off', async () => {
-    const { onSave } = renderScreen();
+    const { onSave } = await renderScreen();
     await emit(online);
     await emit(offline);
     expect(screen.getByText("You're offline")).toBeTruthy();
@@ -64,19 +64,19 @@ describe('offline state', () => {
   });
 
   it('treats a connected but unreachable network as offline', async () => {
-    renderScreen();
+    await renderScreen();
     await emit({ isConnected: true, isInternetReachable: false });
     expect(screen.getByText("You're offline")).toBeTruthy();
   });
 
   it('assumes online while the state is still unknown', async () => {
-    renderScreen();
+    await renderScreen();
     await emit({ isConnected: null, isInternetReachable: null });
     expect(screen.queryByText("You're offline")).toBeNull();
   });
 
   it('hides the banner, enables Save and refetches when the network comes back', async () => {
-    const { refetch } = renderScreen();
+    const { refetch } = await renderScreen();
     await emit(online);
     await emit(offline);
     expect(refetch).not.toHaveBeenCalled();
@@ -87,27 +87,27 @@ describe('offline state', () => {
   });
 
   it('does not refetch on a repeated online event', async () => {
-    const { refetch } = renderScreen();
+    const { refetch } = await renderScreen();
     await emit(online);
     await emit(online);
     expect(refetch).not.toHaveBeenCalled();
   });
 
-  it('unsubscribes from NetInfo on unmount', () => {
-    const view = render(
+  it('unsubscribes from NetInfo on unmount', async () => {
+    const view = await render(
       <OnlineProvider>
         <Text>x</Text>
       </OnlineProvider>,
     );
-    view.unmount();
+    await view.unmount();
     expect(unsubscribe).toHaveBeenCalled();
   });
 
-  it('useOnline defaults to online without a provider', () => {
+  it('useOnline defaults to online without a provider', async () => {
     function Probe() {
       return <Text>{useOnline() ? 'on' : 'off'}</Text>;
     }
-    render(<Probe />);
+    await render(<Probe />);
     expect(screen.getByText('on')).toBeTruthy();
   });
 });
