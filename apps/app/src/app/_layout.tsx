@@ -3,6 +3,7 @@ import '../../global.css';
 import { Stack } from 'expo-router';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { OnlineProvider } from '@/lib/online';
 import { initSentry } from '@/lib/sentry';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
@@ -27,9 +28,11 @@ function RootStack() {
 export default function RootLayout() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <RootStack />
-      </AuthProvider>
+      <OnlineProvider>
+        <AuthProvider>
+          <RootStack />
+        </AuthProvider>
+      </OnlineProvider>
     </ThemeProvider>
   );
 }
