@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import EditLogEntryDialog from './EditLogEntryDialog'
 import { ApiError } from '@forkful/core/lib/api/errors'
 import type { Food } from '@forkful/core/types/Food'
@@ -277,6 +277,67 @@ describe('EditLogEntryDialog pantry', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(apiUpdateFoodLogEntry).toHaveBeenCalledTimes(1))
     expect(apiUpdateFoodLogEntry.mock.calls[0][1]).toEqual({ amount: 300 })
+  })
+
+  describe('Try again after a failed pantry read', () => {
+    const FAILED = "We couldn't check the pantry, so nothing in the pantry changes."
+    const tryAgain = () => screen.getByRole('button', { name: 'Try again' }) as HTMLButtonElement
+    const saveBtn = () => screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement
+
+    async function failedConfirm() {
+      apiFetchPantryItems.mockReset().mockRejectedValueOnce(new Error('boom'))
+      open(taken())
+      await toConfirm('300')
+      await screen.findByText(FAILED)
+    }
+
+    it('offers a Try again button next to the failure note', async () => {
+      await failedConfirm()
+      expect(tryAgain().type).toBe('button')
+    })
+
+    it('re-reads the pantry once on click, shows "Checking the pantry…" and keeps Save changes off while it is pending', async () => {
+      await failedConfirm()
+      let resolve: (items: PantryItem[]) => void = () => {}
+      apiFetchPantryItems.mockReturnValue(new Promise<PantryItem[]>((r) => { resolve = r }))
+      fireEvent.click(tryAgain())
+      expect(apiFetchPantryItems).toHaveBeenCalledTimes(2)
+      expect(screen.getByText('Checking the pantry…')).toBeTruthy()
+      expect(screen.queryByText(FAILED)).toBeNull()
+      expect(saveBtn().disabled).toBe(true)
+      resolve([pantryItem(450)])
+      await screen.findByRole('checkbox', { name: /Also update pantry/ })
+      expect(saveBtn().disabled).toBe(false)
+    })
+
+    it('replaces the message with the pantry checkbox when the reload succeeds', async () => {
+      await failedConfirm()
+      apiFetchPantryItems.mockResolvedValue([pantryItem(450)])
+      fireEvent.click(tryAgain())
+      expect(await screen.findByRole('checkbox', { name: /Also update pantry/ })).toBeTruthy()
+      expect(screen.queryByText(FAILED)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    })
+
+    it('shows the failure message and Try again again when the reload fails too', async () => {
+      await failedConfirm()
+      apiFetchPantryItems.mockRejectedValue(new Error('still down'))
+      fireEvent.click(tryAgain())
+      expect(await screen.findByText(FAILED)).toBeTruthy()
+      expect(tryAgain()).toBeTruthy()
+      expect(apiFetchPantryItems).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not update state after the dialog closes', async () => {
+      await failedConfirm()
+      let resolve: (items: PantryItem[]) => void = () => {}
+      apiFetchPantryItems.mockReturnValue(new Promise<PantryItem[]>((r) => { resolve = r }))
+      fireEvent.click(tryAgain())
+      cleanup()
+      resolve([pantryItem(450)])
+      await Promise.resolve()
+      expect(screen.queryByRole('checkbox')).toBeNull()
+    })
   })
 
   it('shows no pantry option, and does not read the pantry, for an entry that took nothing from it', async () => {
