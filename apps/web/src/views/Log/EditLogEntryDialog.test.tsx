@@ -328,15 +328,38 @@ describe('EditLogEntryDialog pantry', () => {
       expect(apiFetchPantryItems).toHaveBeenCalledTimes(2)
     })
 
-    it('does not update state after the dialog closes', async () => {
+    it('keeps one status region, empty when idle, whose text becomes "Checking the pantry…" so it is announced', async () => {
+      await failedConfirm()
+      const region = screen.getByRole('status')
+      expect(region.textContent).toBe('')
+      let resolve: (items: PantryItem[]) => void = () => {}
+      apiFetchPantryItems.mockReturnValue(new Promise<PantryItem[]>((r) => { resolve = r }))
+      fireEvent.click(tryAgain())
+      expect(screen.getByRole('status')).toBe(region)
+      expect(region.textContent).toBe('Checking the pantry…')
+      resolve([pantryItem(450)])
+      await screen.findByRole('checkbox', { name: /Also update pantry/ })
+      expect(screen.getByRole('status')).toBe(region)
+      expect(region.textContent).toBe('')
+    })
+
+    it('moves focus to the status region while reloading, then to the checkbox when it appears', async () => {
       await failedConfirm()
       let resolve: (items: PantryItem[]) => void = () => {}
       apiFetchPantryItems.mockReturnValue(new Promise<PantryItem[]>((r) => { resolve = r }))
       fireEvent.click(tryAgain())
-      cleanup()
+      expect(document.activeElement).toBe(screen.getByRole('status'))
       resolve([pantryItem(450)])
-      await Promise.resolve()
-      expect(screen.queryByRole('checkbox')).toBeNull()
+      const box = await screen.findByRole('checkbox', { name: /Also update pantry/ })
+      await waitFor(() => expect(document.activeElement).toBe(box))
+    })
+
+    it('puts focus back on Try again when the reload fails again', async () => {
+      await failedConfirm()
+      apiFetchPantryItems.mockRejectedValue(new Error('still down'))
+      fireEvent.click(tryAgain())
+      await screen.findByText(FAILED)
+      await waitFor(() => expect(document.activeElement).toBe(tryAgain()))
     })
   })
 
