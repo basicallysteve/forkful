@@ -4,11 +4,11 @@ import { Text } from 'react-native';
 
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { SaveButton } from '@/components/SaveButton';
-import { OnlineProvider, useOnline, useRefetchOnReconnect } from '@/lib/online';
+import { configureDevReachability, OnlineProvider, useOnline, useRefetchOnReconnect } from '@/lib/online';
 
 jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true,
-  default: { addEventListener: jest.fn() },
+  default: { addEventListener: jest.fn(), configure: jest.fn() },
 }));
 
 type State = { isConnected: boolean | null; isInternetReachable: boolean | null };
@@ -109,5 +109,44 @@ describe('offline state', () => {
     }
     await render(<Probe />);
     expect(screen.getByText('on')).toBeTruthy();
+  });
+});
+
+describe('dev reachability override', () => {
+  const g = globalThis as unknown as { __DEV__: boolean };
+  const wasDev = g.__DEV__;
+  const URL_VAR = 'EXPO_PUBLIC_NETINFO_REACHABILITY_URL';
+  beforeEach(() => {
+    (NetInfo.configure as jest.Mock).mockReset();
+    delete process.env[URL_VAR];
+  });
+  afterEach(() => {
+    g.__DEV__ = wasDev;
+    delete process.env[URL_VAR];
+  });
+
+  it('configures NetInfo with the URL when the variable is set in dev', async () => {
+    g.__DEV__ = true;
+    process.env[URL_VAR] = 'http://localhost:3006/';
+    configureDevReachability();
+    expect(NetInfo.configure).toHaveBeenCalledTimes(1);
+    const config = (NetInfo.configure as jest.Mock).mock.calls[0][0];
+    expect(config.reachabilityUrl).toBe('http://localhost:3006/');
+    expect(await config.reachabilityTest({ status: 204 })).toBe(true);
+    expect(await config.reachabilityTest({ status: 200 })).toBe(true);
+    expect(await config.reachabilityTest({ status: 500 })).toBe(false);
+  });
+
+  it('does nothing when the variable is unset', () => {
+    g.__DEV__ = true;
+    configureDevReachability();
+    expect(NetInfo.configure).not.toHaveBeenCalled();
+  });
+
+  it('does nothing outside dev builds even when the variable is set', () => {
+    g.__DEV__ = false;
+    process.env[URL_VAR] = 'http://localhost:3006/';
+    configureDevReachability();
+    expect(NetInfo.configure).not.toHaveBeenCalled();
   });
 });
