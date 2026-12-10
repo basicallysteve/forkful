@@ -904,6 +904,56 @@
     }
   }
 
+  // "Also update pantry" checkbox on the confirm step.
+  .log-edit-pantry {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--fork-border);
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--fork-text);
+    cursor: pointer;
+
+    input {
+      flex: 0 0 auto;
+      margin-top: 3px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--fork-accent);
+    }
+
+    > span {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .log-edit-pantry-detail {
+    font-size: 13px;
+    color: var(--fork-muted);
+  }
+
+  .log-edit-note {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    color: var(--fork-text);
+  }
+
+  .log-edit-note--warning {
+    background: color-mix(in srgb, var(--fork-warning) 14%, transparent);
+  }
+
+  .log-edit-note--info {
+    background: color-mix(in srgb, var(--fork-info) 14%, transparent);
+  }
+
   @media (max-height: 600px) {
     // Doubled class so these beat modal.scss's `.app-modal .p-dialog-*` regardless of load order.
     &.app-modal .p-dialog-header {

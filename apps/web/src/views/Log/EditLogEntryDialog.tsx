@@ -1,16 +1,19 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Dropdown } from 'primereact/dropdown'
 import Modal from '@/components/Modal/Modal'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
 import { apiUpdateFoodLogEntry, type UpdateFoodLogEntryData, type UpdatedFoodLogEntry } from '@forkful/core/lib/api/foodLog'
+import { apiFetchPantryItem } from '@forkful/core/lib/api/pantry'
 import { describeSaveFailure } from '@forkful/core/lib/api/errors'
 import { formatLogDay, isValidLogDate } from '@forkful/core/utils/dateHelpers'
 import { getUnitLabel, allowedUnitsForFood } from '@forkful/core/utils/unitConversion'
-import { roundedMacrosFor } from '@forkful/core/utils/logEntryEdit'
+import { unitsForPantryItem } from '@forkful/core/utils/convertFoodAmount'
+import { planPantryChange, roundedMacrosFor } from '@forkful/core/utils/logEntryEdit'
 import { round2 } from '@forkful/core/utils/number'
 import type { FoodLogEntry, Macros } from '@forkful/core/types/FoodLogEntry'
+import type { PantryItem } from '@forkful/core/types/PantryItem'
 
 interface EditLogEntryDialogProps {
   // The entry being edited; null keeps the dialog closed.
@@ -51,8 +54,19 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
   const [slot, setSlot] = useState(entry.mealSlot)
   const [logDate, setLogDate] = useState(entry.logDate)
   const [step, setStep] = useState<'edit' | 'confirm'>('edit')
+  const [takeFromPantry, setTakeFromPantry] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The Pantry Item the entry took from: undefined while loading (or if it could not be read), null once gone.
+  const [pantry, setPantry] = useState<PantryItem | null | undefined>(undefined)
+
+  useEffect(() => {
+    if (entry.pantryItemId == null) return
+    let stale = false
+    apiFetchPantryItem(entry.pantryItemId).then((item) => { if (!stale) setPantry(item) }, () => {})
+    return () => { stale = true }
+  }, [entry.pantryItemId])
+
   const amountChanged = amount !== null && amount !== entry.amount
   const unitChanged = unit !== (entry.unit ?? '')
   const measureChanged = amountChanged || unitChanged
@@ -65,10 +79,21 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
   const canReview = changed && amount !== null && isValidLogDate(logDate) && !unresolved
 
   const unitOptions = useMemo(() => {
-    const units = source ? allowedUnitsForFood(source) : []
+    const own = source ? allowedUnitsForFood(source) : []
+    const pantryUnit = pantry?.currentSize?.unit
+    const units = source && pantryUnit ? [...own, ...unitsForPantryItem(source, pantryUnit)] : own
     return [...new Set([entry.unit ?? '', ...units])].filter(Boolean).map((u) => ({ label: getUnitLabel(u), value: u }))
-  }, [source, entry.unit])
+  }, [source, pantry, entry.unit])
   const slotOptions = (mealSlots.includes(entry.mealSlot) ? mealSlots : [entry.mealSlot, ...mealSlots]).map((s) => ({ label: s, value: s }))
+
+  // What "Also update pantry" would do; null when there is nothing to apply (see the notes below).
+  const exactPantry = pantry && pantry.fillLevel == null && pantry.currentSize?.unit ? pantry : null
+  const plan = useMemo(() => {
+    if (!source || !exactPantry || amount === null || !measureChanged) return null
+    return planPantryChange(source, { amount: entry.amount, unit: entry.unit ?? '' }, { amount, unit }, { amount: exactPantry.currentSize.size, unit: exactPantry.currentSize.unit! })
+  }, [source, exactPantry, amount, unit, entry.amount, entry.unit, measureChanged])
+  const pantryUnit = exactPantry?.currentSize.unit ?? ''
+  const pantryHasPlan = plan !== null && plan.delta !== 0
 
   async function save() {
     setSaving(true)
@@ -78,6 +103,7 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
     if (unitChanged) data.unit = unit
     if (slot !== entry.mealSlot) data.mealSlot = slot
     if (logDate !== entry.logDate) data.logDate = logDate
+    if (measureChanged && pantryHasPlan) data.updatePantry = takeFromPantry
     try {
       const saved = await apiUpdateFoodLogEntry(entry.id, data)
       onSaved(saved)
@@ -91,6 +117,33 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
 
   // Only a changed amount or unit asks for confirmation: slot and date never touch the macros.
   const review = () => (measureChanged ? setStep('confirm') : save())
+
+  const pantryNote = () => {
+    if (entry.pantryItemId == null || pantry === undefined) return null
+    if (pantry === null) return <p className="log-edit-note log-edit-note--info">This pantry item no longer exists, so nothing in the pantry changes.</p>
+    if (pantry.fillLevel != null) return <p className="log-edit-note log-edit-note--info">This pantry item tracks how full it is, so nothing in the pantry changes.</p>
+    if (plan === null) return <p className="log-edit-note log-edit-note--info">That unit can&apos;t be converted to the pantry&apos;s unit, so nothing in the pantry changes.</p>
+    if (plan.delta === 0) return null
+    const have = exactPantry!.currentSize.size
+    const short = plan.shortBy > 0
+    const move = plan.delta < 0
+      ? `Put ${amountText(-plan.delta, pantryUnit)} back`
+      : short ? `Take the ${amountText(have, pantryUnit)} that's left` : `Take ${amountText(plan.delta, pantryUnit)} more ${name}`
+    return (
+      <>
+        <label className="log-edit-pantry">
+          <input type="checkbox" checked={takeFromPantry} onChange={(e) => setTakeFromPantry(e.target.checked)} />
+          <span>
+            <strong>Also update pantry</strong>
+            <span className="log-edit-pantry-detail">{`${move} (Pantry: ${amountText(have, pantryUnit)} → ${amountText(plan.newAmount, pantryUnit)})`}</span>
+          </span>
+        </label>
+        {short && takeFromPantry && (
+          <p className="log-edit-note log-edit-note--warning" role="status">{`Only ${amountText(have, pantryUnit)} was in the pantry, so ${amountText(plan.shortBy, pantryUnit)} won't come out of it.`}</p>
+        )}
+      </>
+    )
+  }
 
   const subline = `Logged ${formatLogDay(entry.logDate)} · ${entry.mealSlot}${entry.pantryItemId != null ? ` · took ${amountText(entry.amount, entry.unit)} from Pantry` : ''}`
 
@@ -166,6 +219,7 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
               ))}
             </tbody>
           </table>
+          {pantryNote()}
           {error && <p className="daily-log-error" role="alert">{error}</p>}
           <div className="log-food-actions">
             <button type="button" className="log-food-cancel" onClick={() => { setError(null); setStep('edit') }} disabled={saving}>Back</button>
