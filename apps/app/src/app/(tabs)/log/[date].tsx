@@ -8,6 +8,7 @@ import { sumMacros, useFoodLogStore } from '@forkful/core/stores/foodLog';
 import type { FoodLogEntry, Macros } from '@forkful/core/types/FoodLogEntry';
 import type { NutritionGoal } from '@forkful/core/types/User';
 import { addDaysToLogDate, formatLogDay, getTodayDateString, isValidLogDate } from '@forkful/core/utils/dateHelpers';
+import { round2 } from '@forkful/core/utils/number';
 import { groupEntriesBySlot } from '@forkful/core/utils/mealSlots';
 import { hasNoComputedNutrition } from '@forkful/core/utils/nutritionStatus';
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
@@ -51,16 +52,18 @@ function TotalsCarousel({ total, goal }: { total: Macros; goal: NutritionGoal | 
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         onMomentumScrollEnd={onSettle}
         renderItem={({ item: m }) => {
-          const goalValue = goal?.[m.key];
+          const rawGoal = goal?.[m.key];
+          // A goal of 0 (or anything not a positive number) means no goal.
+          const goalValue = rawGoal != null && rawGoal > 0 ? rawGoal : null;
           const value = total[m.key];
           const unit = m.unit || (m.key === 'calories' ? 'kcal' : '');
-          const diff = goalValue == null ? 0 : goalValue - value;
+          const diff = goalValue == null ? 0 : round2(goalValue - value);
           const remaining = goalValue == null ? null : diff >= 0 ? `${diff}${m.unit} left` : `${-diff}${m.unit} over`;
           const base = goalValue == null ? `${m.label} ${value} ${unit}` : `${m.label} ${value} of ${goalValue} ${unit}`;
           const label = remaining === null ? base.trim() : `${base.trim()}, ${remaining}`;
           // Only Calories and Fat turn amber over goal; for the others a full bar is the aim.
           const warn = diff < 0 && (m.key === 'calories' || m.key === 'fat');
-          const pct = goalValue != null && goalValue > 0 ? Math.min(value / goalValue, 1) * 100 : 100;
+          const pct = goalValue != null ? Math.min(value / goalValue, 1) * 100 : 100;
           return (
             <View accessible accessibilityLabel={label} style={width > 0 ? { width } : undefined} className="items-center px-6 py-2">
               {goalValue != null && (

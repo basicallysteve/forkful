@@ -62,9 +62,9 @@ export function describeSaveFailure(err: unknown): string {
 
 export const SIGN_IN_REQUIRED_MESSAGE = 'Please sign in to make changes to foods.'
 
-/** A fetch that never got a response: the browser's TypeError, or Expo's native `FetchError` (an Error named 'FetchError'). */
+/** A fetch that never got a response: the browser's TypeError, or Expo's native FetchError (its message starts 'fetch failed: '; it never sets a name). */
 function isNetworkFailure(err: unknown): err is Error {
-  return err instanceof TypeError || (err instanceof Error && err.name === 'FetchError')
+  return err instanceof TypeError || (err instanceof Error && /^fetch failed\b/.test(err.message))
 }
 
 /** fetch that reports a network failure (offline, DNS, CORS) as an ApiError of kind `network`. */
