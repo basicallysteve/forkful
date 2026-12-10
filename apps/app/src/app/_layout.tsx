@@ -3,10 +3,12 @@ import '../../global.css';
 import { Stack } from 'expo-router';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { configureDevReachability, OnlineProvider } from '@/lib/online';
 import { initSentry } from '@/lib/sentry';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
 initSentry(process.env.EXPO_PUBLIC_SENTRY_DSN);
+configureDevReachability();
 
 function RootStack() {
   const { status } = useAuth();
@@ -27,9 +29,11 @@ function RootStack() {
 export default function RootLayout() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <RootStack />
-      </AuthProvider>
+      <OnlineProvider>
+        <AuthProvider>
+          <RootStack />
+        </AuthProvider>
+      </OnlineProvider>
     </ThemeProvider>
   );
 }
