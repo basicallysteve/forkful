@@ -94,7 +94,7 @@ describe('updateFoodLogEntry (integration)', () => {
     const food = await makeFood()
     const entry = await log(userId, food.id)
 
-    await expect(updateFoodLogEntry({ id: entry.id, userId, amount: 90000, unit: 'kg' })).rejects.toMatchObject({ kind: 'invalid' })
+    await expect(updateFoodLogEntry({ id: entry.id, userId, amount: 500000, unit: 'kg' })).rejects.toMatchObject({ kind: 'invalid' })
     const { rows } = await pool.query('SELECT amount FROM food_log_entries WHERE id = $1', [entry.id])
     expect(Number(rows[0].amount)).toBe(200)
   })
