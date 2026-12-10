@@ -113,7 +113,7 @@ describe('daily log screen', () => {
       route({ status: 200, body: day });
       await render(<DailyLogScreen />);
       await screen.findByText('Oatmeal');
-      expect(screen.getByLabelText('Calories 750 of 2000 kcal')).toBeTruthy();
+      expect(screen.getByLabelText('Calories 750 of 2000 kcal, 1250 left')).toBeTruthy();
       expect(screen.getByLabelText('Protein 20 g')).toBeTruthy();
       expect(screen.getByLabelText('Carbs 40 g')).toBeTruthy();
       expect(screen.getByLabelText('Fat 10 g')).toBeTruthy();
