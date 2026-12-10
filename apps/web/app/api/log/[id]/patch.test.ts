@@ -5,12 +5,14 @@ import { updateFoodLogEntry } from '@/lib/foodLog'
 import { captureError } from '@/lib/logger'
 import { DomainError } from '@/lib/http/errors'
 import { taskRunner } from '@/lib/TaskRunner'
-import { MAX_LOG_AMOUNT } from '@forkful/core/utils/logEntryEdit'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
 vi.mock('@/lib/foodLog', () => ({ updateFoodLogEntry: vi.fn(), deleteFoodLogEntry: vi.fn() }))
 vi.mock('@/lib/TaskRunner', () => ({ taskRunner: { run: vi.fn((fn: () => unknown) => fn()) } }))
 vi.mock('@/lib/logger', () => ({ captureError: vi.fn(), logInfo: vi.fn() }))
+
+// The server's cap on one amount (the amount column is numeric(10,2); macros scale from it).
+const MAX_LOG_AMOUNT = 1_000_000
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) })
 const patch = (body: unknown, id = '5') =>
