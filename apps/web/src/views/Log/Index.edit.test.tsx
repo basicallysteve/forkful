@@ -6,18 +6,18 @@ import { getTodayDateString } from '@forkful/core/utils/dateHelpers'
 import type { Food } from '@forkful/core/types/Food'
 import type { FoodLogEntry } from '@forkful/core/types/FoodLogEntry'
 
-const { apiFetchDailyLog, apiDeleteFoodLogEntry, apiUpdateFoodLogEntry, apiFetchPantryItem } = vi.hoisted(() => ({
+const { apiFetchDailyLog, apiDeleteFoodLogEntry, apiUpdateFoodLogEntry, apiFetchPantryItems } = vi.hoisted(() => ({
   apiFetchDailyLog: vi.fn(),
   apiDeleteFoodLogEntry: vi.fn(),
   apiUpdateFoodLogEntry: vi.fn(),
-  apiFetchPantryItem: vi.fn(),
+  apiFetchPantryItems: vi.fn(),
 }))
 vi.mock('@forkful/core/lib/api/foodLog', () => ({
   apiFetchDailyLog, apiFetchLoggedDays: vi.fn().mockResolvedValue([]), apiCreateFoodLogEntry: vi.fn(),
   apiSearchLoggables: vi.fn().mockResolvedValue({ pantry: [], foods: [], products: [] }),
   apiDeleteFoodLogEntry, apiRestoreFoodLogEntry: vi.fn(), apiUpdateFoodLogEntry,
 }))
-vi.mock('@forkful/core/lib/api/pantry', () => ({ apiFetchPantryItem }))
+vi.mock('@forkful/core/lib/api/pantry', () => ({ apiFetchPantryItems }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useIsMobile: () => false }))
 
 const SLOTS = ['Breakfast', 'Brunch']
@@ -54,7 +54,7 @@ beforeEach(() => {
   resetFoodLogStore()
   apiFetchDailyLog.mockReset()
   apiDeleteFoodLogEntry.mockReset().mockResolvedValue(undefined)
-  apiFetchPantryItem.mockReset().mockResolvedValue(null)
+  apiFetchPantryItems.mockReset().mockResolvedValue([])
   apiUpdateFoodLogEntry.mockReset().mockImplementation(async (id: number, data: object) => ({ ...entry(id, 'Test Oats'), ...data, clearedPantryItems: [], levelChanges: [] }))
 })
 
