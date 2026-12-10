@@ -15,6 +15,7 @@ import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
 import { allowedUnitsForFood } from '@forkful/core/utils/unitConversion'
 import { convertFoodAmount, unitsForPantryItem } from '@forkful/core/utils/convertFoodAmount'
 import { macrosFor } from '@forkful/core/utils/foodNutrition'
+import { planPantryChange, roundedMacrosFor } from '@forkful/core/utils/logEntryEdit'
 import { ZERO_MACROS, sumMacros } from '@forkful/core/utils/macros'
 import { round2 } from '@forkful/core/utils/number'
 import { preparedMealServingMacros } from '@forkful/core/utils/preparedMealNutrition'
@@ -300,6 +301,101 @@ export async function getLoggedDates(userId: number, from: string, to: string): 
     ))
     .orderBy(asc(foodLogEntries.logDate))
   return rows.map((r) => r.logDate)
+}
+
+export type UpdateFoodLogEntryData = {
+  id: number
+  userId: number
+  amount?: number
+  unit?: string
+  mealSlot?: string
+  logDate?: string
+  // Also move the stock of the Pantry Item the entry took from, by the change in amount (option C, #261).
+  updatePantry?: boolean
+}
+
+/**
+ * Edit one of the user's log entries (#261). Meal Slot and Log Date change on their own and never touch the
+ * macros. A changed amount or unit recomputes the five macros from the referent's current nutrition (the
+ * ADR-0025 amendment: the dialog showed the diff first) and, with `updatePantry`, takes the difference from
+ * the entry's Pantry Item or puts it back, in the pantry's unit. A missing, deleted or other user's pantry
+ * item changes nothing there, and neither does a Fill Level item (no amount to apply). A soft-deleted
+ * referent keeps the snapshot: amount and unit are refused, slot and date still move. The same unit rule as
+ * logging applies. Throws not_found when the user has no such live entry.
+ */
+export async function updateFoodLogEntry(data: UpdateFoodLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(foodLogEntries)
+      .where(and(eq(foodLogEntries.id, data.id), eq(foodLogEntries.userId, data.userId), isNull(foodLogEntries.dateDeleted)))
+    if (!row) throw new DomainError('not_found', 'Log entry not found')
+
+    // A soft-deleted referent counts as absent: the entry stands on its snapshot.
+    let food: Food | null = null
+    let product: Product | null = null
+    if (row.productId != null) {
+      const [p] = await tx.select().from(products).where(and(eq(products.id, row.productId), isNull(products.dateDeleted)))
+      if (p) product = mapProduct(p)
+    } else if (row.foodId != null) {
+      const [f] = await tx.select().from(foods).where(and(eq(foods.id, row.foodId), isNull(foods.dateDeleted)))
+      if (f) food = mapFood(f)
+    }
+    const source = product ?? food
+
+    const updates: Partial<typeof foodLogEntries.$inferInsert> = {}
+    if (data.mealSlot !== undefined) updates.mealSlot = data.mealSlot
+    if (data.logDate !== undefined) updates.logDate = data.logDate
+
+    let clearedPantryItems: ClearedPantryItem[] = []
+    const amount = data.amount ?? Number(row.amount)
+    const unit = data.unit ?? row.unit ?? ''
+    if (amount !== Number(row.amount) || unit !== (row.unit ?? '')) {
+      if (!source) {
+        throw new DomainError('invalid', row.sourceType === 'prepared_meal'
+          ? "Amount can't be changed on a prepared meal entry. Slot, date and delete still work."
+          : "Amount can't be changed because this food was deleted. Slot, date and delete still work.")
+      }
+      const [item] = row.pantryItemId == null ? [] : await tx
+        .select()
+        .from(pantryItems)
+        .where(and(eq(pantryItems.id, row.pantryItemId), eq(pantryItems.userId, data.userId), isNull(pantryItems.dateDeleted)))
+      const allowed = allowedUnitsForFood(source)
+      if (allowed.length > 0 && !allowed.includes(unit) && !(item?.currentSizeUnit && unitsForPantryItem(source, item.currentSizeUnit).includes(unit))) {
+        throw new DomainError('invalid', 'Invalid unit')
+      }
+      const macros = roundedMacrosFor(source, amount, unit)
+      if (macros === null) throw new DomainError('invalid', "That unit can't be worked out for this food", { message: 'Unit not resolvable' })
+      // numeric(10,2) holds up to 99,999,999.99; a big amount in a big unit can pass the amount cap and still overflow a macro.
+      if (Object.values(macros).some((m) => Math.abs(m) >= 1e8)) throw new DomainError('invalid', 'That amount is too large', { message: 'Macros overflow the column' })
+      Object.assign(updates, {
+        amount: String(amount),
+        unit,
+        nutritionStatus: 'complete' as const,
+        calories: String(macros.calories),
+        protein: String(macros.protein),
+        carbs: String(macros.carbs),
+        fat: String(macros.fat),
+        fiber: String(macros.fiber),
+      })
+
+      if (data.updatePantry && item && item.fillLevel == null && item.currentSizeUnit) {
+        const plan = planPantryChange(source, { amount: Number(row.amount), unit: row.unit ?? '' }, { amount, unit }, { amount: Number(item.currentSizeAmount), unit: item.currentSizeUnit })
+        if (plan === null) throw new DomainError('invalid', "That unit cannot be converted to the pantry item's unit", { message: 'Unit not convertible to pantry item' })
+        const change = String(Math.abs(plan.delta))
+        await tx
+          .update(pantryItems)
+          .set({ currentSizeAmount: plan.delta >= 0 ? sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${change})` : sql`${pantryItems.currentSizeAmount} + ${change}` })
+          .where(eq(pantryItems.id, item.id))
+        clearedPantryItems = await clearUsedUpPantryItems(tx, data.userId, [item.id])
+      }
+    }
+
+    const [saved] = Object.keys(updates).length === 0
+      ? [row]
+      : await tx.update(foodLogEntries).set(updates).where(eq(foodLogEntries.id, row.id)).returning()
+    return { ...mapEntry(saved, food, product), clearedPantryItems, levelChanges: [] }
+  })
 }
 
 /**

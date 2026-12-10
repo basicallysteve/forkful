@@ -13,6 +13,8 @@ type FoodLogStore = {
   setDailyLog: (log: DailyLog) => void
   addEntry: (entry: FoodLogEntry) => void
   removeEntry: (id: number) => void
+  // Replaces the entry with the same id (an edit); a no-op when it is not in the list.
+  updateEntry: (entry: FoodLogEntry) => void
   // Puts a removed entry back in its original (oldest-first) position; a no-op if it is already there.
   restoreEntry: (entry: FoodLogEntry) => void
   getTotal: () => Macros
@@ -23,6 +25,7 @@ export const useFoodLogStore = create<FoodLogStore>((set, get) => ({
   entries: [],
   setDailyLog: (log: DailyLog) => set({ logDate: log.logDate, entries: log.entries }),
   addEntry: (entry: FoodLogEntry) => set((state) => ({ entries: [...state.entries, entry] })),
+  updateEntry: (entry: FoodLogEntry) => set((state) => ({ entries: state.entries.map((e) => (e.id === entry.id ? entry : e)) })),
   removeEntry: (id: number) => set((state) => ({ entries: state.entries.filter((e) => e.id !== id) })),
   restoreEntry: (entry: FoodLogEntry) =>
     set((state) => {
