@@ -7,7 +7,7 @@
  *
  * Usage:
  *   bun run normalize:usda-names
- *   bun --env-file .env.production scripts/normalize-usda-food-names.ts
+ *   bun --conditions=react-server --env-file .env.production scripts/normalize-usda-food-names.ts
  *
  * Options:
  *   --dry-run   Print proposed changes without writing to the DB
