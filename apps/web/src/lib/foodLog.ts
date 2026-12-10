@@ -18,7 +18,7 @@ import { macrosFor } from '@forkful/core/utils/foodNutrition'
 import { ZERO_MACROS, sumMacros } from '@forkful/core/utils/macros'
 import { round2 } from '@forkful/core/utils/number'
 import { preparedMealServingMacros } from '@forkful/core/utils/preparedMealNutrition'
-import { DomainError } from '@/lib/http/errors'
+import { DomainError } from '@/lib/http/domainError'
 
 function mapEntry(row: typeof foodLogEntries.$inferSelect, food: Food | null, product: Product | null = null): FoodLogEntry {
   return {

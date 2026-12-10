@@ -1,26 +1,10 @@
 import { NextResponse } from 'next/server'
+import { DomainError, type DomainErrorKind } from './domainError'
 import { captureError, type LogAttributes } from '@/lib/logger'
 
-/** Mirrors the failure kinds of the client's `ApiErrorKind` that a library function can raise. */
-export type DomainErrorKind = 'invalid' | 'not_found' | 'conflict'
+export { DomainError, type DomainErrorKind } from './domainError'
 
 const STATUS: Record<DomainErrorKind, number> = { invalid: 400, not_found: 404, conflict: 409 }
-
-/**
- * A failure the caller can act on, thrown by a `src/lib` function. `publicMessage` is what the API
- * returns; `message` (the internal one) defaults to it. Routes never match on either: they pass the
- * error to `errorResponse`.
- */
-export class DomainError extends Error {
-  readonly kind: DomainErrorKind
-  readonly publicMessage: string
-  constructor(kind: DomainErrorKind, publicMessage: string, options?: { message?: string }) {
-    super(options?.message ?? publicMessage)
-    this.name = 'DomainError'
-    this.kind = kind
-    this.publicMessage = publicMessage
-  }
-}
 
 interface ErrorResponseOptions {
   /** Body for an unknown error, when the route has approved wording of its own. Defaults to 'Something went wrong'. */

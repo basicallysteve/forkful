@@ -7,7 +7,7 @@ import { mapProduct } from '@/lib/foodMappers'
 import { dbSpan } from '@/lib/sentry/dbSpan'
 import { collapseProductVariants, PRODUCT_POOL_LIMIT } from '@/lib/productVariants'
 import { wholeCalories } from '@/lib/calories'
-import { DomainError } from '@/lib/http/errors'
+import { DomainError } from '@/lib/http/domainError'
 
 export type ProductQueryOptions = {
   search?: string

@@ -10,7 +10,7 @@ import { suggestPantryDeduction } from '@forkful/core/utils/pantryDeduction'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
 import type { PantryGapStock } from '@forkful/core/utils/pantryGap'
 import { estimateForLevel, FillLevelRequestError, levelChangeAfterUse, levelOneDown } from '@forkful/core/utils/fillLevel'
-import { DomainError } from '@/lib/http/errors'
+import { DomainError } from '@/lib/http/domainError'
 
 const EXPIRING_SOON_THRESHOLD_DAYS = 7
 
