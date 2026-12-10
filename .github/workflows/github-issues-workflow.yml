@@ -1,0 +1,134 @@
+name: Sync Parent Issue with Sub-issues
+
+on:
+  issues:
+    types: [opened, edited, reopened, closed]
+
+permissions:
+  issues: write
+
+jobs:
+  close-parent-if-done:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check parent sub-issues, comment, and close if complete
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issueNodeId = context.payload.issue.node_id;
+
+            const query = `
+              query($id: ID!) {
+                node(id: $id) {
+                  ... on Issue {
+                    parent {
+                      number
+                      state
+                      repository {
+                        name
+                        owner { login }
+                      }
+                      subIssuesSummary {
+                        total
+                        completed
+                      }
+                      subIssues(first: 100) {
+                        nodes {
+                          number
+                          title
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            `;
+
+            const result = await github.graphql(query, {
+              id: issueNodeId,
+              headers: { 'GraphQL-Features': 'sub_issues' }
+            });
+
+            const parent = result.node?.parent;
+            if (!parent) return;
+
+            const { total, completed } = parent.subIssuesSummary;
+
+            if (parent.state === 'OPEN' && total > 0 && total === completed) {
+              const owner = parent.repository.owner.login;
+              const repo = parent.repository.name;
+
+              const subIssueList = parent.subIssues.nodes
+                .map(sub => `- #${sub.number} ${sub.title}`)
+                .join('\n');
+
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: parent.number,
+                body: `Automatically closing this issue because all **${total}** sub-issues have been completed:\n\n${subIssueList}`
+              });
+
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: parent.number,
+                state: 'closed',
+                state_reason: 'completed'
+              });
+            }
+
+  reopen-parent-on-subissue:
+    if: github.event.action == 'opened' || github.event.action == 'edited' || github.event.action == 'reopened'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reopen parent issue if an open child is added or reopened
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const child = context.payload.issue;
+            if (!child || child.state !== 'open') return;
+
+            const query = `
+              query($id: ID!) {
+                node(id: $id) {
+                  ... on Issue {
+                    parent {
+                      number
+                      state
+                      repository {
+                        name
+                        owner { login }
+                      }
+                    }
+                  }
+                }
+              }
+            `;
+
+            const result = await github.graphql(query, {
+              id: child.node_id,
+              headers: { 'GraphQL-Features': 'sub_issues' }
+            });
+
+            const parent = result.node?.parent;
+            if (!parent || parent.state !== 'CLOSED') return;
+
+            const owner = parent.repository.owner.login;
+            const repo = parent.repository.name;
+
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: parent.number,
+              body: `Automatically reopening this issue because sub-issue #${child.number} (${child.title}) is open.`
+            });
+
+            await github.rest.issues.update({
+              owner,
+              repo,
+              issue_number: parent.number,
+              state: 'open',
+              state_reason: 'reopened'
+            });
