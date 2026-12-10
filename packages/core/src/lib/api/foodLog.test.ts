@@ -2,6 +2,14 @@ import { describe, it, expect, vi } from 'vitest'
 import { apiFetchDailyLog, apiCreateFoodLogEntry, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry, apiUpdateFoodLogEntry } from './foodLog'
 import { UnauthorizedError } from './errors'
 
+describe('apiFetchDailyLog server errors (#497 seam)', () => {
+  it('carries the server { error } message on a 500', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Database is down' }), { status: 500 }))
+    const err = await apiFetchDailyLog('2026-11-12').catch((e) => e)
+    expect(err.message).toBe('Database is down')
+  })
+})
+
 describe('food log API 401 handling', () => {
   it('apiFetchDailyLog throws UnauthorizedError on 401', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 401 }))
