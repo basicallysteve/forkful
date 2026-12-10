@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
-import { Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 
@@ -8,7 +8,6 @@ import * as Sentry from '@sentry/react-native';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
 import SignInScreen from '../app/index';
-import ProfileScreen from '../app/(tabs)/profile';
 
 jest.mock('expo-secure-store', () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY',
@@ -24,6 +23,16 @@ const fetchMock = jest.fn();
 
 function reply(status: number, body?: unknown) {
   fetchMock.mockResolvedValueOnce({ ok: status < 300, status, json: async () => body });
+}
+
+// The sign-out tests need only the button; the Profile screen (own tests in profile.test.tsx) also fetches the profile.
+function ProfileScreen() {
+  const { signOut } = useAuth();
+  return (
+    <Pressable accessibilityRole="button" onPress={signOut}>
+      <Text>Sign out</Text>
+    </Pressable>
+  );
 }
 
 function Status() {
