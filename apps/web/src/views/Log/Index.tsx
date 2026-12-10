@@ -41,7 +41,7 @@ const UNDO_WINDOW_MS = 6000
 // One Daily Log row. Below 720px a left swipe reveals Edit and Delete (neither acts by itself; only tapping a
 // button does), like the Shopping List reveal; focusing either button also reveals both so keyboard users never need to swipe.
 // At wider widths the buttons are always visible. Extracted because useSwipeable is a hook.
-function LogEntryRow({ entry, onEdit, onDelete }: { entry: FoodLogEntry; onEdit: (entry: FoodLogEntry) => void; onDelete: (entry: FoodLogEntry, viaKeyboard: boolean) => void }) {
+function LogEntryRow({ entry, onEdit, onDelete }: { entry: FoodLogEntry; onEdit: (entry: FoodLogEntry, trigger: HTMLElement) => void; onDelete: (entry: FoodLogEntry, viaKeyboard: boolean) => void }) {
   const [open, setOpen] = useState(false)
   const rowRef = useRef<HTMLLIElement | null>(null)
   // A tap or click anywhere outside the open row hides its buttons again.
@@ -96,7 +96,7 @@ function LogEntryRow({ entry, onEdit, onDelete }: { entry: FoodLogEntry; onEdit:
         className="daily-log-row-edit"
         aria-label={`Edit ${name}`}
         onFocus={() => setOpen(true)}
-        onClick={() => onEdit(entry)}
+        onClick={(event) => onEdit(entry, event.currentTarget)}
       >
         <i className="pi pi-pencil" aria-hidden="true" />
         <span className="daily-log-row-edit-label" aria-hidden="true">Edit</span>
@@ -149,6 +149,16 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   const [dialog, setDialog] = useState<{ slot: string | null } | null>(null)
   // The entry open in the edit dialog, or null.
   const [editing, setEditing] = useState<FoodLogEntry | null>(null)
+  // The Edit button that opened the dialog; focus goes back to it when the dialog closes.
+  const editTrigger = useRef<HTMLElement | null>(null)
+  const openEdit = (entry: FoodLogEntry, trigger: HTMLElement) => { editTrigger.current = trigger; setEditing(entry) }
+  const closeEdit = () => {
+    setEditing(null)
+    const trigger = editTrigger.current
+    editTrigger.current = null
+    // After the dialog has unmounted, so its own focus handling cannot take it back.
+    setTimeout(() => trigger?.focus(), 0)
+  }
   // Meal sections are collapsible so the mobile stack stays scannable; all start expanded.
   const [collapsedMeals, setCollapsedMeals] = useState<Record<string, boolean>>({})
 
@@ -388,7 +398,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
                     {rows.length > 0 && (
                       <ul className="daily-log-rows">
                         {rows.map((e) => (
-                          <LogEntryRow key={e.id} entry={e} onEdit={setEditing} onDelete={handleDelete} />
+                          <LogEntryRow key={e.id} entry={e} onEdit={openEdit} onDelete={handleDelete} />
                         ))}
                       </ul>
                     )}
@@ -423,7 +433,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
       <EditLogEntryDialog
         entry={editing}
         mealSlots={mealSlots}
-        onHide={() => setEditing(null)}
+        onHide={closeEdit}
         onSaved={handleEdited}
         onDelete={(entry) => { setEditing(null); void handleDelete(entry) }}
       />
