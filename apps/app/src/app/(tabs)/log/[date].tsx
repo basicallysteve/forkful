@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { isUnauthorizedError } from '@forkful/core/lib/api/errors';
+import { ApiError, errorMessageFor } from '@forkful/core/lib/api/errors';
 import { apiFetchDailyLog } from '@forkful/core/lib/api/foodLog';
 import { apiFetchMe } from '@forkful/core/lib/api/users';
 import { sumMacros, useFoodLogStore } from '@forkful/core/stores/foodLog';
@@ -21,7 +21,8 @@ const MACRO_FIELDS: readonly { key: keyof Macros; label: string; unit: string }[
   { key: 'fiber', label: 'Fiber', unit: 'g' },
 ];
 
-type Loaded = { day: string; mealSlots: string[]; goal: NutritionGoal } | { day: string; error: string };
+type Loaded = { day: string; error?: string };
+type Profile = { mealSlots: string[]; goal: NutritionGoal | null };
 
 function EntryRow({ entry }: { entry: FoodLogEntry }) {
   const name = entry.nameSnapshot ?? entry.food?.name ?? entry.product?.name ?? 'Deleted food';
@@ -53,21 +54,37 @@ export default function DailyLogScreen() {
   const entries = useFoodLogStore((s) => s.entries);
   const setDailyLog = useFoodLogStore((s) => s.setDailyLog);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // Meal Slots and the goal come once per screen, not per day. If this fails the day still shows, with no
+  // user slots (everything under "Other") and plain totals.
+  const [profile, setProfile] = useState<Profile>({ mealSlots: [], goal: null });
 
   useEffect(() => {
     let stale = false;
-    const fallback = `Could not load ${viewed === getTodayDateString() ? 'today’s' : 'this day’s'} log.`;
-    Promise.all([apiFetchDailyLog(viewed), apiFetchMe()])
-      .then(([log, me]) => {
+    apiFetchMe()
+      .then((me) => {
+        if (!stale) setProfile({ mealSlots: me.mealSlots ?? [], goal: me.nutritionGoal });
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let stale = false;
+    const action = `load ${viewed === getTodayDateString() ? 'today\u2019s' : 'this day\u2019s'} log`;
+    apiFetchDailyLog(viewed)
+      .then((log) => {
         if (stale) return;
         setDailyLog(log);
-        setLoaded({ day: viewed, mealSlots: me.mealSlots ?? [], goal: me.nutritionGoal });
+        setLoaded({ day: viewed });
       })
       .catch((err: unknown) => {
         if (stale) return;
-        // A 401 signs the App out through the API client; the server's own message is shown for anything else.
-        const message = !isUnauthorizedError(err) && err instanceof Error ? err.message : '';
-        setLoaded({ day: viewed, error: message || fallback });
+        // A 401 signs the App out through the API client. HTTP errors show the server's own message; a
+        // request that never got a response (offline, no connection) gets the shared network wording.
+        const message = err instanceof ApiError && err.kind !== 'network' && err.kind !== 'unauthorized' ? err.message : errorMessageFor(err, action);
+        setLoaded({ day: viewed, error: message });
       });
     return () => {
       stale = true;
@@ -75,9 +92,10 @@ export default function DailyLogScreen() {
   }, [viewed, setDailyLog]);
 
   const state = loaded?.day === viewed ? loaded : null;
-  const ready = state !== null && !('error' in state) ? state : null;
+  const failure = state?.error ?? null;
+  const ready = state !== null && failure === null;
   const total = useMemo(() => sumMacros(entries), [entries]);
-  const groups = useMemo(() => groupEntriesBySlot(entries, ready?.mealSlots ?? []), [entries, ready]);
+  const groups = useMemo(() => groupEntriesBySlot(entries, profile.mealSlots), [entries, profile.mealSlots]);
 
   return (
     <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-4">
@@ -99,12 +117,12 @@ export default function DailyLogScreen() {
       )}
 
       {state === null && <Text className="text-fork-muted">{`Loading ${isToday ? 'today’s' : 'this day’s'} log…`}</Text>}
-      {state !== null && 'error' in state && <Text accessibilityRole="alert" className="text-fork-danger-text">{state.error}</Text>}
+      {failure !== null && <Text accessibilityRole="alert" className="text-fork-danger-text">{failure}</Text>}
       {ready && (
         <>
           <View className="mb-4 flex-row flex-wrap">
             {MACRO_FIELDS.map((m) => {
-              const goal = ready.goal[m.key];
+              const goal = profile.goal?.[m.key];
               return (
                 <View key={m.key} className="mb-2 w-1/2">
                   <Text className="text-lg font-semibold text-fork-text">
