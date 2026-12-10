@@ -829,6 +829,12 @@
     gap: 8px;
   }
 
+  // The edit dialog's content scrolls when the viewport is too short (phone landscape), so every action stays
+  // reachable on both steps; the other log dialogs keep their own fixed-height layout.
+  &.log-edit-dialog .p-dialog-content {
+    overflow-y: auto;
+  }
+
   // Edit dialog (#261): Delete sits at the start, Cancel and Review changes at the end.
   .log-edit-actions {
     flex-wrap: wrap;

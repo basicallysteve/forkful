@@ -138,4 +138,22 @@ describe('Log row edit flow', () => {
     expect(screen.queryByText('Test Oats')).toBeNull()
     expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy()
   })
+
+  it('returns focus to the row Edit button that opened the dialog, after Cancel and after Save', async () => {
+    apiUpdateFoodLogEntry.mockResolvedValue({ ...entry(1, 'Test Oats'), amount: 300, clearedPantryItems: [], levelChanges: [] })
+    await renderLog([entry(1, 'Test Oats'), entry(2, 'Test Pancakes')])
+    const edit = screen.getByRole('button', { name: 'Edit Test Oats' })
+    fireEvent.click(edit)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByText('Edit log entry')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(edit))
+
+    ;(document.activeElement as HTMLElement).blur()
+    fireEvent.click(edit)
+    fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: '300' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByText('Update this entry?')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Test Oats' })))
+  })
 })
