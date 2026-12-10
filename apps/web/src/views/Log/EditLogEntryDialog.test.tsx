@@ -3,9 +3,14 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import EditLogEntryDialog from './EditLogEntryDialog'
 import type { Food } from '@forkful/core/types/Food'
 import type { FoodLogEntry } from '@forkful/core/types/FoodLogEntry'
+import type { PantryItem } from '@forkful/core/types/PantryItem'
 
-const { apiUpdateFoodLogEntry } = vi.hoisted(() => ({ apiUpdateFoodLogEntry: vi.fn() }))
+const { apiUpdateFoodLogEntry, apiFetchPantryItem } = vi.hoisted(() => ({
+  apiUpdateFoodLogEntry: vi.fn(),
+  apiFetchPantryItem: vi.fn(),
+}))
 vi.mock('@forkful/core/lib/api/foodLog', () => ({ apiUpdateFoodLogEntry }))
+vi.mock('@forkful/core/lib/api/pantry', () => ({ apiFetchPantryItem }))
 
 // 100 kcal, 10 g protein, 20 g carbs, 1 g fat per 100 g.
 const oats: Food = {
@@ -19,6 +24,10 @@ function entry(over: Partial<FoodLogEntry> = {}): FoodLogEntry {
     nutritionStatus: 'complete', amount: 200, unit: 'g', calories: 200, protein: 20, carbs: 40, fat: 2, fiber: 4,
     logDate: '2026-12-08', mealSlot: 'Breakfast', pantryItemId: null, dateAdded: new Date(2026, 11, 8, 8), ...over,
   }
+}
+
+function pantryItem(size: number, over: Partial<PantryItem> = {}): PantryItem {
+  return { id: 9, currentSize: { size, unit: 'g' }, fillLevel: null, ...over } as PantryItem
 }
 
 const onHide = vi.fn()
@@ -38,6 +47,7 @@ beforeEach(() => {
   onSaved.mockReset()
   onDelete.mockReset()
   apiUpdateFoodLogEntry.mockReset().mockImplementation(async (id: number, data: object) => ({ ...entry(), ...data, id, clearedPantryItems: [], levelChanges: [] }))
+  apiFetchPantryItem.mockReset().mockResolvedValue(null)
 })
 
 describe('EditLogEntryDialog step 1', () => {
@@ -143,6 +153,79 @@ describe('EditLogEntryDialog confirm step', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Could not save')
     expect(onSaved).not.toHaveBeenCalled()
     expect(onHide).not.toHaveBeenCalled()
+  })
+})
+
+describe('EditLogEntryDialog pantry', () => {
+  const taken = () => entry({ pantryItemId: 9 })
+
+  async function toConfirm(amount: string) {
+    setAmount(amount)
+    review()
+    await screen.findByText('Update this entry?')
+  }
+
+  it('offers "Also update pantry", ticked, with what will be taken', async () => {
+    apiFetchPantryItem.mockResolvedValue(pantryItem(450))
+    open(taken())
+    await toConfirm('300')
+    const box = await screen.findByRole('checkbox', { name: /Also update pantry/ })
+    expect((box as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByText('Take 100 g more Rolled oats (Pantry: 450 g → 350 g)')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(apiUpdateFoodLogEntry).toHaveBeenCalledWith(5, { amount: 300, updatePantry: true }))
+  })
+
+  it('says how much goes back when the amount is lowered', async () => {
+    apiFetchPantryItem.mockResolvedValue(pantryItem(450))
+    open(taken())
+    await toConfirm('100')
+    await screen.findByRole('checkbox', { name: /Also update pantry/ })
+    expect(screen.getByText('Put 100 g back (Pantry: 450 g → 550 g)')).toBeTruthy()
+  })
+
+  it('leaves the pantry out of the save when unticked', async () => {
+    apiFetchPantryItem.mockResolvedValue(pantryItem(450))
+    open(taken())
+    await toConfirm('300')
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Also update pantry/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(apiUpdateFoodLogEntry).toHaveBeenCalledWith(5, { amount: 300, updatePantry: false }))
+  })
+
+  it('takes what is left and warns when the pantry is short', async () => {
+    apiFetchPantryItem.mockResolvedValue(pantryItem(40))
+    open(taken())
+    await toConfirm('300')
+    await screen.findByRole('checkbox', { name: /Also update pantry/ })
+    expect(screen.getByText('Take the 40 g that\'s left (Pantry: 40 g → 0 g)')).toBeTruthy()
+    expect(screen.getByText('Only 40 g was in the pantry, so 60 g won\'t come out of it.')).toBeTruthy()
+  })
+
+  it('says so, with no checkbox, when the pantry item is gone', async () => {
+    apiFetchPantryItem.mockResolvedValue(null)
+    open(taken())
+    await toConfirm('300')
+    expect(await screen.findByText('This pantry item no longer exists, so nothing in the pantry changes.')).toBeTruthy()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(apiUpdateFoodLogEntry).toHaveBeenCalledTimes(1))
+    expect(apiUpdateFoodLogEntry.mock.calls[0][1].updatePantry).toBeFalsy()
+  })
+
+  it('shows a note instead of a checkbox for a Fill Level item', async () => {
+    apiFetchPantryItem.mockResolvedValue(pantryItem(500, { fillLevel: 'full' }))
+    open(taken())
+    await toConfirm('300')
+    expect(await screen.findByText('This pantry item tracks how full it is, so nothing in the pantry changes.')).toBeTruthy()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('shows no pantry option, and does not read the pantry, for an entry that took nothing from it', async () => {
+    open(entry())
+    await toConfirm('300')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(apiFetchPantryItem).not.toHaveBeenCalled()
   })
 })
 
