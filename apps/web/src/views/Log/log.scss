@@ -647,6 +647,7 @@
 
   // Scrolls on its own if the amount step is taller than the space the dialog has.
   .log-food-confirm {
+    position: relative; // anchors the out-of-flow .log-edit-status so it can't add scroll or overflow
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -925,6 +926,82 @@
       font-weight: 700;
       color: var(--fork-warning-text);
     }
+  }
+
+  // "Also update pantry" checkbox on the confirm step.
+  .log-edit-pantry {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--fork-border);
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--fork-text);
+    cursor: pointer;
+
+    input {
+      flex: 0 0 auto;
+      margin-top: 3px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--fork-accent);
+    }
+
+    > span {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .log-edit-pantry-detail {
+    font-size: 13px;
+    color: var(--fork-muted);
+  }
+
+  .log-edit-note {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    color: var(--fork-text);
+  }
+
+  // A link-styled button inside a note (same look as .deduction-link-toggle).
+  .log-edit-note-link {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: var(--fork-accent-text);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:hover { opacity: 0.8; }
+  }
+
+  // The pantry status region is always in the DOM. While empty it is visually hidden and out of flow, so it adds no
+  // gap row to the dialog's column, but stays in the accessibility tree and focusable (not display: none).
+  .log-edit-status:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .log-edit-note--warning {
+    background: color-mix(in srgb, var(--fork-warning) 14%, transparent);
+  }
+
+  .log-edit-note--info {
+    background: color-mix(in srgb, var(--fork-info) 14%, transparent);
   }
 
   @media (max-height: 600px) {
