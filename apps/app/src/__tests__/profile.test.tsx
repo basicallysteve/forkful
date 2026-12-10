@@ -175,4 +175,16 @@ describe('profile screen', () => {
     expect(await screen.findByText('Could not load your profile because something went wrong on our side. Please try again in a moment.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
+
+  it('offers Try again on a load error, refetches on press and shows the profile on success', async () => {
+    fetchMock.mockImplementation(async () => ({ ok: false, status: 500, json: async () => ({ error: 'Profile down' }) }));
+    await render(<ProfileScreen />);
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    const callsBefore = fetchMock.mock.calls.length;
+    fetchMock.mockImplementation(async () => ({ ok: true, status: 200, json: async () => profile }));
+    await fireEvent.press(retry);
+    expect(fetchMock.mock.calls.length).toBe(callsBefore + 1);
+    expect(await screen.findByText('maya')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
 });
