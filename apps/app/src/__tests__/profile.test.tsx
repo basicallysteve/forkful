@@ -102,9 +102,9 @@ describe('profile screen', () => {
   });
 
   it('reverts a switch and shows the connection message when fetch fails', async () => {
-    // React Native's fetch polyfill (whatwg-fetch) rejects with TypeError('Network request failed').
+    // The App's runtime fetch is Expo's: its FetchError is a plain Error whose message is 'fetch failed: ...' (expo/src/winter/fetch/FetchErrors.ts).
     fetchMock.mockImplementation(async (_url: string, init?: { method?: string }) => {
-      if (init?.method === 'PATCH') throw new TypeError('Network request failed');
+      if (init?.method === 'PATCH') throw new Error('fetch failed: Could not connect to the server.');
       return { ok: true, status: 200, json: async () => profile };
     });
     await render(<ProfileScreen />);
