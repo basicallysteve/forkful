@@ -43,7 +43,7 @@ beforeEach(() => {
 describe('daily log screen', () => {
   it('shows a day with 2 entries under their Meal Slots, with totals against the Nutrition Goal', async () => {
     route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [entry(1, 'Oatmeal', 'Breakfast', 300), entry(2, 'Chicken salad', 'Lunch', 450)] } });
-    render(<DailyLogScreen />);
+    await render(<DailyLogScreen />);
     expect(await screen.findByText('Oatmeal')).toBeTruthy();
     expect(screen.getByText('Chicken salad')).toBeTruthy();
     expect(screen.getByText('Breakfast')).toBeTruthy();
@@ -55,7 +55,7 @@ describe('daily log screen', () => {
 
   it('prev and next move the path to /log/YYYY-MM-DD', async () => {
     route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [] } });
-    render(<DailyLogScreen />);
+    await render(<DailyLogScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Previous day' }));
     expect(mockPush).toHaveBeenLastCalledWith('/log/2026-12-07');
     await fireEvent.press(screen.getByRole('button', { name: 'Next day' }));
@@ -64,13 +64,13 @@ describe('daily log screen', () => {
 
   it('shows an empty state for an empty day', async () => {
     route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [] } });
-    render(<DailyLogScreen />);
+    await render(<DailyLogScreen />);
     expect(await screen.findByText(/Nothing logged on Tue, Dec 8\./)).toBeTruthy();
   });
 
   it('shows the server message on a 500 instead of crashing', async () => {
     route({ status: 500, body: { error: 'Database is down' } });
-    render(<DailyLogScreen />);
+    await render(<DailyLogScreen />);
     expect(await screen.findByText('Database is down')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Oatmeal')).toBeNull());
   });
