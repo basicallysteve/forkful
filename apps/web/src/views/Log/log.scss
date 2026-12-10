@@ -975,13 +975,16 @@
     border: none;
     padding: 0;
     font: inherit;
-    color: var(--fork-accent);
+    color: var(--fork-accent-text);
     cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 2px;
 
     &:hover { opacity: 0.8; }
   }
+
+  // The pantry status region is always in the DOM; collapse its box while it has no text (not display: none, which would drop it from the accessibility tree).
+  .log-edit-status:empty { padding: 0; height: 0; overflow: hidden; }
 
   .log-edit-note--warning {
     background: color-mix(in srgb, var(--fork-warning) 14%, transparent);

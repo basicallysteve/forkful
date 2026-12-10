@@ -87,6 +87,11 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
   // that finishes after the dialog closed is ignored.
   const pantryRequested = useRef<number | null>(null)
   const pantryRead = useRef(0)
+  // Focus follows a "Try again": the button unmounts on click, so focus would otherwise drop to <body>.
+  const statusRef = useRef<HTMLParagraphElement | null>(null)
+  const retryRef = useRef<HTMLButtonElement | null>(null)
+  const checkboxRef = useRef<HTMLInputElement | null>(null)
+  const refocus = useRef(false)
   const readPantry = useCallback((id: number) => {
     const mine = ++pantryRead.current
     setPantryFailed(false)
@@ -105,6 +110,16 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
   // Set while mounted (re-set on React's dev double-run of effects, which would otherwise strand the first read).
   const open = useRef(true)
   useEffect(() => { open.current = true; return () => { open.current = false } }, [])
+  useEffect(() => {
+    if (!refocus.current || pantry === undefined && !pantryFailed) return
+    refocus.current = false
+    ;(pantryFailed ? retryRef.current : checkboxRef.current ?? statusRef.current)?.focus()
+  }, [pantry, pantryFailed])
+  const retryPantry = () => {
+    refocus.current = true
+    readPantry(entry.pantryItemId!)
+    statusRef.current?.focus()
+  }
   const pantryLoading = entry.pantryItemId != null && pantry === undefined && !pantryFailed
 
   const amountChanged = amount !== null && amount !== entry.amount
@@ -166,11 +181,11 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
       return (
         <p className="log-edit-note log-edit-note--info">
           We couldn&apos;t check the pantry, so nothing in the pantry changes.{' '}
-          <button type="button" className="log-edit-note-link" onClick={() => readPantry(entry.pantryItemId!)}>Try again</button>
+          <button type="button" className="log-edit-note-link" ref={retryRef} onClick={retryPantry}>Try again</button>
         </p>
       )
     }
-    if (pantry === undefined) return <p className="log-edit-note log-edit-note--info" role="status">Checking the pantry…</p>
+    if (pantry === undefined) return null
     if (pantry === null) return <p className="log-edit-note log-edit-note--info">This pantry item no longer exists, so nothing in the pantry changes.</p>
     if (pantry.fillLevel != null) return <p className="log-edit-note log-edit-note--info">This pantry item tracks how full it is, so nothing in the pantry changes.</p>
     if (plan === null) return <p className="log-edit-note log-edit-note--info">That unit can&apos;t be converted to the pantry&apos;s unit, so nothing in the pantry changes.</p>
@@ -183,7 +198,7 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
     return (
       <>
         <label className="log-edit-pantry">
-          <input type="checkbox" checked={takeFromPantry} onChange={(e) => setTakeFromPantry(e.target.checked)} />
+          <input type="checkbox" ref={checkboxRef} checked={takeFromPantry} onChange={(e) => setTakeFromPantry(e.target.checked)} />
           <span>
             <strong>Also update pantry</strong>
             <span className="log-edit-pantry-detail">{`${move} (Pantry: ${amountText(have, pantryUnit)} → ${amountText(plan.newAmount, pantryUnit)})`}</span>
@@ -271,6 +286,10 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
               ))}
             </tbody>
           </table>
+          {entry.pantryItemId != null && (
+            // Always rendered so a screen reader announces the text when it changes (an inserted element is often skipped).
+            <p ref={statusRef} tabIndex={-1} role="status" className="log-edit-note log-edit-note--info log-edit-status">{pantry === undefined && !pantryFailed ? 'Checking the pantry…' : ''}</p>
+          )}
           {pantryNote()}
           {error && <p className="daily-log-error" role="alert">{error}</p>}
           <div className="log-food-actions">
