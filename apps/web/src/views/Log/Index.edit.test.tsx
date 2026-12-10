@@ -82,6 +82,20 @@ describe('Log row Edit button', () => {
     expect(row.className).toContain('is-open')
   })
 
+  it('closes the swiped-open row when Edit is tapped, and stays closed when focus returns after the dialog', async () => {
+    await renderLog([entry(1, 'Test Oats')])
+    const row = screen.getByText('Test Oats').closest('li') as HTMLElement
+    const edit = screen.getByRole('button', { name: 'Edit Test Oats' })
+    swipeLeft(row)
+    expect(row.className).toContain('is-open')
+    fireEvent.click(edit)
+    expect(row.className).not.toContain('is-open')
+    await screen.findByText('Edit log entry')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(document.activeElement).toBe(edit))
+    expect(row.className).not.toContain('is-open')
+  })
+
   it('keeps the row open when focus moves from Edit to Delete', async () => {
     await renderLog([entry(1, 'Test Oats')])
     const row = screen.getByText('Test Oats').closest('li') as HTMLElement

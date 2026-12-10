@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import EditLogEntryDialog from './EditLogEntryDialog'
+import { ApiError } from '@forkful/core/lib/api/errors'
 import type { Food } from '@forkful/core/types/Food'
 import type { FoodLogEntry } from '@forkful/core/types/FoodLogEntry'
 
@@ -67,6 +68,28 @@ describe('EditLogEntryDialog step 1', () => {
     expect((screen.getByRole('button', { name: 'Review changes' }) as HTMLButtonElement).disabled).toBe(true)
     setAmount('250')
     expect((screen.getByRole('button', { name: 'Review changes' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it.each([['zero', '0'], ['negative', '-2'], ['empty', ''], ['non-numeric', 'abc'], ['over the maximum', '2000000']])(
+    'keeps Review changes off for an amount that is %s',
+    (_name, value) => {
+      open()
+      setAmount(value)
+      expect((screen.getByRole('button', { name: 'Review changes' }) as HTMLButtonElement).disabled).toBe(true)
+    },
+  )
+
+  it('shows the hint for zero and keeps Review changes off even when the date also changed', () => {
+    open()
+    fireEvent.change(screen.getByLabelText('Log date'), { target: { value: '2026-12-09' } })
+    setAmount('0')
+    expect(screen.getByText('Must be above 0')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Review changes' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('puts focus on the Amount field when the dialog opens', async () => {
+    open()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Amount')))
   })
 
   it('Cancel closes without saving', () => {
@@ -140,9 +163,32 @@ describe('EditLogEntryDialog confirm step', () => {
     setAmount('300')
     review()
     fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }))
-    expect((await screen.findByRole('alert')).textContent).toContain('Could not save')
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not save this change.')
     expect(onSaved).not.toHaveBeenCalled()
     expect(onHide).not.toHaveBeenCalled()
+  })
+})
+
+describe('EditLogEntryDialog save failures', () => {
+  async function failSave(err: unknown) {
+    apiUpdateFoodLogEntry.mockRejectedValue(err)
+    open()
+    setAmount('300')
+    review()
+    fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }))
+    return (await screen.findByRole('alert')).textContent
+  }
+
+  it('says to check the connection only for a network failure', async () => {
+    expect(await failSave(new ApiError({ status: 0, kind: 'network', message: 'Failed to fetch' }))).toBe('Could not save. Check your connection and try again.')
+  })
+
+  it('shows the server message for a 400', async () => {
+    expect(await failSave(new ApiError({ status: 400, kind: 'invalid', message: 'That amount is too large' }))).toBe('That amount is too large')
+  })
+
+  it('does not blame the connection for a server error or an unknown one', async () => {
+    expect(await failSave(new ApiError({ status: 500, kind: 'server', message: 'boom' }))).toBe('Could not save this change.')
   })
 })
 
