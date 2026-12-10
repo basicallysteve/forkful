@@ -97,13 +97,11 @@ describe('daily log screen', () => {
   });
 
   it('shows friendly text, not transport text, when the request itself fails', async () => {
-    // Expo's native fetch rejects with a FetchError (an Error named 'FetchError'), not a TypeError.
-    const fetchError = new Error('Could not connect to the server.');
-    fetchError.name = 'FetchError';
-    fetchMock.mockRejectedValue(fetchError);
+    // Expo's native fetch rejects with a plain-named Error whose message starts 'fetch failed: ', not a TypeError.
+    fetchMock.mockRejectedValue(new Error('fetch failed: Could not connect to the server.'));
     await render(<DailyLogScreen />);
     expect(await screen.findByText('Could not load this day\u2019s log. Check your connection and try again.')).toBeTruthy();
-    expect(screen.queryByText(/Could not connect/)).toBeNull();
+    expect(screen.queryByText(/fetch failed/)).toBeNull();
   });
 
   describe('totals carousel', () => {
@@ -192,6 +190,30 @@ describe('daily log screen', () => {
         expect(fill('calories').props.className).toContain('bg-fork-warning');
         expect(fill('fat').props.className).toContain('bg-fork-warning');
         for (const k of ['protein', 'carbs', 'fiber']) expect(fill(k).props.className).toContain('bg-fork-accent-text');
+      });
+
+      it('rounds left and over to the macro\'s own precision, with no float noise', async () => {
+        route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [{ ...entry(1, 'Oatmeal', 'Breakfast', 300), protein: 0.7 }] } }, { status: 200, body: goalMe({ calories: null, protein: 1, carbs: null, fat: 0.5, fiber: null }) });
+        await render(<DailyLogScreen />);
+        await screen.findByText('Oatmeal');
+        expect(screen.getByText('Protein · 0.3g left')).toBeTruthy();
+        expect(screen.getByText('Fat · 4.5g over')).toBeTruthy();
+      });
+
+      it('treats a goal of 0 as no goal: plain value, no bar, no left or over text', async () => {
+        await withGoals({ calories: 0, protein: null, carbs: null, fat: null, fiber: null });
+        expect(screen.queryByTestId('progress-fill-calories')).toBeNull();
+        expect(screen.queryByText(/Calories ·/)).toBeNull();
+        expect(screen.getByText('750')).toBeTruthy();
+        expect(screen.getByLabelText('Calories 750 kcal')).toBeTruthy();
+      });
+
+      it('shows a full bar and "0 left", not over, when the total equals the goal', async () => {
+        await withGoals({ calories: 750, protein: null, carbs: null, fat: null, fiber: null });
+        expect(fill('calories').props.style).toMatchObject({ width: '100%' });
+        expect(fill('calories').props.className).toContain('bg-fork-accent-text');
+        expect(screen.getByText('Calories · 0 left')).toBeTruthy();
+        expect(screen.getByLabelText('Calories 750 of 750 kcal, 0 left')).toBeTruthy();
       });
 
       it('stays accent while under goal', async () => {

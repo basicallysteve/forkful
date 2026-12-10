@@ -88,22 +88,24 @@ describe('isUnauthorizedError', () => {
   })
 })
 
-// Expo's native fetch rejects with `FetchError extends Error` (name 'FetchError'), not a TypeError.
-class FetchError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'FetchError'
-  }
-}
+// Expo's native fetch rejects with `FetchError extends Error`, whose message starts 'fetch failed: ' and whose
+// name is never set (it stays 'Error'). So this is a plain Error, matched by message.
+const fetchFailed = () => new Error('fetch failed: Could not connect to the server.')
 
 describe('apiFetch', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('turns an Expo FetchError into an ApiError of kind network', async () => {
-    global.fetch = vi.fn().mockRejectedValue(new FetchError('Could not connect to the server.'))
+  it('turns an Expo fetch failure (a plain Error whose message starts fetch failed) into an ApiError of kind network', async () => {
+    global.fetch = vi.fn().mockRejectedValue(fetchFailed())
     const err = await apiFetch('/api/x').catch((e) => e)
     expect(err).toBeInstanceOf(ApiError)
     expect(err.kind).toBe('network')
+  })
+
+  it('does not classify an Error that merely mentions fetch failed mid-message', async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error('the fetch failed: oh no'))
+    const err = await apiFetch('/api/x').catch((e) => e)
+    expect(err).not.toBeInstanceOf(ApiError)
   })
 
   it('leaves other plain Errors unclassified', async () => {
@@ -138,7 +140,7 @@ describe('errorMessageFor', () => {
     ['5xx', api(500, 'server'), 'Could not save this recipe because something went wrong on our side. Please try again in a moment.'],
     ['network', api(0, 'network'), 'Could not save this recipe. Check your connection and try again.'],
     ['a raw network TypeError', new TypeError('Failed to fetch'), 'Could not save this recipe. Check your connection and try again.'],
-    ['an Expo FetchError', new FetchError('Could not connect to the server.'), 'Could not save this recipe. Check your connection and try again.'],
+    ['an Expo FetchError', fetchFailed(), 'Could not save this recipe. Check your connection and try again.'],
     ['a legacy UnauthorizedError', new UnauthorizedError(), 'Please sign in to save this recipe.'],
     ['an unknown error', new Error('boom'), 'Could not save this recipe. Please try again.'],
     ['a non-error value', 'nope', 'Could not save this recipe. Please try again.'],
