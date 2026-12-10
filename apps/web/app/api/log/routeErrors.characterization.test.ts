@@ -58,3 +58,12 @@ describe('POST /api/log error responses (characterization)', () => {
     expect(captureError).toHaveBeenCalledWith(boom, expect.objectContaining({ area: 'food-log' }))
   })
 })
+
+describe('POST /api/log malformed body (error seam, #497)', () => {
+  it('answers malformed JSON with a 400', async () => {
+    (getSessionUser as Mock).mockResolvedValue({ userId: 7 })
+    const res = await POST(new Request('http://localhost/api/log', { method: 'POST', body: '{nope' }))
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'Invalid JSON body' })
+  })
+})
