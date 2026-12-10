@@ -42,11 +42,3 @@ export function initSentry(dsn: string | undefined): boolean {
   });
   return true;
 }
-
-/**
- * TEMPORARY (#768): fired by a long-press on the Profile heading in dev builds, to confirm an event
- * reaches Sentry. Remove once verified, unless Steve wants to keep it.
- */
-export function sendTestSentryError(): void {
-  Sentry.captureException(new Error(`Sentry test error ${new Date().toISOString()}`));
-}
