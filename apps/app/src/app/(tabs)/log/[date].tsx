@@ -1,0 +1,218 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ApiError, errorMessageFor } from '@forkful/core/lib/api/errors';
+import { apiFetchDailyLog } from '@forkful/core/lib/api/foodLog';
+import { apiFetchMe } from '@forkful/core/lib/api/users';
+import { sumMacros, useFoodLogStore } from '@forkful/core/stores/foodLog';
+import type { FoodLogEntry, Macros } from '@forkful/core/types/FoodLogEntry';
+import type { NutritionGoal } from '@forkful/core/types/User';
+import { addDaysToLogDate, formatLogDay, getTodayDateString, isValidLogDate } from '@forkful/core/utils/dateHelpers';
+import { round2 } from '@forkful/core/utils/number';
+import { groupEntriesBySlot } from '@forkful/core/utils/mealSlots';
+import { hasNoComputedNutrition } from '@forkful/core/utils/nutritionStatus';
+import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
+
+// Same five stats, order and units as the web Daily Log.
+const MACRO_FIELDS: readonly { key: keyof Macros; label: string; unit: string }[] = [
+  { key: 'calories', label: 'Calories', unit: '' },
+  { key: 'protein', label: 'Protein', unit: 'g' },
+  { key: 'carbs', label: 'Carbs', unit: 'g' },
+  { key: 'fat', label: 'Fat', unit: 'g' },
+  { key: 'fiber', label: 'Fiber', unit: 'g' },
+];
+
+type MacroField = (typeof MACRO_FIELDS)[number];
+
+// One macro card is visible at a time and swipes sideways, as the web Daily Log does on mobile. Unlike web
+// there is no wrap from the last card to the first (`circular`); the dots reach any card in one tap.
+function TotalsCarousel({ total, goal }: { total: Macros; goal: NutritionGoal | null }) {
+  const listRef = useRef<FlatList<MacroField>>(null);
+  const [width, setWidth] = useState(0);
+  const [index, setIndex] = useState(0);
+  const select = (i: number) => {
+    if (width <= 0) return;
+    setIndex(i);
+    listRef.current?.scrollToOffset({ offset: i * width, animated: true });
+  };
+  const onSettle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const w = e.nativeEvent.layoutMeasurement?.width || width;
+    if (w > 0) setIndex(Math.max(0, Math.min(MACRO_FIELDS.length - 1, Math.round(e.nativeEvent.contentOffset.x / w))));
+  };
+  return (
+    <View className="mb-4">
+      <FlatList
+        ref={listRef}
+        testID="totals-carousel"
+        data={MACRO_FIELDS as MacroField[]}
+        keyExtractor={(m) => m.key}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        onMomentumScrollEnd={onSettle}
+        renderItem={({ item: m }) => {
+          const rawGoal = goal?.[m.key];
+          // A goal of 0 (or anything not a positive number) means no goal.
+          const goalValue = rawGoal != null && rawGoal > 0 ? rawGoal : null;
+          const value = total[m.key];
+          const unit = m.unit || (m.key === 'calories' ? 'kcal' : '');
+          const diff = goalValue == null ? 0 : round2(goalValue - value);
+          const remaining = goalValue == null ? null : diff >= 0 ? `${diff}${m.unit} left` : `${-diff}${m.unit} over`;
+          const base = goalValue == null ? `${m.label} ${value} ${unit}` : `${m.label} ${value} of ${goalValue} ${unit}`;
+          const label = remaining === null ? base.trim() : `${base.trim()}, ${remaining}`;
+          // Only Calories and Fat turn amber over goal; for the others a full bar is the aim.
+          const warn = diff < 0 && (m.key === 'calories' || m.key === 'fat');
+          const pct = goalValue != null ? Math.min(value / goalValue, 1) * 100 : 100;
+          return (
+            <View accessible accessibilityLabel={label} style={width > 0 ? { width } : undefined} className="items-center px-6 py-2">
+              {goalValue != null && (
+                <View className="mb-2 h-2 w-full overflow-hidden rounded-full bg-fork-border">
+                  <View testID={`progress-fill-${m.key}`} style={{ width: `${pct}%` }} className={`h-2 rounded-full ${warn ? 'bg-fork-warning' : 'bg-fork-accent-text'}`} />
+                </View>
+              )}
+              <Text className="text-lg font-semibold text-fork-text">
+                {goalValue == null ? `${value}${m.unit}` : `${value}${m.unit} / ${goalValue}${m.unit}`}
+              </Text>
+              <Text className="text-sm text-fork-muted">{remaining === null ? m.label : `${m.label} · ${remaining}`}</Text>
+            </View>
+          );
+        }}
+      />
+      <View className="flex-row justify-center">
+        {MACRO_FIELDS.map((m, i) => (
+          <Pressable
+            key={m.key}
+            accessibilityRole="button"
+            accessibilityLabel={`Show ${m.label}`}
+            accessibilityState={{ selected: i === index }}
+            style={{ minWidth: 44, minHeight: 44 }}
+            className="items-center justify-center"
+            onPress={() => select(i)}
+          >
+            <View testID={`totals-dot-${m.key}`} className={`h-2 rounded-full ${i === index ? 'w-5 bg-fork-accent-text' : 'w-2 bg-fork-border'}`} />
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+type Loaded = { day: string; error?: string };
+type Profile = { mealSlots: string[]; goal: NutritionGoal | null };
+
+function EntryRow({ entry }: { entry: FoodLogEntry }) {
+  const name = entry.nameSnapshot ?? entry.food?.name ?? entry.product?.name ?? 'Deleted food';
+  const noNutrition = hasNoComputedNutrition(entry);
+  return (
+    <View className="border-t border-fork-border py-2">
+      <View className="flex-row items-center justify-between">
+        <Text className="flex-1 text-base text-fork-text">{name}</Text>
+        <Text className="ml-2 text-fork-muted">{formatAmountWithUnit(entry.amount, entry.unit)}</Text>
+        <Text className="ml-2 text-fork-text">{noNutrition ? '—' : `${entry.calories} kcal`}</Text>
+      </View>
+      {entry.pantryItemId != null && <Text className="text-sm text-fork-muted">From pantry</Text>}
+      {!noNutrition && (
+        <Text className="text-sm text-fork-muted">
+          {`Protein ${entry.protein}g · Carbs ${entry.carbs}g · Fat ${entry.fat}g · Fiber ${entry.fiber}g`}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+export default function DailyLogScreen() {
+  const router = useRouter();
+  const { date } = useLocalSearchParams<{ date?: string }>();
+  const today = getTodayDateString();
+  // A missing or invalid date means today, as on the web.
+  const viewed = isValidLogDate(date) ? date : today;
+  const isToday = viewed === today;
+  const entries = useFoodLogStore((s) => s.entries);
+  const setDailyLog = useFoodLogStore((s) => s.setDailyLog);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // Meal Slots and the goal come once per screen, not per day. If this fails the day still shows, with no
+  // user slots (everything under "Other") and plain totals.
+  const [profile, setProfile] = useState<Profile>({ mealSlots: [], goal: null });
+
+  useEffect(() => {
+    let stale = false;
+    apiFetchMe()
+      .then((me) => {
+        if (!stale) setProfile({ mealSlots: me.mealSlots ?? [], goal: me.nutritionGoal });
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let stale = false;
+    const action = `load ${viewed === getTodayDateString() ? 'today\u2019s' : 'this day\u2019s'} log`;
+    apiFetchDailyLog(viewed)
+      .then((log) => {
+        if (stale) return;
+        setDailyLog(log);
+        setLoaded({ day: viewed });
+      })
+      .catch((err: unknown) => {
+        if (stale) return;
+        // A 401 signs the App out through the API client. HTTP errors show the server's own message; a
+        // request that never got a response (offline, no connection) gets the shared network wording.
+        const message = err instanceof ApiError && err.kind !== 'network' && err.kind !== 'unauthorized' ? err.message : errorMessageFor(err, action);
+        setLoaded({ day: viewed, error: message });
+      });
+    return () => {
+      stale = true;
+    };
+  }, [viewed, setDailyLog]);
+
+  const state = loaded?.day === viewed ? loaded : null;
+  const failure = state?.error ?? null;
+  const ready = state !== null && failure === null;
+  const total = useMemo(() => sumMacros(entries), [entries]);
+  const groups = useMemo(() => groupEntriesBySlot(entries, profile.mealSlots), [entries, profile.mealSlots]);
+
+  return (
+    <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-4">
+      <Text className="text-sm text-fork-muted">Food Logging</Text>
+      <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">{isToday ? "Today's Log" : 'Daily Log'}</Text>
+      <View className="my-3 flex-row items-center justify-between">
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous day" className="px-4 py-2" onPress={() => router.push(`/log/${addDaysToLogDate(viewed, -1)}`)}>
+          <Text className="text-xl text-fork-accent-text">{'‹'}</Text>
+        </Pressable>
+        <Text className="text-base font-semibold text-fork-text">{formatLogDay(viewed)}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next day" className="px-4 py-2" onPress={() => router.push(`/log/${addDaysToLogDate(viewed, 1)}`)}>
+          <Text className="text-xl text-fork-accent-text">{'›'}</Text>
+        </Pressable>
+      </View>
+      {!isToday && (
+        <Pressable accessibilityRole="button" className="mb-3 self-start" onPress={() => router.push(`/log/${today}`)}>
+          <Text className="text-fork-accent-text">Back to today</Text>
+        </Pressable>
+      )}
+
+      {state === null && <Text className="text-fork-muted">{`Loading ${isToday ? 'today’s' : 'this day’s'} log…`}</Text>}
+      {failure !== null && <Text accessibilityRole="alert" className="text-fork-danger-text">{failure}</Text>}
+      {ready && (
+        <>
+          <TotalsCarousel total={total} goal={profile.goal} />
+          {entries.length === 0 && (
+            <Text className="mb-3 text-fork-muted">
+              {isToday ? 'Nothing logged yet today.' : `Nothing logged on ${formatLogDay(viewed)}.`}
+            </Text>
+          )}
+          {groups.map((group) => (
+            <View key={`${group.kind}:${group.label}`} className="mb-4">
+              <Text accessibilityRole="header" className="mb-1 text-lg font-semibold text-fork-text">{group.label}</Text>
+              {group.entries.map((e) => (
+                <EntryRow key={e.id} entry={e} />
+              ))}
+            </View>
+          ))}
+        </>
+      )}
+    </ScrollView>
+  );
+}
