@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
 import type { foods, products } from '@/db/schema'
-import type { Food } from '@/types/Food'
+import type { Food } from '@forkful/core/types/Food'
 
 const foodRow = {
   id: 1,

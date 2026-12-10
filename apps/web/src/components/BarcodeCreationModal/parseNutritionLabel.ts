@@ -1,4 +1,4 @@
-import { getUnitCategory, convertUnit } from '@/utils/unitConversion'
+import { getUnitCategory, convertUnit } from '@forkful/core/utils/unitConversion'
 import type { NutritionFields } from './types'
 
 export function parseNutritionLabel(text: string): NutritionFields {

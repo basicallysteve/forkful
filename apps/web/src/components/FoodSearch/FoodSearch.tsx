@@ -9,11 +9,11 @@ import { useActiveDescendant } from '@/components/Autocomplete/useActiveDescenda
 import { useAutocompleteList } from '@/components/Autocomplete/useAutocompleteList'
 import SignInRequiredMessage from '@/components/SignInRequiredMessage/SignInRequiredMessage'
 import QuickAddFoodModal from '@/components/QuickAddFoodModal/QuickAddFoodModal'
-import { apiFetchFoods, apiCreateFood } from '@/lib/api/foods'
-import { isUnauthorizedError, SIGN_IN_REQUIRED_MESSAGE } from '@/lib/api/errors'
-import { apiSearchOpenFoodFacts, mapOFFProductToFood } from '@/lib/api/openFoodFacts'
-import type { Food } from '@/types/Food'
-import type { OFFProduct } from '@/types/OpenFoodFacts'
+import { apiFetchFoods, apiCreateFood } from '@forkful/core/lib/api/foods'
+import { isUnauthorizedError, SIGN_IN_REQUIRED_MESSAGE } from '@forkful/core/lib/api/errors'
+import { apiSearchOpenFoodFacts, mapOFFProductToFood } from '@forkful/core/lib/api/openFoodFacts'
+import type { Food } from '@forkful/core/types/Food'
+import type { OFFProduct } from '@forkful/core/types/OpenFoodFacts'
 import './food-search.scss'
 
 type SuggestionGroup = {

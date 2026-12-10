@@ -3,9 +3,9 @@ import { useRef } from 'react'
 import { Toast } from 'primereact/toast'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { useUsedUpToast } from './useUsedUpToast'
-import { apiRestorePantryItem } from '@/lib/api/pantry'
+import { apiRestorePantryItem } from '@forkful/core/lib/api/pantry'
 
-vi.mock('@/lib/api/pantry', () => ({ apiRestorePantryItem: vi.fn() }))
+vi.mock('@forkful/core/lib/api/pantry', () => ({ apiRestorePantryItem: vi.fn() }))
 
 type Cleared = { id: number; name: string }[]
 let items: Cleared = []

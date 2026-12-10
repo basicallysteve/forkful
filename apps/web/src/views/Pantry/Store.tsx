@@ -2,18 +2,18 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { usePantryStore } from '@/stores/pantry'
-import { useFoodStore } from '@/stores/food'
-import { apiFetchFoods } from '@/lib/api/foods'
-import { apiCreatePantryItem, apiUpdatePantryItemWithCleared } from '@/lib/api/pantry'
-import type { FillLevel, PantryItem } from '@/types/PantryItem'
-import type { Food } from '@/types/Food'
-import type { Product } from '@/types/Product'
+import { usePantryStore } from '@forkful/core/stores/pantry'
+import { useFoodStore } from '@forkful/core/stores/food'
+import { apiFetchFoods } from '@forkful/core/lib/api/foods'
+import { apiCreatePantryItem, apiUpdatePantryItemWithCleared } from '@forkful/core/lib/api/pantry'
+import type { FillLevel, PantryItem } from '@forkful/core/types/PantryItem'
+import type { Food } from '@forkful/core/types/Food'
+import type { Product } from '@forkful/core/types/Product'
 import FoodSearch from '@/components/FoodSearch/FoodSearch'
 import ProductSearch from '@/components/ProductSearch/ProductSearch'
-import { estimateForLevel, suggestLevelForSizes } from '@/utils/fillLevel'
-import { getTodayDateString, formatUtcDateForInput } from '@/utils/dateHelpers'
-import { canConvert, getAllowedUnits, MASS_UNITS, VOLUME_UNITS, CUSTOM_UNITS } from '@/utils/unitConversion'
+import { estimateForLevel, suggestLevelForSizes } from '@forkful/core/utils/fillLevel'
+import { getTodayDateString, formatUtcDateForInput } from '@forkful/core/utils/dateHelpers'
+import { canConvert, getAllowedUnits, MASS_UNITS, VOLUME_UNITS, CUSTOM_UNITS } from '@forkful/core/utils/unitConversion'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
 import FillLevelPicker from '@/components/FillLevelPicker/FillLevelPicker'
 import { Dropdown } from 'primereact/dropdown'
@@ -93,6 +93,12 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
       setOriginalUnit(food.servingUnit)
       setCurrentUnit(food.servingUnit)
     }
+  }
+
+  function handleProductInputChange(text: string) {
+    setProductSearchValue(text)
+    // Editing or clearing the text invalidates the selected product, so Add stays disabled until one is re-selected.
+    if (selectedProduct && text !== selectedProduct.name) setSelectedProduct(null)
   }
 
   function handleProductSelected(product: Product) {
@@ -268,6 +274,7 @@ export default function PantryStore({ existingItem }: PantryStoreProps) {
               <ProductSearch
                 value={productSearchValue}
                 onChange={handleProductSelected}
+                onInputChange={handleProductInputChange}
                 placeholder="Search or scan a product"
                 inputAriaLabel="Product"
               />

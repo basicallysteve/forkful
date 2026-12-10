@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import Home from './index'
-import type { Recipe } from '@/types/Recipe'
-import type { PantryItem } from '@/types/PantryItem'
-import type { Food } from '@/types/Food'
+import type { Recipe } from '@forkful/core/types/Recipe'
+import type { PantryItem } from '@forkful/core/types/PantryItem'
+import type { Food } from '@forkful/core/types/Food'
 
 const mockFood: Food = {
   id: 1,

@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import PantryList from './Index'
-import { resetPantryStore } from '@/stores/pantry'
-import type { PantryItem } from '@/types/PantryItem'
-import type { Food } from '@/types/Food'
+import { resetPantryStore } from '@forkful/core/stores/pantry'
+import type { PantryItem } from '@forkful/core/types/PantryItem'
+import type { Food } from '@forkful/core/types/Food'
 
-vi.mock('@/lib/api/pantry', () => ({
+vi.mock('@forkful/core/lib/api/pantry', () => ({
   apiFetchPantryItems: vi.fn(),
   apiDeletePantryItem: vi.fn(),
   apiDeletePantryItems: vi.fn(),
@@ -16,9 +16,9 @@ const { apiCreateFoodLogEntry, apiSearchLoggables } = vi.hoisted(() => ({
   apiCreateFoodLogEntry: vi.fn(),
   apiSearchLoggables: vi.fn(),
 }))
-vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
+vi.mock('@forkful/core/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
 
-import { apiFetchPantryItems } from '@/lib/api/pantry'
+import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry'
 
 const rice: Food = {
   id: 2, name: 'Brown Rice', calories: 216, protein: 5, carbs: 45, fat: 1.8, fiber: 3.5,
@@ -98,7 +98,7 @@ describe('Pantry "Log"', () => {
       id: 1, logDate: '2026-12-07', clearedPantryItems: [],
       levelChanges: [{ pantryItemId: 5, name: 'Brown Rice', from: 'full', to: 'partially_used', needsCheck: true }],
     })
-    const { apiUpdatePantryItem } = await import('@/lib/api/pantry')
+    const { apiUpdatePantryItem } = await import('@forkful/core/lib/api/pantry')
     vi.mocked(apiUpdatePantryItem).mockResolvedValue(item({ id: 5 }))
     const [button] = await screen.findAllByRole('button', { name: 'Log Brown Rice' })
     fireEvent.click(button)

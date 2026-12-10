@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react'
 import { Checkbox } from 'primereact/checkbox'
 import Modal from '@/components/Modal/Modal'
-import type { GapFillCheck } from '@/types/ShoppingList'
-import { fillLevelLabel } from '@/utils/fillLevel'
+import type { GapFillCheck } from '@forkful/core/types/ShoppingList'
+import { fillLevelLabel } from '@forkful/core/utils/fillLevel'
 import './gap-fill-check-dialog.scss'
 
 export interface GapFillCheckDialogProps {

@@ -1,8 +1,8 @@
 'use client'
 
 import { useId, useRef } from 'react'
-import type { FillLevel } from '@/types/PantryItem'
-import { fillLevelLabel } from '@/utils/fillLevel'
+import type { FillLevel } from '@forkful/core/types/PantryItem'
+import { fillLevelLabel } from '@forkful/core/utils/fillLevel'
 import './fill-level-picker.scss'
 
 export type PickerLevel = FillLevel | 'empty'

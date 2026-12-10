@@ -2,17 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PantryStore from './Store'
-import { usePantryStore, resetPantryStore } from '@/stores/pantry'
-import { useFoodStore, resetFoodStore } from '@/stores/food'
-import type { PantryItem } from '@/types/PantryItem'
-import type { Food } from '@/types/Food'
+import { usePantryStore, resetPantryStore } from '@forkful/core/stores/pantry'
+import { useFoodStore, resetFoodStore } from '@forkful/core/stores/food'
+import type { PantryItem } from '@forkful/core/types/PantryItem'
+import type { Food } from '@forkful/core/types/Food'
 
-vi.mock('@/lib/api/pantry', () => ({
+vi.mock('@forkful/core/lib/api/pantry', () => ({
   apiCreatePantryItem: vi.fn(),
   apiUpdatePantryItemWithCleared: vi.fn(),
 }))
 
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiFetchFoods: vi.fn(),
 }))
 
@@ -36,8 +36,9 @@ vi.mock('@/components/FoodSearch/FoodSearch', () => ({
 }))
 
 vi.mock('@/components/ProductSearch/ProductSearch', () => ({
-  default: ({ onChange }: { value: string; onChange: (p: unknown) => void; placeholder?: string; inputAriaLabel?: string }) => (
+  default: ({ onChange, onInputChange }: { value: string; onChange: (p: unknown) => void; onInputChange?: (v: string) => void; placeholder?: string; inputAriaLabel?: string }) => (
     <div data-testid="product-search">
+      <input aria-label="Mock product text" onChange={(e) => onInputChange?.(e.target.value)} />
       <button type="button" onClick={() => onChange({ id: 99, name: 'Mock Product', calories: 200, protein: 10, carbs: 20, fat: 5, fiber: 0, servingSize: 100, servingUnit: 'g', measurements: [] })}>
         Select Mock Product
       </button>
@@ -45,8 +46,8 @@ vi.mock('@/components/ProductSearch/ProductSearch', () => ({
   ),
 }))
 
-import { apiCreatePantryItem, apiUpdatePantryItemWithCleared } from '@/lib/api/pantry'
-import { apiFetchFoods } from '@/lib/api/foods'
+import { apiCreatePantryItem, apiUpdatePantryItemWithCleared } from '@forkful/core/lib/api/pantry'
+import { apiFetchFoods } from '@forkful/core/lib/api/foods'
 
 const mockFoods: Food[] = [
   {
@@ -458,6 +459,42 @@ describe('Pantry Store Page', () => {
       renderWithProviders(<PantryStore />)
       await user.click(screen.getByRole('button', { name: /specific product/i }))
       expect(screen.getByTestId('product-search')).toBeInTheDocument()
+    })
+  })
+
+  describe('Stale product selection (#461)', () => {
+    async function selectProduct() {
+      const user = userEvent.setup()
+      renderWithProviders(<PantryStore />)
+      await user.click(screen.getByRole('button', { name: /specific product/i }))
+      await user.click(screen.getByRole('button', { name: 'Select Mock Product' }))
+      return user
+    }
+
+    it('enables Add Item once a product is selected', async () => {
+      await selectProduct()
+      expect(screen.getByRole('button', { name: 'Add Item' })).toBeEnabled()
+    })
+
+    it('disables Add Item when the search text is edited after selecting', async () => {
+      const user = await selectProduct()
+      await user.type(screen.getByLabelText('Mock product text'), 'x')
+      expect(screen.getByRole('button', { name: 'Add Item' })).toBeDisabled()
+    })
+
+    it('disables Add Item when the search text is cleared after selecting', async () => {
+      const user = await selectProduct()
+      const input = screen.getByLabelText('Mock product text')
+      await user.type(input, 'x')
+      await user.clear(input)
+      expect(screen.getByRole('button', { name: 'Add Item' })).toBeDisabled()
+    })
+
+    it('re-enables Add Item when the same product is selected again', async () => {
+      const user = await selectProduct()
+      await user.type(screen.getByLabelText('Mock product text'), 'x')
+      await user.click(screen.getByRole('button', { name: 'Select Mock Product' }))
+      expect(screen.getByRole('button', { name: 'Add Item' })).toBeEnabled()
     })
   })
 })

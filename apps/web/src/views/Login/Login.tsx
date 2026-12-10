@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation"
 import { signIn } from "next-auth/react"
 import { InputText } from 'primereact/inputtext'
 import { Password } from 'primereact/password'
-import { apiReactivateAccount } from '@/lib/api/users'
-import { getCallbackUrl } from '@/utils/callbackUrl'
+import { apiReactivateAccount } from '@forkful/core/lib/api/users'
+import { getCallbackUrl } from '@forkful/core/utils/callbackUrl'
 
 function Login() {
   const router = useRouter()

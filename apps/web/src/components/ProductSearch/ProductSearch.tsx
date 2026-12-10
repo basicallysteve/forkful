@@ -5,13 +5,12 @@ import { AutoComplete } from 'primereact/autocomplete'
 import type { AutoCompleteCompleteEvent, AutoCompleteSelectEvent } from 'primereact/autocomplete'
 import { useSession } from 'next-auth/react'
 import { SelectButton } from 'primereact/selectbutton'
-import { apiFetchProducts, apiFetchProductByBarcode, apiCreateProduct } from '@/lib/api/products'
-import { apiSearchUsdaBranded } from '@/lib/api/usda'
-import { apiSearchOpenFoodFacts, mapOFFProductToProduct } from '@/lib/api/openFoodFacts'
-import { mapUSDABrandedToProduct, importUSDABrandedProduct } from '@/lib/usda'
-import type { Product } from '@/types/Product'
-import type { USDABrandedItem } from '@/lib/usda'
-import type { OFFProduct } from '@/types/OpenFoodFacts'
+import { apiFetchProducts, apiFetchProductByBarcode, apiCreateProduct } from '@forkful/core/lib/api/products'
+import { apiSearchUsdaBranded, mapUSDABrandedToProduct, importUSDABrandedProduct } from '@forkful/core/lib/api/usda'
+import { apiSearchOpenFoodFacts, mapOFFProductToProduct } from '@forkful/core/lib/api/openFoodFacts'
+import type { Product } from '@forkful/core/types/Product'
+import type { USDABrandedItem } from '@forkful/core/types/Usda'
+import type { OFFProduct } from '@forkful/core/types/OpenFoodFacts'
 import AutocompleteStatus, { resultsMessage } from '@/components/Autocomplete/AutocompleteStatus'
 import { useActiveDescendant } from '@/components/Autocomplete/useActiveDescendant'
 import { useAutocompleteList } from '@/components/Autocomplete/useAutocompleteList'
@@ -63,11 +62,13 @@ function itemMacros(s: SuggestionItem): string {
 interface ProductSearchProps {
   value: string
   onChange: (product: Product) => void
+  /** Opt-in: called with the text whenever the user edits or clears the input (not on selection). */
+  onInputChange?: (value: string) => void
   placeholder?: string
   inputAriaLabel?: string
 }
 
-export default function ProductSearch({ value, onChange, placeholder, inputAriaLabel }: ProductSearchProps) {
+export default function ProductSearch({ value, onChange, onInputChange, placeholder, inputAriaLabel }: ProductSearchProps) {
   const [inputValue, setInputValue] = useState(value)
   const [activeTab, setActiveTab] = useState<Tab>('search')
   const [suggestions, setSuggestions] = useState<SuggestionGroup[]>([])
@@ -317,6 +318,7 @@ export default function ProductSearch({ value, onChange, placeholder, inputAriaL
               const val = e.value as any
               if (typeof val === 'string') {
                 setInputValue(val)
+                onInputChange?.(val)
                 if (!val.trim()) {
                   latestQueryRef.current = ''
                   setSuggestions([])

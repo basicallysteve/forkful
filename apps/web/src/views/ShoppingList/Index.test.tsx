@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ShoppingListView, { buildShoppingListText, groupExpirationPortions, resolveLinePriceTotal } from './Index'
-import { formatUtcDateForInput } from '@/utils/dateHelpers'
-import { resetFoodStore } from '@/stores/food'
-import { useShoppingListStore, resetShoppingListStore } from '@/stores/shoppingList'
-import type { Food } from '@/types/Food'
-import type { Product } from '@/types/Product'
-import type { ShoppingListItem } from '@/types/ShoppingList'
+import { formatUtcDateForInput } from '@forkful/core/utils/dateHelpers'
+import { resetFoodStore } from '@forkful/core/stores/food'
+import { useShoppingListStore, resetShoppingListStore } from '@forkful/core/stores/shoppingList'
+import type { Food } from '@forkful/core/types/Food'
+import type { Product } from '@forkful/core/types/Product'
+import type { ShoppingListItem } from '@forkful/core/types/ShoppingList'
 
-vi.mock('@/lib/api/shoppingList', () => ({
+vi.mock('@forkful/core/lib/api/shoppingList', () => ({
   apiCreateShoppingListItem: vi.fn(),
   apiDeleteShoppingListItem: vi.fn(),
   apiScanToBuyShoppingListItem: vi.fn(),
@@ -19,11 +19,11 @@ vi.mock('@/lib/api/shoppingList', () => ({
   apiCompleteShoppingTrip: vi.fn(),
 }))
 
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiFetchFoods: vi.fn(),
 }))
 
-vi.mock('@/lib/api/products', () => ({
+vi.mock('@forkful/core/lib/api/products', () => ({
   apiFetchProductByBarcode: vi.fn(),
 }))
 
@@ -61,7 +61,7 @@ vi.mock('@/components/BarcodeCreationModal/BarcodeCreationModal', () => ({
   ),
 }))
 
-vi.mock('@/lib/api/users', () => ({
+vi.mock('@forkful/core/lib/api/users', () => ({
   apiUpdateShoppingPreferences: vi.fn(),
 }))
 
@@ -104,10 +104,10 @@ vi.mock('@/components/ProductSearch/ProductSearch', () => ({
   ),
 }))
 
-import { apiCompleteShoppingTrip, apiCreateShoppingListItem, apiDeleteShoppingListItem, apiScanToBuyShoppingListItem, apiSplitShoppingListItem, apiUpdateShoppingListItemDetails, apiUpdateShoppingListItemStatus } from '@/lib/api/shoppingList'
-import { apiFetchFoods } from '@/lib/api/foods'
-import { apiFetchProductByBarcode } from '@/lib/api/products'
-import { apiUpdateShoppingPreferences } from '@/lib/api/users'
+import { apiCompleteShoppingTrip, apiCreateShoppingListItem, apiDeleteShoppingListItem, apiScanToBuyShoppingListItem, apiSplitShoppingListItem, apiUpdateShoppingListItemDetails, apiUpdateShoppingListItemStatus } from '@forkful/core/lib/api/shoppingList'
+import { apiFetchFoods } from '@forkful/core/lib/api/foods'
+import { apiFetchProductByBarcode } from '@forkful/core/lib/api/products'
+import { apiUpdateShoppingPreferences } from '@forkful/core/lib/api/users'
 
 const mockProduct: Product = {
   id: 42,

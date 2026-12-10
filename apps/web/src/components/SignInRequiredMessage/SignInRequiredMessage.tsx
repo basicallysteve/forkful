@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { SIGN_IN_REQUIRED_MESSAGE } from '@/lib/api/errors'
+import { SIGN_IN_REQUIRED_MESSAGE } from '@forkful/core/lib/api/errors'
 import './sign-in-required-message.scss'
 
 /**

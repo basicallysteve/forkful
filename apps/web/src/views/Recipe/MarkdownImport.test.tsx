@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { resetFoodStore } from '@/stores/food'
-import { resetRecipeStore } from '@/stores/recipes'
-import type { Food } from '@/types/Food'
-import type { ParsedIngredient } from '@/utils/recipeMarkdownParser'
-import type { ResolvedIngredient } from '@/types/RecipeImport'
+import { resetFoodStore } from '@forkful/core/stores/food'
+import { resetRecipeStore } from '@forkful/core/stores/recipes'
+import type { Food } from '@forkful/core/types/Food'
+import type { ParsedIngredient } from '@forkful/core/utils/recipeMarkdownParser'
+import type { ResolvedIngredient } from '@forkful/core/types/RecipeImport'
 
 // Mock CodeMirror — it's a heavy client-only package, not needed for behaviour tests
 vi.mock('@uiw/react-codemirror', () => ({
@@ -56,7 +56,7 @@ vi.mock('@/components/FoodSearch/FoodSearch', () => ({
     }),
 }))
 
-vi.mock('@/lib/api/recipes', () => ({
+vi.mock('@forkful/core/lib/api/recipes', () => ({
   apiCreateRecipe: vi.fn(async (r) => ({ ...r, id: 99, shortId: 'test1234', nutritionComplete: false })),
   apiCreateRecipeSteps: vi.fn(async () => []),
 }))
@@ -353,7 +353,7 @@ describe('MarkdownImport — preview state', () => {
   })
 
   it('calls apiCreateRecipe and apiCreateRecipeSteps on confirmation', async () => {
-    const { apiCreateRecipe, apiCreateRecipeSteps } = await import('@/lib/api/recipes')
+    const { apiCreateRecipe, apiCreateRecipeSteps } = await import('@forkful/core/lib/api/recipes')
     const resolved: ResolvedIngredient[] = [
       makeResolved({ raw: '- 500g chicken breast', quantity: 500, unit: 'g', foodName: 'chicken breast' }),
     ]

@@ -4,7 +4,7 @@ import { users, pantryItems, foods, products, recipes, ingredients } from '@/db/
 import { getPantryStockByFood } from '@/lib/pantry'
 import { sendPantryReminderEmail, sendRecipeSuggestionEmail } from '@/lib/email'
 import { hasAccess } from '@/lib/access'
-import { toSlug } from '@/utils/slug'
+import { toSlug } from '@forkful/core/utils/slug'
 
 export async function processPantryReminders(frequency: 'daily' | 'weekly'): Promise<{ sent: number }> {
   const now = new Date()

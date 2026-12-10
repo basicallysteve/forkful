@@ -1,16 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import Log from './Index'
-import { UnauthorizedError, HttpError } from '@/lib/api/errors'
-import { resetFoodLogStore } from '@/stores/foodLog'
-import type { FoodLogEntry } from '@/types/FoodLogEntry'
+import { UnauthorizedError, HttpError } from '@forkful/core/lib/api/errors'
+import { resetFoodLogStore } from '@forkful/core/stores/foodLog'
+import type { FoodLogEntry } from '@forkful/core/types/FoodLogEntry'
 
 const { apiFetchDailyLog, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry } = vi.hoisted(() => ({
   apiFetchDailyLog: vi.fn(),
   apiDeleteFoodLogEntry: vi.fn(),
   apiRestoreFoodLogEntry: vi.fn(),
 }))
-vi.mock('@/lib/api/foodLog', () => ({ apiFetchDailyLog, apiFetchLoggedDays: vi.fn().mockResolvedValue([]), apiCreateFoodLogEntry: vi.fn(), apiSearchLoggables: vi.fn().mockResolvedValue({ pantry: [], foods: [], products: [] }), apiDeleteFoodLogEntry, apiRestoreFoodLogEntry }))
+vi.mock('@forkful/core/lib/api/foodLog', () => ({ apiFetchDailyLog, apiFetchLoggedDays: vi.fn().mockResolvedValue([]), apiCreateFoodLogEntry: vi.fn(), apiSearchLoggables: vi.fn().mockResolvedValue({ pantry: [], foods: [], products: [] }), apiDeleteFoodLogEntry, apiRestoreFoodLogEntry }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useIsMobile: () => false }))
 
 const SLOTS = ['Breakfast', 'Brunch']

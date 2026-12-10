@@ -15,9 +15,9 @@ import {
   deleteAccount,
 } from '@/lib/users'
 import { taskRunner } from '@/lib/TaskRunner'
-import type { RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@/types/User'
-import { isValidGoalValue } from '@/types/User'
-import { isPasswordStrong, PASSWORD_RULE_ERROR } from '@/utils/password'
+import type { RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@forkful/core/types/User'
+import { isValidGoalValue } from '@forkful/core/types/User'
+import { isPasswordStrong, PASSWORD_RULE_ERROR } from '@forkful/core/utils/password'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const USERNAME_REGEX = /^[a-zA-Z0-9_-]{3,30}$/

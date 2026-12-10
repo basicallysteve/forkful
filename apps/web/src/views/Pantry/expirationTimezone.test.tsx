@@ -2,21 +2,21 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import PantryList from './Index'
 import PantryStore from './Store'
-import { usePantryStore, resetPantryStore } from '@/stores/pantry'
-import { useFoodStore, resetFoodStore } from '@/stores/food'
+import { usePantryStore, resetPantryStore } from '@forkful/core/stores/pantry'
+import { useFoodStore, resetFoodStore } from '@forkful/core/stores/food'
 import { useTimezone } from '@/test/withTimezone'
-import { formatDisplayDate } from '@/utils/dateHelpers'
-import type { PantryItem } from '@/types/PantryItem'
-import type { Food } from '@/types/Food'
+import { formatDisplayDate } from '@forkful/core/utils/dateHelpers'
+import type { PantryItem } from '@forkful/core/types/PantryItem'
+import type { Food } from '@forkful/core/types/Food'
 
-vi.mock('@/lib/api/pantry', () => ({
+vi.mock('@forkful/core/lib/api/pantry', () => ({
   apiFetchPantryItems: vi.fn(),
   apiCreatePantryItem: vi.fn(),
   apiUpdatePantryItem: vi.fn(),
   apiDeletePantryItem: vi.fn(),
   apiThawPantryItem: vi.fn(),
 }))
-vi.mock('@/lib/api/foods', () => ({ apiFetchFoods: vi.fn() }))
+vi.mock('@forkful/core/lib/api/foods', () => ({ apiFetchFoods: vi.fn() }))
 vi.mock('@/components/FoodSearch/FoodSearch', () => ({
   default: () => <div />,
 }))
@@ -24,8 +24,8 @@ vi.mock('@/components/ProductSearch/ProductSearch', () => ({
   default: () => <div />,
 }))
 
-import { apiFetchPantryItems } from '@/lib/api/pantry'
-import { apiFetchFoods } from '@/lib/api/foods'
+import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry'
+import { apiFetchFoods } from '@forkful/core/lib/api/foods'
 
 const food: Food = {
   id: 1, name: 'Chicken Breast', calories: 165, protein: 31, carbs: 0, fat: 3.6, fiber: 0,

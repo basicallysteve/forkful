@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
+import { errorResponse, readJson } from '@/lib/http/errors'
 import { getIngredientPantryMatches, createPreparedMeal } from '@/lib/pantry'
-import type { PreparedMealDeduction } from '@/types/PantryItem'
+import type { PreparedMealDeduction } from '@forkful/core/types/PantryItem'
 
 export async function GET(request: Request) {
   const user = await getSessionUser()
@@ -30,7 +31,9 @@ export async function POST(request: Request) {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const body: PrepareBody = await request.json()
+  const parsed = await readJson<PrepareBody>(request)
+  if (!parsed.ok) return parsed.response
+  const body = parsed.body
 
   if (!body.recipeShortId || typeof body.recipeShortId !== 'string') {
     return NextResponse.json({ error: 'recipeShortId is required' }, { status: 400 })
@@ -69,9 +72,6 @@ export async function POST(request: Request) {
     )
     return NextResponse.json(item, { status: 201 })
   } catch (err) {
-    if (err instanceof Error && err.message === 'Recipe not found') {
-      return NextResponse.json({ error: 'Recipe not found' }, { status: 404 })
-    }
-    throw err
+    return errorResponse(err, 'pantry')
   }
 }

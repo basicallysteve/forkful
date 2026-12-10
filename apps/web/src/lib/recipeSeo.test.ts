@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Recipe } from '@/types/Recipe'
+import type { Recipe } from '@forkful/core/types/Recipe'
 import {
   buildRecipeJsonLd,
   buildRecipeMetadata,

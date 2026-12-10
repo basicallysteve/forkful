@@ -3,7 +3,7 @@ import { Pool } from 'pg'
 import { createPantryItem, getPantryItemById, updatePantryItem } from './pantry'
 import { createFood } from './foods'
 import { signUp } from './users'
-import { FillLevelRequestError } from '@/utils/fillLevel'
+import { FillLevelRequestError } from '@forkful/core/utils/fillLevel'
 
 const connectionString = process.env.DATABASE_URL || `postgresql://${process.env.DATABASE_USER}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`
 const pool = new Pool({ connectionString })

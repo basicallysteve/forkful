@@ -2,20 +2,20 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import OpenFoodFactsImport from './OpenFoodFactsImport'
-import type { OFFProduct } from '@/types/OpenFoodFacts'
-import type { Food } from '@/types/Food'
+import type { OFFProduct } from '@forkful/core/types/OpenFoodFacts'
+import type { Food } from '@forkful/core/types/Food'
 
-vi.mock('@/lib/api/openFoodFacts', () => ({
+vi.mock('@forkful/core/lib/api/openFoodFacts', () => ({
   apiSearchOpenFoodFacts: vi.fn(),
   mapOFFProductToFood: vi.fn(),
 }))
 
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiCreateFood: vi.fn(),
 }))
 
-import { apiSearchOpenFoodFacts, mapOFFProductToFood } from '@/lib/api/openFoodFacts'
-import { apiCreateFood } from '@/lib/api/foods'
+import { apiSearchOpenFoodFacts, mapOFFProductToFood } from '@forkful/core/lib/api/openFoodFacts'
+import { apiCreateFood } from '@forkful/core/lib/api/foods'
 
 const mockProduct: OFFProduct = {
   code: '123',

@@ -3,7 +3,7 @@ import { getPantryItemById, updatePantryItem, deletePantryItem } from '@/lib/pan
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import type { UpdatePantryItemData } from '@/lib/pantry'
-import { FillLevelRequestError, isSettableLevel } from '@/utils/fillLevel'
+import { FillLevelRequestError, isSettableLevel } from '@forkful/core/utils/fillLevel'
 
 type Params = { params: Promise<{ id: string }> }
 

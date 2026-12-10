@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PantrySearch from './PantrySearch'
-import type { PantryItem } from '@/types/PantryItem'
+import type { PantryItem } from '@forkful/core/types/PantryItem'
 
-vi.mock('@/lib/api/pantry', () => ({ apiFetchPantryItems: vi.fn() }))
-import { apiFetchPantryItems } from '@/lib/api/pantry'
+vi.mock('@forkful/core/lib/api/pantry', () => ({ apiFetchPantryItems: vi.fn() }))
+import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry'
 
 function item(id: number, name: string): PantryItem {
   return {

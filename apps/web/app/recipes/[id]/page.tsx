@@ -1,7 +1,7 @@
 import { notFound, permanentRedirect } from 'next/navigation'
 import { getRecipeByShortId } from '@/lib/recipes'
 import { getSessionUser } from '@/lib/auth'
-import { toSlug } from '@/utils/slug'
+import { toSlug } from '@forkful/core/utils/slug'
 
 type Props = { params: Promise<{ id: string }> }
 

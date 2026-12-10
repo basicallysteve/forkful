@@ -3,23 +3,24 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ProductSearch from './ProductSearch'
 
-vi.mock('@/lib/api/products', () => ({
+vi.mock('@forkful/core/lib/api/products', () => ({
   apiFetchProducts: vi.fn(),
   apiFetchProductByBarcode: vi.fn(),
   apiCreateProduct: vi.fn(),
   apiLinkProductToFood: vi.fn(),
 }))
-vi.mock('@/lib/api/openFoodFacts', () => ({
+vi.mock('@forkful/core/lib/api/openFoodFacts', () => ({
   apiSearchOpenFoodFacts: vi.fn().mockResolvedValue([]),
   mapOFFProductToProduct: vi.fn(),
 }))
-vi.mock('@/lib/usda', () => ({
+vi.mock('@forkful/core/lib/api/usda', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@forkful/core/lib/api/usda')>()),
   mapUSDABrandedToProduct: vi.fn(),
   importUSDABrandedProduct: vi.fn(),
 }))
 vi.mock('@/components/BarcodeScanner/BarcodeScanner', () => ({ default: () => <div /> }))
 
-import { apiFetchProducts } from '@/lib/api/products'
+import { apiFetchProducts } from '@forkful/core/lib/api/products'
 
 const milk = {
   id: 1, name: 'Whole Milk', slug: 'whole-milk', calories: 1, protein: 1, carbs: 1, fat: 1, fiber: 1,

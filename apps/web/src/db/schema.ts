@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { pgTable, serial, varchar, text, integer, numeric, timestamp, date, jsonb, boolean, pgEnum, unique, index, uniqueIndex, check, type AnyPgColumn } from 'drizzle-orm/pg-core';
-import type { Measurement } from '@/types/Food'
+import { pgTable, uuid, serial, varchar, text, integer, numeric, timestamp, date, jsonb, boolean, pgEnum, unique, index, uniqueIndex, check, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import type { Measurement } from '@forkful/core/types/Food'
 
 export const foodSourceEnum = pgEnum('food_source', ['manual', 'open_food_facts', 'usda']);
 export const foodAlternativeNameSourceEnum = pgEnum('food_alternative_name_source', ['sheet', 'rename', 'import']);
@@ -261,6 +261,21 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
   dateAdded: timestamp('date_added').defaultNow().notNull(),
 }, (t) => ({
   tokenHashUnique: unique('password_reset_tokens_token_hash_unique').on(t.tokenHash),
+}));
+
+// One row per issued Access Token (ADR-0040). The JWT carries this id as `jti`; no secret is stored.
+// Revoked or expired rows stay for audit; they go only when the user is hard-deleted.
+export const accessTokens = pgTable('access_tokens', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: integer('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  dateAdded: timestamp('date_added').defaultNow().notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  lastUsedAt: timestamp('last_used_at'),
+  revokedAt: timestamp('revoked_at'),
+}, (t) => ({
+  userIdx: index('access_tokens_user_id_idx').on(t.userId),
 }));
 
 export const login_attempts = pgTable('login_attempts', {

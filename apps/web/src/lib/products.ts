@@ -1,12 +1,13 @@
 import { eq, isNull, and, ilike, like, or, ne, asc, desc, inArray, notInArray } from 'drizzle-orm'
 import { db } from '@/db'
 import { products, pantryItems, foodLogEntries } from '@/db/schema'
-import type { Product } from '@/types/Product'
-import { toSlug } from '@/utils/slug'
+import type { Product } from '@forkful/core/types/Product'
+import { toSlug } from '@forkful/core/utils/slug'
 import { mapProduct } from '@/lib/foodMappers'
 import { dbSpan } from '@/lib/sentry/dbSpan'
 import { collapseProductVariants, PRODUCT_POOL_LIMIT } from '@/lib/productVariants'
 import { wholeCalories } from '@/lib/calories'
+import { DomainError } from '@/lib/http/domainError'
 
 export type ProductQueryOptions = {
   search?: string
@@ -178,7 +179,7 @@ export async function deleteProduct(id: number): Promise<boolean> {
     .from(pantryItems)
     .where(and(eq(pantryItems.productId, id), isNull(pantryItems.dateDeleted)))
     .limit(1)
-  if (active) throw new Error('Cannot delete a product that is currently in the pantry')
+  if (active) throw new DomainError('conflict', 'Cannot delete a product that is currently in the pantry')
 
   const [row] = await db.update(products)
     .set({ dateDeleted: new Date() })

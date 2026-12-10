@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import QuickAddFoodModal from './QuickAddFoodModal'
-import { UnauthorizedError, HttpError, SIGN_IN_REQUIRED_MESSAGE, describeSaveFailure } from '@/lib/api/errors'
+import { UnauthorizedError, HttpError, SIGN_IN_REQUIRED_MESSAGE, describeSaveFailure } from '@forkful/core/lib/api/errors'
 
 const mockCreateFood = vi.fn()
 const mockFetchFoods = vi.fn()
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiCreateFood: (...a: unknown[]) => mockCreateFood(...a),
   apiFetchFoods: (...a: unknown[]) => mockFetchFoods(...a),
 }))

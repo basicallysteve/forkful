@@ -2,10 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FoodIndex from './Index'
-import { useFoodStore, resetFoodStore } from '@/stores/food'
-import { useRecipeStore, resetRecipeStore } from '@/stores/recipes'
-import type { Food } from '@/types/Food'
-import type { Recipe } from '@/types/Recipe'
+import { useFoodStore, resetFoodStore } from '@forkful/core/stores/food'
+import { useRecipeStore, resetRecipeStore } from '@forkful/core/stores/recipes'
+import type { Food } from '@forkful/core/types/Food'
+import type { Recipe } from '@forkful/core/types/Recipe'
 
 const mockFood: Food = {
   id: 1,

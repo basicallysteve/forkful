@@ -23,8 +23,8 @@ import { createInterface } from 'node:readline'
 import { eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { foods } from '@/db/schema'
-import type { Measurement } from '@/types/Food'
-import { toSlug } from '@/utils/slug'
+import type { Measurement } from '@forkful/core/types/Food'
+import { toSlug } from '@forkful/core/utils/slug'
 
 // ── Nutrient IDs (FDC standard) ───────────────────────────────────────────────
 

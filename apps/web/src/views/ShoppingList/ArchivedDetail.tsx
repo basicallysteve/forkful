@@ -1,9 +1,9 @@
 import Link from 'next/link'
 import { Card } from 'primereact/card'
-import { formatPrice } from '@/utils/currency'
-import { formatDisplayDate, formatUtcDateForInput } from '@/utils/dateHelpers'
-import { itemQuantityLabel } from '@/utils/shoppingListDisplay'
-import type { ArchivedShoppingList } from '@/types/ShoppingList'
+import { formatPrice } from '@forkful/core/utils/currency'
+import { formatDisplayDate, formatUtcDateForInput } from '@forkful/core/utils/dateHelpers'
+import { itemQuantityLabel } from '@forkful/core/utils/shoppingListDisplay'
+import type { ArchivedShoppingList } from '@forkful/core/types/ShoppingList'
 
 // A single archived list's bought lines and the prices paid, as a read-only card grid matching the
 // Foods/Recipes browse pages. These cards don't navigate anywhere, so they're static (no hover accent).

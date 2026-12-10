@@ -1,4 +1,4 @@
-import type { OFFProduct } from '@/types/OpenFoodFacts'
+import type { OFFProduct } from '@forkful/core/types/OpenFoodFacts'
 
 const OFF_BASE = 'https://world.openfoodfacts.org'
 const USER_AGENT = 'EatForkful/1.0 (https://eatforkful.com)'

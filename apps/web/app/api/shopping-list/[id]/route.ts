@@ -7,8 +7,8 @@ import {
   updateShoppingListItemStatus,
   type UpdateShoppingListItemDetails,
 } from '@/lib/shoppingList'
-import { hasAtMostTwoDecimals } from '@/utils/decimals'
-import type { ShoppingListItemStatus } from '@/types/ShoppingList'
+import { hasAtMostTwoDecimals } from '@forkful/core/utils/decimals'
+import type { ShoppingListItemStatus } from '@forkful/core/types/ShoppingList'
 
 type Params = { params: Promise<{ id: string }> }
 

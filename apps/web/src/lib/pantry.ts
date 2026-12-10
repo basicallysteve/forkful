@@ -2,14 +2,15 @@ import { alias } from 'drizzle-orm/pg-core'
 import { eq, isNull, isNotNull, and, or, inArray, lte, gt, asc, desc, sql, ilike } from 'drizzle-orm'
 import { db } from '@/db'
 import { pantryItems, foods, products, recipes, ingredients, shoppingListItems } from '@/db/schema'
-import type { ClearedPantryItem, FillLevel, FillLevelChange, IngredientMatch, PantryItem, PantryMatchOption, PantryQueryOptions, PreparedMealDeduction } from '@/types/PantryItem'
-import type { Food } from '@/types/Food'
-import type { Product } from '@/types/Product'
-import { calculatePantryStatus } from '@/utils/pantryStatus'
-import { suggestPantryDeduction } from '@/utils/pantryDeduction'
+import type { ClearedPantryItem, FillLevel, FillLevelChange, IngredientMatch, PantryItem, PantryMatchOption, PantryQueryOptions, PreparedMealDeduction } from '@forkful/core/types/PantryItem'
+import type { Food } from '@forkful/core/types/Food'
+import type { Product } from '@forkful/core/types/Product'
+import { calculatePantryStatus } from '@forkful/core/utils/pantryStatus'
+import { suggestPantryDeduction } from '@forkful/core/utils/pantryDeduction'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
-import type { PantryGapStock } from '@/utils/pantryGap'
-import { estimateForLevel, FillLevelRequestError, levelChangeAfterUse, levelOneDown } from '@/utils/fillLevel'
+import type { PantryGapStock } from '@forkful/core/utils/pantryGap'
+import { estimateForLevel, FillLevelRequestError, levelChangeAfterUse, levelOneDown } from '@forkful/core/utils/fillLevel'
+import { DomainError } from '@/lib/http/domainError'
 
 const EXPIRING_SOON_THRESHOLD_DAYS = 7
 
@@ -587,7 +588,7 @@ export async function createPreparedMeal({
       or(eq(recipes.userId, userId), eq(recipes.isPublic, 1)),
     ))
 
-  if (!recipe) throw new Error('Recipe not found')
+  if (!recipe) throw new DomainError('not_found', 'Recipe not found')
 
   const item = await createPantryItem({
     userId,

@@ -1,16 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import PrepareMealDialog from './PrepareMealDialog'
-import type { Recipe } from '@/types/Recipe'
-import type { IngredientMatch } from '@/types/PantryItem'
+import type { Recipe } from '@forkful/core/types/Recipe'
+import type { IngredientMatch } from '@forkful/core/types/PantryItem'
 
 const { apiFetchIngredientPantryMatches, apiPrepareMeal } = vi.hoisted(() => ({ apiFetchIngredientPantryMatches: vi.fn(), apiPrepareMeal: vi.fn() }))
-vi.mock('@/lib/api/pantry', () => ({
+vi.mock('@forkful/core/lib/api/pantry', () => ({
   apiFetchIngredientPantryMatches,
   apiPrepareMeal,
   apiFetchPantryItems: vi.fn().mockResolvedValue([]),
 }))
-vi.mock('@/lib/api/products', () => ({ apiLinkProductToFood: vi.fn() }))
+vi.mock('@forkful/core/lib/api/products', () => ({ apiLinkProductToFood: vi.fn() }))
 
 const recipe = {
   id: 1, shortId: 'oil11111', name: 'Test Dressing', meal: 'Lunch', description: 'd', serves: 2,

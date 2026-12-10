@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, Mock } from 'vitest'
 import { GET, PUT, PATCH, DELETE } from './route'
 import { getPantryItemById, updatePantryItem, deletePantryItem } from '@/lib/pantry'
 import { getSessionUser } from '@/lib/auth'
-import { FillLevelRequestError } from '@/utils/fillLevel'
+import { FillLevelRequestError } from '@forkful/core/utils/fillLevel'
 
 vi.mock('@/lib/pantry', () => ({
   getPantryItemById: vi.fn(),

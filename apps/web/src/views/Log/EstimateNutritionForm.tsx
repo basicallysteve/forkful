@@ -1,7 +1,7 @@
 'use client'
 
-import type { Macros } from '@/types/FoodLogEntry'
-import { ESTIMATE_FIELDS, ESTIMATE_MAX_CALORIES, ESTIMATE_MAX_GRAMS } from '@/utils/estimatedMacros'
+import type { Macros } from '@forkful/core/types/FoodLogEntry'
+import { ESTIMATE_FIELDS, ESTIMATE_MAX_CALORIES, ESTIMATE_MAX_GRAMS } from '@forkful/core/utils/estimatedMacros'
 
 interface EstimateNutritionFormProps {
   values: Record<keyof Macros, string>

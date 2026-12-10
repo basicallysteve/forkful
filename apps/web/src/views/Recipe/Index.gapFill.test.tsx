@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Recipe from './Index'
-import type { Recipe as RecipeType } from '@/types/Recipe'
+import type { Recipe as RecipeType } from '@forkful/core/types/Recipe'
 
 const { apiFill } = vi.hoisted(() => ({ apiFill: vi.fn() }))
-vi.mock('@/lib/api/shoppingList', () => ({ apiFillPantryGapFromRecipe: apiFill }))
+vi.mock('@forkful/core/lib/api/shoppingList', () => ({ apiFillPantryGapFromRecipe: apiFill }))
 
 const recipe = {
   id: 1, shortId: 'gap11111', name: 'Test Pilaf', meal: 'Dinner', description: 'd', serves: 2,

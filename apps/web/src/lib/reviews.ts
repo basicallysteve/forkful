@@ -2,7 +2,7 @@ import { eq, and, isNull, desc, count, avg, gte, inArray } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { db } from '@/db'
 import { reviews, reviewLikes, reviewReports, recipes, users } from '@/db/schema'
-import type { Review, ReviewAggregate, CreateReviewInput, UpdateReviewInput, CreateReviewReportInput, ReviewReport } from '@/types/Review'
+import type { Review, ReviewAggregate, CreateReviewInput, UpdateReviewInput, CreateReviewReportInput, ReviewReport } from '@forkful/core/types/Review'
 
 function mapReview({ row, likeCount, authorUsername, likedByCurrentUser, isOwnReview }: {
   row: typeof reviews.$inferSelect;

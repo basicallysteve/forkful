@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import LogFoodDialog from './LogFoodDialog'
-import type { LoggablePantryItem } from '@/types/FoodLogEntry'
+import type { LoggablePantryItem } from '@forkful/core/types/FoodLogEntry'
 
 const { apiCreateFoodLogEntry, apiSearchLoggables } = vi.hoisted(() => ({
   apiCreateFoodLogEntry: vi.fn(),
   apiSearchLoggables: vi.fn(),
 }))
-vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
+vi.mock('@forkful/core/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
 
 const meal: LoggablePantryItem = {
   pantryItemId: 77, name: 'Lemon Chicken', food: null, product: null, amountLeft: 8, unit: 'serving',

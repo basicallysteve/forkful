@@ -2,10 +2,10 @@
 
 import { useRef, useState } from 'react'
 import Modal from '@/components/Modal/Modal'
-import { apiCreateFood, apiFetchFoods } from '@/lib/api/foods'
+import { apiCreateFood, apiFetchFoods } from '@forkful/core/lib/api/foods'
 import SignInRequiredMessage from '@/components/SignInRequiredMessage/SignInRequiredMessage'
-import { isUnauthorizedError, describeSaveFailure } from '@/lib/api/errors'
-import type { Food } from '@/types/Food'
+import { isUnauthorizedError, describeSaveFailure } from '@forkful/core/lib/api/errors'
+import type { Food } from '@forkful/core/types/Food'
 import './quick-add-food-modal.scss'
 
 export interface QuickAddFoodModalProps {

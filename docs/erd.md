@@ -8,7 +8,7 @@ Reading the diagram: types are the Postgres type; lengths and precision are in t
 
 A PR that changes `src/db/schema.ts` must update this file or say why not.
 
-Last verified: 2026-12-08, against main at `7782146` (Households entities added as planned, #59). Before that, 2026-12-03, against main at `5cedc1d` plus the food log ledger columns (#131). All 22 tables in `src/db/schema.ts` were verified at column level (names, types, nullability, defaults, primary keys, foreign keys with ON DELETE, unique constraints). The delivery flow for `EVENTS` is in `docs/flows/admin-signals.md`. Other flows: `INVITES`, `WAITLIST_ENTRIES`, `OAUTH_ACCOUNTS` and `LOGIN_ATTEMPTS` in `docs/flows/invite-waitlist-signup.md`; `PASSWORD_RESET_TOKENS` in `docs/flows/password-reset.md`; `ACCOUNT_FEEDBACK` in `docs/flows/account-closure.md`; `REVIEWS`, `REVIEW_LIKES` and `REVIEW_REPORTS` in `docs/flows/review-moderation.md`; `FOOD_LOG_ENTRIES` in `docs/flows/food-log.md`; the `FOODS` hierarchy and `FOOD_ALTERNATIVE_NAMES` in `docs/flows/food-hierarchy.md`; the planned Households tables in `docs/flows/households.md`.
+Last verified: 2026-12-08, against main at `7782146` (Households entities added as planned, #59). Before that, 2026-12-03, against main at `5cedc1d` plus the food log ledger columns (#131). All 22 tables (plus `access_tokens`, #654) in `src/db/schema.ts` were verified at column level (names, types, nullability, defaults, primary keys, foreign keys with ON DELETE, unique constraints). The delivery flow for `EVENTS` is in `docs/flows/admin-signals.md`. Other flows: `INVITES`, `WAITLIST_ENTRIES`, `OAUTH_ACCOUNTS` and `LOGIN_ATTEMPTS` in `docs/flows/invite-waitlist-signup.md`; `PASSWORD_RESET_TOKENS` in `docs/flows/password-reset.md`; `ACCESS_TOKENS` in `docs/flows/access-tokens.md`; `ACCOUNT_FEEDBACK` in `docs/flows/account-closure.md`; `REVIEWS`, `REVIEW_LIKES` and `REVIEW_REPORTS` in `docs/flows/review-moderation.md`; `FOOD_LOG_ENTRIES` in `docs/flows/food-log.md`; the `FOODS` hierarchy and `FOOD_ALTERNATIVE_NAMES` in `docs/flows/food-hierarchy.md`; the planned Households tables in `docs/flows/households.md`.
 
 ```mermaid
 erDiagram
@@ -123,6 +123,15 @@ erDiagram
         varchar ip_address "(45)"
         int successful "0 = false, 1 = true. Default 0"
         timestamp date_added "default now"
+    }
+
+    ACCESS_TOKENS {
+        uuid id PK "default gen_random_uuid(), the JWT jti"
+        int user_id FK "ON DELETE CASCADE, indexed"
+        timestamp date_added "default now"
+        timestamp expires_at "date_added + 30 days"
+        timestamp last_used_at "Nullable, written at most once a minute"
+        timestamp revoked_at "Nullable, null = active"
     }
 
     ACCOUNT_FEEDBACK {
@@ -373,6 +382,7 @@ erDiagram
 
     USERS ||--o{ OAUTH_ACCOUNTS : "links, CASCADE"
     USERS ||--o{ PASSWORD_RESET_TOKENS : "requests, CASCADE"
+    USERS ||--o{ ACCESS_TOKENS : "signs in, CASCADE"
     USERS |o--o{ LOGIN_ATTEMPTS : "attempts, CASCADE"
     USERS |o--o{ EVENTS : "optionally the subject of, SET NULL"
 

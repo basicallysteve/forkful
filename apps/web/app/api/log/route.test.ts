@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, Mock } from 'vitest'
 import { POST } from './route'
 import { getSessionUser } from '@/lib/auth'
 import { createFoodLogEntry, createPreparedMealLogEntry } from '@/lib/foodLog'
+import { DomainError } from '@/lib/http/errors'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
 vi.mock('@/lib/foodLog', () => ({ createFoodLogEntry: vi.fn(), createPreparedMealLogEntry: vi.fn(), getDailyLog: vi.fn() }))
@@ -100,13 +101,13 @@ describe('POST /api/log product source', () => {
   })
 
   it('returns 404 when the product is not found', async () => {
-    (createFoodLogEntry as Mock).mockRejectedValue(new Error('Product not found'))
+    (createFoodLogEntry as Mock).mockRejectedValue(new DomainError('not_found', 'Product not found'))
     const res = await postRaw({ sourceType: 'product', productId: 5 })
     expect(res.status).toBe(404)
   })
 
   it('returns 400 "Invalid unit" for a unit the product does not offer', async () => {
-    (createFoodLogEntry as Mock).mockRejectedValue(new Error('Invalid unit'))
+    (createFoodLogEntry as Mock).mockRejectedValue(new DomainError('invalid', 'Invalid unit'))
     const res = await postRaw({ sourceType: 'product', productId: 5 })
     expect(res.status).toBe(400)
   })
@@ -133,7 +134,7 @@ describe('POST /api/log prepared_meal with no servings made', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getSessionUser as Mock).mockResolvedValue({ userId: 7 });
-    (createPreparedMealLogEntry as Mock).mockRejectedValue(new Error('Prepared meal has no servings made'))
+    (createPreparedMealLogEntry as Mock).mockRejectedValue(new DomainError('invalid', 'This prepared meal has no servings made. Edit it in your pantry before logging it.'))
   })
 
   it('returns a 400 with a clear message instead of logging 0 kcal', async () => {

@@ -4,7 +4,7 @@ import { MDXRemote } from 'next-mdx-remote/rsc'
 import { AutoPlayVideo } from '@/components/AutoPlayVideo/AutoPlayVideo'
 import { getAllPosts, getPost } from '@/lib/mdx'
 import { absoluteUrl, blogPostingJsonLd, DEFAULT_OG_IMAGE_PATH, serializeJsonLd } from '@/lib/seo'
-import { formatPostDate } from '@/utils/formatPostDate'
+import { formatPostDate } from '@forkful/core/utils/formatPostDate'
 import styles from './page.module.scss'
 
 interface Props {

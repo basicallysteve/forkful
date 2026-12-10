@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Recipes from './Index'
-import { useRecipeStore, resetRecipeStore } from '@/stores/recipes'
-import type { Recipe } from '@/types/Recipe'
+import { useRecipeStore, resetRecipeStore } from '@forkful/core/stores/recipes'
+import type { Recipe } from '@forkful/core/types/Recipe'
 
-// No mock of '@/lib/api/recipes': these tests assert the real request the page sends,
+// No mock of '@forkful/core/lib/api/recipes': these tests assert the real request the page sends,
 // because the server replaces a recipe's ingredients whenever the PUT body has an `ingredients` key (#336).
 
 // The /recipes list API returns recipes without their ingredients, so the store holds `ingredients: []`.

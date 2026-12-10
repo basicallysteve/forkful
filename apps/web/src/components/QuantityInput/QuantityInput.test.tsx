@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import QuantityInput from './QuantityInput'
-import { MAX_QUANTITY } from '@/utils/quantity'
+import { MAX_QUANTITY } from '@forkful/core/utils/quantity'
 
 describe('QuantityInput', () => {
   it('reports the parsed number for fraction input', () => {

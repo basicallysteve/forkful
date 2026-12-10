@@ -1,18 +1,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import FoodSearch from './FoodSearch'
-import type { Food } from '@/types/Food'
+import type { Food } from '@forkful/core/types/Food'
 
 const mockUseSession = vi.fn()
 vi.mock('next-auth/react', () => ({
   useSession: () => mockUseSession(),
 }))
 const mockFetchFoods = vi.fn()
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiFetchFoods: (...a: unknown[]) => mockFetchFoods(...a),
   apiCreateFood: vi.fn(),
 }))
-vi.mock('@/lib/api/openFoodFacts', () => ({
+vi.mock('@forkful/core/lib/api/openFoodFacts', () => ({
   apiSearchOpenFoodFacts: vi.fn().mockResolvedValue([]),
   mapOFFProductToFood: vi.fn(),
 }))

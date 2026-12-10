@@ -1,0 +1,55 @@
+{
+  "name": "@forkful/app",
+  "private": true,
+  "license": "UNLICENSED",
+  "version": "0.0.0",
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "export:web": "expo export --platform web",
+    "test": "jest",
+    "lint": "eslint . && bun scripts/rawColors.ts && bun scripts/generateTokens.ts --check",
+    "tokens": "bun scripts/generateTokens.ts",
+    "typecheck": "tsc --noEmit",
+    "qa:ios": "bun scripts/iosQa.ts"
+  },
+  "dependencies": {
+    "@expo/vector-icons": "^15.0.2",
+    "@forkful/core": "workspace:*",
+    "@sentry/react-native": "~8.28.1",
+    "expo": "^58.1.2",
+    "expo-constants": "~58.0.16",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.0.35",
+    "expo-secure-store": "~58.0.4",
+    "expo-status-bar": "~58.0.6",
+    "nativewind": "^4.2.7",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-web": "^0.21.4",
+    "react-native-worklets": "0.13.0"
+  },
+  "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "30.0.0",
+    "@types/node": "24.10.1",
+    "@types/react": "~19.3.0",
+    "eslint": "^9.39.1",
+    "eslint-config-expo": "~58.0.4",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16",
+    "react-test-renderer": "19.3.0",
+    "sass": "1.93.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~6.0.3"
+  },
+  "jest": {
+    "preset": "jest-expo"
+  }
+}

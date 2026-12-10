@@ -1,9 +1,15 @@
-import type { Food, Measurement } from '@/types/Food'
+import 'server-only'
+import type { Food, Measurement } from '@forkful/core/types/Food'
 import { complete, Models, AIBudgetExhaustedError } from '@/lib/ai'
 export { AIBudgetExhaustedError } from '@/lib/ai'
-import type { Product } from '@/types/Product'
-import { getUnitCategory } from '@/utils/unitConversion'
-import convert from 'convert-units'
+import type { USDANutrient, USDAFoodItem, USDABrandedItem } from '@forkful/core/types/Usda'
+import {
+  KCAL_ID, PROTEIN_ID, CARBS_ID, FAT_ID, FIBER_ID, SAT_FAT_ID, SUGAR_ID, SODIUM_ID,
+  getNutrientValue, getNutrientValueOrUndefined,
+} from '@forkful/core/utils/usdaNutrients'
+import { convertUnit, getUnitCategory } from '@forkful/core/utils/unitConversion'
+
+export type { USDANutrient, USDAFoodItem, USDABrandedItem }
 
 const USDA_BASE = 'https://api.nal.usda.gov/fdc/v1'
 
@@ -19,29 +25,6 @@ function getApiKey(): string {
 }
 
 // ---- Raw API types ----
-
-export interface USDANutrient {
-  nutrientId: number
-  nutrientName: string
-  value: number
-  unitName: string
-}
-
-export interface USDAFoodItem {
-  fdcId: number
-  description: string
-  dataType: string
-  foodNutrients: USDANutrient[]
-  servingSize?: number
-  servingSizeUnit?: string
-}
-
-export interface USDABrandedItem extends USDAFoodItem {
-  brandOwner?: string
-  brandName?: string
-  gtinUpc?: string
-  householdServingFullText?: string
-}
 
 export interface USDAFoodPortion {
   id?: number
@@ -67,6 +50,7 @@ const USDA_UNIT_ALIASES: Record<string, string> = {
   tbsp: 'Tbs', tbs: 'Tbs', tablespoon: 'Tbs', tablespoons: 'Tbs',
   tsp: 'tsp', teaspoon: 'tsp', teaspoons: 'tsp',
   'fl oz': 'fl-oz', 'fl-oz': 'fl-oz', 'fluid ounce': 'fl-oz', 'fluid ounces': 'fl-oz',
+  gal: 'gal', gallon: 'gal', gallons: 'gal', qt: 'qt', quart: 'qt', quarts: 'qt', pt: 'pt', pint: 'pt', pints: 'pt',
   ml: 'ml', milliliter: 'ml', milliliters: 'ml', millilitre: 'ml', millilitres: 'ml',
   l: 'l', liter: 'l', liters: 'l', litre: 'l', litres: 'l',
   g: 'g', gram: 'g', grams: 'g',
@@ -102,15 +86,10 @@ export function mapPortionsToData(portions: USDAFoodPortion[]): { measurements: 
       // Known standard unit — use for density derivation if volume
       const category = getUnitCategory(normUnit)
       if (category === 'volume' && density === undefined) {
-        try {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const mlPerUnit = convert(1).from(normUnit as any).to('ml' as any)
-          const mlTotal = mlPerUnit * amount
-          if (mlTotal > 0) {
-            density = Math.round((portion.gramWeight / mlTotal) * 10000) / 10000
-          }
-        } catch {
-          // unknown unit — skip
+        const mlPerUnit = convertUnit({ value: 1, fromUnit: normUnit, toUnit: 'ml' })
+        const mlTotal = (mlPerUnit ?? 0) * amount
+        if (mlTotal > 0) {
+          density = Math.round((portion.gramWeight / mlTotal) * 10000) / 10000
         }
       }
       // mass portions are redundant with standard conversion — skip
@@ -146,25 +125,6 @@ export async function fetchFoodDetail(fdcId: number): Promise<USDADetailItem | n
 interface USDASearchResponse {
   foods: (USDAFoodItem | USDABrandedItem)[]
   totalHits: number
-}
-
-// ---- Nutrient ID constants ----
-const KCAL_ID = 1008
-const PROTEIN_ID = 1003
-const CARBS_ID = 1005
-const FAT_ID = 1004
-const FIBER_ID = 1079
-const SAT_FAT_ID = 1258
-const SUGAR_ID = 2000
-const SODIUM_ID = 1093
-
-function getNutrientValue(nutrients: USDANutrient[], id: number): number {
-  return nutrients.find(n => n.nutrientId === id)?.value ?? 0
-}
-
-function getNutrientValueOrUndefined(nutrients: USDANutrient[], id: number): number | undefined {
-  const nutrient = nutrients.find(n => n.nutrientId === id)
-  return nutrient != null ? nutrient.value : undefined
 }
 
 // ---- Search relevance re-ranking ----
@@ -336,67 +296,5 @@ export async function importUSDAFood(item: USDAFoodItem): Promise<Omit<Food, 'id
     ...withName,
     measurements: [{ unit: 'g' }, ...measurements],
     density,
-  }
-}
-
-/**
- * Maps a USDA Branded food item to a Product.
- * Branded foods have their own serving size from the label.
- * Nutrients in the USDA Branded database are expressed per 100g and must be scaled.
- * Does not fetch portions — use importUSDABrandedProduct for full import.
- */
-export function mapUSDABrandedToProduct(item: USDABrandedItem): Omit<Product, 'id'> {
-  const n = item.foodNutrients
-  const servingSize = item.servingSize ?? 100
-  const servingUnit = item.servingSizeUnit ?? 'g'
-  const isGramBased = /^g$/i.test(servingUnit)
-  const scale = isGramBased ? servingSize / 100 : 1
-
-  return {
-    name: item.description,
-    barcode: (item as USDABrandedItem).gtinUpc ?? undefined,
-    externalId: String(item.fdcId),
-    calories: Math.round(getNutrientValue(n, KCAL_ID) * scale),
-    protein: Math.round(getNutrientValue(n, PROTEIN_ID) * scale * 10) / 10,
-    carbs: Math.round(getNutrientValue(n, CARBS_ID) * scale * 10) / 10,
-    fat: Math.round(getNutrientValue(n, FAT_ID) * scale * 10) / 10,
-    fiber: Math.round(getNutrientValue(n, FIBER_ID) * scale * 10) / 10,
-    saturatedFat: (() => {
-      const v = getNutrientValueOrUndefined(n, SAT_FAT_ID)
-      return v != null ? Math.round(v * scale * 10) / 10 : undefined
-    })(),
-    sugar: (() => {
-      const v = getNutrientValueOrUndefined(n, SUGAR_ID)
-      return v != null ? Math.round(v * scale * 10) / 10 : undefined
-    })(),
-    sodium: (() => {
-      const v = getNutrientValueOrUndefined(n, SODIUM_ID)
-      return v != null ? Math.round(v * scale) : undefined
-    })(),
-    servingSize,
-    servingUnit,
-    measurements: [{ unit: servingUnit }],
-    source: 'usda_branded' as const,
-  }
-}
-
-/**
- * Async import: maps a USDA Branded item to a Product, enriched with
- * Measurements and Density fetched via the internal /api/usda/food/[fdcId] route.
- * Safe to call from client components — no USDA API key is used directly.
- */
-export async function importUSDABrandedProduct(item: USDABrandedItem): Promise<Omit<Product, 'id'>> {
-  const base = mapUSDABrandedToProduct(item)
-  try {
-    const res = await fetch(`/api/usda/food/${item.fdcId}`)
-    if (!res.ok) return base
-    const { measurements, density } = await res.json() as { measurements: Measurement[]; density: number | null }
-    return {
-      ...base,
-      measurements: [{ unit: base.servingUnit }, ...measurements],
-      ...(density != null ? { density } : {}),
-    }
-  } catch {
-    return base
   }
 }

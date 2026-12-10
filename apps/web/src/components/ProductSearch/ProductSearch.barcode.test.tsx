@@ -2,37 +2,38 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ProductSearch from './ProductSearch'
-import type { Product } from '@/types/Product'
-import type { Food } from '@/types/Food'
+import type { Product } from '@forkful/core/types/Product'
+import type { Food } from '@forkful/core/types/Food'
 
-vi.mock('@/lib/api/products', () => ({
+vi.mock('@forkful/core/lib/api/products', () => ({
   apiFetchProducts: vi.fn().mockResolvedValue([]),
   apiFetchProductByBarcode: vi.fn(),
   apiCreateProduct: vi.fn(),
   apiLinkProductToFood: vi.fn(),
 }))
 
-vi.mock('@/lib/api/openFoodFacts', () => ({
+vi.mock('@forkful/core/lib/api/openFoodFacts', () => ({
   apiSearchOpenFoodFacts: vi.fn().mockResolvedValue([]),
   mapOFFProductToProduct: vi.fn(),
 }))
 
-vi.mock('@/lib/usda', () => ({
+vi.mock('@forkful/core/lib/api/usda', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@forkful/core/lib/api/usda')>()),
   mapUSDABrandedToProduct: vi.fn(),
   importUSDABrandedProduct: vi.fn(),
 }))
 
-vi.mock('@/lib/api/foods', () => ({
+vi.mock('@forkful/core/lib/api/foods', () => ({
   apiFetchFoods: vi.fn().mockResolvedValue([]),
 }))
 
-vi.mock('@/stores/food', () => ({
+vi.mock('@forkful/core/stores/food', () => ({
   useFoodStore: vi.fn((selector: (s: { foods: Food[]; setFoods: () => void }) => unknown) =>
     selector({ foods: [], setFoods: vi.fn() })
   ),
 }))
 
-import { apiFetchProductByBarcode } from '@/lib/api/products'
+import { apiFetchProductByBarcode } from '@forkful/core/lib/api/products'
 
 const mockProductWithFood: Product = {
   id: 1,

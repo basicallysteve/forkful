@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { restorePantryItem } from '@/lib/pantry'
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
-import { isPositiveInteger } from '@/utils/number'
+import { isPositiveInteger } from '@forkful/core/utils/number'
 
 type Params = { params: Promise<{ id: string }> }
 

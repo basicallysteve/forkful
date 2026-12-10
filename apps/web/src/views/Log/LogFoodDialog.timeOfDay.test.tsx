@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import LogFoodDialog from './LogFoodDialog'
-import type { LoggablePantryItem } from '@/types/FoodLogEntry'
+import type { LoggablePantryItem } from '@forkful/core/types/FoodLogEntry'
 
 const { apiCreateFoodLogEntry, apiSearchLoggables } = vi.hoisted(() => ({
   apiCreateFoodLogEntry: vi.fn(),
   apiSearchLoggables: vi.fn(),
 }))
-vi.mock('@/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
+vi.mock('@forkful/core/lib/api/foodLog', () => ({ apiCreateFoodLogEntry, apiSearchLoggables }))
 
 // The Meal slot picker shows once an item is picked (a Prepared Meal here).
 const meal: LoggablePantryItem = {

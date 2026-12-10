@@ -1,4 +1,4 @@
-import type { Product } from '@/types/Product'
+import type { Product } from '@forkful/core/types/Product'
 
 /** Groups a search returns after collapsing duplicate names (#574). */
 export const PRODUCT_GROUP_LIMIT = 20

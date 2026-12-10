@@ -2,12 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Recipe from './Index'
-import { resetRecipeStore } from '@/stores/recipes'
-import { resetFoodStore } from '@/stores/food'
-import { apiReorderRecipeSteps } from '@/lib/api/recipes'
-import type { Recipe as RecipeType } from '@/types/Recipe'
+import { resetRecipeStore } from '@forkful/core/stores/recipes'
+import { resetFoodStore } from '@forkful/core/stores/food'
+import { apiReorderRecipeSteps } from '@forkful/core/lib/api/recipes'
+import type { Recipe as RecipeType } from '@forkful/core/types/Recipe'
 
-vi.mock('@/lib/api/recipes', () => ({
+vi.mock('@forkful/core/lib/api/recipes', () => ({
   apiUpdateRecipe: vi.fn(async (r) => r),
   apiReorderRecipeSteps: vi.fn(async () => undefined),
   apiUpdateRecipeStep: vi.fn(async () => undefined),

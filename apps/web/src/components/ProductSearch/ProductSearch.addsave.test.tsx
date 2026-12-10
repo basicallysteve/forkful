@@ -7,17 +7,18 @@ const mockUseSession = vi.fn()
 vi.mock('next-auth/react', () => ({
   useSession: () => mockUseSession(),
 }))
-vi.mock('@/lib/api/products', () => ({
+vi.mock('@forkful/core/lib/api/products', () => ({
   apiFetchProducts: vi.fn(),
   apiFetchProductByBarcode: vi.fn(),
   apiCreateProduct: vi.fn(),
   apiLinkProductToFood: vi.fn(),
 }))
-vi.mock('@/lib/api/openFoodFacts', () => ({
+vi.mock('@forkful/core/lib/api/openFoodFacts', () => ({
   apiSearchOpenFoodFacts: vi.fn(),
   mapOFFProductToProduct: vi.fn(() => ({ calories: 1, protein: 1, carbs: 1, fat: 1 })),
 }))
-vi.mock('@/lib/usda', () => ({
+vi.mock('@forkful/core/lib/api/usda', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@forkful/core/lib/api/usda')>()),
   mapUSDABrandedToProduct: vi.fn(() => ({ calories: 2, protein: 2, carbs: 2, fat: 2 })),
   importUSDABrandedProduct: vi.fn(),
 }))
@@ -33,8 +34,8 @@ vi.mock('@/components/BarcodeCreationModal/BarcodeCreationModal', () => ({
   ),
 }))
 
-import { apiFetchProducts } from '@/lib/api/products'
-import { apiSearchOpenFoodFacts } from '@/lib/api/openFoodFacts'
+import { apiFetchProducts } from '@forkful/core/lib/api/products'
+import { apiSearchOpenFoodFacts } from '@forkful/core/lib/api/openFoodFacts'
 
 const HINT = /No products found/
 
