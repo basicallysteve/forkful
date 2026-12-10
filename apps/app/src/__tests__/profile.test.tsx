@@ -32,7 +32,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   resetApiClient();
   globalThis.fetch = fetchMock as unknown as typeof fetch;
-  openURL.mockResolvedValue(true);
+  openURL.mockResolvedValue(undefined);
   patchReply = () => ({ status: 200, body: { ok: true } });
   fetchMock.mockImplementation(async (_url: string, init?: { method?: string; body?: string }) => {
     const r = init?.method === 'PATCH' ? await patchReply(JSON.parse(init.body!)) : { status: 200, body: profile };
