@@ -28,19 +28,19 @@ export default function TabsLayout() {
           <OfflineBanner />
         </SafeAreaView>
       )}
-    <Tabs
-      screenOptions={{
-        headerStyle: { backgroundColor: colors['fork-panel'] },
-        headerTintColor: colors['fork-text'],
-        tabBarActiveTintColor: colors['fork-accent-text'],
-        tabBarInactiveTintColor: colors['fork-muted'],
-        tabBarStyle: { backgroundColor: colors['fork-panel'], borderTopColor: colors['fork-border'] },
-      }}
-    >
-      <Tabs.Screen name="log" options={{ title: 'Log', tabBarIcon: icon('book-outline') }} />
-      <Tabs.Screen name="pantry" options={{ title: 'Pantry', tabBarIcon: icon('basket-outline') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-outline') }} />
-    </Tabs>
+      <Tabs
+        screenOptions={{
+          headerStyle: { backgroundColor: colors['fork-panel'] },
+          headerTintColor: colors['fork-text'],
+          tabBarActiveTintColor: colors['fork-accent-text'],
+          tabBarInactiveTintColor: colors['fork-muted'],
+          tabBarStyle: { backgroundColor: colors['fork-panel'], borderTopColor: colors['fork-border'] },
+        }}
+      >
+        <Tabs.Screen name="log" options={{ title: 'Log', tabBarIcon: icon('book-outline') }} />
+        <Tabs.Screen name="pantry" options={{ title: 'Pantry', tabBarIcon: icon('basket-outline') }} />
+        <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-outline') }} />
+      </Tabs>
     </View>
   );
 }
