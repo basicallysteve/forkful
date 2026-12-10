@@ -44,13 +44,6 @@ export class HttpError extends Error {
   }
 }
 
-/** Throws UnauthorizedError on 401, ForbiddenError on 403, otherwise an HttpError with `failureMessage` when not ok. */
-export function assertWriteOk(res: Response, failureMessage: string, okStatuses: number[] = []): void {
-  if (res.status === 401) throw new UnauthorizedError()
-  if (res.status === 403) throw new ForbiddenError()
-  if (!res.ok && !okStatuses.includes(res.status)) throw new HttpError(failureMessage, res.status)
-}
-
 /** User-facing explanation for a failed save, chosen by what actually went wrong. */
 export function describeSaveFailure(err: unknown): string {
   if (err instanceof UnauthorizedError) return 'Please sign in again to save your changes.'
@@ -74,6 +67,14 @@ export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Respo
   } catch (err) {
     if (isNetworkFailure(err)) throw networkError(err.message)
     throw err
+  }
+}
+
+/** For a `.catch` on apiFetch: turns any failure to reach the server into a network ApiError with a user-facing message (for screens that show `err.message`). */
+export function withFriendlyNetworkMessage(message: string): (err: unknown) => never {
+  return (err) => {
+    if (err instanceof ApiError && err.kind !== 'network') throw err
+    throw networkError(message)
   }
 }
 
