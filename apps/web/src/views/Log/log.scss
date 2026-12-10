@@ -833,6 +833,11 @@
   // reachable on both steps; the other log dialogs keep their own fixed-height layout.
   &.log-edit-dialog .p-dialog-content {
     overflow-y: auto;
+
+    // Keep its natural height (the base rule lets it shrink and clip) so the content scrolls instead.
+    .log-food-confirm {
+      flex: 0 0 auto;
+    }
   }
 
   // Edit dialog (#261): Delete sits at the start, Cancel and Review changes at the end.
