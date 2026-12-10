@@ -366,6 +366,8 @@ export async function updateFoodLogEntry(data: UpdateFoodLogEntryData): Promise<
       }
       const macros = roundedMacrosFor(source, amount, unit)
       if (macros === null) throw new DomainError('invalid', "That unit can't be worked out for this food", { message: 'Unit not resolvable' })
+      // numeric(10,2) holds up to 99,999,999.99; a big amount in a big unit can pass the amount cap and still overflow a macro.
+      if (Object.values(macros).some((m) => Math.abs(m) >= 1e8)) throw new DomainError('invalid', 'That amount is too large', { message: 'Macros overflow the column' })
       Object.assign(updates, {
         amount: String(amount),
         unit,

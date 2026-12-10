@@ -104,4 +104,11 @@ describe('apiUpdateFoodLogEntry', () => {
     const err = await apiUpdateFoodLogEntry(5, { mealSlot: 'Lunch' }).catch((e) => e)
     expect((err as { status?: number }).status).toBe(404)
   })
+
+  it('carries the server message and kind on a 400, so the dialog can show it', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ error: 'amount can be at most 1,000,000' }), { status: 400 }))
+    const err = await apiUpdateFoodLogEntry(5, { amount: 99999999999 }).catch((e) => e)
+    expect((err as Error).message).toBe('amount can be at most 1,000,000')
+    expect((err as { kind?: string }).kind).toBe('invalid')
+  })
 })
