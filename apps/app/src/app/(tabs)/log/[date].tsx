@@ -30,6 +30,7 @@ function TotalsCarousel({ total, goal }: { total: Macros; goal: NutritionGoal | 
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const select = (i: number) => {
+    if (width <= 0) return;
     setIndex(i);
     listRef.current?.scrollToOffset({ offset: i * width, animated: true });
   };
@@ -51,14 +52,26 @@ function TotalsCarousel({ total, goal }: { total: Macros; goal: NutritionGoal | 
         onMomentumScrollEnd={onSettle}
         renderItem={({ item: m }) => {
           const goalValue = goal?.[m.key];
+          const value = total[m.key];
           const unit = m.unit || (m.key === 'calories' ? 'kcal' : '');
-          const label = goalValue == null ? `${m.label} ${total[m.key]} ${unit}` : `${m.label} ${total[m.key]} of ${goalValue} ${unit}`;
+          const diff = goalValue == null ? 0 : goalValue - value;
+          const remaining = goalValue == null ? null : diff >= 0 ? `${diff}${m.unit} left` : `${-diff}${m.unit} over`;
+          const base = goalValue == null ? `${m.label} ${value} ${unit}` : `${m.label} ${value} of ${goalValue} ${unit}`;
+          const label = remaining === null ? base.trim() : `${base.trim()}, ${remaining}`;
+          // Only Calories and Fat turn amber over goal; for the others a full bar is the aim.
+          const warn = diff < 0 && (m.key === 'calories' || m.key === 'fat');
+          const pct = goalValue != null && goalValue > 0 ? Math.min(value / goalValue, 1) * 100 : 100;
           return (
-            <View accessible accessibilityLabel={label.trim()} style={width > 0 ? { width } : undefined} className="items-center py-2">
+            <View accessible accessibilityLabel={label} style={width > 0 ? { width } : undefined} className="items-center px-6 py-2">
+              {goalValue != null && (
+                <View className="mb-2 h-2 w-full overflow-hidden rounded-full bg-fork-border">
+                  <View testID={`progress-fill-${m.key}`} style={{ width: `${pct}%` }} className={`h-2 rounded-full ${warn ? 'bg-fork-warning' : 'bg-fork-accent-text'}`} />
+                </View>
+              )}
               <Text className="text-lg font-semibold text-fork-text">
-                {goalValue == null ? `${total[m.key]}${m.unit}` : `${total[m.key]}${m.unit} / ${goalValue}${m.unit}`}
+                {goalValue == null ? `${value}${m.unit}` : `${value}${m.unit} / ${goalValue}${m.unit}`}
               </Text>
-              <Text className="text-sm text-fork-muted">{m.label}</Text>
+              <Text className="text-sm text-fork-muted">{remaining === null ? m.label : `${m.label} · ${remaining}`}</Text>
             </View>
           );
         }}
@@ -70,11 +83,11 @@ function TotalsCarousel({ total, goal }: { total: Macros; goal: NutritionGoal | 
             accessibilityRole="button"
             accessibilityLabel={`Show ${m.label}`}
             accessibilityState={{ selected: i === index }}
-            hitSlop={8}
-            className="p-2"
+            style={{ minWidth: 44, minHeight: 44 }}
+            className="items-center justify-center"
             onPress={() => select(i)}
           >
-            <View className={`h-2 w-2 rounded-full ${i === index ? 'bg-fork-accent-solid' : 'bg-fork-border'}`} />
+            <View testID={`totals-dot-${m.key}`} className={`h-2 rounded-full ${i === index ? 'w-5 bg-fork-accent-text' : 'w-2 bg-fork-border'}`} />
           </Pressable>
         ))}
       </View>

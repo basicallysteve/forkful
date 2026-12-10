@@ -62,12 +62,17 @@ export function describeSaveFailure(err: unknown): string {
 
 export const SIGN_IN_REQUIRED_MESSAGE = 'Please sign in to make changes to foods.'
 
+/** A fetch that never got a response: the browser's TypeError, or Expo's native `FetchError` (an Error named 'FetchError'). */
+function isNetworkFailure(err: unknown): err is Error {
+  return err instanceof TypeError || (err instanceof Error && err.name === 'FetchError')
+}
+
 /** fetch that reports a network failure (offline, DNS, CORS) as an ApiError of kind `network`. */
 export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Response> {
   try {
     return await apiRequest(...args)
   } catch (err) {
-    if (err instanceof TypeError) throw networkError(err.message)
+    if (isNetworkFailure(err)) throw networkError(err.message)
     throw err
   }
 }
@@ -107,7 +112,7 @@ export function apiErrorFor(status: number, message: string): ApiError {
 
 /** Toast text for a failed action such as "save this recipe", chosen by what went wrong. */
 export function errorMessageFor(err: unknown, action: string): string {
-  const apiErr = err instanceof ApiError ? err : err instanceof TypeError ? networkError(err.message) : null
+  const apiErr = err instanceof ApiError ? err : isNetworkFailure(err) ? networkError(err.message) : null
   switch (apiErr?.kind) {
     case 'unauthorized':
       return `Please sign in to ${action}.`
