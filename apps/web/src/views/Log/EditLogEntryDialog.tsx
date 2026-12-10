@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dropdown } from 'primereact/dropdown'
 import Modal from '@/components/Modal/Modal'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
@@ -82,14 +82,29 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
   const [pantryFailed, setPantryFailed] = useState(false)
 
   // Looked up in the User's pantry list rather than GET /api/pantry/<id>, which answers 404 (a console error)
-  // for a deleted item. Read once per open: the ref also holds off React's dev double-run of effects.
+  // for a deleted item. Read once per open (the ref also holds off React's dev double-run of effects) and again
+  // on "Try again". Each read gets a number so a stale response never overwrites a newer one, and a read
+  // that finishes after the dialog closed is ignored.
   const pantryRequested = useRef<number | null>(null)
+  const pantryRead = useRef(0)
+  const readPantry = useCallback((id: number) => {
+    const mine = ++pantryRead.current
+    setPantryFailed(false)
+    setPantry(undefined)
+    apiFetchPantryItems().then(
+      (items) => { if (open.current && mine === pantryRead.current) setPantry(items.find((i) => i.id === id) ?? null) },
+      () => { if (open.current && mine === pantryRead.current) setPantryFailed(true) },
+    )
+  }, [])
   useEffect(() => {
     const id = entry.pantryItemId
     if (id == null || pantryRequested.current === id) return
     pantryRequested.current = id
-    apiFetchPantryItems().then((items) => setPantry(items.find((i) => i.id === id) ?? null), () => setPantryFailed(true))
-  }, [entry.pantryItemId])
+    readPantry(id)
+  }, [entry.pantryItemId, readPantry])
+  // Set while mounted (re-set on React's dev double-run of effects, which would otherwise strand the first read).
+  const open = useRef(true)
+  useEffect(() => { open.current = true; return () => { open.current = false } }, [])
   const pantryLoading = entry.pantryItemId != null && pantry === undefined && !pantryFailed
 
   const amountChanged = amount !== null && amount !== entry.amount
@@ -147,8 +162,15 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
 
   const pantryNote = () => {
     if (entry.pantryItemId == null) return null
-    if (pantryFailed) return <p className="log-edit-note log-edit-note--info">We couldn&apos;t check the pantry, so nothing in the pantry changes.</p>
-    if (pantry === undefined) return null
+    if (pantryFailed) {
+      return (
+        <p className="log-edit-note log-edit-note--info">
+          We couldn&apos;t check the pantry, so nothing in the pantry changes.{' '}
+          <button type="button" className="log-edit-note-link" onClick={() => readPantry(entry.pantryItemId!)}>Try again</button>
+        </p>
+      )
+    }
+    if (pantry === undefined) return <p className="log-edit-note log-edit-note--info" role="status">Checking the pantry…</p>
     if (pantry === null) return <p className="log-edit-note log-edit-note--info">This pantry item no longer exists, so nothing in the pantry changes.</p>
     if (pantry.fillLevel != null) return <p className="log-edit-note log-edit-note--info">This pantry item tracks how full it is, so nothing in the pantry changes.</p>
     if (plan === null) return <p className="log-edit-note log-edit-note--info">That unit can&apos;t be converted to the pantry&apos;s unit, so nothing in the pantry changes.</p>
@@ -253,7 +275,7 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
           {error && <p className="daily-log-error" role="alert">{error}</p>}
           <div className="log-food-actions">
             <button type="button" className="log-food-cancel" onClick={() => { setError(null); setStep('edit') }} disabled={saving}>Back</button>
-            <button type="button" className="log-food-submit" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+            <button type="button" className="log-food-submit" onClick={save} disabled={saving || pantryLoading}>{saving ? 'Saving…' : 'Save changes'}</button>
           </div>
         </div>
       )}
