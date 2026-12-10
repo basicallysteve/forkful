@@ -1,14 +1,14 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Dropdown } from 'primereact/dropdown'
 import Modal from '@/components/Modal/Modal'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
 import { apiUpdateFoodLogEntry, type UpdateFoodLogEntryData, type UpdatedFoodLogEntry } from '@forkful/core/lib/api/foodLog'
-import { describeSaveFailure } from '@forkful/core/lib/api/errors'
+import { ApiError, describeSaveFailure } from '@forkful/core/lib/api/errors'
 import { formatLogDay, isValidLogDate } from '@forkful/core/utils/dateHelpers'
 import { getUnitLabel, allowedUnitsForFood } from '@forkful/core/utils/unitConversion'
-import { roundedMacrosFor } from '@forkful/core/utils/logEntryEdit'
+import { MAX_LOG_AMOUNT, roundedMacrosFor } from '@forkful/core/utils/logEntryEdit'
 import { round2 } from '@forkful/core/utils/number'
 import type { FoodLogEntry, Macros } from '@forkful/core/types/FoodLogEntry'
 
@@ -32,6 +32,24 @@ const MACRO_ROWS: { key: keyof Macros; label: string; unit: string }[] = [
   { key: 'fiber', label: 'Fiber', unit: ' g' },
 ]
 
+// Touch devices open the keyboard on focus, which can cover the dialog, so only pointer devices get the
+// Amount field focused automatically (same rule as the Log dialog's search box).
+function canAutoFocus(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true
+  return !window.matchMedia('(pointer: coarse)').matches
+}
+
+// What the dialog says when a save fails. Only a network failure (no response) blames the connection; a
+// 4xx shows the server's own message; anything else stays generic.
+function saveFailureText(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.kind === 'network') return describeSaveFailure(err)
+    if (err.kind === 'invalid') return err.message
+    if (err.kind !== 'server') return describeSaveFailure(err)
+  }
+  return err instanceof TypeError ? describeSaveFailure(err) : 'Could not save this change.'
+}
+
 const amountText = (amount: number, unit: string | null) => `${round2(amount)}${unit ? ` ${unit}` : ''}`
 
 export default function EditLogEntryDialog({ entry, ...rest }: EditLogEntryDialogProps) {
@@ -50,6 +68,7 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
   const [unit, setUnit] = useState(entry.unit ?? '')
   const [slot, setSlot] = useState(entry.mealSlot)
   const [logDate, setLogDate] = useState(entry.logDate)
+  const amountWrap = useRef<HTMLLabelElement | null>(null)
   const [step, setStep] = useState<'edit' | 'confirm'>('edit')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -62,7 +81,8 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
     [source, amount, unit, measureChanged],
   )
   const unresolved = measureChanged && !locked && amount !== null && after === null
-  const canReview = changed && amount !== null && isValidLogDate(logDate) && !unresolved
+  const amountValid = amount !== null && Number.isFinite(amount) && amount > 0 && amount <= MAX_LOG_AMOUNT
+  const canReview = changed && amountValid && isValidLogDate(logDate) && !unresolved
 
   const unitOptions = useMemo(() => {
     const units = source ? allowedUnitsForFood(source) : []
@@ -83,7 +103,7 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
       onSaved(saved)
       onHide()
     } catch (err) {
-      setError(describeSaveFailure(err))
+      setError(saveFailureText(err))
     } finally {
       setSaving(false)
     }
@@ -100,6 +120,7 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
       onHide={onHide}
       header={step === 'edit' ? 'Edit log entry' : 'Update this entry?'}
       style={{ width: '460px', maxWidth: '100%' }}
+      onShow={() => { if (canAutoFocus()) amountWrap.current?.querySelector('input')?.focus() }}
       className="log-food-dialog log-edit-dialog"
       maskClassName="log-food-mask"
     >
@@ -109,10 +130,10 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
             <p className="log-food-selected">{name}</p>
             <p className="log-food-take-note">{subline}</p>
           </div>
-          <div className="log-food-fields">
-            <label className="log-field">
+          <div className="log-food-fields log-edit-fields">
+            <label className="log-field" ref={amountWrap}>
               <span>Amount</span>
-              <QuantityInput value={amount} unit={unit} onChange={setAmount} disabled={locked} />
+              <QuantityInput value={amount} unit={unit} onChange={setAmount} disabled={locked} max={MAX_LOG_AMOUNT} />
             </label>
             <label className="log-field">
               <span>Unit</span>

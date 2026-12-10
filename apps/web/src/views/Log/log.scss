@@ -840,6 +840,18 @@
     }
   }
 
+  // Edit dialog (#261): Amount + Unit, then Meal slot + Date, as a two-column grid; one column once two no
+  // longer fit (a column is at least 9.5rem, so "Breakfast" never wraps).
+  .log-food-fields.log-edit-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    align-items: start;
+
+    .log-field {
+      min-width: 0;
+    }
+  }
+
   // Edit dialog (#261): Delete sits at the start, Cancel and Review changes at the end.
   .log-edit-actions {
     flex-wrap: wrap;

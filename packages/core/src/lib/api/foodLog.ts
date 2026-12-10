@@ -1,6 +1,6 @@
 import type { DailyLog, FoodLogEntry, LoggableSearchResult, Macros } from '../../types/FoodLogEntry'
 import type { ClearedPantryItem, FillLevelChange } from '../../types/PantryItem'
-import { apiFetch, assertWriteOk } from './errors'
+import { apiFetch, assertWriteOk, ensureOk } from './errors'
 import { getTodayDateString } from '../../utils/dateHelpers'
 
 type RawFoodLogEntry = Omit<FoodLogEntry, 'dateAdded'> & { dateAdded: string }
@@ -75,7 +75,7 @@ export async function apiUpdateFoodLogEntry(id: number, data: UpdateFoodLogEntry
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   })
-  assertWriteOk(res, 'Failed to update food log entry')
+  await ensureOk(res, 'Failed to update food log entry')
   const { clearedPantryItems = [], levelChanges = [], ...rest }: RawFoodLogEntry & { clearedPantryItems?: ClearedPantryItem[]; levelChanges?: FillLevelChange[] } = await res.json()
   return { ...parseEntry(rest), clearedPantryItems, levelChanges }
 }

@@ -44,6 +44,12 @@ const UNDO_WINDOW_MS = 6000
 function LogEntryRow({ entry, onEdit, onDelete }: { entry: FoodLogEntry; onEdit: (entry: FoodLogEntry, trigger: HTMLElement) => void; onDelete: (entry: FoodLogEntry, viaKeyboard: boolean) => void }) {
   const [open, setOpen] = useState(false)
   const rowRef = useRef<HTMLLIElement | null>(null)
+  // Set when Edit is tapped: the focus the dialog hands back to Edit on close must not reveal the row again.
+  const skipReveal = useRef(false)
+  const reveal = () => {
+    if (skipReveal.current) skipReveal.current = false
+    else setOpen(true)
+  }
   // A tap or click anywhere outside the open row hides its buttons again.
   useEffect(() => {
     if (!open) return
@@ -95,8 +101,8 @@ function LogEntryRow({ entry, onEdit, onDelete }: { entry: FoodLogEntry; onEdit:
         type="button"
         className="daily-log-row-edit"
         aria-label={`Edit ${name}`}
-        onFocus={() => setOpen(true)}
-        onClick={(event) => onEdit(entry, event.currentTarget)}
+        onFocus={reveal}
+        onClick={(event) => { skipReveal.current = true; setOpen(false); onEdit(entry, event.currentTarget) }}
       >
         <i className="pi pi-pencil" aria-hidden="true" />
         <span className="daily-log-row-edit-label" aria-hidden="true">Edit</span>
