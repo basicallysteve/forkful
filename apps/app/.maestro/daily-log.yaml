@@ -1,0 +1,61 @@
+# Signs in, opens the Log tab (today's Daily Log), steps to the previous day and back, then signs out.
+# Run it with `bun run qa:ios -- --flow .maestro/daily-log.yaml`. Needs the dev test account (see sign-in.yaml).
+# Not run by the author (no Simulator in the build session); QA runs it.
+appId: host.exp.Exponent
+---
+- openLink: ${MAESTRO_EXPO_URL}
+- runFlow:
+    when:
+      visible: Not Now
+    commands:
+      - tapOn: Not Now
+- extendedWaitUntil:
+    visible: 'Profile, tab.*'
+    timeout: 6000
+    optional: true
+- runFlow:
+    when:
+      visible: 'Profile, tab.*'
+    commands:
+      - tapOn: 'Profile, tab.*'
+      - tapOn: Sign out
+- extendedWaitUntil:
+    visible: Welcome Back
+    timeout: 60000
+- tapOn: Username
+- inputText: ${MAESTRO_USERNAME}
+- tapOn: Password
+- inputText: ${MAESTRO_PASSWORD}
+- hideKeyboard
+- tapOn: Sign in
+- extendedWaitUntil:
+    visible: Not Now
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: Not Now
+    commands:
+      - tapOn: Not Now
+- extendedWaitUntil:
+    visible: 'Log, tab.*'
+    timeout: 30000
+- tapOn: 'Log, tab.*'
+- extendedWaitUntil:
+    visible: "Today's Log"
+    timeout: 20000
+- takeScreenshot: daily-log-today
+- tapOn: Previous day
+- extendedWaitUntil:
+    visible: Daily Log
+    timeout: 15000
+- takeScreenshot: daily-log-previous-day
+- tapOn: Back to today
+- extendedWaitUntil:
+    visible: "Today's Log"
+    timeout: 15000
+- tapOn: 'Profile, tab.*'
+- tapOn: Sign out
+- extendedWaitUntil:
+    visible: Welcome Back
+    timeout: 15000
