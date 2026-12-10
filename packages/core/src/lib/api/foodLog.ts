@@ -55,6 +55,31 @@ export async function apiCreateFoodLogEntry(data: CreateFoodLogEntryData): Promi
   return { ...parseEntry(rest), clearedPantryItems, levelChanges }
 }
 
+export type UpdateFoodLogEntryData = {
+  amount?: number
+  unit?: string
+  mealSlot?: string
+  logDate?: string
+  // Also take or give back the difference in the entry's Pantry Item (only for an entry taken from the pantry).
+  updatePantry?: boolean
+}
+
+export type UpdatedFoodLogEntry = FoodLogEntry & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }
+
+// Edits one entry. The server recomputes macros from the referent's current nutrition when amount or unit
+// changes (the dialog's confirm step already showed them), and with `updatePantry` also moves the Pantry
+// Item's stock. Resolves with the entry plus the pantry side effects, split off like on create.
+export async function apiUpdateFoodLogEntry(id: number, data: UpdateFoodLogEntryData): Promise<UpdatedFoodLogEntry> {
+  const res = await apiFetch(`/api/log/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+  assertWriteOk(res, 'Failed to update food log entry')
+  const { clearedPantryItems = [], levelChanges = [], ...rest }: RawFoodLogEntry & { clearedPantryItems?: ClearedPantryItem[]; levelChanges?: FillLevelChange[] } = await res.json()
+  return { ...parseEntry(rest), clearedPantryItems, levelChanges }
+}
+
 export async function apiDeleteFoodLogEntry(id: number): Promise<void> {
   const res = await apiFetch(`/api/log/${id}`, { method: 'DELETE' })
   assertWriteOk(res, 'Failed to delete food log entry')
