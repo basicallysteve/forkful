@@ -136,6 +136,7 @@ export default function ProfileScreen() {
   const { signOut } = useAuth();
   const [me, setMe] = useState<MeProfile | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [closeError, setCloseError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -151,11 +152,14 @@ export default function ProfileScreen() {
       <Text accessibilityRole="header" className="text-xl font-bold text-fork-text">Profile</Text>
       {me ? <Text className="mb-4 text-base text-fork-muted">{me.username}</Text> : <View className="mb-4" />}
       {me ? <Settings me={me} /> : loadError ? <Text accessibilityRole="alert" className="mb-4 text-fork-danger-text">{loadError}</Text> : <ActivityIndicator className="mb-4" />}
-      <Section title="Account" state={{ saved: false, error: null }}>
+      <Section title="Account" state={{ saved: false, error: closeError }}>
         <Pressable
           accessibilityRole="button"
           accessibilityHint="Opens the EatForkful website in your browser"
-          onPress={() => { void Linking.openURL(`${API_URL}/profile`); }}
+          onPress={() => {
+            setCloseError(null);
+            Linking.openURL(`${API_URL}/profile`).catch(() => setCloseError("Couldn't open the website. Try again."));
+          }}
           className="min-h-[44px] justify-center"
         >
           <Text className="text-base text-fork-danger-text">Close account</Text>
