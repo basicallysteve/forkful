@@ -70,11 +70,11 @@ export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Respo
   }
 }
 
-/** For a `.catch` on apiFetch: keeps a network ApiError's kind but swaps in a user-facing message (for screens that show `err.message`). */
+/** For a `.catch` on apiFetch: turns any failure to reach the server into a network ApiError with a user-facing message (for screens that show `err.message`). */
 export function withFriendlyNetworkMessage(message: string): (err: unknown) => never {
   return (err) => {
-    if (err instanceof ApiError && err.kind === 'network') throw networkError(message)
-    throw err
+    if (err instanceof ApiError && err.kind !== 'network') throw err
+    throw networkError(message)
   }
 }
 
