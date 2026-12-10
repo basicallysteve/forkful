@@ -5,7 +5,7 @@ import { Dropdown } from 'primereact/dropdown'
 import Modal from '@/components/Modal/Modal'
 import QuantityInput from '@/components/QuantityInput/QuantityInput'
 import { apiUpdateFoodLogEntry, type UpdateFoodLogEntryData, type UpdatedFoodLogEntry } from '@forkful/core/lib/api/foodLog'
-import { apiFetchPantryItem } from '@forkful/core/lib/api/pantry'
+import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry'
 import { ApiError, describeSaveFailure } from '@forkful/core/lib/api/errors'
 import { formatLogDay, isValidLogDate } from '@forkful/core/utils/dateHelpers'
 import { getUnitLabel, allowedUnitsForFood } from '@forkful/core/utils/unitConversion'
@@ -76,15 +76,21 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
   const [takeFromPantry, setTakeFromPantry] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // The Pantry Item the entry took from: undefined while loading (or if it could not be read), null once gone.
+  // The Pantry Item the entry took from: undefined while loading, null once gone. A failed read is flagged
+  // apart so the dialog can say so instead of showing nothing.
   const [pantry, setPantry] = useState<PantryItem | null | undefined>(undefined)
+  const [pantryFailed, setPantryFailed] = useState(false)
 
+  // Looked up in the User's pantry list rather than GET /api/pantry/<id>, which answers 404 (a console error)
+  // for a deleted item. Read once per open: the ref also holds off React's dev double-run of effects.
+  const pantryRequested = useRef<number | null>(null)
   useEffect(() => {
-    if (entry.pantryItemId == null) return
-    let stale = false
-    apiFetchPantryItem(entry.pantryItemId).then((item) => { if (!stale) setPantry(item) }, () => {})
-    return () => { stale = true }
+    const id = entry.pantryItemId
+    if (id == null || pantryRequested.current === id) return
+    pantryRequested.current = id
+    apiFetchPantryItems().then((items) => setPantry(items.find((i) => i.id === id) ?? null), () => setPantryFailed(true))
   }, [entry.pantryItemId])
+  const pantryLoading = entry.pantryItemId != null && pantry === undefined && !pantryFailed
 
   const amountChanged = amount !== null && amount !== entry.amount
   const unitChanged = unit !== (entry.unit ?? '')
@@ -96,7 +102,8 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
   )
   const unresolved = measureChanged && !locked && amount !== null && after === null
   const amountValid = amount !== null && Number.isFinite(amount) && amount > 0 && amount <= MAX_LOG_AMOUNT
-  const canReview = changed && amountValid && isValidLogDate(logDate) && !unresolved
+  // A changed amount or unit goes to the confirm step, which needs the pantry read settled so the option does not pop in late.
+  const canReview = changed && amountValid && isValidLogDate(logDate) && !unresolved && !(measureChanged && pantryLoading)
 
   const unitOptions = useMemo(() => {
     const own = source ? allowedUnitsForFood(source) : []
@@ -139,7 +146,9 @@ function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogE
   const review = () => (measureChanged ? setStep('confirm') : save())
 
   const pantryNote = () => {
-    if (entry.pantryItemId == null || pantry === undefined) return null
+    if (entry.pantryItemId == null) return null
+    if (pantryFailed) return <p className="log-edit-note log-edit-note--info">We couldn&apos;t check the pantry, so nothing in the pantry changes.</p>
+    if (pantry === undefined) return null
     if (pantry === null) return <p className="log-edit-note log-edit-note--info">This pantry item no longer exists, so nothing in the pantry changes.</p>
     if (pantry.fillLevel != null) return <p className="log-edit-note log-edit-note--info">This pantry item tracks how full it is, so nothing in the pantry changes.</p>
     if (plan === null) return <p className="log-edit-note log-edit-note--info">That unit can&apos;t be converted to the pantry&apos;s unit, so nothing in the pantry changes.</p>
