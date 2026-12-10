@@ -11,6 +11,9 @@ vi.mock('@/lib/foodLog', () => ({ updateFoodLogEntry: vi.fn(), deleteFoodLogEntr
 vi.mock('@/lib/TaskRunner', () => ({ taskRunner: { run: vi.fn((fn: () => unknown) => fn()) } }))
 vi.mock('@/lib/logger', () => ({ captureError: vi.fn(), logInfo: vi.fn() }))
 
+// The server's cap on one amount (the amount column is numeric(10,2); macros scale from it).
+const MAX_LOG_AMOUNT = 1_000_000
+
 const params = (id: string) => ({ params: Promise.resolve({ id }) })
 const patch = (body: unknown, id = '5') =>
   PATCH(new Request('http://localhost/api/log/5', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) }), params(id))
@@ -42,6 +45,8 @@ describe('PATCH /api/log/[id]', () => {
     ['a zero amount', { amount: 0 }],
     ['a negative amount', { amount: -1 }],
     ['a string amount', { amount: '3' }],
+    ['a huge amount (99999999999)', { amount: 99999999999 }],
+    ['an amount above the maximum', { amount: MAX_LOG_AMOUNT + 1 }],
     ['a blank unit', { unit: '  ' }],
     ['a bad log date', { logDate: '12/09/2026' }],
     ['a blank meal slot', { mealSlot: ' ' }],
@@ -62,6 +67,10 @@ describe('PATCH /api/log/[id]', () => {
     const body = await res.json()
     expect(body.id).toBe(5)
     expect(body.clearedPantryItems).toEqual([])
+  })
+
+  it('accepts an amount at the maximum', async () => {
+    expect((await patch({ amount: MAX_LOG_AMOUNT })).status).toBe(200)
   })
 
   it('accepts a change to the slot alone', async () => {

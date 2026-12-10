@@ -12,6 +12,9 @@ export type PantryChange = {
   shortBy: number
 }
 
+/** The most one Food Log Entry amount may be (the amount column is numeric(10,2); macros scale from it). */
+export const MAX_LOG_AMOUNT = 1_000_000
+
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6
 
 /**
