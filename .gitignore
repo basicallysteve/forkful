@@ -28,6 +28,7 @@ backend/.env
 .env
 .env.local
 .env.production
+!apps/app/.env.production
 
 
 apps/web/data/usda/*

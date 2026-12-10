@@ -4,6 +4,8 @@ import { resetApiClient } from '@forkful/core/lib/api/client';
 
 import ProfileScreen from '../app/(tabs)/profile';
 
+jest.mock('@/lib/sentry', () => ({ sendTestSentryError: jest.fn() }));
+
 jest.mock('@/lib/auth', () => ({
   API_URL: 'https://eatforkful.test',
   useAuth: () => ({ signOut: jest.fn() }),
