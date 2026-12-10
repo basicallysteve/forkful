@@ -25,9 +25,9 @@ const me = {
   nutritionGoal: { calories: 2000, protein: null, carbs: null, fat: null, fiber: null },
 };
 
-function route(log: { status: number; body: unknown }) {
+function route(log: { status: number; body: unknown }, profile: { status: number; body: unknown } = { status: 200, body: me }) {
   fetchMock.mockImplementation(async (url: string) => {
-    const r = url.startsWith('/api/users/me') ? { status: 200, body: me } : log;
+    const r = url.startsWith('/api/users/me') ? profile : log;
     return { ok: r.status < 300, status: r.status, json: async () => r.body };
   });
 }
@@ -73,5 +73,32 @@ describe('daily log screen', () => {
     await render(<DailyLogScreen />);
     expect(await screen.findByText('Database is down')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Oatmeal')).toBeNull());
+  });
+
+  it('still shows the day\'s entries with plain totals when the profile fails', async () => {
+    route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [entry(1, 'Oatmeal', 'Breakfast', 300)] } }, { status: 500, body: { error: 'Profile down' } });
+    await render(<DailyLogScreen />);
+    expect(await screen.findByText('Oatmeal')).toBeTruthy();
+    expect(screen.getByText('300')).toBeTruthy();
+    expect(screen.queryByText('Profile down')).toBeNull();
+  });
+
+  it('fetches the profile once while stepping between days', async () => {
+    route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [] } });
+    const ui = <DailyLogScreen />;
+    const view = await render(ui);
+    await screen.findByText(/Nothing logged on Tue, Dec 8\./);
+    mockDate = '2026-12-09';
+    await view.rerender(ui);
+    await screen.findByText(/Nothing logged on Wed, Dec 9\./);
+    const profileCalls = fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/users/me'));
+    expect(profileCalls).toHaveLength(1);
+  });
+
+  it('shows friendly text, not transport text, when the request itself fails', async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed: Could not connect to the server.'));
+    await render(<DailyLogScreen />);
+    expect(await screen.findByText('Could not load this day\u2019s log. Check your connection and try again.')).toBeTruthy();
+    expect(screen.queryByText(/fetch failed/)).toBeNull();
   });
 });
