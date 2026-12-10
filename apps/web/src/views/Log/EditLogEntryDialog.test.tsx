@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import EditLogEntryDialog from './EditLogEntryDialog'
 import { ApiError } from '@forkful/core/lib/api/errors'
 import type { Food } from '@forkful/core/types/Food'
