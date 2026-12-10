@@ -3,7 +3,8 @@ import { createFoodLogEntry, createPreparedMealLogEntry, getDailyLog } from '@/l
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { isPositiveInteger } from '@forkful/core/utils/number'
-import { captureError, logInfo } from '@/lib/logger'
+import { logInfo } from '@/lib/logger'
+import { errorResponse, readJson } from '@/lib/http/errors'
 import { isValidLogDate } from '@forkful/core/utils/dateHelpers'
 import { parseEstimatedMacros } from '@forkful/core/utils/estimatedMacros'
 import type { Macros } from '@forkful/core/types/FoodLogEntry'
@@ -37,7 +38,9 @@ export async function POST(request: Request) {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const body: CreateBody = await request.json()
+  const parsed = await readJson<CreateBody>(request)
+  if (!parsed.ok) return parsed.response
+  const body = parsed.body
 
   // sourceType must agree with the id sent. The Log dialog omits it for Foods, so omitted means 'food'.
   const sourceType = body.sourceType ?? 'food'
@@ -124,33 +127,6 @@ export async function POST(request: Request) {
     logInfo('food log entry created', { foodId: body.foodId, productId: body.productId, unit: body.unit.trim() })
     return NextResponse.json(entry, { status: 201 })
   } catch (err) {
-    if (err instanceof Error && err.message === 'Food not found') {
-      return NextResponse.json({ error: 'Food not found' }, { status: 404 })
-    }
-    if (err instanceof Error && err.message === 'Recipe not found') {
-      return NextResponse.json({ error: 'Recipe not found' }, { status: 404 })
-    }
-    if (err instanceof Error && err.message === 'Product not found') {
-      return NextResponse.json({ error: 'Product not found' }, { status: 404 })
-    }
-    if (err instanceof Error && err.message === 'Pantry item not found') {
-      return NextResponse.json({ error: 'Pantry item not found' }, { status: 404 })
-    }
-    if (err instanceof Error && err.message === 'Pantry item does not match') {
-      return NextResponse.json({ error: 'That pantry item is not the food or product being logged' }, { status: 400 })
-    }
-    if (err instanceof Error && err.message === 'Unit not convertible to pantry item') {
-      return NextResponse.json({ error: "That unit cannot be converted to the pantry item's unit" }, { status: 400 })
-    }
-    if (err instanceof Error && err.message === 'Prepared meal has no servings made') {
-      return NextResponse.json({ error: 'This prepared meal has no servings made. Edit it in your pantry before logging it.' }, { status: 400 })
-    }
-    if (err instanceof Error && err.message === 'Estimate not allowed') {
-      return NextResponse.json({ error: 'Its nutrition is already computed, so it cannot be estimated' }, { status: 400 })
-    }
-    if (err instanceof Error && err.message === 'Invalid unit') {
-      return NextResponse.json({ error: 'Invalid unit' }, { status: 400 })
-    }
     // A user_id FK violation (Postgres 23503) means the session points at a user row that no longer
     // exists — a stale JWT after the account/DB was reseeded. Surface it as an auth problem with a
     // clear action, not a 500 that leaks the SQL.
@@ -161,8 +137,10 @@ export async function POST(request: Request) {
         { status: 401 }
       )
     }
-    // Never leak the raw query/driver message to the client; log server-side and return a clean 500.
-    captureError(err, { area: 'food-log', attributes: { foodId: body.foodId, productId: body.productId } })
-    return NextResponse.json({ error: 'Could not save the log entry. Please try again.' }, { status: 500 })
+    // Unknown errors are reported and answered with the approved wording; the raw driver message never reaches the client.
+    return errorResponse(err, 'food-log', {
+      fallbackMessage: 'Could not save the log entry. Please try again.',
+      attributes: { foodId: body.foodId, productId: body.productId },
+    })
   }
 }
