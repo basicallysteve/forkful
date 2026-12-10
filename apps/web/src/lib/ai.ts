@@ -1,3 +1,4 @@
+import 'server-only'
 import Anthropic from '@anthropic-ai/sdk'
 
 /** Thrown by any provider when billing credits / quota are exhausted. */

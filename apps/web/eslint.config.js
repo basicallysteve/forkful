@@ -20,5 +20,18 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  // Client code reaches the server only through API routes (ADR-0016, #649).
+  {
+    files: ['src/components/**/*.{ts,tsx}', 'src/views/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['@/lib/usda', '@/lib/pantry', '@/lib/openFoodFacts', '@/lib/ai'],
+          message: 'Server-only modules: call the API through @forkful/core/lib/api/* instead.',
+        }],
+      }],
+    },
+  },
   // The portable-code boundary (#493) now lives in packages/core/eslint.config.js (#652).
 ])

@@ -8,9 +8,9 @@
  * already-updated foods are skipped.
  *
  * Usage:
- *   bun --env-file .env.production scripts/backfill-usda-density.ts
- *   bun --env-file .env.production scripts/backfill-usda-density.ts --dry-run
- *   bun --env-file .env.production scripts/backfill-usda-density.ts --limit 50
+ *   bun --conditions=react-server --env-file .env.production scripts/backfill-usda-density.ts
+ *   bun --conditions=react-server --env-file .env.production scripts/backfill-usda-density.ts --dry-run
+ *   bun --conditions=react-server --env-file .env.production scripts/backfill-usda-density.ts --limit 50
  *
  * Rate: 1 request/second (3 600/hour — matches USDA API key limit).
  * Expected runtime for ~8 000 foods: ~2.5 hours.
