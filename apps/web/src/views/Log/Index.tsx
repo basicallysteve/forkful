@@ -8,7 +8,7 @@ import { Toast, type ToastMessage } from 'primereact/toast'
 import { useSwipeable } from 'react-swipeable'
 import { useFoodLogStore, sumMacros } from '@forkful/core/stores/foodLog'
 import { isUnauthorizedError } from '@forkful/core/lib/api/errors'
-import { apiFetchDailyLog, apiFetchLoggedDays, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry } from '@forkful/core/lib/api/foodLog'
+import { apiFetchDailyLog, apiFetchLoggedDays, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry, type UpdatedFoodLogEntry } from '@forkful/core/lib/api/foodLog'
 import { getTodayDateString, isValidLogDate, formatLogDay } from '@forkful/core/utils/dateHelpers'
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion'
 import { useIsMobile } from '@/hooks/useMediaQuery'
@@ -17,6 +17,7 @@ import { groupEntriesBySlot } from '@forkful/core/utils/mealSlots'
 import { hasNoComputedNutrition } from '@forkful/core/utils/nutritionStatus'
 import DateNavigator from '@/components/DateNavigator/DateNavigator'
 import LogFoodDialog from './LogFoodDialog'
+import EditLogEntryDialog from './EditLogEntryDialog'
 import NutritionStatusIcon from './NutritionStatusIcon'
 import { useUsedUpToast } from '@/hooks/useUsedUpToast'
 import { useLevelCheck } from '@/hooks/useLevelCheck'
@@ -37,13 +38,13 @@ const macroLine = (e: FoodLogEntry) =>
 // How long the Undo toast stays up after a delete. The delete itself is already saved (soft-deleted).
 const UNDO_WINDOW_MS = 6000
 
-// One Daily Log row. Below 720px a left swipe reveals Delete (it never deletes by itself; only tapping the
-// button does), like the Shopping List reveal; focusing the button also reveals it so keyboard users never need to swipe.
-// At wider widths the button is always visible. Extracted because useSwipeable is a hook.
-function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entry: FoodLogEntry, viaKeyboard: boolean) => void }) {
+// One Daily Log row. Below 720px a left swipe reveals Edit and Delete (neither acts by itself; only tapping a
+// button does), like the Shopping List reveal; focusing either button also reveals both so keyboard users never need to swipe.
+// At wider widths the buttons are always visible. Extracted because useSwipeable is a hook.
+function LogEntryRow({ entry, onEdit, onDelete }: { entry: FoodLogEntry; onEdit: (entry: FoodLogEntry) => void; onDelete: (entry: FoodLogEntry, viaKeyboard: boolean) => void }) {
   const [open, setOpen] = useState(false)
   const rowRef = useRef<HTMLLIElement | null>(null)
-  // A tap or click anywhere outside the open row hides its Delete button again.
+  // A tap or click anywhere outside the open row hides its buttons again.
   useEffect(() => {
     if (!open) return
     const onOutside = (event: Event) => {
@@ -53,7 +54,7 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
     return () => document.removeEventListener('pointerdown', onOutside)
   }, [open])
   const swipe = useSwipeable({
-    // A swipe only reveals Delete; the entry is deleted only by tapping the button.
+    // A swipe only reveals Edit and Delete; the entry is changed only by tapping a button.
     onSwipedLeft: () => setOpen(true),
     onSwipedRight: () => setOpen(false),
     delta: 40,
@@ -67,7 +68,7 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
       className={`daily-log-row${open ? ' is-open' : ''}`}
       // A horizontal swipe must not scroll the page; vertical scrolling still works.
       style={{ touchAction: 'pan-y' }}
-      // Focus leaving the row (Tab away) hides a Delete revealed by focus; focus moving onto the row's own button does not.
+      // Focus leaving the row (Tab away) hides buttons revealed by focus; focus moving onto the row's own buttons does not.
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false)
       }}
@@ -92,6 +93,16 @@ function LogEntryRow({ entry, onDelete }: { entry: FoodLogEntry; onDelete: (entr
       </div>
       <button
         type="button"
+        className="daily-log-row-edit"
+        aria-label={`Edit ${name}`}
+        onFocus={() => setOpen(true)}
+        onClick={() => onEdit(entry)}
+      >
+        <i className="pi pi-pencil" aria-hidden="true" />
+        <span className="daily-log-row-edit-label" aria-hidden="true">Edit</span>
+      </button>
+      <button
+        type="button"
         className="daily-log-row-delete"
         aria-label={`Delete ${name}`}
         data-entry-id={entry.id}
@@ -114,6 +125,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   const addEntry = useFoodLogStore((state) => state.addEntry)
   const removeEntry = useFoodLogStore((state) => state.removeEntry)
   const restoreEntry = useFoodLogStore((state) => state.restoreEntry)
+  const updateEntry = useFoodLogStore((state) => state.updateEntry)
   const isMobile = useIsMobile()
 
   const router = useRouter()
@@ -135,6 +147,8 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   const needsSignIn = settled === 'signin'
   // Whether the log dialog is open, and the Meal Slot it was launched from (null = no slot).
   const [dialog, setDialog] = useState<{ slot: string | null } | null>(null)
+  // The entry open in the edit dialog, or null.
+  const [editing, setEditing] = useState<FoodLogEntry | null>(null)
   // Meal sections are collapsible so the mobile stack stays scannable; all start expanded.
   const [collapsedMeals, setCollapsedMeals] = useState<Record<string, boolean>>({})
 
@@ -263,6 +277,15 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   const logLabel = otherDay === null ? '+ Log food' : `+ Log food to ${formatLogDay(otherDay)}`
   const showEntries = !loading && !needsSignIn && !fetchError
 
+  // An edit saved: the row updates in place, or leaves this day when its date moved. Pantry Items it used up
+  // and Fill Levels it changed are announced like after logging (the side effects stay out of the stored entry).
+  function handleEdited({ clearedPantryItems, levelChanges, ...saved }: UpdatedFoodLogEntry) {
+    if (saved.logDate !== viewed) removeEntry(saved.id)
+    else updateEntry(saved)
+    if (clearedPantryItems.length > 0) showUsedUp(clearedPantryItems)
+    if (levelChanges.length > 0) showLevelCheck(levelChanges)
+  }
+
   function handleLogged(entry: FoodLogEntry) {
     // The dialog works out the day at each write, so a log submitted after midnight lands on the new
     // day: follow it (the effect above reloads that day's log) instead of mixing days in the list.
@@ -365,7 +388,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
                     {rows.length > 0 && (
                       <ul className="daily-log-rows">
                         {rows.map((e) => (
-                          <LogEntryRow key={e.id} entry={e} onDelete={handleDelete} />
+                          <LogEntryRow key={e.id} entry={e} onEdit={setEditing} onDelete={handleDelete} />
                         ))}
                       </ul>
                     )}
@@ -396,6 +419,13 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
         onLogged={handleLogged}
         onPantryItemsCleared={showUsedUp}
         onLevelChanges={showLevelCheck}
+      />
+      <EditLogEntryDialog
+        entry={editing}
+        mealSlots={mealSlots}
+        onHide={() => setEditing(null)}
+        onSaved={handleEdited}
+        onDelete={(entry) => { setEditing(null); void handleDelete(entry) }}
       />
       {levelCheckDialog}
     </div>

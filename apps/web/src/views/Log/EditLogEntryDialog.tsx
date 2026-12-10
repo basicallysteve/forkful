@@ -1,0 +1,178 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { Dropdown } from 'primereact/dropdown'
+import Modal from '@/components/Modal/Modal'
+import QuantityInput from '@/components/QuantityInput/QuantityInput'
+import { apiUpdateFoodLogEntry, type UpdateFoodLogEntryData, type UpdatedFoodLogEntry } from '@forkful/core/lib/api/foodLog'
+import { describeSaveFailure } from '@forkful/core/lib/api/errors'
+import { formatLogDay, isValidLogDate } from '@forkful/core/utils/dateHelpers'
+import { getUnitLabel, allowedUnitsForFood } from '@forkful/core/utils/unitConversion'
+import { roundedMacrosFor } from '@forkful/core/utils/logEntryEdit'
+import { round2 } from '@forkful/core/utils/number'
+import type { FoodLogEntry, Macros } from '@forkful/core/types/FoodLogEntry'
+
+interface EditLogEntryDialogProps {
+  // The entry being edited; null keeps the dialog closed.
+  entry: FoodLogEntry | null
+  mealSlots: string[]
+  onHide: () => void
+  onSaved: (entry: UpdatedFoodLogEntry) => void
+  onDelete: (entry: FoodLogEntry) => void
+}
+
+// The Unit and Meal slot lists render in <body> so they float above the dialog (same as the Log dialog).
+const listParent = typeof document === 'undefined' ? undefined : document.body
+
+const MACRO_ROWS: { key: keyof Macros; label: string; unit: string }[] = [
+  { key: 'calories', label: 'Calories', unit: '' },
+  { key: 'protein', label: 'Protein', unit: ' g' },
+  { key: 'carbs', label: 'Carbs', unit: ' g' },
+  { key: 'fat', label: 'Fat', unit: ' g' },
+  { key: 'fiber', label: 'Fiber', unit: ' g' },
+]
+
+const amountText = (amount: number, unit: string | null) => `${round2(amount)}${unit ? ` ${unit}` : ''}`
+
+export default function EditLogEntryDialog({ entry, ...rest }: EditLogEntryDialogProps) {
+  // Keyed by entry so each edit starts from that entry's own values.
+  return entry ? <EditForm key={entry.id} entry={entry} {...rest} /> : null
+}
+
+function EditForm({ entry, mealSlots, onHide, onSaved, onDelete }: Omit<EditLogEntryDialogProps, 'entry'> & { entry: FoodLogEntry }) {
+  const name = entry.nameSnapshot ?? entry.food?.name ?? entry.product?.name ?? 'Deleted food'
+  // The live referent whose current nutrition a changed amount uses; null once it was soft-deleted (the
+  // entry stands on its snapshot) and for a Prepared Meal, whose servings are not recomputed here.
+  const source = entry.food ?? entry.product
+  const locked = source === null
+
+  const [amount, setAmount] = useState<number | null>(entry.amount)
+  const [unit, setUnit] = useState(entry.unit ?? '')
+  const [slot, setSlot] = useState(entry.mealSlot)
+  const [logDate, setLogDate] = useState(entry.logDate)
+  const [step, setStep] = useState<'edit' | 'confirm'>('edit')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const amountChanged = amount !== null && amount !== entry.amount
+  const unitChanged = unit !== (entry.unit ?? '')
+  const measureChanged = amountChanged || unitChanged
+  const changed = measureChanged || slot !== entry.mealSlot || logDate !== entry.logDate
+  const after = useMemo(
+    () => (source && amount !== null && measureChanged ? roundedMacrosFor(source, amount, unit) : null),
+    [source, amount, unit, measureChanged],
+  )
+  const unresolved = measureChanged && !locked && amount !== null && after === null
+  const canReview = changed && amount !== null && isValidLogDate(logDate) && !unresolved
+
+  const unitOptions = useMemo(() => {
+    const units = source ? allowedUnitsForFood(source) : []
+    return [...new Set([entry.unit ?? '', ...units])].filter(Boolean).map((u) => ({ label: getUnitLabel(u), value: u }))
+  }, [source, entry.unit])
+  const slotOptions = (mealSlots.includes(entry.mealSlot) ? mealSlots : [entry.mealSlot, ...mealSlots]).map((s) => ({ label: s, value: s }))
+
+  async function save() {
+    setSaving(true)
+    setError(null)
+    const data: UpdateFoodLogEntryData = {}
+    if (amountChanged) data.amount = amount!
+    if (unitChanged) data.unit = unit
+    if (slot !== entry.mealSlot) data.mealSlot = slot
+    if (logDate !== entry.logDate) data.logDate = logDate
+    try {
+      const saved = await apiUpdateFoodLogEntry(entry.id, data)
+      onSaved(saved)
+      onHide()
+    } catch (err) {
+      setError(describeSaveFailure(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Only a changed amount or unit asks for confirmation: slot and date never touch the macros.
+  const review = () => (measureChanged ? setStep('confirm') : save())
+
+  const subline = `Logged ${formatLogDay(entry.logDate)} · ${entry.mealSlot}${entry.pantryItemId != null ? ` · took ${amountText(entry.amount, entry.unit)} from Pantry` : ''}`
+
+  return (
+    <Modal
+      visible
+      onHide={onHide}
+      header={step === 'edit' ? 'Edit log entry' : 'Update this entry?'}
+      style={{ width: '460px', maxWidth: '100%' }}
+      className="log-food-dialog log-edit-dialog"
+      maskClassName="log-food-mask"
+    >
+      {step === 'edit' ? (
+        <div className="log-food-confirm">
+          <div>
+            <p className="log-food-selected">{name}</p>
+            <p className="log-food-take-note">{subline}</p>
+          </div>
+          <div className="log-food-fields">
+            <label className="log-field">
+              <span>Amount</span>
+              <QuantityInput value={amount} unit={unit} onChange={setAmount} disabled={locked} />
+            </label>
+            <label className="log-field">
+              <span>Unit</span>
+              <Dropdown value={unit} options={unitOptions} onChange={(e) => setUnit(e.value)} disabled={locked} appendTo={listParent} panelClassName="log-food-list-panel" />
+            </label>
+            <label className="log-field">
+              <span>Meal slot</span>
+              <Dropdown value={slot} options={slotOptions} onChange={(e) => setSlot(e.value)} scrollHeight="250px" appendTo={listParent} panelClassName="log-food-list-panel" />
+            </label>
+            <label className="log-field">
+              <span>Log date</span>
+              <input type="date" className="log-edit-date p-inputtext" value={logDate} onChange={(e) => setLogDate(e.target.value)} />
+            </label>
+          </div>
+          {locked ? (
+            <p className="log-food-take-note">
+              {entry.sourceType === 'prepared_meal'
+                ? "Amount can't be changed on a prepared meal entry. Slot, date and delete still work."
+                : "Amount can't be changed because this food was deleted. Slot, date and delete still work."}
+            </p>
+          ) : (
+            <p className="log-food-take-note">To change the food itself, delete this entry and log it again.</p>
+          )}
+          {unresolved && <p className="log-food-warning" role="status">We cannot calculate calories for this unit.</p>}
+          {error && <p className="daily-log-error" role="alert">{error}</p>}
+          <div className="log-food-actions log-edit-actions">
+            <button type="button" className="log-edit-delete" onClick={() => onDelete(entry)} disabled={saving}>Delete</button>
+            <button type="button" className="log-food-cancel" onClick={onHide} disabled={saving}>Cancel</button>
+            <button type="button" className="log-food-submit" onClick={review} disabled={!canReview || saving}>
+              {saving ? 'Saving…' : 'Review changes'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="log-food-confirm">
+          <div>
+            <p className="log-food-selected">{`${name} · ${amountText(entry.amount, entry.unit)} → ${amountText(amount!, unit)}`}</p>
+            <p className="log-food-take-note">New macros use the food&apos;s current nutrition.</p>
+          </div>
+          <table className="log-edit-macros">
+            <thead>
+              <tr><th scope="col"><span className="log-edit-sr-only">Macro</span></th><th scope="col">Before</th><th scope="col">After</th></tr>
+            </thead>
+            <tbody>
+              {MACRO_ROWS.map(({ key, label, unit: suffix }) => (
+                <tr key={key}>
+                  <th scope="row">{label}</th>
+                  <td>{`${entry[key]}${suffix}`}</td>
+                  <td className={after && after[key] !== entry[key] ? 'log-edit-macros-changed' : undefined}>{`${after?.[key] ?? 0}${suffix}`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {error && <p className="daily-log-error" role="alert">{error}</p>}
+          <div className="log-food-actions">
+            <button type="button" className="log-food-cancel" onClick={() => { setError(null); setStep('edit') }} disabled={saving}>Back</button>
+            <button type="button" className="log-food-submit" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  )
+}

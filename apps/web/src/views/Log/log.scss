@@ -183,7 +183,8 @@
       min-width: 0;
     }
 
-    // Wide screens: an always-visible icon button at the row's end.
+    // Wide screens: always-visible icon buttons at the row's end (Edit, then Delete).
+    .daily-log-row-edit,
     .daily-log-row-delete {
       flex: 0 0 auto;
       width: 36px;
@@ -197,25 +198,39 @@
       color: var(--fork-danger-text, var(--fork-muted));
       cursor: pointer;
 
-      &:hover {
-        background: var(--fork-danger-solid);
-        color: var(--fork-on-solid);
-      }
-
       &:focus-visible {
         outline: 2px solid var(--fork-accent);
         outline-offset: 2px;
       }
     }
 
+    .daily-log-row-edit {
+      color: var(--fork-accent-text);
+
+      &:hover {
+        background: var(--fork-accent-solid);
+        color: var(--fork-on-solid);
+      }
+    }
+
+    .daily-log-row-delete {
+      color: var(--fork-danger-text, var(--fork-muted));
+
+      &:hover {
+        background: var(--fork-danger-solid);
+        color: var(--fork-on-solid);
+      }
+    }
+
     // Wide screens hide the text label; only the icon shows.
+    .daily-log-row-edit-label,
     .daily-log-row-delete-label {
       display: none;
     }
 
     // Below 720px (the Shopping List cutoff) a left swipe (or keyboard focus) slides the row content left by
-    // the button's width. The red button is full height, flush with the row's right edge, and sits beside the
-    // content (parked off-screen until open), so it covers nothing.
+    // the two buttons' width. The green Edit and red Delete buttons are full height, flush with the row's right
+    // edge, and sit beside the content (parked off-screen until open), so they cover nothing.
     @media (max-width: 720px) {
       .daily-log-row {
         overflow: hidden;
@@ -227,6 +242,7 @@
         transition: padding-right 0.2s ease;
       }
 
+      .daily-log-row-edit,
       .daily-log-row-delete {
         position: absolute;
         top: 0;
@@ -239,22 +255,32 @@
         padding: 0;
         border: none;
         border-radius: 0;
-        background: var(--fork-danger-solid);
         color: var(--fork-on-solid);
-        transform: translateX(100%);
+        transform: translateX(200%);
         transition: transform 0.2s ease;
       }
 
+      .daily-log-row-delete {
+        background: var(--fork-danger-solid);
+      }
+
+      .daily-log-row-edit {
+        right: 72px;
+        background: var(--fork-accent-solid);
+        color: var(--fork-on-solid);
+      }
+
+      .daily-log-row-edit-label,
       .daily-log-row-delete-label {
         display: block;
         font-size: 12px;
         font-weight: 600;
       }
 
-      // Open: the content area shrinks to end 12px before the 72px button. The name and macros wrap inside the
+      // Open: the content area shrinks to end 12px before the two 72px buttons. The name and macros wrap inside the
       // narrower space (no ellipsis), so the row grows as needed and the button stretches with it.
       .daily-log-row.is-open .daily-log-row-content {
-        padding-right: 84px;
+        padding-right: 156px;
       }
 
       // The name takes the full narrowed width and wraps (no ellipsis); amount and kcal drop to the line below.
@@ -267,17 +293,20 @@
       }
 
       // Inset focus ring: the row clips overflow, so an outside outline would be cut off.
+      .daily-log-row-edit:focus-visible,
       .daily-log-row-delete:focus-visible {
         outline: 2px solid var(--fork-on-solid);
         outline-offset: -4px;
       }
 
+      .daily-log-row.is-open .daily-log-row-edit,
       .daily-log-row.is-open .daily-log-row-delete {
         transform: translateX(0);
       }
 
       @media (prefers-reduced-motion: reduce) {
         .daily-log-row-content,
+        .daily-log-row-edit,
         .daily-log-row-delete {
           transition: none;
         }
@@ -798,6 +827,81 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+  }
+
+  // Edit dialog (#261): Delete sits at the start, Cancel and Review changes at the end.
+  .log-edit-actions {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .log-edit-delete {
+    margin-right: auto;
+    border: none;
+    background: transparent;
+    color: var(--fork-danger-text);
+    padding: 9px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+
+  .log-food-fields .log-field .log-edit-date {
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 14px;
+    padding: 10px 12px;
+    color: var(--fork-text);
+
+    @media (pointer: coarse) {
+      font-size: 16px;
+    }
+  }
+
+  .log-edit-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  // Before and after macros on the confirm step; changed values stand out in the warning colour.
+  .log-edit-macros {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    color: var(--fork-text);
+
+    th,
+    td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--fork-border);
+      text-align: right;
+      font-weight: 400;
+    }
+
+    th[scope='row'] {
+      text-align: left;
+    }
+
+    thead th {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fork-muted);
+    }
+
+    .log-edit-macros-changed {
+      font-weight: 700;
+      color: var(--fork-warning-text);
+    }
   }
 
   @media (max-height: 600px) {
