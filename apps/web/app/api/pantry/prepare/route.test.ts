@@ -3,6 +3,7 @@ import { POST } from './route'
 import { getSessionUser } from '@/lib/auth'
 import { createPreparedMeal } from '@/lib/pantry'
 import { captureError } from '@/lib/logger'
+import { DomainError } from '@/lib/http/errors'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
 vi.mock('@/lib/pantry', () => ({ createPreparedMeal: vi.fn(), getIngredientPantryMatches: vi.fn() }))
@@ -49,7 +50,7 @@ describe('POST /api/pantry/prepare (characterization)', () => {
   })
 
   it('maps "Recipe not found" to 404', async () => {
-    (createPreparedMeal as Mock).mockRejectedValue(new Error('Recipe not found'))
+    (createPreparedMeal as Mock).mockRejectedValue(new DomainError('not_found', 'Recipe not found'))
     const res = await post()
     expect(res.status).toBe(404)
     expect(await res.json()).toEqual({ error: 'Recipe not found' })

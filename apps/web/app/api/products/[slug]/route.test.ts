@@ -3,6 +3,7 @@ import { DELETE, PUT } from './route'
 import { getSessionUser, isAdmin } from '@/lib/auth'
 import { getProductBySlug, updateProduct, deleteProduct } from '@/lib/products'
 import { captureError } from '@/lib/logger'
+import { DomainError } from '@/lib/http/errors'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn(), isAdmin: vi.fn() }))
 vi.mock('@/lib/products', () => ({ getProductBySlug: vi.fn(), updateProduct: vi.fn(), deleteProduct: vi.fn() }))
@@ -26,7 +27,7 @@ describe('/api/products/[slug] errors (characterization)', () => {
   })
 
   it('DELETE returns 409 with the library message when the product is in a pantry', async () => {
-    (deleteProduct as Mock).mockRejectedValue(new Error('Cannot delete a product that is currently in the pantry'))
+    (deleteProduct as Mock).mockRejectedValue(new DomainError('conflict', 'Cannot delete a product that is currently in the pantry'))
     const res = await DELETE(req('DELETE'), ctx)
     expect(res.status).toBe(409)
     expect(await res.json()).toEqual({ error: 'Cannot delete a product that is currently in the pantry' })

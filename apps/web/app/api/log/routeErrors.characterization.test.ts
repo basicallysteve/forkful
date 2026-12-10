@@ -3,6 +3,7 @@ import { POST } from './route'
 import { getSessionUser } from '@/lib/auth'
 import { createFoodLogEntry } from '@/lib/foodLog'
 import { captureError } from '@/lib/logger'
+import { DomainError, type DomainErrorKind } from '@/lib/http/errors'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
 vi.mock('@/lib/foodLog', () => ({ createFoodLogEntry: vi.fn(), createPreparedMealLogEntry: vi.fn(), getDailyLog: vi.fn() }))
@@ -35,7 +36,8 @@ describe('POST /api/log error responses (characterization)', () => {
     ['Estimate not allowed', 400, 'Its nutrition is already computed, so it cannot be estimated'],
     ['Invalid unit', 400, 'Invalid unit'],
   ])('maps the library error "%s" to %i with its approved wording', async (message, status, error) => {
-    (createFoodLogEntry as Mock).mockRejectedValue(new Error(message))
+    const kind: DomainErrorKind = status === 404 ? 'not_found' : 'invalid';
+    (createFoodLogEntry as Mock).mockRejectedValue(new DomainError(kind, error, { message }))
     const res = await post()
     expect(res.status).toBe(status)
     expect(await res.json()).toEqual({ error })
