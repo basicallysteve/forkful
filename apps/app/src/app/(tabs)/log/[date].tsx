@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { ApiError, errorMessageFor } from '@forkful/core/lib/api/errors';
 import { apiFetchDailyLog } from '@forkful/core/lib/api/foodLog';
 import { apiFetchMe } from '@forkful/core/lib/api/users';
@@ -20,6 +20,67 @@ const MACRO_FIELDS: readonly { key: keyof Macros; label: string; unit: string }[
   { key: 'fat', label: 'Fat', unit: 'g' },
   { key: 'fiber', label: 'Fiber', unit: 'g' },
 ];
+
+type MacroField = (typeof MACRO_FIELDS)[number];
+
+// One macro card is visible at a time and swipes sideways, as the web Daily Log does on mobile. Unlike web
+// there is no wrap from the last card to the first (`circular`); the dots reach any card in one tap.
+function TotalsCarousel({ total, goal }: { total: Macros; goal: NutritionGoal | null }) {
+  const listRef = useRef<FlatList<MacroField>>(null);
+  const [width, setWidth] = useState(0);
+  const [index, setIndex] = useState(0);
+  const select = (i: number) => {
+    setIndex(i);
+    listRef.current?.scrollToOffset({ offset: i * width, animated: true });
+  };
+  const onSettle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const w = e.nativeEvent.layoutMeasurement?.width || width;
+    if (w > 0) setIndex(Math.max(0, Math.min(MACRO_FIELDS.length - 1, Math.round(e.nativeEvent.contentOffset.x / w))));
+  };
+  return (
+    <View className="mb-4">
+      <FlatList
+        ref={listRef}
+        testID="totals-carousel"
+        data={MACRO_FIELDS as MacroField[]}
+        keyExtractor={(m) => m.key}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        onMomentumScrollEnd={onSettle}
+        renderItem={({ item: m }) => {
+          const goalValue = goal?.[m.key];
+          const unit = m.unit || (m.key === 'calories' ? 'kcal' : '');
+          const label = goalValue == null ? `${m.label} ${total[m.key]} ${unit}` : `${m.label} ${total[m.key]} of ${goalValue} ${unit}`;
+          return (
+            <View accessible accessibilityLabel={label.trim()} style={width > 0 ? { width } : undefined} className="items-center py-2">
+              <Text className="text-lg font-semibold text-fork-text">
+                {goalValue == null ? `${total[m.key]}${m.unit}` : `${total[m.key]}${m.unit} / ${goalValue}${m.unit}`}
+              </Text>
+              <Text className="text-sm text-fork-muted">{m.label}</Text>
+            </View>
+          );
+        }}
+      />
+      <View className="flex-row justify-center">
+        {MACRO_FIELDS.map((m, i) => (
+          <Pressable
+            key={m.key}
+            accessibilityRole="button"
+            accessibilityLabel={`Show ${m.label}`}
+            accessibilityState={{ selected: i === index }}
+            hitSlop={8}
+            className="p-2"
+            onPress={() => select(i)}
+          >
+            <View className={`h-2 w-2 rounded-full ${i === index ? 'bg-fork-accent-solid' : 'bg-fork-border'}`} />
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 type Loaded = { day: string; error?: string };
 type Profile = { mealSlots: string[]; goal: NutritionGoal | null };
@@ -120,19 +181,7 @@ export default function DailyLogScreen() {
       {failure !== null && <Text accessibilityRole="alert" className="text-fork-danger-text">{failure}</Text>}
       {ready && (
         <>
-          <View className="mb-4 flex-row flex-wrap">
-            {MACRO_FIELDS.map((m) => {
-              const goal = profile.goal?.[m.key];
-              return (
-                <View key={m.key} className="mb-2 w-1/2">
-                  <Text className="text-lg font-semibold text-fork-text">
-                    {goal == null ? `${total[m.key]}${m.unit}` : `${total[m.key]}${m.unit} / ${goal}${m.unit}`}
-                  </Text>
-                  <Text className="text-sm text-fork-muted">{m.label}</Text>
-                </View>
-              );
-            })}
-          </View>
+          <TotalsCarousel total={total} goal={profile.goal} />
           {entries.length === 0 && (
             <Text className="mb-3 text-fork-muted">
               {isToday ? 'Nothing logged yet today.' : `Nothing logged on ${formatLogDay(viewed)}.`}
