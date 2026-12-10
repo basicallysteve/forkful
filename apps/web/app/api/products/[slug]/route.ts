@@ -3,6 +3,7 @@ import { getProductBySlug, updateProduct, deleteProduct } from '@/lib/products'
 import { getSessionUser, isAdmin } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { foodErrorResponse } from '@/lib/foodApiGuards'
+import { errorResponse, readJson } from '@/lib/http/errors'
 
 export async function GET(
   _request: NextRequest,
@@ -23,7 +24,9 @@ export async function PUT(
   const { slug } = await params
   const existing = await getProductBySlug(slug)
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const body = await request.json()
+  const parsed = await readJson<Record<string, unknown>>(request)
+  if (!parsed.ok) return parsed.response
+  const body = parsed.body
   try {
     const updated = await taskRunner.run(() => updateProduct(existing.id, body), 'product.update')
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -31,7 +34,7 @@ export async function PUT(
   } catch (err) {
     const invalid = foodErrorResponse(err)
     if (invalid) return invalid
-    throw err
+    return errorResponse(err, 'products')
   }
 }
 
@@ -49,10 +52,7 @@ export async function DELETE(
   try {
     await taskRunner.run(() => deleteProduct(existing.id), 'product.delete')
   } catch (err) {
-    if (err instanceof Error && err.message.includes('pantry')) {
-      return NextResponse.json({ error: err.message }, { status: 409 })
-    }
-    throw err
+    return errorResponse(err, 'products')
   }
   return new NextResponse(null, { status: 204 })
 }

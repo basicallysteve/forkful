@@ -10,6 +10,7 @@ import { suggestPantryDeduction } from '@forkful/core/utils/pantryDeduction'
 import { mapFood, mapProduct, parseMeasurements } from '@/lib/foodMappers'
 import type { PantryGapStock } from '@forkful/core/utils/pantryGap'
 import { estimateForLevel, FillLevelRequestError, levelChangeAfterUse, levelOneDown } from '@forkful/core/utils/fillLevel'
+import { DomainError } from '@/lib/http/errors'
 
 const EXPIRING_SOON_THRESHOLD_DAYS = 7
 
@@ -587,7 +588,7 @@ export async function createPreparedMeal({
       or(eq(recipes.userId, userId), eq(recipes.isPublic, 1)),
     ))
 
-  if (!recipe) throw new Error('Recipe not found')
+  if (!recipe) throw new DomainError('not_found', 'Recipe not found')
 
   const item = await createPantryItem({
     userId,

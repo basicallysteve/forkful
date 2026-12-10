@@ -18,6 +18,7 @@ import { macrosFor } from '@forkful/core/utils/foodNutrition'
 import { ZERO_MACROS, sumMacros } from '@forkful/core/utils/macros'
 import { round2 } from '@forkful/core/utils/number'
 import { preparedMealServingMacros } from '@forkful/core/utils/preparedMealNutrition'
+import { DomainError } from '@/lib/http/errors'
 
 function mapEntry(row: typeof foodLogEntries.$inferSelect, food: Food | null, product: Product | null = null): FoodLogEntry {
   return {
@@ -89,14 +90,14 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
       .select()
       .from(products)
       .where(and(eq(products.id, data.productId), isNull(products.dateDeleted)))
-    if (!productRow) throw new Error('Product not found')
+    if (!productRow) throw new DomainError('not_found', 'Product not found')
     product = mapProduct(productRow)
   } else {
     const [foodRow] = await db
       .select()
       .from(foods)
       .where(and(eq(foods.id, data.foodId!), isNull(foods.dateDeleted)))
-    if (!foodRow) throw new Error('Food not found')
+    if (!foodRow) throw new DomainError('not_found', 'Food not found')
     food = mapFood(foodRow)
   }
   const source = (product ?? food)!
@@ -106,12 +107,12 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
   const allowed = allowedUnitsForFood(source)
   // Taking from a Pantry Item also accepts the units that convert to its unit; that is checked below.
   if (data.pantryItemId == null && allowed.length > 0 && !allowed.includes(data.unit)) {
-    throw new Error('Invalid unit')
+    throw new DomainError('invalid', 'Invalid unit')
   }
 
   // Complete when the amount resolves to the source's serving unit; an estimate is only for the rest.
   const computable = macrosFor(source, data.amount, data.unit) !== null
-  if (data.estimatedMacros && computable) throw new Error('Estimate not allowed')
+  if (data.estimatedMacros && computable) throw new DomainError('invalid', 'Its nutrition is already computed, so it cannot be estimated', { message: 'Estimate not allowed' })
   const macros = data.estimatedMacros ?? computeFrozenMacros(source, data.amount, data.unit)
   const nutritionStatus = computable ? 'complete' : data.estimatedMacros ? 'estimated' : 'incomplete'
 
@@ -129,16 +130,16 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
           eq(pantryItems.userId, data.userId),
           isNull(pantryItems.dateDeleted),
         ))
-      if (!item) throw new Error('Pantry item not found')
+      if (!item) throw new DomainError('not_found', 'Pantry item not found')
       const matches = product ? item.productId === product.id : item.foodId === food!.id
-      if (!matches) throw new Error('Pantry item does not match')
+      if (!matches) throw new DomainError('invalid', 'That pantry item is not the food or product being logged', { message: 'Pantry item does not match' })
       if (!allowed.includes(data.unit) && !(item.currentSizeUnit && unitsForPantryItem(source, item.currentSizeUnit).includes(data.unit))) {
-        throw new Error('Invalid unit')
+        throw new DomainError('invalid', 'Invalid unit')
       }
       const converted = item.currentSizeUnit
         ? convertFoodAmount(source, data.amount, data.unit, item.currentSizeUnit)
         : null
-      if (converted === null) throw new Error('Unit not convertible to pantry item')
+      if (converted === null) throw new DomainError('invalid', "That unit cannot be converted to the pantry item's unit", { message: 'Unit not convertible to pantry item' })
       const before = await readFillLevelItems(tx, data.userId, [item.id])
       // Atomic floor at 0: a short pantry is allowed and is not recorded (ADR-0025 amendment).
       await tx
@@ -199,7 +200,7 @@ export type CreatePreparedMealLogEntryData = {
  * touched, and the deduction is not stored on the entry.
  */
 export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {
-  if (data.unit !== 'serving') throw new Error('Invalid unit')
+  if (data.unit !== 'serving') throw new DomainError('invalid', 'Invalid unit')
   let clearedPantryItems: ClearedPantryItem[] = []
   const row = await db.transaction(async (tx) => {
     const [item] = await tx
@@ -211,14 +212,14 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
         eq(pantryItems.sourceType, 'recipe'),
         isNull(pantryItems.dateDeleted),
       ))
-    if (!item) throw new Error('Pantry item not found')
-    if (item.recipeId == null) throw new Error('Recipe not found')
+    if (!item) throw new DomainError('not_found', 'Pantry item not found')
+    if (item.recipeId == null) throw new DomainError('not_found', 'Recipe not found')
     // Without a positive servings made there is no per-serving size: refuse rather than log 0 kcal.
-    if (!(Number(item.originalSizeAmount) > 0)) throw new Error('Prepared meal has no servings made')
+    if (!(Number(item.originalSizeAmount) > 0)) throw new DomainError('invalid', 'This prepared meal has no servings made. Edit it in your pantry before logging it.', { message: 'Prepared meal has no servings made' })
     const totals = await loadRecipeTotals([item.recipeId])
     const recipeTotal = totals.get(item.recipeId)
-    if (!recipeTotal) throw new Error('Recipe not found')
-    if (data.estimatedMacros && recipeTotal.nutritionComplete) throw new Error('Estimate not allowed')
+    if (!recipeTotal) throw new DomainError('not_found', 'Recipe not found')
+    if (data.estimatedMacros && recipeTotal.nutritionComplete) throw new DomainError('invalid', 'Its nutrition is already computed, so it cannot be estimated', { message: 'Estimate not allowed' })
     const macros = data.estimatedMacros ?? preparedMealServingMacros(recipeTotal.total, Number(item.originalSizeAmount), data.amount)
 
     await tx
