@@ -89,6 +89,16 @@ describe('updateFoodLogEntry (integration)', () => {
     expect(updated.nutritionStatus).toBe('complete')
   })
 
+  it('refuses an amount whose macros would overflow the column, as invalid and not a database error', async () => {
+    const userId = await user('big')
+    const food = await makeFood()
+    const entry = await log(userId, food.id)
+
+    await expect(updateFoodLogEntry({ id: entry.id, userId, amount: 90000, unit: 'kg' })).rejects.toMatchObject({ kind: 'invalid' })
+    const { rows } = await pool.query('SELECT amount FROM food_log_entries WHERE id = $1', [entry.id])
+    expect(Number(rows[0].amount)).toBe(200)
+  })
+
   it('accepts a changed unit and rejects one the food does not offer, changing nothing', async () => {
     const userId = await user('c')
     const food = await makeFood()
