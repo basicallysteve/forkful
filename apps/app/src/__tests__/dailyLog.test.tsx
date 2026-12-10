@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetFoodLogStore } from '@forkful/core/stores/foodLog';
@@ -96,10 +97,13 @@ describe('daily log screen', () => {
   });
 
   it('shows friendly text, not transport text, when the request itself fails', async () => {
-    fetchMock.mockRejectedValue(new TypeError('fetch failed: Could not connect to the server.'));
+    // Expo's native fetch rejects with a FetchError (an Error named 'FetchError'), not a TypeError.
+    const fetchError = new Error('Could not connect to the server.');
+    fetchError.name = 'FetchError';
+    fetchMock.mockRejectedValue(fetchError);
     await render(<DailyLogScreen />);
     expect(await screen.findByText('Could not load this day\u2019s log. Check your connection and try again.')).toBeTruthy();
-    expect(screen.queryByText(/fetch failed/)).toBeNull();
+    expect(screen.queryByText(/Could not connect/)).toBeNull();
   });
 
   describe('totals carousel', () => {
@@ -129,6 +133,7 @@ describe('daily log screen', () => {
       await screen.findByText('Oatmeal');
       expect(screen.getAllByRole('button', { name: /^Show / })).toHaveLength(5);
       expect(screen.getByRole('button', { name: 'Show Calories' })).toBeSelected();
+      await fireEvent(screen.getByTestId('totals-carousel'), 'layout', { nativeEvent: { layout: { width: 300, height: 60, x: 0, y: 0 } } });
       await fireEvent.press(screen.getByRole('button', { name: 'Show Protein' }));
       expect(screen.getByRole('button', { name: 'Show Protein' })).toBeSelected();
       expect(screen.getByRole('button', { name: 'Show Calories' })).not.toBeSelected();
@@ -142,6 +147,78 @@ describe('daily log screen', () => {
       await fireEvent(list, 'layout', { nativeEvent: { layout: { width: 300, height: 60, x: 0, y: 0 } } });
       await fireEvent(list, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 600, y: 0 }, layoutMeasurement: { width: 300, height: 60 }, contentSize: { width: 1500, height: 60 } } });
       expect(screen.getByRole('button', { name: 'Show Carbs' })).toBeSelected();
+    });
+
+    describe('goal progress', () => {
+      const goalMe = (nutritionGoal: object) => ({ ...me, nutritionGoal });
+      // Day totals: 750 kcal, 20g protein, 40g carbs, 10g fat, 6g fiber.
+      const withGoals = async (goal: object) => {
+        route({ status: 200, body: day }, { status: 200, body: goalMe(goal) });
+        await render(<DailyLogScreen />);
+        await screen.findByText('Oatmeal');
+      };
+      const fill = (k: string) => screen.getByTestId(`progress-fill-${k}`);
+
+      it('shows a bar filled to total over goal and how much is left, in the label too', async () => {
+        await withGoals({ calories: 3000, protein: null, carbs: null, fat: null, fiber: null });
+        expect(fill('calories').props.style).toMatchObject({ width: '25%' });
+        expect(screen.getByText('Calories · 2250 left')).toBeTruthy();
+        expect(screen.getByLabelText('Calories 750 of 3000 kcal, 2250 left')).toBeTruthy();
+      });
+
+      it('has no bar, and no left or over text, for a macro without a goal', async () => {
+        await withGoals({ calories: 3000, protein: null, carbs: null, fat: null, fiber: null });
+        expect(screen.queryByTestId('progress-fill-protein')).toBeNull();
+        expect(screen.queryByText(/Protein ·/)).toBeNull();
+      });
+
+      it('has no bars when the profile fails', async () => {
+        route({ status: 200, body: day }, { status: 500, body: { error: 'down' } });
+        await render(<DailyLogScreen />);
+        await screen.findByText('Oatmeal');
+        expect(screen.queryByTestId('progress-fill-calories')).toBeNull();
+      });
+
+      it('caps the fill at 100% and says how much is over, with the unit', async () => {
+        await withGoals({ calories: 450, protein: 8, carbs: null, fat: null, fiber: null });
+        expect(fill('calories').props.style).toMatchObject({ width: '100%' });
+        expect(screen.getByText('Calories · 300 over')).toBeTruthy();
+        expect(screen.getByText('Protein · 12g over')).toBeTruthy();
+        expect(screen.getByLabelText('Calories 750 of 450 kcal, 300 over')).toBeTruthy();
+      });
+
+      it('turns amber over goal for Calories and Fat only', async () => {
+        await withGoals({ calories: 450, protein: 8, carbs: 30, fat: 4, fiber: 2 });
+        expect(fill('calories').props.className).toContain('bg-fork-warning');
+        expect(fill('fat').props.className).toContain('bg-fork-warning');
+        for (const k of ['protein', 'carbs', 'fiber']) expect(fill(k).props.className).toContain('bg-fork-accent-text');
+      });
+
+      it('stays accent while under goal', async () => {
+        await withGoals({ calories: 3000, protein: null, carbs: null, fat: null, fiber: null });
+        expect(fill('calories').props.className).toContain('bg-fork-accent-text');
+      });
+    });
+
+    it('draws the selected dot as a wider accent pill and gives every dot a 44pt touch target', async () => {
+      route({ status: 200, body: day });
+      await render(<DailyLogScreen />);
+      await screen.findByText('Oatmeal');
+      const dot = screen.getByTestId('totals-dot-calories');
+      expect(dot.props.className).toContain('bg-fork-accent-text');
+      expect(dot.props.className).toContain('w-5');
+      expect(screen.getByTestId('totals-dot-protein').props.className).toContain('bg-fork-border');
+      expect(screen.getByTestId('totals-dot-protein').props.className).toContain('w-2');
+      const flat = (id: string) => StyleSheet.flatten(screen.getByRole('button', { name: id }).props.style);
+      expect(flat('Show Protein')).toMatchObject({ minWidth: 44, minHeight: 44 });
+    });
+
+    it('does not move the selected dot when tapped before the list has a width', async () => {
+      route({ status: 200, body: day });
+      await render(<DailyLogScreen />);
+      await screen.findByText('Oatmeal');
+      await fireEvent.press(screen.getByRole('button', { name: 'Show Fat' }));
+      expect(screen.getByRole('button', { name: 'Show Calories' })).toBeSelected();
     });
   });
 });

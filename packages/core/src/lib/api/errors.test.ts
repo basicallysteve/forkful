@@ -88,8 +88,29 @@ describe('isUnauthorizedError', () => {
   })
 })
 
+// Expo's native fetch rejects with `FetchError extends Error` (name 'FetchError'), not a TypeError.
+class FetchError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'FetchError'
+  }
+}
+
 describe('apiFetch', () => {
   afterEach(() => vi.restoreAllMocks())
+
+  it('turns an Expo FetchError into an ApiError of kind network', async () => {
+    global.fetch = vi.fn().mockRejectedValue(new FetchError('Could not connect to the server.'))
+    const err = await apiFetch('/api/x').catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err.kind).toBe('network')
+  })
+
+  it('leaves other plain Errors unclassified', async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error('boom'))
+    const err = await apiFetch('/api/x').catch((e) => e)
+    expect(err).not.toBeInstanceOf(ApiError)
+  })
 
   it('turns a network TypeError into an ApiError of kind network', async () => {
     global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
@@ -117,6 +138,7 @@ describe('errorMessageFor', () => {
     ['5xx', api(500, 'server'), 'Could not save this recipe because something went wrong on our side. Please try again in a moment.'],
     ['network', api(0, 'network'), 'Could not save this recipe. Check your connection and try again.'],
     ['a raw network TypeError', new TypeError('Failed to fetch'), 'Could not save this recipe. Check your connection and try again.'],
+    ['an Expo FetchError', new FetchError('Could not connect to the server.'), 'Could not save this recipe. Check your connection and try again.'],
     ['a legacy UnauthorizedError', new UnauthorizedError(), 'Please sign in to save this recipe.'],
     ['an unknown error', new Error('boom'), 'Could not save this recipe. Please try again.'],
     ['a non-error value', 'nope', 'Could not save this recipe. Please try again.'],
