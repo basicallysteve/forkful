@@ -101,4 +101,47 @@ describe('daily log screen', () => {
     expect(await screen.findByText('Could not load this day\u2019s log. Check your connection and try again.')).toBeTruthy();
     expect(screen.queryByText(/fetch failed/)).toBeNull();
   });
+
+  describe('totals carousel', () => {
+    const day = { logDate: '2026-12-08', total: {}, entries: [entry(1, 'Oatmeal', 'Breakfast', 300), entry(2, 'Chicken salad', 'Lunch', 450)] };
+
+    it('has one accessible card per macro in order, with the goal in the label when set', async () => {
+      route({ status: 200, body: day });
+      await render(<DailyLogScreen />);
+      await screen.findByText('Oatmeal');
+      expect(screen.getByLabelText('Calories 750 of 2000 kcal')).toBeTruthy();
+      expect(screen.getByLabelText('Protein 20 g')).toBeTruthy();
+      expect(screen.getByLabelText('Carbs 40 g')).toBeTruthy();
+      expect(screen.getByLabelText('Fat 10 g')).toBeTruthy();
+      expect(screen.getByLabelText('Fiber 6 g')).toBeTruthy();
+    });
+
+    it('falls back to plain labels when the profile fails', async () => {
+      route({ status: 200, body: day }, { status: 500, body: { error: 'down' } });
+      await render(<DailyLogScreen />);
+      await screen.findByText('Oatmeal');
+      expect(screen.getByLabelText('Calories 750 kcal')).toBeTruthy();
+    });
+
+    it('shows a dot button per card with the first selected, and tapping a dot selects that card', async () => {
+      route({ status: 200, body: day });
+      await render(<DailyLogScreen />);
+      await screen.findByText('Oatmeal');
+      expect(screen.getAllByRole('button', { name: /^Show / })).toHaveLength(5);
+      expect(screen.getByRole('button', { name: 'Show Calories' })).toBeSelected();
+      await fireEvent.press(screen.getByRole('button', { name: 'Show Protein' }));
+      expect(screen.getByRole('button', { name: 'Show Protein' })).toBeSelected();
+      expect(screen.getByRole('button', { name: 'Show Calories' })).not.toBeSelected();
+    });
+
+    it('moves the selected dot when the user swipes to another card', async () => {
+      route({ status: 200, body: day });
+      await render(<DailyLogScreen />);
+      await screen.findByText('Oatmeal');
+      const list = screen.getByTestId('totals-carousel');
+      await fireEvent(list, 'layout', { nativeEvent: { layout: { width: 300, height: 60, x: 0, y: 0 } } });
+      await fireEvent(list, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 600, y: 0 }, layoutMeasurement: { width: 300, height: 60 }, contentSize: { width: 1500, height: 60 } } });
+      expect(screen.getByRole('button', { name: 'Show Carbs' })).toBeSelected();
+    });
+  });
 });
