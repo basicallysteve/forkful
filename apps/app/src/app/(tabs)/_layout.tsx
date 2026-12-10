@@ -30,6 +30,8 @@ export default function TabsLayout() {
       )}
       <Tabs
         screenOptions={{
+          // The banner already covers the status bar; without this the header adds the same inset again.
+          ...(online ? {} : { headerStatusBarHeight: 0 }),
           headerStyle: { backgroundColor: colors['fork-panel'] },
           headerTintColor: colors['fork-text'],
           tabBarActiveTintColor: colors['fork-accent-text'],
