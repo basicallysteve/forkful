@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { errorResponse, readJson } from '@/lib/http/errors'
 import { isPositiveInteger } from '@forkful/core/utils/number'
+import { MAX_LOG_AMOUNT } from '@forkful/core/utils/logEntryEdit'
 import { isValidLogDate } from '@forkful/core/utils/dateHelpers'
 
 type Params = { params: Promise<{ id: string }> }
@@ -39,6 +40,7 @@ export async function PATCH(request: Request, { params }: Params) {
   const patch: UpdateFoodLogEntryData = { id, userId: user.userId }
   if (body.amount !== undefined) {
     if (typeof body.amount !== 'number' || !Number.isFinite(body.amount) || body.amount <= 0) return bad('amount must be a positive number')
+    if (body.amount > MAX_LOG_AMOUNT) return bad(`amount can be at most ${MAX_LOG_AMOUNT.toLocaleString('en-US')}`)
     patch.amount = body.amount
   }
   if (body.unit !== undefined) {
