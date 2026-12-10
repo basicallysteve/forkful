@@ -127,6 +127,42 @@ describe('profile screen', () => {
     expect(patches()[1].body.cuisinePreferences).toEqual(['Italian', 'Mexican', 'Asian']);
   });
 
+  it('reverts to the last saved state when a save fails while another tap is pending', async () => {
+    let fail: () => void = () => {};
+    const first = new Promise<Reply>((resolve) => { fail = () => resolve({ status: 400, body: { error: 'Invalid cuisine' } }); });
+    let n = 0;
+    patchReply = () => (n++ === 0 ? first : { status: 200, body: { ok: true } });
+    await render(<ProfileScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mexican' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Asian' }));
+    fail();
+    expect(await screen.findByText('Invalid cuisine')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Italian' })).toBeSelected();
+    expect(screen.getByRole('button', { name: 'Mexican' })).not.toBeSelected();
+    expect(screen.getByRole('button', { name: 'Asian' })).not.toBeSelected();
+    expect(patches()).toHaveLength(1);
+  });
+
+  it('does not send a save when taps return the section to what was just saved', async () => {
+    let release: () => void = () => {};
+    const first = new Promise<Reply>((resolve) => { release = () => resolve({ status: 200, body: { ok: true } }); });
+    patchReply = () => first;
+    await render(<ProfileScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mexican' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Mexican' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Mexican' }));
+    release();
+    expect(await screen.findByText('Saved ✓')).toBeTruthy();
+    expect(patches()).toHaveLength(1);
+  });
+
+  it('shows an error line when the website cannot be opened', async () => {
+    openURL.mockRejectedValue(new Error('No app can open this URL'));
+    await render(<ProfileScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Close account' }));
+    expect(await screen.findByText("Couldn't open the website. Try again.")).toBeTruthy();
+  });
+
   it('opens the web profile page from Close account', async () => {
     await render(<ProfileScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Close account' }));
