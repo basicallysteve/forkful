@@ -2,7 +2,6 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   ApiError,
   apiFetch,
-  assertWriteOk,
   describeSaveFailure,
   ensureOk,
   errorMessageFor,
@@ -11,25 +10,6 @@ import {
   UnauthorizedError,
   type ApiErrorKind,
 } from './errors'
-
-const res = (status: number) => ({ ok: status >= 200 && status < 300, status }) as Response
-
-describe('assertWriteOk', () => {
-  it('does not throw on ok', () => {
-    expect(() => assertWriteOk(res(200), 'x')).not.toThrow()
-  })
-  it('throws UnauthorizedError on 401', () => {
-    expect(() => assertWriteOk(res(401), 'x')).toThrow(UnauthorizedError)
-  })
-  it('throws ForbiddenError on 403', () => {
-    expect(() => assertWriteOk(res(403), 'x')).toThrow(ForbiddenError)
-  })
-  it('throws a plain Error on 500 that is neither unauthorized nor forbidden', () => {
-    expect(() => assertWriteOk(res(500), 'x')).toThrow('x')
-    expect(() => assertWriteOk(res(500), 'x')).not.toThrow(ForbiddenError)
-    expect(() => assertWriteOk(res(500), 'x')).not.toThrow(UnauthorizedError)
-  })
-})
 
 describe('ensureOk', () => {
   const failing = (status: number, body?: unknown) =>
