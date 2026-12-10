@@ -98,3 +98,23 @@ describe('useFoodLogStore delete and restore', () => {
     expect(useFoodLogStore.getState().entries).toHaveLength(3)
   })
 })
+
+describe('useFoodLogStore updateEntry', () => {
+  beforeEach(resetFoodLogStore)
+
+  it('replaces the entry with the same id in place and the total follows', () => {
+    const entries = [makeEntry(1, { calories: 100 }), makeEntry(2, { calories: 250 })]
+    useFoodLogStore.getState().setDailyLog({ logDate: '2026-08-19', entries, total: sumMacros(entries) })
+    useFoodLogStore.getState().updateEntry({ ...entries[0], calories: 400, mealSlot: 'Lunch' })
+    const after = useFoodLogStore.getState().entries
+    expect(after.map((e) => e.id)).toEqual([1, 2])
+    expect(after[0].mealSlot).toBe('Lunch')
+    expect(useFoodLogStore.getState().getTotal().calories).toBe(650)
+  })
+
+  it('ignores an entry that is not in the list', () => {
+    useFoodLogStore.getState().setDailyLog({ logDate: '2026-08-19', entries: [makeEntry(1, {})], total: sumMacros([]) })
+    useFoodLogStore.getState().updateEntry(makeEntry(9, { calories: 5 }))
+    expect(useFoodLogStore.getState().entries.map((e) => e.id)).toEqual([1])
+  })
+})

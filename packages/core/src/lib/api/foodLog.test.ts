@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { apiFetchDailyLog, apiCreateFoodLogEntry, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry } from './foodLog'
+import { apiFetchDailyLog, apiCreateFoodLogEntry, apiDeleteFoodLogEntry, apiRestoreFoodLogEntry, apiUpdateFoodLogEntry } from './foodLog'
 import { UnauthorizedError } from './errors'
 
 describe('food log API 401 handling', () => {
@@ -81,5 +81,27 @@ describe('apiCreateFoodLogEntry level changes (#610)', () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ id: 1, dateAdded: '2026-12-03T10:00:00Z' }), { status: 201 }))
     const entry = await apiCreateFoodLogEntry({ foodId: 1, amount: 1, unit: 'g', logDate: '2026-12-03', mealSlot: 'Breakfast' })
     expect(entry.levelChanges).toEqual([])
+  })
+})
+
+describe('apiUpdateFoodLogEntry', () => {
+  it('PATCHes the entry with the fields and returns it with the pantry side effects, dates parsed', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ id: 5, amount: 300, dateAdded: '2026-12-09T10:00:00Z', clearedPantryItems: [{ id: 9, name: 'Oats' }], levelChanges: [] }), { status: 200 }))
+    const entry = await apiUpdateFoodLogEntry(5, { amount: 300, unit: 'g', updatePantry: true })
+    const [url, init] = vi.mocked(fetch).mock.calls.at(-1)!
+    expect(url).toBe('/api/log/5')
+    expect(init?.method).toBe('PATCH')
+    expect(JSON.parse(init?.body as string)).toEqual({ amount: 300, unit: 'g', updatePantry: true })
+    expect(entry.dateAdded).toBeInstanceOf(Date)
+    expect(entry.clearedPantryItems).toEqual([{ id: 9, name: 'Oats' }])
+    expect(entry.levelChanges).toEqual([])
+  })
+
+  it('throws UnauthorizedError on 401 and an HttpError carrying the status on 404', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 401 }))
+    await expect(apiUpdateFoodLogEntry(5, { mealSlot: 'Lunch' })).rejects.toBeInstanceOf(UnauthorizedError)
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 404 }))
+    const err = await apiUpdateFoodLogEntry(5, { mealSlot: 'Lunch' }).catch((e) => e)
+    expect((err as { status?: number }).status).toBe(404)
   })
 })
