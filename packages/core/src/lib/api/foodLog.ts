@@ -1,6 +1,6 @@
 import type { DailyLog, FoodLogEntry, LoggableSearchResult, Macros } from '../../types/FoodLogEntry'
 import type { ClearedPantryItem, FillLevelChange } from '../../types/PantryItem'
-import { apiFetch, assertWriteOk, ensureOk } from './errors'
+import { apiFetch, ensureOk } from './errors'
 import { getTodayDateString } from '../../utils/dateHelpers'
 
 type RawFoodLogEntry = Omit<FoodLogEntry, 'dateAdded'> & { dateAdded: string }
@@ -37,7 +37,7 @@ export async function apiFetchDailyLog(logDate: string): Promise<DailyLog> {
 // The days in [from, to] (YYYY-MM-DD) that have at least one entry, for the calendar's dots.
 export async function apiFetchLoggedDays(from: string, to: string): Promise<string[]> {
   const res = await apiFetch(`/api/log/days?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
-  assertWriteOk(res, 'Failed to fetch logged days')
+  await ensureOk(res, 'Failed to fetch logged days')
   const body: { dates: string[] } = await res.json()
   return body.dates
 }
@@ -50,7 +50,7 @@ export async function apiCreateFoodLogEntry(data: CreateFoodLogEntryData): Promi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   })
-  assertWriteOk(res, 'Failed to create food log entry')
+  await ensureOk(res, 'Failed to create food log entry')
   const { clearedPantryItems = [], levelChanges = [], ...rest }: RawFoodLogEntry & { clearedPantryItems?: ClearedPantryItem[]; levelChanges?: FillLevelChange[] } = await res.json()
   return { ...parseEntry(rest), clearedPantryItems, levelChanges }
 }
@@ -82,13 +82,13 @@ export async function apiUpdateFoodLogEntry(id: number, data: UpdateFoodLogEntry
 
 export async function apiDeleteFoodLogEntry(id: number): Promise<void> {
   const res = await apiFetch(`/api/log/${id}`, { method: 'DELETE' })
-  assertWriteOk(res, 'Failed to delete food log entry')
+  await ensureOk(res, 'Failed to delete food log entry')
 }
 
 // Undo for a delete: brings the soft-deleted entry back and returns it.
 export async function apiRestoreFoodLogEntry(id: number): Promise<FoodLogEntry> {
   const res = await apiFetch(`/api/log/${id}/restore`, { method: 'POST' })
-  assertWriteOk(res, 'Failed to restore food log entry')
+  await ensureOk(res, 'Failed to restore food log entry')
   const raw: RawFoodLogEntry = await res.json()
   return parseEntry(raw)
 }
@@ -100,6 +100,6 @@ export async function apiSearchLoggables(q: string, signal?: AbortSignal, mealSl
   // The user's local today, so the server counts the suggestion window in the same days as `log_date`.
   const slot = mealSlot ? `&slot=${encodeURIComponent(mealSlot)}&today=${getTodayDateString()}` : ''
   const res = await apiFetch(`/api/log/search?q=${encodeURIComponent(q)}${slot}`, { signal })
-  assertWriteOk(res, 'Failed to search foods')
+  await ensureOk(res, 'Failed to search foods')
   return res.json()
 }

@@ -1,6 +1,6 @@
 import type { Food } from '../../types/Food'
 import { toSlug } from '../../utils/slug'
-import { apiFetch, assertWriteOk, ensureOk } from './errors'
+import { apiFetch, ensureOk } from './errors'
 
 export type FoodQueryOptions = {
   search?: string
@@ -15,14 +15,14 @@ export async function apiFetchFoods(options: FoodQueryOptions = {}): Promise<Foo
   if (options.sortDir) params.set('sortDir', options.sortDir)
   const query = params.toString() ? `?${params.toString()}` : ''
   const res = await apiFetch(`/api/foods${query}`)
-  if (!res.ok) throw new Error('Failed to fetch foods')
+  await ensureOk(res, 'Failed to fetch foods')
   return res.json()
 }
 
 export async function apiFetchFood(slug: string): Promise<Food | null> {
   const res = await apiFetch(`/api/foods/${slug}`)
   if (res.status === 404) return null
-  if (!res.ok) throw new Error('Failed to fetch food')
+  await ensureOk(res, 'Failed to fetch food')
   return res.json()
 }
 
@@ -33,7 +33,7 @@ export async function apiCreateFood(data: Omit<Food, 'id'>): Promise<Food> {
     body: JSON.stringify(data),
     credentials: 'same-origin',
   })
-  assertWriteOk(res, 'Failed to create food')
+  await ensureOk(res, 'Failed to create food')
   return res.json()
 }
 
@@ -45,7 +45,7 @@ export async function apiUpdateFood(food: Food): Promise<Food> {
     body: JSON.stringify(food),
     credentials: 'same-origin',
   })
-  assertWriteOk(res, 'Failed to update food')
+  await ensureOk(res, 'Failed to update food')
   return res.json()
 }
 
