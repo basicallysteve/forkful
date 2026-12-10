@@ -7,6 +7,7 @@ import type { MeProfile } from '@forkful/core/types/MeProfile';
 
 import { API_URL, useAuth } from '@/lib/auth';
 import { useOnline } from '@/lib/online';
+import { sendTestSentryError } from '@/lib/sentry';
 import { useAutoSave } from '@/lib/useAutoSave';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
@@ -153,7 +154,7 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-6">
-      <Text accessibilityRole="header" className="text-xl font-bold text-fork-text">Profile</Text>
+      <Text accessibilityRole="header" className="text-xl font-bold text-fork-text" onLongPress={__DEV__ ? sendTestSentryError : undefined}>Profile</Text>
       {me ? <Text className="mb-4 text-base text-fork-muted">{me.username}</Text> : <View className="mb-4" />}
       {me ? <Settings me={me} /> : loadError ? (
         <View className="mb-4">
