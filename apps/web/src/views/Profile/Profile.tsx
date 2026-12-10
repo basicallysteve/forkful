@@ -9,7 +9,7 @@ import MealSlotList from './MealSlotList'
 import Modal from '@/components/Modal/Modal'
 import { Password } from 'primereact/password'
 import { Dropdown } from 'primereact/dropdown'
-import { cuisineOptions, dietaryOptions, defaultMealSlots } from '@/constants/userPreferences'
+import { cuisineOptions, dietaryOptions, defaultMealSlots, RECIPE_FREQUENCY_OPTIONS, PANTRY_FREQUENCY_OPTIONS } from '@forkful/core/constants/userPreferences'
 import {
   apiUpdatePreferences,
   apiUpdateMealSlots,
@@ -37,18 +37,6 @@ const CLOSURE_REASONS = [
   'Privacy concerns',
   'Switching to another app',
   'Other',
-]
-
-const RECIPE_FREQUENCY_OPTIONS = [
-  { label: 'Never', value: 'never' },
-  { label: 'Weekly', value: 'weekly' },
-  { label: 'Monthly', value: 'monthly' },
-]
-
-const PANTRY_FREQUENCY_OPTIONS = [
-  { label: 'Never', value: 'never' },
-  { label: 'Daily', value: 'daily' },
-  { label: 'Weekly', value: 'weekly' },
 ]
 
 // The Nutrition Goal fields, in display order, with the unit shown next to each input.
