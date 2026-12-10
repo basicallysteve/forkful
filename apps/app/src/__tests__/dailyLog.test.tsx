@@ -86,10 +86,10 @@ describe('daily log screen', () => {
   it('fetches the profile once while stepping between days', async () => {
     route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [] } });
     const ui = <DailyLogScreen />;
-    const view = await render(ui);
+    await render(ui);
     await screen.findByText(/Nothing logged on Tue, Dec 8\./);
     mockDate = '2026-12-09';
-    await view.rerender(ui);
+    await screen.rerender(<DailyLogScreen />);
     await screen.findByText(/Nothing logged on Wed, Dec 9\./);
     const profileCalls = fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/users/me'));
     expect(profileCalls).toHaveLength(1);
