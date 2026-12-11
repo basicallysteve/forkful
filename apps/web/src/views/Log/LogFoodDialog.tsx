@@ -65,6 +65,10 @@ function pantryUnitsFor(pick: LoggablePantryItem | null, source: Food | Product 
 
 // Touch devices open the keyboard on focus, which can push the dialog under the sticky header (#252),
 // so only pointer devices get the search input focused automatically.
+function overdrawText(row: LoggablePantryItem): string {
+  return `Only ${pantryLeftText(row.amountLeft, row.unit)}. Your pantry will go to 0.`
+}
+
 function canAutoFocus(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true
   return !window.matchMedia('(pointer: coarse)').matches
@@ -201,6 +205,18 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   // Nutrition Complete, or a Food or Product in a unit with no weight or volume.
   const needsEstimate = preparedPick ? preparedPick.preparedMeal?.nutritionStatus === 'incomplete' : !!selected && !unitHasWeight
   const estimate = estimating ? estimateFromInputs(estimateValues) : null
+
+  // Logging more than the pantry has left is allowed (it floors at 0), so only warn (#631). Skipped when the unit
+  // can't be converted, and for a Fill Level item (no amount is tracked).
+  const overdrawNote = (() => {
+    if (!(amount !== null && amount > 0)) return null
+    if (preparedPick) {
+      return amount > preparedPick.amountLeft ? overdrawText(preparedPick) : null
+    }
+    if (!pantryPick || !takeFromPantry || pantryPick.fillLevel || !selected || !pantryPick.unit) return null
+    const inPantryUnit = convertFoodAmount(selected, amount, unit, pantryPick.unit)
+    return inPantryUnit !== null && inPantryUnit > pantryPick.amountLeft ? overdrawText(pantryPick) : null
+  })()
 
   // A different pick, or a unit that computes after all, closes the form.
   useEffect(() => {
@@ -568,6 +584,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
             <>
               <p className="log-food-calories">{`${round2(preparedPick.preparedMeal.perServing.calories * (amount ?? 0))} kcal`}</p>
               <p className="log-food-take-note">{`${pantryLeftText(preparedPick.amountLeft, preparedPick.unit)} in your pantry`}</p>
+              {overdrawNote && <p className="log-food-warning" role="status">{overdrawNote}</p>}
               {preparedPick.preparedMeal.nutritionStatus === 'incomplete' && (
                 <p className="log-food-warning" role="status">
                   Some ingredients have no calories, so this is a partial count.
@@ -584,6 +601,9 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
               />
               <span>{`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit, pantryPick.fillLevel)}`}</span>
             </label>
+          )}
+          {!preparedPick && overdrawNote && (
+            <p className="log-food-warning" role="status">{overdrawNote}</p>
           )}
           {!unitHasWeight && (
             <p className="log-food-warning" role="status">
