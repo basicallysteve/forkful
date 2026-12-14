@@ -12,10 +12,20 @@
  * finally block and on SIGINT/SIGTERM.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { createWriteStream, mkdirSync, readdirSync, readFileSync, writeFileSync, type WriteStream } from 'node:fs';
+import { createWriteStream, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, type WriteStream } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-import { buildMaestroEnv, createCleanup, expoGoUrl, parseCredentials, redact, secretForms } from './iosQaConfig';
+import {
+  buildMaestroEnv,
+  createCleanup,
+  EXPO_GO_BUNDLE_ID,
+  expoGoUrl,
+  parseCredentials,
+  recorderProblem,
+  redact,
+  secretForms,
+  videoProblem,
+} from './iosQaConfig';
 
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -54,6 +64,14 @@ function closeStream(stream: WriteStream): Promise<void> {
   });
 }
 
+function fileSize(file: string): number | undefined {
+  try {
+    return statSync(file).size;
+  } catch {
+    return undefined;
+  }
+}
+
 async function runOnce(n: number, flow: string, outDir: string, metroPort: number): Promise<number> {
   const creds = parseCredentials(readFileSync(accountFile(), 'utf8'));
   const dir = join(outDir, `run-${n}`);
@@ -84,6 +102,9 @@ async function runOnce(n: number, flow: string, outDir: string, metroPort: numbe
   process.once('SIGTERM', onSignal);
 
   try {
+    // Expo Go keeps the previous JS bundle until it is terminated; "not running" is fine, so ignore the result.
+    spawnSync('xcrun', ['simctl', 'terminate', 'booted', EXPO_GO_BUNDLE_ID]);
+
     // Device log (app and JS console) and screen recording, both through simctl: nothing leaves the Mac.
     const log = spawn('xcrun', ['simctl', 'spawn', 'booted', 'log', 'stream', '--style', 'compact', '--predicate', 'process == "Expo Go"']);
     children.push(log);
@@ -92,7 +113,11 @@ async function runOnce(n: number, flow: string, outDir: string, metroPort: numbe
     log.stdout.on('data', (d) => write(appLog, d));
     const video = spawn('xcrun', ['simctl', 'io', 'booted', 'recordVideo', '--codec=h264', '--force', join(dir, 'video.mp4')]);
     children.push(video);
+    let recorderErr = '';
+    video.stderr.on('data', (d) => (recorderErr += String(d)));
     await new Promise((r) => setTimeout(r, 1500));
+    const problem = recorderProblem({ exited: video.exitCode !== null || video.signalCode !== null, stderr: recorderErr });
+    if (problem) throw new Error(problem);
 
     const started = Date.now();
     const env = buildMaestroEnv(creds, { EXPO_URL: expoGoUrl(metroPort) }, process.env);
@@ -108,6 +133,8 @@ async function runOnce(n: number, flow: string, outDir: string, metroPort: numbe
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
 
     await cleanup();
+    const missingVideo = videoProblem(fileSize(join(dir, 'video.mp4')));
+    if (missingVideo) throw new Error(missingVideo);
     if (spawnSync('which', ['ffmpeg']).status === 0) {
       spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dir, 'video.mp4'), '-c:v', 'libvpx-vp9', join(dir, 'video.webm')]);
     } else if (n === 1) {
