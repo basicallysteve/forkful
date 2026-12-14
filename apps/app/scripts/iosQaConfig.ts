@@ -72,3 +72,21 @@ export function createCleanup(steps: { redact: () => Promise<void>; stop: () => 
     return running;
   };
 }
+
+/** Expo Go's bundle id; it is terminated before each run so `openLink` loads a fresh JS bundle. */
+export const EXPO_GO_BUNDLE_ID = 'host.exp.Exponent';
+
+/** Checks the simctl recorder a moment after it starts. Returns a message when video will not be written. */
+export function recorderProblem(state: { exited: boolean; stderr: string }): string | undefined {
+  const already = /already in progress/i.test(state.stderr);
+  if (!state.exited && !already) return undefined;
+  const detail = state.stderr.trim() || (already ? 'A recording is already in progress' : 'it exited early');
+  return `recorder failed: ${detail}; reboot the Simulator and try again`;
+}
+
+/** Checks the finished recording. `size` is the file size in bytes, or undefined when the file is missing. */
+export function videoProblem(size: number | undefined): string | undefined {
+  if (size === undefined) return 'video.mp4 is missing: the recorder wrote nothing';
+  if (size === 0) return 'video.mp4 is empty: the recorder wrote nothing';
+  return undefined;
+}
