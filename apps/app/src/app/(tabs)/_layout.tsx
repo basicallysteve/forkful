@@ -40,7 +40,7 @@ export default function TabsLayout() {
         }}
       >
         <Tabs.Screen name="log" options={{ title: 'Log', tabBarIcon: icon('book-outline') }} />
-        <Tabs.Screen name="pantry" options={{ title: 'Pantry', tabBarIcon: icon('basket-outline') }} />
+        <Tabs.Screen name="pantry" options={{ title: 'Pantry', tabBarIcon: icon('file-tray-stacked-outline') }} />
         <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-outline') }} />
       </Tabs>
     </View>
