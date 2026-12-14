@@ -365,4 +365,16 @@ describe('AdminWaitlist', () => {
       expect(await screen.findByText('Server down')).toBeInTheDocument()
     })
   })
+
+  it('keeps Invite on a "Has account" row and marks it Invited afterwards', async () => {
+    const withAccount = row({ entryId: 3, email: 'kim@example.com', hasAccount: true })
+    api.apiListWaitlist.mockResolvedValue([withAccount])
+    api.apiInvite.mockResolvedValue({ status: 'created', inviteId: 31, email: 'kim@example.com', code: 'C', emailSent: true })
+    renderPage()
+    const li = await waitFor(() => rowOf('kim@example.com'))
+    expect(within(li).getByText('Has account')).toBeInTheDocument()
+    await userEvent.click(within(li).getByRole('button', { name: 'Invite' }))
+    await waitFor(() => expect(within(rowOf('kim@example.com')).getByText('Invited')).toBeInTheDocument())
+    expect(api.apiInvite).toHaveBeenCalledWith({ entryId: 3 })
+  })
 })

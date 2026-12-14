@@ -12,7 +12,7 @@ vi.mock('resend', () => ({
 }))
 vi.mock('@/lib/logger', () => ({ logInfo: vi.fn(), logWarn: vi.fn(), captureError: vi.fn() }))
 
-import { sendPasswordResetEmail, sendUserAccountCreationEmail, sendWaitlistNotificationEmail, sendInviteEmail, sendWaitlistNoticeEmail, sendAdminSignalEmail } from '@/lib/email'
+import { sendPasswordResetEmail, sendUserAccountCreationEmail, sendWaitlistNotificationEmail, sendInviteEmail, sendExistingAccountInviteEmail, sendWaitlistNoticeEmail, sendAdminSignalEmail } from '@/lib/email'
 import { logInfo, captureError } from '@/lib/logger'
 
 describe('email send guard', () => {
@@ -168,6 +168,46 @@ describe('sendInviteEmail', () => {
     expect(logged).toContain('invite')
     expect(logged).not.toContain('pat@example.com')
     expect(logged).not.toContain('RAW_CODE')
+  })
+})
+
+describe('sendExistingAccountInviteEmail', () => {
+  beforeEach(() => {
+    send.mockClear()
+    vi.mocked(logInfo).mockClear()
+    vi.stubEnv('RESEND_API_KEY', 'prod-key')
+    vi.stubEnv('RESEND_SANDBOX_API_KEY', '')
+    vi.stubEnv('AUTH_URL', 'https://app.example.com')
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('sends "Your invite is ready" with sign-in and reset links in production', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production')
+    await sendExistingAccountInviteEmail({ to: 'pat@example.com' })
+    expect(send).toHaveBeenCalledTimes(1)
+    const payload = send.mock.calls[0][0]
+    expect(payload.to).toBe('pat@example.com')
+    expect(payload.subject).toBe('Your invite is ready')
+    const props = JSON.stringify(payload.react.props)
+    expect(props).toContain('https://app.example.com/login')
+    expect(props).toContain('https://app.example.com/forgot-password')
+  })
+
+  it('rejects on a Resend error without the address in the message', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production')
+    send.mockResolvedValueOnce({ data: null, error: { name: 'rate_limit_exceeded', message: 'bad to pat@example.com', statusCode: 429 } })
+    const failure = await sendExistingAccountInviteEmail({ to: 'pat@example.com' }).then(() => null, (e: Error) => e)
+    expect(failure!.message).toContain('rate_limit_exceeded')
+    expect(failure!.message).not.toContain('pat@example')
+  })
+
+  it('suppresses the email outside production and logs no address', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    await sendExistingAccountInviteEmail({ to: 'pat@example.com' })
+    expect(send).not.toHaveBeenCalled()
+    expect(JSON.stringify(vi.mocked(logInfo).mock.calls)).not.toContain('pat@example.com')
   })
 })
 
