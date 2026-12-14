@@ -8,6 +8,7 @@ vi.mock('@/lib/auth', () => ({ getSessionUser: async () => ({ userId: 1 }), isAd
 vi.mock('@/lib/invites', () => ({
   createInvite: async () => ({ status: 'created', inviteId: 9, email: 'pat@example.com', code: 'RAWCODE' }),
 }))
+vi.mock('@/lib/users', () => ({ emailHasAccount: async () => false }))
 vi.mock('@/lib/logger', () => ({
   logInfo: vi.fn(),
   logWarn: vi.fn(),
