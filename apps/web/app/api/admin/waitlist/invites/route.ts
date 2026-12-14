@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getSessionUser, isAdmin } from '@/lib/auth'
 import { createInvite } from '@/lib/invites'
-import { sendInviteEmail } from '@/lib/email'
+import { sendInviteEmail, sendExistingAccountInviteEmail } from '@/lib/email'
+import { emailHasAccount } from '@/lib/users'
 import { withTimeout } from '@/lib/withTimeout'
 import { isValidWaitlistEmail } from '@/lib/waitlist'
 import { isValidDbId } from '@/lib/dbId'
@@ -41,7 +42,12 @@ export async function POST(request: Request) {
     // logged by area only: the address and the code must stay out of logs.
     let emailSent = true
     try {
-      await withTimeout(sendInviteEmail({ to: result.email, code: result.code }), INVITE_EMAIL_TIMEOUT_MS)
+      // An email that already has an account can't use the create-account link, so it gets the
+      // sign-in email instead. The Invite is still created (row shows Invited, Revoke works).
+      const send = (await emailHasAccount(result.email))
+        ? sendExistingAccountInviteEmail({ to: result.email })
+        : sendInviteEmail({ to: result.email, code: result.code })
+      await withTimeout(send, INVITE_EMAIL_TIMEOUT_MS)
     } catch (error) {
       emailSent = false
       captureError(error, { area: 'waitlist' })
