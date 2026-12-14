@@ -1,4 +1,14 @@
-import { buildMaestroEnv, createCleanup, expoGoUrl, parseCredentials, redact, secretForms } from './iosQaConfig';
+import {
+  buildMaestroEnv,
+  createCleanup,
+  EXPO_GO_BUNDLE_ID,
+  expoGoUrl,
+  parseCredentials,
+  recorderProblem,
+  redact,
+  secretForms,
+  videoProblem,
+} from './iosQaConfig';
 
 const accountJson = JSON.stringify({ username: 'qa_user', email: 'qa@example.com', password: 's3cret-pw' });
 
@@ -105,5 +115,44 @@ describe('createCleanup', () => {
     await Promise.all([cleanup(), cleanup()]);
     await cleanup();
     expect(n).toBe(1);
+  });
+});
+
+describe('EXPO_GO_BUNDLE_ID', () => {
+  it('is the Expo Go app that is terminated before each run', () => {
+    expect(EXPO_GO_BUNDLE_ID).toBe('host.exp.Exponent');
+  });
+});
+
+describe('recorderProblem', () => {
+  it('is fine when the recorder is still running and quiet', () => {
+    expect(recorderProblem({ exited: false, stderr: '' })).toBeUndefined();
+  });
+
+  it('fails when the recorder exited early, with its stderr and a reboot hint', () => {
+    const message = recorderProblem({ exited: true, stderr: 'boom' });
+    expect(message).toContain('recorder failed');
+    expect(message).toContain('boom');
+    expect(message).toContain('reboot the Simulator');
+  });
+
+  it('fails on "already in progress" even if the process is still alive', () => {
+    const message = recorderProblem({ exited: false, stderr: 'A recording is already in progress' });
+    expect(message).toContain('already in progress');
+    expect(message).toContain('reboot the Simulator');
+  });
+});
+
+describe('videoProblem', () => {
+  it('is fine for a non-empty video', () => {
+    expect(videoProblem(1024)).toBeUndefined();
+  });
+
+  it('fails when the video is missing', () => {
+    expect(videoProblem(undefined)).toContain('video.mp4');
+  });
+
+  it('fails when the video is empty', () => {
+    expect(videoProblem(0)).toContain('empty');
   });
 });
