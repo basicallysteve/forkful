@@ -12,6 +12,7 @@ import { round2 } from '@forkful/core/utils/number';
 import { groupEntriesBySlot } from '@forkful/core/utils/mealSlots';
 import { hasNoComputedNutrition } from '@forkful/core/utils/nutritionStatus';
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
+import { useRefetchOnReconnect } from '@/lib/online';
 
 // Same five stats, order and units as the web Daily Log.
 const MACRO_FIELDS: readonly { key: keyof Macros; label: string; unit: string }[] = [
@@ -134,39 +135,48 @@ export default function DailyLogScreen() {
   // Meal Slots and the goal come once per screen, not per day. If this fails the day still shows, with no
   // user slots (everything under "Other") and plain totals.
   const [profile, setProfile] = useState<Profile>({ mealSlots: [], goal: null });
+  const [profileFailed, setProfileFailed] = useState(false);
+  // Bumped when the network comes back, so the day (and a profile that failed) load again.
+  const [reloads, setReloads] = useState(0);
+  const [profileReloads, setProfileReloads] = useState(0);
+  useRefetchOnReconnect(() => {
+    setReloads((n) => n + 1);
+    // A profile that loaded is not fetched again.
+    if (profileFailed) setProfileReloads((n) => n + 1);
+  });
 
   useEffect(() => {
-    let stale = false;
-    apiFetchMe()
+    // Unmounting aborts the request, so an aborted one never reaches the state setters.
+    const controller = new AbortController();
+    apiFetchMe(controller.signal)
       .then((me) => {
-        if (!stale) setProfile({ mealSlots: me.mealSlots ?? [], goal: me.nutritionGoal });
+        setProfile({ mealSlots: me.mealSlots ?? [], goal: me.nutritionGoal });
+        setProfileFailed(false);
       })
-      .catch(() => {});
-    return () => {
-      stale = true;
-    };
-  }, []);
+      .catch(() => {
+        if (!controller.signal.aborted) setProfileFailed(true);
+      });
+    return () => controller.abort();
+  }, [profileReloads]);
 
   useEffect(() => {
-    let stale = false;
+    // A new day, a reconnect or unmount aborts the request still running for the old one.
+    const controller = new AbortController();
     const action = `load ${viewed === getTodayDateString() ? 'today\u2019s' : 'this day\u2019s'} log`;
-    apiFetchDailyLog(viewed)
+    apiFetchDailyLog(viewed, controller.signal)
       .then((log) => {
-        if (stale) return;
         setDailyLog(log);
         setLoaded({ day: viewed });
       })
       .catch((err: unknown) => {
-        if (stale) return;
+        if (controller.signal.aborted) return;
         // A 401 signs the App out through the API client. HTTP errors show the server's own message; a
         // request that never got a response (offline, no connection) gets the shared network wording.
         const message = err instanceof ApiError && err.kind !== 'network' && err.kind !== 'unauthorized' ? err.message : errorMessageFor(err, action);
         setLoaded({ day: viewed, error: message });
       });
-    return () => {
-      stale = true;
-    };
-  }, [viewed, setDailyLog]);
+    return () => controller.abort();
+  }, [viewed, setDailyLog, reloads]);
 
   const state = loaded?.day === viewed ? loaded : null;
   const failure = state?.error ?? null;
