@@ -12,6 +12,7 @@ import { round2 } from '@forkful/core/utils/number';
 import { groupEntriesBySlot } from '@forkful/core/utils/mealSlots';
 import { hasNoComputedNutrition } from '@forkful/core/utils/nutritionStatus';
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
+import { useRefetchOnReconnect } from '@/lib/online';
 
 // Same five stats, order and units as the web Daily Log.
 const MACRO_FIELDS: readonly { key: keyof Macros; label: string; unit: string }[] = [
@@ -134,18 +135,31 @@ export default function DailyLogScreen() {
   // Meal Slots and the goal come once per screen, not per day. If this fails the day still shows, with no
   // user slots (everything under "Other") and plain totals.
   const [profile, setProfile] = useState<Profile>({ mealSlots: [], goal: null });
+  const [profileFailed, setProfileFailed] = useState(false);
+  // Bumped when the network comes back, so the day (and a profile that failed) load again.
+  const [reloads, setReloads] = useState(0);
+  const [profileReloads, setProfileReloads] = useState(0);
+  useRefetchOnReconnect(() => {
+    setReloads((n) => n + 1);
+    // A profile that loaded is not fetched again.
+    if (profileFailed) setProfileReloads((n) => n + 1);
+  });
 
   useEffect(() => {
     let stale = false;
     apiFetchMe()
       .then((me) => {
-        if (!stale) setProfile({ mealSlots: me.mealSlots ?? [], goal: me.nutritionGoal });
+        if (stale) return;
+        setProfile({ mealSlots: me.mealSlots ?? [], goal: me.nutritionGoal });
+        setProfileFailed(false);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!stale) setProfileFailed(true);
+      });
     return () => {
       stale = true;
     };
-  }, []);
+  }, [profileReloads]);
 
   useEffect(() => {
     let stale = false;
@@ -166,7 +180,7 @@ export default function DailyLogScreen() {
     return () => {
       stale = true;
     };
-  }, [viewed, setDailyLog]);
+  }, [viewed, setDailyLog, reloads]);
 
   const state = loaded?.day === viewed ? loaded : null;
   const failure = state?.error ?? null;
