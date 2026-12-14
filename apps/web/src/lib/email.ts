@@ -9,11 +9,13 @@ import { NewUserNotificationEmail } from '@/emails/NewUserNotificationEmail'
 import { ReviewReportSummaryEmail } from '@/emails/ReviewReportSummaryEmail'
 import { WaitlistNotificationEmail } from '@/emails/WaitlistNotificationEmail'
 import { InviteEmail } from '@/emails/InviteEmail'
+import { ExistingAccountInviteEmail } from '@/emails/ExistingAccountInviteEmail'
 import { AdminSignalEmail } from '@/emails/AdminSignalEmail'
 import { AdminSignalSummaryEmail } from '@/emails/AdminSignalSummaryEmail'
 import { ADMIN_SIGNAL_PATH, adminSignalSubject, adminSignalText, earliestEventTime } from '@/emails/adminSignalCopy'
 import type { AdminSignalEvent } from '@/lib/adminEventKinds'
 import { buildInviteLink } from '@/lib/inviteLink'
+import { absoluteUrl } from '@/lib/seo'
 import { WaitlistNoticeEmail, waitlistNoticeText } from '@/emails/WaitlistNoticeEmail'
 import { waitlistLeaveUrl } from '@/lib/waitlistLeaveLink'
 import { logInfo } from '@/lib/logger'
@@ -190,6 +192,19 @@ export async function sendInviteEmail({ to, code }: { to: string; code: string }
   if (result?.error) {
     // Only the Resend error name and status: its message may echo the address or payload.
     throw new Error(`Invite email send failed: ${result.error.name} (${result.error.statusCode ?? 'no status'})`)
+  }
+}
+
+/** Invite for an email that already has an account: no code, only sign-in and reset links (#772). */
+export async function sendExistingAccountInviteEmail({ to }: { to: string }): Promise<void> {
+  const result = await deliver('invite-existing-account', {
+    from: process.env.RESEND_FROM_EMAIL ?? 'EatForkful <noreply@eatforkful.com>',
+    to,
+    subject: 'Your invite is ready',
+    react: ExistingAccountInviteEmail({ signInUrl: absoluteUrl('/login'), resetUrl: absoluteUrl('/forgot-password') }),
+  })
+  if (result?.error) {
+    throw new Error(`Existing-account invite email send failed: ${result.error.name} (${result.error.statusCode ?? 'no status'})`)
   }
 }
 

@@ -1,4 +1,4 @@
-import { eq, and, gt, gte, isNull, isNotNull, lt, lte, or } from 'drizzle-orm'
+import { eq, and, gt, gte, isNull, isNotNull, lt, lte, or, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { users, login_attempts, passwordResetTokens, oauthAccounts, accountFeedback, recipes, accessTokens } from '@/db/schema'
 import { taskRunner } from '@/lib/TaskRunner'
@@ -209,6 +209,12 @@ export async function redeemPasswordResetToken(rawToken: string, newPassword: st
             .set({ password: hashedPassword, passwordChangedAt: now })
             .where(eq(users.id, claimed.userId))
     })
+}
+
+/** True when a User row has this email (case-insensitive); same test as the admin "Has account" tag. */
+export async function emailHasAccount(email: string): Promise<boolean> {
+    const [row] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`).limit(1)
+    return Boolean(row)
 }
 
 export async function getOAuthProvidersForEmail(email: string): Promise<string[]> {

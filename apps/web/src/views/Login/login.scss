@@ -308,6 +308,16 @@
     }
   }
 
+  .login-note {
+    margin: 0 0 14px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--fork-text);
+    background: var(--fork-panel-strong);
+    border: 1px solid var(--fork-accent-text);
+  }
+
   .form-error {
     color: var(--fork-danger-text);
     font-size: 13px;

@@ -13,6 +13,18 @@ function renderWithProviders(ui: React.ReactElement) {
   return render(ui)
 }
 
+describe('Login Page existing-account note', () => {
+  it('shows the note when arriving from an invite link for an existing account', () => {
+    render(<Login existingAccount />)
+    expect(screen.getByText('You already have an account. Sign in.')).toBeInTheDocument()
+  })
+
+  it('shows no note by default', () => {
+    render(<Login />)
+    expect(screen.queryByText('You already have an account. Sign in.')).not.toBeInTheDocument()
+  })
+})
+
 describe('Login Page', () => {
   describe('Form Rendering', () => {
     it('renders the login form with required fields', () => {

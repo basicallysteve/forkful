@@ -9,7 +9,7 @@ import { Password } from 'primereact/password'
 import { apiReactivateAccount } from '@forkful/core/lib/api/users'
 import { getCallbackUrl } from '@forkful/core/utils/callbackUrl'
 
-function Login() {
+function Login({ existingAccount = false }: { existingAccount?: boolean } = {}) {
   const router = useRouter()
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
@@ -141,6 +141,9 @@ function Login() {
           </div>
 
           <div className="panel-content">
+            {existingAccount && (
+              <p className="login-note" role="status">You already have an account. Sign in.</p>
+            )}
             <div className="oauth-buttons">
               <button
                 type="button"

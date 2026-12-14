@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const mockSession = vi.fn()
 const mockCreate = vi.fn()
 const mockSendInvite = vi.fn()
+const mockSendExisting = vi.fn()
+const mockHasAccount = vi.fn()
 const mockCapture = vi.fn()
 
 vi.mock('@/lib/auth', () => ({
@@ -11,7 +13,11 @@ vi.mock('@/lib/auth', () => ({
 }))
 vi.mock('@/lib/invites', () => ({ createInvite: (...args: unknown[]) => mockCreate(...args) }))
 
-vi.mock('@/lib/email', () => ({ sendInviteEmail: (...args: unknown[]) => mockSendInvite(...args) }))
+vi.mock('@/lib/email', () => ({
+  sendInviteEmail: (...args: unknown[]) => mockSendInvite(...args),
+  sendExistingAccountInviteEmail: (...args: unknown[]) => mockSendExisting(...args),
+}))
+vi.mock('@/lib/users', () => ({ emailHasAccount: (...args: unknown[]) => mockHasAccount(...args) }))
 vi.mock('@/lib/logger', () => ({ captureError: (...args: unknown[]) => mockCapture(...args) }))
 
 import { POST } from './route'
@@ -28,6 +34,8 @@ beforeEach(() => {
   mockSession.mockReset().mockResolvedValue({ userId: 1 })
   mockCreate.mockReset()
   mockSendInvite.mockReset().mockResolvedValue(undefined)
+  mockSendExisting.mockReset().mockResolvedValue(undefined)
+  mockHasAccount.mockReset().mockResolvedValue(false)
   mockCapture.mockReset()
 })
 
@@ -154,5 +162,36 @@ describe('POST /api/admin/waitlist/invites', () => {
       const [, options] = mockCapture.mock.calls[0]
       expect(options).toEqual({ area: 'waitlist' })
     })
+  })
+
+  describe('an email that already has an account', () => {
+    beforeEach(() => {
+      mockHasAccount.mockResolvedValue(true)
+      mockCreate.mockResolvedValue({ status: 'created', inviteId: 9, email: 'pat@example.com', code: 'RAWCODE' })
+    })
+
+    it('sends the sign-in email instead of the create-account invite, and still creates the Invite', async () => {
+      const res = await POST(req({ entryId: 4 }))
+      expect(res.status).toBe(201)
+      expect(mockCreate).toHaveBeenCalledWith({ entryId: 4 })
+      expect(mockHasAccount).toHaveBeenCalledWith('pat@example.com')
+      expect(mockSendExisting).toHaveBeenCalledWith({ to: 'pat@example.com' })
+      expect(mockSendInvite).not.toHaveBeenCalled()
+      expect(await res.json()).toMatchObject({ inviteId: 9, email: 'pat@example.com', emailSent: true })
+    })
+
+    it('reports emailSent false when the sign-in email fails, keeping the Invite', async () => {
+      mockSendExisting.mockRejectedValue(new Error('boom'))
+      const res = await POST(req({ entryId: 4 }))
+      expect(res.status).toBe(201)
+      expect((await res.json()).emailSent).toBe(false)
+    })
+  })
+
+  it('sends the create-account invite when the email has no account', async () => {
+    mockCreate.mockResolvedValue({ status: 'created', inviteId: 9, email: 'pat@example.com', code: 'RAWCODE' })
+    await POST(req({ entryId: 4 }))
+    expect(mockSendInvite).toHaveBeenCalledWith({ to: 'pat@example.com', code: 'RAWCODE' })
+    expect(mockSendExisting).not.toHaveBeenCalled()
   })
 })
