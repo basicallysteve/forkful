@@ -46,8 +46,8 @@ export async function apiSignUp(data: SignUpData): Promise<SignUpResult | { wait
 }
 
 /** The signed-in User's profile. Throws UnauthorizedError when signed out or Waitlisted. */
-export async function apiFetchMe(): Promise<MeProfile> {
-  const res = await apiFetch('/api/users/me', { credentials: 'same-origin' })
+export async function apiFetchMe(signal?: AbortSignal): Promise<MeProfile> {
+  const res = await apiFetch('/api/users/me', { credentials: 'same-origin', signal })
   await ensureOk(res, 'Failed to load profile')
   return res.json()
 }

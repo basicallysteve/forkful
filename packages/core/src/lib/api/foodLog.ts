@@ -27,8 +27,8 @@ export type CreateFoodLogEntryData = {
 }
 
 // Fetch the Daily Log for a user-local day. `logDate` is the client-derived YYYY-MM-DD (never UTC).
-export async function apiFetchDailyLog(logDate: string): Promise<DailyLog> {
-  const res = await apiFetch(`/api/log?date=${encodeURIComponent(logDate)}`)
+export async function apiFetchDailyLog(logDate: string, signal?: AbortSignal): Promise<DailyLog> {
+  const res = await apiFetch(`/api/log?date=${encodeURIComponent(logDate)}`, { signal })
   await ensureOk(res, 'Failed to fetch daily log')
   const raw: RawDailyLog = await res.json()
   return { ...raw, entries: raw.entries.map(parseEntry) }

@@ -146,40 +146,36 @@ export default function DailyLogScreen() {
   });
 
   useEffect(() => {
-    let stale = false;
-    apiFetchMe()
+    // Unmounting aborts the request, so an aborted one never reaches the state setters.
+    const controller = new AbortController();
+    apiFetchMe(controller.signal)
       .then((me) => {
-        if (stale) return;
         setProfile({ mealSlots: me.mealSlots ?? [], goal: me.nutritionGoal });
         setProfileFailed(false);
       })
       .catch(() => {
-        if (!stale) setProfileFailed(true);
+        if (!controller.signal.aborted) setProfileFailed(true);
       });
-    return () => {
-      stale = true;
-    };
+    return () => controller.abort();
   }, [profileReloads]);
 
   useEffect(() => {
-    let stale = false;
+    // A new day, a reconnect or unmount aborts the request still running for the old one.
+    const controller = new AbortController();
     const action = `load ${viewed === getTodayDateString() ? 'today\u2019s' : 'this day\u2019s'} log`;
-    apiFetchDailyLog(viewed)
+    apiFetchDailyLog(viewed, controller.signal)
       .then((log) => {
-        if (stale) return;
         setDailyLog(log);
         setLoaded({ day: viewed });
       })
       .catch((err: unknown) => {
-        if (stale) return;
+        if (controller.signal.aborted) return;
         // A 401 signs the App out through the API client. HTTP errors show the server's own message; a
         // request that never got a response (offline, no connection) gets the shared network wording.
         const message = err instanceof ApiError && err.kind !== 'network' && err.kind !== 'unauthorized' ? err.message : errorMessageFor(err, action);
         setLoaded({ day: viewed, error: message });
       });
-    return () => {
-      stale = true;
-    };
+    return () => controller.abort();
   }, [viewed, setDailyLog, reloads]);
 
   const state = loaded?.day === viewed ? loaded : null;
