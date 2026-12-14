@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetFoodLogStore } from '@forkful/core/stores/foodLog';
@@ -116,16 +116,20 @@ describe('daily log screen', () => {
       expect(screen.getByRole('alert')).toBeTruthy();
     });
 
-    it('lets the content grow on a failure so the card centers, and not otherwise', async () => {
+    const contentStyle = () => StyleSheet.flatten(screen.getByTestId('daily-log-scroll').props.contentContainerStyle);
+
+    it('lets the content grow on a failure so the card centers', async () => {
       route({ status: 500, body: { error: 'Database is down' } });
-      const { unmount } = await render(<DailyLogScreen />);
+      await render(<DailyLogScreen />);
       await screen.findByText('Database is down');
-      expect(StyleSheet.flatten(screen.UNSAFE_getByType(ScrollView).props.contentContainerStyle)?.flexGrow).toBe(1);
-      unmount();
+      expect(contentStyle()?.flexGrow).toBe(1);
+    });
+
+    it('does not change the content growth when the day loads', async () => {
       route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [entry(1, 'Oatmeal', 'Breakfast', 300)] } });
       await render(<DailyLogScreen />);
       await screen.findByText('Oatmeal');
-      expect(StyleSheet.flatten(screen.UNSAFE_getByType(ScrollView).props.contentContainerStyle)?.flexGrow).toBeUndefined();
+      expect(contentStyle()?.flexGrow).toBeUndefined();
     });
 
     it('Try again fetches the day once more and shows it when it loads', async () => {
