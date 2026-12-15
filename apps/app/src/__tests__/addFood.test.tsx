@@ -41,6 +41,8 @@ let searchBody: unknown;
 let posted: Record<string, unknown>[];
 let signals: { url: string; signal?: AbortSignal | null }[];
 
+afterEach(() => jest.restoreAllMocks());
+
 beforeEach(() => {
   jest.resetAllMocks();
   resetApiClient();
@@ -411,15 +413,15 @@ describe('add food sheet: messages and keyboard', () => {
   });
 
   it('offers a Done button above the keyboard that dismisses it', async () => {
-    const handlers: Record<string, () => void> = {};
+    const handlers: [string, () => void][] = [];
     jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, cb: () => void) => {
-      handlers[event] = cb;
+      handlers.push([event, cb]);
       return { remove: jest.fn() };
     }) as never);
     const dismiss = jest.spyOn(Keyboard, 'dismiss');
     await pickBanana();
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
-    await act(async () => { Object.entries(handlers).filter(([e]) => /Show$/.test(e)).forEach(([, cb]) => cb()); });
+    await act(async () => { handlers.filter(([e]) => /Show$/.test(e)).forEach(([, cb]) => cb()); });
     dismiss.mockClear();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(dismiss).toHaveBeenCalled();
