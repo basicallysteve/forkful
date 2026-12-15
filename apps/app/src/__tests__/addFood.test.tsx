@@ -131,7 +131,7 @@ describe('add food sheet: search', () => {
 describe('add food sheet: confirm and save', () => {
   it('shows amount 1, the first unit and the launching slot after picking a Food', async () => {
     await pickBanana();
-    expect((screen.getByLabelText('Amount') as { props: { value: string } }).props.value).toBe('1');
+    expect(screen.getByLabelText('Amount').props.value).toBe('1');
     expect(within(screen.getByLabelText('Unit')).getByRole('button', { name: getUnitLabel('each') }).props.accessibilityState.selected).toBe(true);
     expect(within(screen.getByLabelText('Meal slot')).getByRole('button', { name: 'Lunch' }).props.accessibilityState.selected).toBe(true);
   });
@@ -167,7 +167,7 @@ describe('add food sheet: confirm and save', () => {
     searchBody = search({ foods: [], products: [], suggested: [{ name: 'Banana', food: banana, product: null, lastAmount: 118, lastUnit: 'g', lastLogDate: addDaysToLogDate(getTodayDateString(), -1), pantry: null, pantryTotal: null }] });
     await openSheet();
     await fireEvent.press(await screen.findByText('Banana'));
-    expect((screen.getByLabelText('Amount') as { props: { value: string } }).props.value).toBe('118');
+    expect(screen.getByLabelText('Amount').props.value).toBe('118');
     expect(within(screen.getByLabelText('Unit')).getByRole('button', { name: getUnitLabel('g') }).props.accessibilityState.selected).toBe(true);
   });
 
