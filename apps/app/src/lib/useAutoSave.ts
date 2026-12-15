@@ -13,8 +13,9 @@ type Status = 'idle' | 'saved' | 'error';
  * saves it. Saves run one at a time: taps made while one is in flight collapse into a single follow-up
  * save of the latest value, so no change is lost and no stale data is sent. On failure the value goes
  * back to the last saved one and `error` holds the message; a tap made while that save was in flight is
- * dropped with it (the screen shows the last saved state, never a half-applied one). A save is skipped when
- * the latest value equals the last saved one (compared by value, as the values are plain JSON). "Saved" clears itself after 2.5 seconds; a new edit or a failure clears it at once.
+ * dropped with it (the screen shows the last saved state, never a half-applied one). A save is skipped
+ * when the latest value equals the last saved one (compared by value, as the values are plain JSON).
+ * "Saved" clears itself after 2.5 seconds; a new edit or a failure clears it at once.
  */
 export function useAutoSave<T>(initial: T, save: (value: T) => Promise<void>) {
   const [value, setValue] = useState(initial);
@@ -23,6 +24,7 @@ export function useAutoSave<T>(initial: T, save: (value: T) => Promise<void>) {
   const latest = useRef(initial);
   const saved = useRef(initial);
   const running = useRef(false);
+  const unmounted = useRef(false);
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function cancelClear() {
@@ -30,9 +32,16 @@ export function useAutoSave<T>(initial: T, save: (value: T) => Promise<void>) {
     clearTimer.current = null;
   }
 
-  useEffect(() => cancelClear, []);
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+      cancelClear();
+    };
+  }, []);
 
   function showSaved() {
+    if (unmounted.current) return;
     cancelClear();
     setStatus('saved');
     clearTimer.current = setTimeout(() => {
