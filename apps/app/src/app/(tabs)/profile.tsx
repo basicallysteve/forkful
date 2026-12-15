@@ -55,7 +55,13 @@ function SwitchRow({ label, hint, value, onChange }: { label: string; hint?: str
   const online = useOnline();
   const colors = useThemeColors();
   return (
-    <View className="mb-3 min-h-[44px] flex-row items-center justify-between gap-3">
+    // The row is not itself an accessibility element, so assistive tech sees only the Switch, named by the label.
+    <Pressable
+      accessible={false}
+      disabled={!online}
+      onPress={() => onChange(!value)}
+      className="mb-3 min-h-[44px] flex-row items-center justify-between gap-3"
+    >
       <View className="flex-1">
         <Text className="text-base text-fork-text">{label}</Text>
         {hint ? <Text className="text-sm text-fork-muted">{hint}</Text> : null}
@@ -67,7 +73,7 @@ function SwitchRow({ label, hint, value, onChange }: { label: string; hint?: str
         onValueChange={onChange}
         trackColor={{ false: colors['fork-border'], true: colors['fork-accent-solid'] }}
       />
-    </View>
+    </Pressable>
   );
 }
 
