@@ -104,6 +104,36 @@ describe('apiCreateToken', () => {
     respond(403, { error: 'Your account is on the waitlist.', code: 'WAITLISTED' })
     await expect(apiCreateToken('maya', 'pw')).rejects.toMatchObject({ message: 'Your account is on the waitlist.', status: 403 })
   })
+
+  it('refuses redirects so the password is never re-sent to another host', async () => {
+    respond(200, { token: 'tok-1', expiresAt: '2027-01-01T00:00:00.000Z' })
+    await apiCreateToken('maya', 'pw')
+    expect(lastCall().init.redirect).toBe('manual')
+  })
+
+  it.each([
+    ['a 308 redirect', { ok: false, status: 308, type: 'basic' }],
+    ['an opaque redirect (status 0)', { ok: false, status: 0, type: 'opaqueredirect' }],
+  ])('throws a generic ApiError for %s, even if the body is not JSON', async (_name, res) => {
+    global.fetch = vi.fn().mockResolvedValue({ ...res, json: async () => { throw new SyntaxError('Unexpected token <') } } as unknown as Response)
+    const err = await apiCreateToken('maya', 'pw').catch(e => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(serverMessageOrGeneric(err)).toBe(GENERIC_AUTH_ERROR)
+  })
+
+  it('throws a generic ApiError when a 200 reply is not JSON', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <') } } as unknown as Response)
+    const err = await apiCreateToken('maya', 'pw').catch(e => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(serverMessageOrGeneric(err)).toBe(GENERIC_AUTH_ERROR)
+  })
+
+  it('throws a generic ApiError when a 200 reply has no token', async () => {
+    respond(200, { hello: 'world' })
+    const err = await apiCreateToken('maya', 'pw').catch(e => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(serverMessageOrGeneric(err)).toBe(GENERIC_AUTH_ERROR)
+  })
 })
 
 describe('apiRevokeToken', () => {
