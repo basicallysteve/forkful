@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { cuisineOptions, dietaryOptions, PANTRY_FREQUENCY_OPTIONS, RECIPE_FREQUENCY_OPTIONS } from '@forkful/core/constants/userPreferences';
-import { errorMessageFor } from '@forkful/core/lib/api/errors';
 import { apiFetchMe, apiUpdateEmailPreferences, apiUpdatePreferences, apiUpdateShoppingPreferences } from '@forkful/core/lib/api/users';
 import type { MeProfile } from '@forkful/core/types/MeProfile';
 
@@ -9,6 +8,7 @@ import { API_URL, useAuth } from '@/lib/auth';
 import { useOnline } from '@/lib/online';
 import { useAutoSave } from '@/lib/useAutoSave';
 import { useThemeColors } from '@/theme/ThemeProvider';
+import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 
 type SaveState = { saved: boolean; error: string | null };
 
@@ -144,7 +144,7 @@ export default function ProfileScreen() {
     let cancelled = false;
     apiFetchMe().then(
       (profile) => { if (!cancelled) setMe(profile); },
-      (err) => { if (!cancelled) setLoadError(errorMessageFor(err, 'load your profile')); },
+      (err) => { if (!cancelled) setLoadError(loadFailureMessage(err, 'load your profile')); },
     );
     return () => { cancelled = true; };
   }, [attempt]);
@@ -156,12 +156,7 @@ export default function ProfileScreen() {
       <Text accessibilityRole="header" className="text-xl font-bold text-fork-text">Profile</Text>
       {me ? <Text className="mb-4 text-base text-fork-muted">{me.username}</Text> : <View className="mb-4" />}
       {me ? <Settings me={me} /> : loadError ? (
-        <View className="mb-4">
-          <Text accessibilityRole="alert" className="mb-2 text-fork-danger-text">{loadError}</Text>
-          <Pressable accessibilityRole="button" onPress={retry} className="min-h-[44px] items-center justify-center rounded border border-fork-border bg-fork-panel px-6">
-            <Text className="text-base font-semibold text-fork-text">Try again</Text>
-          </Pressable>
-        </View>
+        <LoadFailure title="Couldn't load your profile" message={loadError} onRetry={retry} />
       ) : <ActivityIndicator className="mb-4" />}
       <Section title="Account" state={{ saved: false, error: closeError }}>
         <Pressable

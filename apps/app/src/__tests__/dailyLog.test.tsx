@@ -100,8 +100,59 @@ describe('daily log screen', () => {
     // Expo's native fetch rejects with a plain-named Error whose message starts 'fetch failed: ', not a TypeError.
     fetchMock.mockRejectedValue(new Error('fetch failed: Could not connect to the server.'));
     await render(<DailyLogScreen />);
-    expect(await screen.findByText('Could not load this day\u2019s log. Check your connection and try again.')).toBeTruthy();
+    expect(await screen.findByText("Couldn't load this day's log")).toBeTruthy();
+    expect(screen.getByText('Check your connection and try again.')).toBeTruthy();
     expect(screen.queryByText(/fetch failed/)).toBeNull();
+  });
+
+  describe('load failure card', () => {
+    const callsTo = (prefix: string) => fetchMock.mock.calls.filter(([url]) => String(url).startsWith(prefix)).length;
+
+    it('shows the server message under the headline on a 500', async () => {
+      route({ status: 500, body: { error: 'Database is down' } });
+      await render(<DailyLogScreen />);
+      expect(await screen.findByText("Couldn't load this day's log")).toBeTruthy();
+      expect(screen.getByText('Database is down')).toBeTruthy();
+      expect(screen.getByRole('alert')).toBeTruthy();
+    });
+
+    const contentStyle = () => StyleSheet.flatten(screen.getByTestId('daily-log-scroll').props.contentContainerStyle);
+
+    it('lets the content grow on a failure so the card centers', async () => {
+      route({ status: 500, body: { error: 'Database is down' } });
+      await render(<DailyLogScreen />);
+      await screen.findByText('Database is down');
+      expect(contentStyle()?.flexGrow).toBe(1);
+    });
+
+    it('does not change the content growth when the day loads', async () => {
+      route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [entry(1, 'Oatmeal', 'Breakfast', 300)] } });
+      await render(<DailyLogScreen />);
+      await screen.findByText('Oatmeal');
+      expect(contentStyle()?.flexGrow).toBeUndefined();
+    });
+
+    it('Try again fetches the day once more and shows it when it loads', async () => {
+      fetchMock.mockRejectedValue(new Error('fetch failed: Could not connect to the server.'));
+      await render(<DailyLogScreen />);
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      const before = callsTo('/api/log');
+      route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [entry(1, 'Oatmeal', 'Breakfast', 300)] } });
+      await fireEvent.press(retry);
+      expect(await screen.findByText('Oatmeal')).toBeTruthy();
+      expect(callsTo('/api/log')).toBe(before + 1);
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    });
+
+    it('shows the loading text, not the card, while the retry is in flight', async () => {
+      fetchMock.mockRejectedValue(new Error('fetch failed: Could not connect to the server.'));
+      await render(<DailyLogScreen />);
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      fetchMock.mockImplementation(() => new Promise(() => {}));
+      await fireEvent.press(retry);
+      expect(await screen.findByText(/Loading this day/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    });
   });
 
   describe('totals carousel', () => {

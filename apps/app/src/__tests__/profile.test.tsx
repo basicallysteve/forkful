@@ -172,8 +172,17 @@ describe('profile screen', () => {
   it('still offers Sign out when the profile fails to load', async () => {
     fetchMock.mockImplementation(async () => ({ ok: false, status: 500, json: async () => ({ error: 'Profile down' }) }));
     await render(<ProfileScreen />);
-    expect(await screen.findByText('Could not load your profile because something went wrong on our side. Please try again in a moment.')).toBeTruthy();
+    expect(await screen.findByText("Couldn't load your profile")).toBeTruthy();
+    expect(screen.getByText('Could not load your profile because something went wrong on our side. Please try again in a moment.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  it('shows the headline and the short connection line when the request cannot connect', async () => {
+    fetchMock.mockRejectedValue(new Error('fetch failed: Could not connect to the server.'));
+    await render(<ProfileScreen />);
+    expect(await screen.findByText("Couldn't load your profile")).toBeTruthy();
+    expect(screen.getByText('Check your connection and try again.')).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
   });
 
   it('offers Try again on a load error, refetches on press and shows the profile on success', async () => {

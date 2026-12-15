@@ -1,7 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { ApiError, errorMessageFor } from '@forkful/core/lib/api/errors';
 import { apiFetchDailyLog } from '@forkful/core/lib/api/foodLog';
 import { apiFetchMe } from '@forkful/core/lib/api/users';
 import { sumMacros, useFoodLogStore } from '@forkful/core/stores/foodLog';
@@ -12,6 +11,7 @@ import { round2 } from '@forkful/core/utils/number';
 import { groupEntriesBySlot } from '@forkful/core/utils/mealSlots';
 import { hasNoComputedNutrition } from '@forkful/core/utils/nutritionStatus';
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
+import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { useRefetchOnReconnect } from '@/lib/online';
 
 // Same five stats, order and units as the web Daily Log.
@@ -172,11 +172,19 @@ export default function DailyLogScreen() {
         if (controller.signal.aborted) return;
         // A 401 signs the App out through the API client. HTTP errors show the server's own message; a
         // request that never got a response (offline, no connection) gets the shared network wording.
-        const message = err instanceof ApiError && err.kind !== 'network' && err.kind !== 'unauthorized' ? err.message : errorMessageFor(err, action);
+        const message = loadFailureMessage(err, action, { serverMessage: true });
         setLoaded({ day: viewed, error: message });
       });
     return () => controller.abort();
   }, [viewed, setDailyLog, reloads]);
+
+  // Try again shows the loading text and loads the day once more; it shares the reconnect counter, so a
+  // reconnect at the same moment still makes one request.
+  const retry = () => {
+    setLoaded(null);
+    setReloads((n) => n + 1);
+    if (profileFailed) setProfileReloads((n) => n + 1);
+  };
 
   const state = loaded?.day === viewed ? loaded : null;
   const failure = state?.error ?? null;
@@ -185,7 +193,7 @@ export default function DailyLogScreen() {
   const groups = useMemo(() => groupEntriesBySlot(entries, profile.mealSlots), [entries, profile.mealSlots]);
 
   return (
-    <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-4">
+    <ScrollView testID="daily-log-scroll" className="flex-1 bg-fork-bg" contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined}>
       <Text className="text-sm text-fork-muted">Food Logging</Text>
       <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">{isToday ? "Today's Log" : 'Daily Log'}</Text>
       <View className="my-3 flex-row items-center justify-between">
@@ -204,7 +212,7 @@ export default function DailyLogScreen() {
       )}
 
       {state === null && <Text className="text-fork-muted">{`Loading ${isToday ? 'today’s' : 'this day’s'} log…`}</Text>}
-      {failure !== null && <Text accessibilityRole="alert" className="text-fork-danger-text">{failure}</Text>}
+      {failure !== null && <LoadFailure title={`Couldn't load ${isToday ? "today's" : "this day's"} log`} message={failure} onRetry={retry} />}
       {ready && (
         <>
           <TotalsCarousel total={total} goal={profile.goal} />
