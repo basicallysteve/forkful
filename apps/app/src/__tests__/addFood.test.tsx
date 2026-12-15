@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetFoodLogStore } from '@forkful/core/stores/foodLog';
+import { addDaysToLogDate, getTodayDateString } from '@forkful/core/utils/dateHelpers';
 import { getUnitLabel } from '@forkful/core/utils/unitConversion';
 
 import DailyLogScreen from '../app/(tabs)/log/[date]';
@@ -16,7 +17,7 @@ const me = { id: '1', username: 'maya', mealSlots: ['Breakfast', 'Lunch'], nutri
 // 105 kcal per each; 'slice' has no weight, so its calories cannot be computed.
 const banana = {
   id: 5, name: 'Banana', calories: 105, protein: 1, carbs: 27, fat: 0, fiber: 3, servingSize: 1, servingUnit: 'each',
-  measurements: [{ unit: 'each' }, { unit: 'g', gramsPerUnit: 118 }, { unit: 'slice' }],
+  measurements: [{ unit: 'each', gramsPerUnit: 118 }, { unit: 'g' }, { unit: 'slice' }],
 };
 const bananaBar = { id: 9, name: 'Banana bar', calories: 200, protein: 3, carbs: 30, fat: 8, fiber: 2, servingSize: 1, servingUnit: 'bar', measurements: [{ unit: 'bar' }] };
 const oats = { ...banana, id: 6, name: 'Oats', calories: 380, servingSize: 100, servingUnit: 'g', measurements: [{ unit: 'g' }] };
@@ -107,10 +108,10 @@ describe('add food sheet: search', () => {
   });
 
   it('shows Suggested for the slot first, with the last amount note', async () => {
-    searchBody = search({ suggested: [{ name: 'Oats', food: oats, product: null, lastAmount: 40, lastUnit: 'g', lastLogDate: '2026-12-07', pantry: null, pantryTotal: null }] });
+    searchBody = search({ suggested: [{ name: 'Oats', food: oats, product: null, lastAmount: 40, lastUnit: 'g', lastLogDate: addDaysToLogDate(getTodayDateString(), -1), pantry: null, pantryTotal: null }] });
     await openSheet();
     expect(await screen.findByText('Suggested for Lunch')).toBeTruthy();
-    expect(screen.getByText('Last entered: 40 g · yesterday')).toBeTruthy();
+    expect(screen.getByText('Last entered: 40 grams · yesterday')).toBeTruthy();
   });
 
   it('a failed search shows a card with Try again that searches once more', async () => {
@@ -163,7 +164,7 @@ describe('add food sheet: confirm and save', () => {
   });
 
   it('a Suggested pick prefills the last amount and unit', async () => {
-    searchBody = search({ suggested: [{ name: 'Banana', food: banana, product: null, lastAmount: 118, lastUnit: 'g', lastLogDate: '2026-12-07', pantry: null, pantryTotal: null }] });
+    searchBody = search({ foods: [], products: [], suggested: [{ name: 'Banana', food: banana, product: null, lastAmount: 118, lastUnit: 'g', lastLogDate: addDaysToLogDate(getTodayDateString(), -1), pantry: null, pantryTotal: null }] });
     await openSheet();
     await fireEvent.press(await screen.findByText('Banana'));
     expect((screen.getByLabelText('Amount') as { props: { value: string } }).props.value).toBe('118');
@@ -204,7 +205,7 @@ describe('add food sheet: calories and estimate', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Add your own estimate' }));
     expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState.disabled).toBe(true);
     await fireEvent.changeText(screen.getByLabelText('Calories'), '90');
-    await fireEvent.changeText(screen.getByLabelText('Protein'), '2.5');
+    await fireEvent.changeText(screen.getByLabelText('Protein (g)'), '2.5');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({ unit: 'slice', estimatedMacros: { calories: 90, protein: 2.5, carbs: 0, fat: 0, fiber: 0 } });
