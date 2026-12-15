@@ -247,4 +247,56 @@ describe('restoring pantry stock when a log entry is deleted (integration, #565 
     await deleteFoodLogEntry(entry.id, userId)
     expect((await pantryRow(item.id)).amount).toBe(5)
   })
+
+  it('stores each real deduction when two logs hit one item at the same time', async () => {
+    const userId = await signedInUser('n')
+    const food = await makeFood()
+    const item = await stockOf(userId, food.id, 5)
+
+    const entries = await Promise.all([1, 2, 3, 4].map(() => logFrom(userId, food.id, item.id, 1)))
+
+    expect((await pantryRow(item.id)).amount).toBe(1)
+    for (const e of entries) expect(await deductedOf(e.id)).toBe(1)
+    await Promise.all(entries.map((e) => deleteFoodLogEntry(e.id, userId)))
+    expect((await pantryRow(item.id)).amount).toBe(5)
+  })
+
+  it('loses no restore when two entries of one item are deleted at the same time', async () => {
+    const userId = await signedInUser('o')
+    const food = await makeFood()
+    const item = await stockOf(userId, food.id, 6)
+    const a = await logFrom(userId, food.id, item.id, 1)
+    const b = await logFrom(userId, food.id, item.id, 2)
+    const c = await logFrom(userId, food.id, item.id, 1)
+
+    await Promise.all([a, b, c].map((e) => deleteFoodLogEntry(e.id, userId)))
+
+    expect((await pantryRow(item.id)).amount).toBe(6)
+  })
+
+  it('Undo of a capped old entry takes back only what the delete added', async () => {
+    const userId = await signedInUser('p')
+    const food = await makeFood()
+    const item = await stockOf(userId, food.id, 2, 1.5)
+    const entry = await logFrom(userId, food.id, undefined, 1)
+    await pool.query('UPDATE food_log_entries SET pantry_item_id = $1, pantry_deducted_amount = NULL WHERE id = $2', [item.id, entry.id])
+
+    await deleteFoodLogEntry(entry.id, userId)
+    expect((await pantryRow(item.id)).amount).toBe(2)
+    await restoreFoodLogEntry(entry.id, userId)
+
+    expect((await pantryRow(item.id)).amount).toBe(1.5)
+  })
+
+  it("does not restore an old prepared meal entry into an item that is not counted in servings", async () => {
+    const userId = await signedInUser('q')
+    const food = await makeFood()
+    const item = await stockOf(userId, food.id, 3, 1)
+    const entry = await logFrom(userId, food.id, undefined, 1)
+    await pool.query("UPDATE food_log_entries SET source_type = 'prepared_meal', food_id = NULL, unit = 'serving', pantry_item_id = $1, pantry_deducted_amount = NULL WHERE id = $2", [item.id, entry.id])
+
+    await deleteFoodLogEntry(entry.id, userId)
+
+    expect((await pantryRow(item.id)).amount).toBe(1)
+  })
 })
