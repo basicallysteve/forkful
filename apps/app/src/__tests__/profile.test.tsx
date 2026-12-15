@@ -92,6 +92,31 @@ describe('profile screen', () => {
     }]));
   });
 
+  it('toggles the pricing switch and saves when its label is tapped', async () => {
+    await render(<ProfileScreen />);
+    await fireEvent.press(await screen.findByText('Enable pricing/expiration collection'));
+    await waitFor(() => expect(patches()).toEqual([{
+      url: '/api/users/7',
+      body: { action: 'shoppingPreferences', enableShoppingListPricingCollection: true },
+    }]));
+    expect(await screen.findByText('Saved ✓')).toBeTruthy();
+  });
+
+  it('toggles the marketing switch when its label is tapped', async () => {
+    await render(<ProfileScreen />);
+    await fireEvent.press(await screen.findByText('News and marketing emails'));
+    await waitFor(() => expect(patches()).toEqual([{
+      url: '/api/users/7',
+      body: { action: 'emailPreferences', marketingEmailOptIn: false, recipeSuggestionFrequency: 'weekly', pantryExpirationFrequency: 'daily' },
+    }]));
+  });
+
+  it('exposes one switch per row, named by its label', async () => {
+    await render(<ProfileScreen />);
+    expect(await screen.findAllByRole('switch', { name: 'Enable pricing/expiration collection' })).toHaveLength(1);
+    expect(screen.getAllByRole('switch', { name: 'News and marketing emails' })).toHaveLength(1);
+  });
+
   it('reverts the control and shows the server message when a save fails', async () => {
     patchReply = () => ({ status: 400, body: { error: 'Invalid cuisine' } });
     await render(<ProfileScreen />);
