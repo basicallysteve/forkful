@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { isUnauthorizedError } from '@forkful/core/lib/api/errors';
 import { apiCreateFoodLogEntry, apiSearchLoggables } from '@forkful/core/lib/api/foodLog';
 import type { Food } from '@forkful/core/types/Food';
@@ -16,7 +16,7 @@ import { getTodayDateString } from '@forkful/core/utils/dateHelpers';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { SaveButton } from '@/components/SaveButton';
-import { WheelPicker } from '@/components/WheelPicker';
+import { PickerField } from '@/components/PickerField';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
 type Props = {
@@ -54,7 +54,7 @@ function Row({ name, note, onPress }: { name: string; note?: string | null; onPr
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View className="mb-3">
-      <Text accessibilityRole="header" className="mb-1 text-sm font-semibold uppercase text-fork-muted">{title}</Text>
+      {title ? <Text accessibilityRole="header" className="mb-1 text-sm font-semibold uppercase text-fork-muted">{title}</Text> : null}
       {children}
     </View>
   );
@@ -75,9 +75,23 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   const [estimateText, setEstimateText] = useState<Record<keyof Macros, string>>(toInputs(null));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [openWheel, setOpenWheel] = useState<'unit' | 'slot' | null>(null);
+  const [keyboardUp, setKeyboardUp] = useState(false);
   // Set synchronously so a double tap cannot send two requests before `saving` re-renders.
   const inFlight = useRef(false);
   const searchAbort = useRef<AbortController | null>(null);
+
+  // Show a Done button above the keyboard: the decimal pad has no Done key of its own.
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardUp(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+
+  function toggleWheel(which: 'unit' | 'slot') {
+    Keyboard.dismiss();
+    setOpenWheel((cur) => (cur === which ? null : which));
+  }
 
   // A fresh sheet each time it opens.
   useEffect(() => {
@@ -87,6 +101,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
     setPick(null);
     setSlot(launchSlot);
     setError(null);
+    setOpenWheel(null);
     // launchSlot is read only when the sheet opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -122,6 +137,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
     setAmount(useLast ? String(last.amount) : '1');
     setEstimating(false);
     setError(null);
+    setOpenWheel(null);
   }
   const chooseSuggestion = (row: LoggableSuggestion) => choose(row.product ? { product: row.product } : { food: row.food! }, { amount: row.lastAmount, unit: row.lastUnit });
 
@@ -136,6 +152,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   async function save() {
     if (!pick || !validAmount || !unit || inFlight.current) return;
     inFlight.current = true;
+    setOpenWheel(null);
     setSaving(true);
     setError(null);
     try {
@@ -181,7 +198,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
               value={query}
             />
             <ScrollView className="mt-3 flex-1" keyboardShouldPersistTaps="handled">
-              {trimmed > 0 && trimmed < MIN_CATALOG_SEARCH_LENGTH && <Text className="mb-2 text-fork-muted">Type to search</Text>}
+              {((trimmed > 0 && trimmed < MIN_CATALOG_SEARCH_LENGTH) || (trimmed === 0 && found !== null && !hasResults)) && <Text className="mb-2 text-fork-muted">Type to search</Text>}
               {searchError !== null && <LoadFailure title="Couldn't search foods" message={searchError} onRetry={() => setAttempt((n) => n + 1)} />}
               {searchError === null && found === null && trimmed > 0 && <Text className="text-fork-muted">Searching…</Text>}
               {found !== null && !hasResults && trimmed >= MIN_CATALOG_SEARCH_LENGTH && <Text className="text-fork-muted">No foods found. Try another search.</Text>}
@@ -221,17 +238,11 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
                 className="mt-1 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text"
                 keyboardType="decimal-pad"
                 onChangeText={setAmount}
+                onFocus={() => setOpenWheel(null)}
                 value={amount}
               />
               {calories !== null && <Text testID="calorie-line" className="mt-1 text-sm text-fork-muted">{`${round2(calories)} kcal`}</Text>}
-              <Text className="mt-3 text-sm text-fork-muted">Unit</Text>
-              <WheelPicker accessibilityLabel="Unit" value={unit} onChange={setUnit} options={unitsFor(pick).map((u) => ({ label: getUnitLabel(u), value: u }))} />
-              {slots.length > 0 && (
-                <>
-                  <Text className="mt-3 text-sm text-fork-muted">Meal slot</Text>
-                  <WheelPicker accessibilityLabel="Meal slot" value={slot} onChange={setSlot} options={slots.map((s) => ({ label: s, value: s }))} />
-                </>
-              )}
+              <PickerField label="Unit" value={unit} open={openWheel === 'unit'} onToggle={() => toggleWheel('unit')} onChange={setUnit} options={unitsFor(pick).map((u) => ({ label: getUnitLabel(u), value: u }))} />
               {needsEstimate && (
                 <View className="mt-3">
                   <Text accessibilityRole="alert" className="text-fork-warning-text">We cannot calculate calories for this unit.</Text>
@@ -262,9 +273,17 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
                   )}
                 </View>
               )}
-              {error !== null && <Text accessibilityRole="alert" className="mt-3 text-fork-danger-text">{error}</Text>}
+              {slots.length > 0 && (
+                <PickerField label="Meal slot" value={slot} open={openWheel === 'slot'} onToggle={() => toggleWheel('slot')} onChange={setSlot} options={slots.map((s) => ({ label: s, value: s }))} />
+              )}
             </ScrollView>
-            <View className="border-t border-fork-border p-4">
+            <View testID="save-bar" className="border-t border-fork-border p-4">
+              {error !== null && <Text accessibilityRole="alert" className="mb-2 text-fork-danger-text">{error}</Text>}
+              {keyboardUp && (
+                <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={Keyboard.dismiss} className="mb-2 min-h-[44px] justify-center self-end">
+                  <Text className="text-base font-semibold text-fork-accent-text">Done</Text>
+                </Pressable>
+              )}
               <SaveButton label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !validAmount || !unit || (needsEstimate && estimating && estimate === null)} />
             </View>
           </>
