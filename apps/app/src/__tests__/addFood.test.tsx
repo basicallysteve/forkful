@@ -441,3 +441,27 @@ describe('add food sheet: messages and keyboard', () => {
     expect(await screen.findByText('Type to search')).toBeTruthy();
   });
 });
+
+describe('add food sheet: keyboard layout and taps', () => {
+  it('lifts the Save bar by the keyboard height so Save stays above the keyboard', async () => {
+    const handlers: [string, (e: { endCoordinates: { height: number } }) => void][] = [];
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, cb: never) => {
+      handlers.push([event, cb]);
+      return { remove: jest.fn() };
+    }) as never);
+    await pickBanana();
+    await act(async () => { handlers.filter(([e]) => /Show$/.test(e)).forEach(([, cb]) => cb({ endCoordinates: { height: 300 } })); });
+    expect(screen.getByTestId('save-bar').props.style).toMatchObject({ paddingBottom: 308 });
+    await act(async () => { handlers.filter(([e]) => /Hide$/.test(e)).forEach(([, cb]) => cb({ endCoordinates: { height: 0 } })); });
+    expect(screen.getByTestId('save-bar').props.style).toBeUndefined();
+  });
+
+  it('the result list and the form let the first tap through while the keyboard is up', async () => {
+    await openSheet();
+    await fireEvent.changeText(screen.getByPlaceholderText('Search foods…'), 'banana');
+    await screen.findByText('Banana');
+    expect(screen.UNSAFE_getAllByProps({ keyboardShouldPersistTaps: 'always' }).length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByText('Banana'));
+    expect(screen.UNSAFE_getAllByProps({ keyboardShouldPersistTaps: 'always' }).length).toBeGreaterThan(0);
+  });
+});
