@@ -90,4 +90,18 @@ describe('useAutoSave saved indicator', () => {
     setSpy.mockRestore();
     clearSpy.mockRestore();
   });
+
+  it('starts no timer when a save resolves after unmount', async () => {
+    let release: () => void = () => {};
+    const save = jest.fn(() => new Promise<void>((r) => { release = r; }));
+    const setSpy = jest.spyOn(global, 'setTimeout');
+    const { result, unmount } = await renderHook(() => useAutoSave<string>('a', save));
+    await act(async () => { result.current.change('b'); });
+    await act(async () => { unmount(); });
+    setSpy.mockClear();
+    await act(async () => { release(); });
+    await settle();
+    expect(setSpy.mock.calls.some(([, ms]) => ms === CLEAR_MS)).toBe(false);
+    setSpy.mockRestore();
+  });
 });
