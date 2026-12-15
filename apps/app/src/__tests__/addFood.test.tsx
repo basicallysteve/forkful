@@ -413,7 +413,7 @@ describe('add food sheet: messages and keyboard', () => {
   });
 
   it('offers a Done button above the keyboard that dismisses it', async () => {
-    const handlers: [string, () => void][] = [];
+    const handlers: [string, (e: { endCoordinates: { height: number } }) => void][] = [];
     jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, cb: () => void) => {
       handlers.push([event, cb]);
       return { remove: jest.fn() };
@@ -421,7 +421,7 @@ describe('add food sheet: messages and keyboard', () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss');
     await pickBanana();
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
-    await act(async () => { handlers.filter(([e]) => /Show$/.test(e)).forEach(([, cb]) => cb()); });
+    await act(async () => { handlers.filter(([e]) => /Show$/.test(e)).forEach(([, cb]) => cb({ endCoordinates: { height: 300 } })); });
     dismiss.mockClear();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(dismiss).toHaveBeenCalled();
@@ -460,8 +460,9 @@ describe('add food sheet: keyboard layout and taps', () => {
     await openSheet();
     await fireEvent.changeText(screen.getByPlaceholderText('Search foods…'), 'banana');
     await screen.findByText('Banana');
-    expect(screen.UNSAFE_getAllByProps({ keyboardShouldPersistTaps: 'always' }).length).toBeGreaterThan(0);
+    const persists = () => JSON.stringify(screen.toJSON()).includes('"keyboardShouldPersistTaps":"always"');
+    expect(persists()).toBe(true);
     await fireEvent.press(screen.getByText('Banana'));
-    expect(screen.UNSAFE_getAllByProps({ keyboardShouldPersistTaps: 'always' }).length).toBeGreaterThan(0);
+    expect(persists()).toBe(true);
   });
 });
