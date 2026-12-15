@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const queue: unknown[][] = []
 function builder(): Record<string, unknown> {
   const b: Record<string, unknown> = {}
-  for (const m of ['select', 'selectDistinct', 'from', 'where', 'limit', 'innerJoin', 'leftJoin']) b[m] = () => b
+  for (const m of ['select', 'selectDistinct', 'from', 'where', 'limit', 'innerJoin', 'leftJoin', 'for']) b[m] = () => b
   b.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
     Promise.resolve(queue.shift() ?? []).then(resolve, reject)
   b.transaction = (cb: (tx: unknown) => unknown) => cb(b)
