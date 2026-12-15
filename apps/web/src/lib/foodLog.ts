@@ -132,6 +132,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
           eq(pantryItems.userId, data.userId),
           isNull(pantryItems.dateDeleted),
         ))
+        .for('update')
       if (!item) throw new DomainError('not_found', 'Pantry item not found')
       const matches = product ? item.productId === product.id : item.foodId === food!.id
       if (!matches) throw new DomainError('invalid', 'That pantry item is not the food or product being logged', { message: 'Pantry item does not match' })
@@ -217,6 +218,7 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
         eq(pantryItems.sourceType, 'recipe'),
         isNull(pantryItems.dateDeleted),
       ))
+      .for('update')
     if (!item) throw new DomainError('not_found', 'Pantry item not found')
     if (item.recipeId == null) throw new DomainError('not_found', 'Recipe not found')
     // Without a positive servings made there is no per-serving size: refuse rather than log 0 kcal.
@@ -366,6 +368,7 @@ export async function updateFoodLogEntry(data: UpdateFoodLogEntryData): Promise<
         .select()
         .from(pantryItems)
         .where(and(eq(pantryItems.id, row.pantryItemId), eq(pantryItems.userId, data.userId), isNull(pantryItems.dateDeleted)))
+        .for('update')
       const allowed = allowedUnitsForFood(source)
       if (allowed.length > 0 && !allowed.includes(unit) && !(item?.currentSizeUnit && unitsForPantryItem(source, item.currentSizeUnit).includes(unit))) {
         throw new DomainError('invalid', 'Invalid unit')
@@ -414,7 +417,7 @@ export async function updateFoodLogEntry(data: UpdateFoodLogEntryData): Promise<
  * before it was stored) the entry's own amount converted to the item's unit, null when that is not possible.
  */
 async function legacyDeduction(tx: DbOrTx, entry: typeof foodLogEntries.$inferSelect, itemUnit: string | null): Promise<number | null> {
-  if (entry.sourceType === 'prepared_meal') return Number(entry.amount)
+  if (entry.sourceType === 'prepared_meal') return itemUnit === 'serving' ? Number(entry.amount) : null
   if (!itemUnit) return null
   const sourceId = entry.productId ?? entry.foodId
   if (sourceId == null) return null
@@ -426,13 +429,14 @@ async function legacyDeduction(tx: DbOrTx, entry: typeof foodLogEntries.$inferSe
   return convertFoodAmount(source, Number(entry.amount), entry.unit ?? '', itemUnit)
 }
 
-/** The entry's Pantry Item (the user's own, live or removed) when it holds Exact stock; otherwise null. */
+/** The entry's Pantry Item (the user's own, live or removed), row-locked for the transaction, when it holds Exact stock; otherwise null. */
 async function exactPantryItemOf(tx: DbOrTx, entry: typeof foodLogEntries.$inferSelect) {
   if (entry.pantryItemId == null) return null
   const [item] = await tx
     .select()
     .from(pantryItems)
     .where(and(eq(pantryItems.id, entry.pantryItemId), eq(pantryItems.userId, entry.userId)))
+    .for('update')
   return item && item.fillLevel == null ? item : null
 }
 
@@ -455,15 +459,22 @@ export async function deleteFoodLogEntry(id: number, userId: number): Promise<bo
     const wasUsedUp = item.dateDeleted !== null
     const current = Number(item.currentSizeAmount)
     if (wasUsedUp && current > 0) return true
-    const deducted = entry.pantryDeductedAmount !== null ? Number(entry.pantryDeductedAmount) : null
+    const revive = wasUsedUp ? { dateDeleted: null } : {}
+    if (entry.pantryDeductedAmount !== null) {
+      // Atomic add: the row is locked, and the SQL never works from a stale read.
+      await tx.update(pantryItems).set({ currentSizeAmount: sql`${pantryItems.currentSizeAmount} + ${entry.pantryDeductedAmount}`, ...revive }).where(eq(pantryItems.id, item.id))
+      return true
+    }
+    // Logged before the amount was stored: recompute, capped at the original size, and store what was
+    // really added so Undo takes back exactly that.
     const next = planPantryRestore({
-      deducted,
-      legacyAmount: deducted === null ? await legacyDeduction(tx, entry, item.currentSizeUnit) : null,
+      deducted: null,
+      legacyAmount: await legacyDeduction(tx, entry, item.currentSizeUnit),
       current,
       original: Number(item.originalSizeAmount),
     })
-    if (next === current) return true
-    await tx.update(pantryItems).set({ currentSizeAmount: String(next), ...(wasUsedUp ? { dateDeleted: null } : {}) }).where(eq(pantryItems.id, item.id))
+    await tx.update(foodLogEntries).set({ pantryDeductedAmount: String(round2(next - current)) }).where(eq(foodLogEntries.id, entry.id))
+    if (next !== current) await tx.update(pantryItems).set({ currentSizeAmount: String(next), ...revive }).where(eq(pantryItems.id, item.id))
     return true
   })
 }
