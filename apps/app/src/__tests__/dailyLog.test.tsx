@@ -1,16 +1,18 @@
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetFoodLogStore } from '@forkful/core/stores/foodLog';
 
 import DailyLogScreen from '../app/(tabs)/log/[date]';
 
 const mockPush = jest.fn();
+const mockSetParams = jest.fn();
+const mockReplace = jest.fn();
 let mockDate: string | undefined = '2026-12-08';
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ date: mockDate }),
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, setParams: mockSetParams }),
 }));
 
 const fetchMock = jest.fn();
@@ -54,13 +56,31 @@ describe('daily log screen', () => {
     expect(screen.getByText('20g')).toBeTruthy();
   });
 
-  it('prev and next move the path to /log/YYYY-MM-DD', async () => {
+  it('prev, next and Back to today change the date param on this screen, never pushing another', async () => {
     route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [] } });
     await render(<DailyLogScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Previous day' }));
-    expect(mockPush).toHaveBeenLastCalledWith('/log/2026-12-07');
+    expect(mockSetParams).toHaveBeenLastCalledWith({ date: '2026-12-07' });
     await fireEvent.press(screen.getByRole('button', { name: 'Next day' }));
-    expect(mockPush).toHaveBeenLastCalledWith('/log/2026-12-09');
+    expect(mockSetParams).toHaveBeenLastCalledWith({ date: '2026-12-09' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to today' }));
+    expect(mockSetParams).toHaveBeenLastCalledWith({ date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('fetches the profile once when the day changes, and the new day once', async () => {
+    route({ status: 200, body: { logDate: '2026-12-08', total: {}, entries: [] } });
+    const view = await render(<DailyLogScreen />);
+    await screen.findByText(/Nothing logged on/);
+    const count = (prefix: string) => fetchMock.mock.calls.filter(([u]) => String(u).startsWith(prefix)).length;
+    expect(count('/api/users/me')).toBe(1);
+    mockDate = '2026-12-09';
+    await act(async () => view.rerender(<DailyLogScreen />));
+    mockDate = '2026-12-10';
+    await act(async () => view.rerender(<DailyLogScreen />));
+    expect(count('/api/users/me')).toBe(1);
+    expect(count('/api/log?')).toBe(3);
   });
 
   it('shows an empty state for an empty day', async () => {

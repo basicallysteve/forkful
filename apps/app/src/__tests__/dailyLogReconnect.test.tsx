@@ -8,7 +8,7 @@ import DailyLogScreen from '../app/(tabs)/log/[date]';
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ date: '2026-12-08' }),
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), setParams: jest.fn() }),
 }));
 
 jest.mock('@react-native-community/netinfo', () => ({

@@ -7,7 +7,7 @@ import DailyLogScreen from '../app/(tabs)/log/[date]';
 let mockDate = '2026-12-08';
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ date: mockDate }),
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), setParams: jest.fn() }),
 }));
 
 // A request that never answers on its own; it rejects with an AbortError only when its signal aborts, as fetch does.
