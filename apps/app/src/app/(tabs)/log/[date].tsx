@@ -124,6 +124,9 @@ function EntryRow({ entry }: { entry: FoodLogEntry }) {
 
 export default function DailyLogScreen() {
   const router = useRouter();
+  // Day controls change the date param on this screen instead of pushing another one, so there is one Daily Log
+  // in the stack, Back leaves it, and the profile is not fetched again for each day.
+  const goToDay = (day: string) => router.setParams({ date: day });
   const { date } = useLocalSearchParams<{ date?: string }>();
   const today = getTodayDateString();
   // A missing or invalid date means today, as on the web.
@@ -197,16 +200,16 @@ export default function DailyLogScreen() {
       <Text className="text-sm text-fork-muted">Food Logging</Text>
       <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">{isToday ? "Today's Log" : 'Daily Log'}</Text>
       <View className="my-3 flex-row items-center justify-between">
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous day" className="px-4 py-2" onPress={() => router.push(`/log/${addDaysToLogDate(viewed, -1)}`)}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous day" className="px-4 py-2" onPress={() => goToDay(addDaysToLogDate(viewed, -1))}>
           <Text className="text-xl text-fork-accent-text">{'‹'}</Text>
         </Pressable>
         <Text className="text-base font-semibold text-fork-text">{formatLogDay(viewed)}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next day" className="px-4 py-2" onPress={() => router.push(`/log/${addDaysToLogDate(viewed, 1)}`)}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next day" className="px-4 py-2" onPress={() => goToDay(addDaysToLogDate(viewed, 1))}>
           <Text className="text-xl text-fork-accent-text">{'›'}</Text>
         </Pressable>
       </View>
       {!isToday && (
-        <Pressable accessibilityRole="button" className="mb-3 self-start" onPress={() => router.push(`/log/${today}`)}>
+        <Pressable accessibilityRole="button" className="mb-3 self-start" onPress={() => goToDay(today)}>
           <Text className="text-fork-accent-text">Back to today</Text>
         </Pressable>
       )}
