@@ -70,7 +70,7 @@ flowchart TD
 
 ## Taking from the pantry
 
-`POST /api/log` also takes an optional `pantryItemId` (one source id plus an optional pantry link; ADR-0025 amendment, #301). The deduction and the insert run in one transaction. The entry stores only `pantry_item_id`; the deducted amount is not stored, and deleting the entry never restores stock.
+`POST /api/log` also takes an optional `pantryItemId` (one source id plus an optional pantry link; ADR-0025 amendment, #301). The deduction and the insert run in one transaction. The entry stores `pantry_item_id` and `pantry_deducted_amount` (what was really taken, after the floor at 0; #565). Deleting the entry gives that amount back, see below.
 
 ```mermaid
 flowchart TD
@@ -86,6 +86,41 @@ flowchart TD
     Conv -->|"Yes"| Deduct["current_size_amount =<br/>GREATEST(0, current - converted)<br/>frozen and expired items included,<br/>frozen_date untouched"]
     Deduct --> Insert["Insert the entry with pantry_item_id<br/>and full frozen macros, even if stock was short"]
     Insert --> R201["201 entry"]
+```
+
+### Deleting and undoing an entry that took from the pantry (#565)
+
+`DELETE /api/log/[id]` and `POST /api/log/[id]/restore` each run in one transaction with the pantry change.
+
+```mermaid
+flowchart TD
+    Del["DELETE /api/log/id"] --> Live{"User's live entry?"}
+    Live -->|"No"| R404["404, nothing changed"]
+    Live -->|"Yes"| Soft["Soft delete the entry"]
+    Soft --> Link{"Entry has a pantry_item_id<br/>of the User's, Exact stock?"}
+    Link -->|"No"| R204a["204, no pantry row changed"]
+    Link -->|"Yes"| Gone{"Item removed with stock left<br/>(deleted by hand)?"}
+    Gone -->|"Yes"| R204b["204, item stays deleted"]
+    Gone -->|"No"| Amt{"pantry_deducted_amount stored?"}
+    Amt -->|"Yes"| AddBack["current = current + stored"]
+    Amt -->|"No, logged before #565"| Recompute["Convert entry amount and unit to the item's unit,<br/>current = min(current + converted, original size)"]
+    AddBack --> Undelete["If the item was removed at 0 (#555),<br/>clear date_deleted"]
+    Recompute --> Undelete
+    Undelete --> R204c["204"]
+```
+
+```mermaid
+flowchart TD
+    Undo["POST /api/log/id/restore"] --> Del{"User's deleted entry?"}
+    Del -->|"No"| R404["404"]
+    Del -->|"Yes"| Clear["Clear date_deleted on the entry"]
+    Clear --> Item{"Live Exact pantry item?"}
+    Item -->|"No"| R200a["200 entry, pantry untouched"]
+    Item -->|"Yes"| Take["current = GREATEST(0, current - stored or recomputed amount)"]
+    Take --> Used{"current is 0?"}
+    Used -->|"Yes"| Remove["Remove the item (#555)"]
+    Used -->|"No"| R200b["200 entry"]
+    Remove --> R200b
 ```
 
 ## Searching in the dialog
@@ -174,6 +209,6 @@ flowchart TD
 ## Notes
 
 - The macros are frozen when the entry is created and never recomputed on read, so editing a Food later does not change past totals (ADR-0025, Decision 2).
-- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code writes `source_type = food`, `product` or `prepared_meal` (the last also writes `recipe_id`; #133), and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. `recipe_id`, `pantry_item_id` and `nutrition_status` (`complete`, `estimated`, `incomplete`; default `complete`) exist in the schema, but only `pantry_item_id` is written today (when the request carries `pantryItemId`) and no deducted amount is stored (#301). All three are `ON DELETE SET NULL` or defaulted. This diagram shows what runs today.
+- The table has columns for `source_type` (`food`, `product`, `prepared_meal`) and `date_deleted`, but the code writes `source_type = food`, `product` or `prepared_meal` (the last also writes `recipe_id`; #133), and there is no route to edit or delete an entry: `app/api/log/route.ts` has only `GET` and `POST`. `recipe_id`, `pantry_item_id` and `nutrition_status` (`complete`, `estimated`, `incomplete`; default `complete`) exist in the schema, but only `pantry_item_id` is written today (when the request carries `pantryItemId`) and, with it, `pantry_deducted_amount` (#565). All three are `ON DELETE SET NULL` or defaulted. This diagram shows what runs today.
 - `food_id` is `ON DELETE SET NULL` and the entry survives on its frozen macros; `user_id` cascades, so deleting an account removes its log.
 - `meal_slot` is required (NOT NULL, #637) and a text snapshot, not a foreign key: renaming or removing a slot in the profile never rewrites past entries, which then show under Other. Migration 0046 backfilled older slot-less rows to the owner's first slot (Breakfast when the User had none).

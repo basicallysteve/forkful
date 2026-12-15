@@ -381,6 +381,9 @@ export const foodLogEntries = pgTable('food_log_entries', {
   // the referent Food's Measurements by the write path.
   amount: numeric('amount', { precision: 10, scale: 2 }).notNull(),
   unit: varchar('unit', { length: 50 }),
+  // What the entry actually took from its Pantry Item, in that item's unit, after flooring at 0 (#565,
+  // ADR-0025 amendment). Null when it took nothing, or on rows logged before this column existed.
+  pantryDeductedAmount: numeric('pantry_deducted_amount', { precision: 10, scale: 2 }),
   // Frozen macros — facts of record, computed once at create time via caloriesFor / macrosFor.
   calories: numeric('calories', { precision: 10, scale: 2 }).notNull().default('0'),
   protein: numeric('protein', { precision: 10, scale: 2 }).notNull().default('0'),
