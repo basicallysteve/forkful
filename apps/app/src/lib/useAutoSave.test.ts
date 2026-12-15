@@ -76,13 +76,18 @@ describe('useAutoSave saved indicator', () => {
     expect(result.current.error).not.toBeNull();
   });
 
-  it('leaves no timer running after unmount', async () => {
+  it('cancels the pending clear timer on unmount', async () => {
+    const setSpy = jest.spyOn(global, 'setTimeout');
+    const clearSpy = jest.spyOn(global, 'clearTimeout');
     const { result, unmount } = await renderHook(() => useAutoSave('a', async () => {}));
-    const baseline = jest.getTimerCount();
     await act(async () => { result.current.change('b'); });
     await settle();
-    expect(jest.getTimerCount()).toBe(baseline + 1);
+    const call = setSpy.mock.calls.findIndex(([, ms]) => ms === CLEAR_MS);
+    expect(call).toBeGreaterThanOrEqual(0);
+    const timerId = setSpy.mock.results[call].value;
     await act(async () => { unmount(); });
-    expect(jest.getTimerCount()).toBe(baseline);
+    expect(clearSpy).toHaveBeenCalledWith(timerId);
+    setSpy.mockRestore();
+    clearSpy.mockRestore();
   });
 });
