@@ -1,3 +1,4 @@
+import { Keyboard } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { resetApiClient } from '@forkful/core/lib/api/client';
@@ -75,7 +76,12 @@ async function pickBanana(query = 'banana') {
   await fireEvent.press(await screen.findByText('Banana'));
 }
 
-const pick = (group: string, label: string) => fireEvent.press(within(screen.getByLabelText(group)).getByRole('button', { name: label }));
+const row = (group: string) => screen.getByRole('button', { name: new RegExp(`^${group}:`) });
+// A wheel is mounted only while its row is open; open it first when it is closed.
+async function pick(group: string, label: string) {
+  if (!screen.queryByLabelText(group)) await fireEvent.press(row(group));
+  await fireEvent.press(within(screen.getByLabelText(group)).getByRole('button', { name: label }));
+}
 
 describe('add food sheet: search', () => {
   it('opens from a slot\'s Add food row, titled for that slot', async () => {
@@ -139,8 +145,8 @@ describe('add food sheet: confirm and save', () => {
   it('shows amount 1, the first unit and the launching slot after picking a Food', async () => {
     await pickBanana();
     expect(screen.getByLabelText('Amount').props.value).toBe('1');
-    expect(within(screen.getByLabelText('Unit')).getByRole('button', { name: getUnitLabel('each') }).props.accessibilityState.selected).toBe(true);
-    expect(within(screen.getByLabelText('Meal slot')).getByRole('button', { name: 'Lunch' }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByRole('button', { name: `Unit: ${getUnitLabel('each')}` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Meal slot: Lunch' })).toBeTruthy();
   });
 
   it('Save logs the entry to the chosen slot and the Daily Log shows it', async () => {
@@ -175,7 +181,7 @@ describe('add food sheet: confirm and save', () => {
     await openSheet();
     await fireEvent.press(await screen.findByText('Banana'));
     expect(screen.getByLabelText('Amount').props.value).toBe('118');
-    expect(within(screen.getByLabelText('Unit')).getByRole('button', { name: getUnitLabel('g') }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByRole('button', { name: `Unit: ${getUnitLabel('g')}` })).toBeTruthy();
   });
 
   it('a failed save shows an error and keeps the sheet open', async () => {
@@ -288,6 +294,7 @@ describe('add food sheet: review round 1', () => {
     await openSheet();
     await fireEvent.changeText(screen.getByPlaceholderText('Search foods…'), 'banana');
     await fireEvent.press(await screen.findByText('Banana bar'));
+    await fireEvent.press(row('Unit'));
     const unitGroup = within(screen.getByLabelText('Unit'));
     expect(unitGroup.getAllByRole('button').map((b) => b.props.accessibilityLabel ?? b.props.children)).toHaveLength(2);
     expect(unitGroup.getByRole('button', { name: getUnitLabel('bar') })).toBeTruthy();
@@ -336,5 +343,99 @@ describe('add food sheet: review round 1', () => {
     await pickBanana();
     const last = signals[signals.length - 1];
     expect(last.signal?.aborted).toBe(true);
+  });
+});
+
+describe('add food sheet: one wheel at a time', () => {
+  it('starts with both wheels closed', async () => {
+    await pickBanana();
+    expect(screen.queryByLabelText('Unit')).toBeNull();
+    expect(screen.queryByLabelText('Meal slot')).toBeNull();
+  });
+
+  it('tapping a row opens its wheel and closes the other; tapping it again closes it', async () => {
+    await pickBanana();
+    await fireEvent.press(row('Unit'));
+    expect(screen.getByLabelText('Unit')).toBeTruthy();
+    await fireEvent.press(row('Meal slot'));
+    expect(screen.queryByLabelText('Unit')).toBeNull();
+    expect(screen.getByLabelText('Meal slot')).toBeTruthy();
+    await fireEvent.press(row('Meal slot'));
+    expect(screen.queryByLabelText('Meal slot')).toBeNull();
+  });
+
+  it('tapping Amount closes an open wheel', async () => {
+    await pickBanana();
+    await fireEvent.press(row('Unit'));
+    await fireEvent(screen.getByLabelText('Amount'), 'focus');
+    expect(screen.queryByLabelText('Unit')).toBeNull();
+  });
+
+  it('pressing Save closes an open wheel', async () => {
+    await pickBanana();
+    await fireEvent.press(row('Meal slot'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.queryByLabelText('Meal slot')).toBeNull();
+  });
+
+  it('opening a wheel dismisses the keyboard', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await pickBanana();
+    await fireEvent.press(row('Unit'));
+    expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('the row shows the picked value', async () => {
+    await pickBanana();
+    await pick('Meal slot', 'Breakfast');
+    expect(screen.getByRole('button', { name: 'Meal slot: Breakfast' })).toBeTruthy();
+  });
+});
+
+describe('add food sheet: messages and keyboard', () => {
+  it('shows the unit warning and estimate link while both wheels are closed', async () => {
+    await pickBanana();
+    await pick('Unit', getUnitLabel('slice'));
+    await fireEvent.press(row('Unit'));
+    expect(screen.queryByLabelText('Unit')).toBeNull();
+    expect(screen.getByText('We cannot calculate calories for this unit.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add your own estimate' })).toBeTruthy();
+  });
+
+  it('puts the save error above the Save bar, outside the scrolling form', async () => {
+    await pickBanana();
+    fetchMock.mockImplementation(async () => ({ ok: false, status: 500, json: async () => ({ error: 'Boom' }) }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Could not log that. Please try again.');
+    expect(within(screen.getByTestId('save-bar')).getByText('Could not log that. Please try again.')).toBeTruthy();
+  });
+
+  it('offers a Done button above the keyboard that dismisses it', async () => {
+    const handlers: Record<string, () => void> = {};
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, cb: () => void) => {
+      handlers[event] = cb;
+      return { remove: jest.fn() };
+    }) as never);
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await pickBanana();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    await act(async () => { Object.entries(handlers).filter(([e]) => /Show$/.test(e)).forEach(([, cb]) => cb()); });
+    dismiss.mockClear();
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('shows no empty header for a single result group', async () => {
+    searchBody = search({ products: [] });
+    await openSheet();
+    await fireEvent.changeText(screen.getByPlaceholderText('Search foods…'), 'banana');
+    await screen.findByText('Banana');
+    expect(screen.getAllByRole('header').filter((h) => !h.props.children)).toHaveLength(0);
+  });
+
+  it('hints to type when there is nothing to show before searching', async () => {
+    searchBody = search({ foods: [], products: [] });
+    await openSheet();
+    expect(await screen.findByText('Type to search')).toBeTruthy();
   });
 });
