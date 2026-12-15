@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { isUnauthorizedError } from '@forkful/core/lib/api/errors';
 import { apiCreateFoodLogEntry, apiSearchLoggables } from '@forkful/core/lib/api/foodLog';
@@ -75,6 +75,9 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   const [estimateText, setEstimateText] = useState<Record<keyof Macros, string>>(toInputs(null));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set synchronously so a double tap cannot send two requests before `saving` re-renders.
+  const inFlight = useRef(false);
+  const searchAbort = useRef<AbortController | null>(null);
 
   // A fresh sheet each time it opens.
   useEffect(() => {
@@ -94,11 +97,12 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
     if (!visible) return;
     const q = query.trim();
     const controller = new AbortController();
+    searchAbort.current = controller;
     setFound(null);
     setSearchError(null);
     const timer = setTimeout(() => {
       apiSearchLoggables(q, controller.signal, launchSlot)
-        .then((result) => setFound(result))
+        .then((result) => { if (!controller.signal.aborted) setFound(result); })
         .catch((err: unknown) => {
           if (!controller.signal.aborted) setSearchError(loadFailureMessage(err, 'search foods'));
         });
@@ -110,6 +114,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   }, [visible, query, attempt, launchSlot]);
 
   function choose(next: Pick, last?: { amount: number; unit: string | null }) {
+    searchAbort.current?.abort();
     const units = unitsFor(next);
     const useLast = last?.unit != null && last.amount > 0 && units.includes(last.unit);
     setPick(next);
@@ -129,7 +134,8 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   const estimate = estimating && needsEstimate ? estimateFromInputs(estimateText) : null;
 
   async function save() {
-    if (!pick || !validAmount || !unit) return;
+    if (!pick || !validAmount || !unit || inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -142,6 +148,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
     } catch (err) {
       setError(isUnauthorizedError(err) ? 'Please sign in to log food.' : 'Could not log that. Please try again.');
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
@@ -258,7 +265,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
               {error !== null && <Text accessibilityRole="alert" className="mt-3 text-fork-danger-text">{error}</Text>}
             </ScrollView>
             <View className="border-t border-fork-border p-4">
-              <SaveButton label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !validAmount || !unit || (estimating && estimate === null)} />
+              <SaveButton label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !validAmount || !unit || (needsEstimate && estimating && estimate === null)} />
             </View>
           </>
         )}
