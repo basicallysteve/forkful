@@ -84,6 +84,23 @@ describe('sign-in screen', () => {
     expect(store.setItemAsync).not.toHaveBeenCalled();
   });
 
+  it('shows the friendly error and stays signed out when the token POST is redirected (308, unreadable body)', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 308,
+      type: 'basic',
+      json: async () => {
+        throw new SyntaxError('JSON Parse error: Unexpected character: <');
+      },
+    });
+    await renderApp(<SignInScreen />);
+    await submit('maya', 'pw');
+    expect(await screen.findByText('Something went wrong. Please try again.')).toBeTruthy();
+    expect(screen.getByText('status:signedOut')).toBeTruthy();
+    expect(store.setItemAsync).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls[0][1].redirect).toBe('manual');
+  });
+
   it('shows the waitlist message for a waitlisted account', async () => {
     const msg = "Your account is on the waitlist. We'll email you when your invite is ready.";
     reply(403, { error: msg, code: 'WAITLISTED' });
