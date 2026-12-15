@@ -15,7 +15,7 @@ async function settle() {
 
 describe('useAutoSave saved indicator', () => {
   it('clears "saved" 2.5 seconds after a save finishes', async () => {
-    const { result } = await renderHook(() => useAutoSave('a', async () => {}));
+    const { result } = await renderHook(() => useAutoSave<string>('a', async () => {}));
     await act(async () => { result.current.change('b'); });
     await settle();
     expect(result.current.saved).toBe(true);
@@ -29,7 +29,7 @@ describe('useAutoSave saved indicator', () => {
   it('clears it at once on a new edit', async () => {
     let release: () => void = () => {};
     const save = jest.fn().mockResolvedValueOnce(undefined).mockImplementationOnce(() => new Promise<void>((r) => { release = r; }));
-    const { result } = await renderHook(() => useAutoSave('a', save));
+    const { result } = await renderHook(() => useAutoSave<string>('a', save));
     await act(async () => { result.current.change('b'); });
     await settle();
     expect(result.current.saved).toBe(true);
@@ -40,7 +40,7 @@ describe('useAutoSave saved indicator', () => {
   });
 
   it('restarts the 2.5 seconds when a second save finishes while the timer runs', async () => {
-    const { result } = await renderHook(() => useAutoSave('a', async () => {}));
+    const { result } = await renderHook(() => useAutoSave<string>('a', async () => {}));
     await act(async () => { result.current.change('b'); });
     await settle();
     await act(async () => { jest.advanceTimersByTime(2000); });
@@ -55,7 +55,7 @@ describe('useAutoSave saved indicator', () => {
 
   it('does not hide an error and keeps it after the timer would have fired', async () => {
     const save = jest.fn().mockRejectedValue(new Error('boom'));
-    const { result } = await renderHook(() => useAutoSave('a', save));
+    const { result } = await renderHook(() => useAutoSave<string>('a', save));
     await act(async () => { result.current.change('b'); });
     await settle();
     expect(result.current.error).not.toBeNull();
@@ -66,7 +66,7 @@ describe('useAutoSave saved indicator', () => {
 
   it('a failed save after a saved one drops the pending clear without hiding the error', async () => {
     const save = jest.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('boom'));
-    const { result } = await renderHook(() => useAutoSave('a', save));
+    const { result } = await renderHook(() => useAutoSave<string>('a', save));
     await act(async () => { result.current.change('b'); });
     await settle();
     await act(async () => { result.current.change('c'); });
@@ -79,7 +79,7 @@ describe('useAutoSave saved indicator', () => {
   it('cancels the pending clear timer on unmount', async () => {
     const setSpy = jest.spyOn(global, 'setTimeout');
     const clearSpy = jest.spyOn(global, 'clearTimeout');
-    const { result, unmount } = await renderHook(() => useAutoSave('a', async () => {}));
+    const { result, unmount } = await renderHook(() => useAutoSave<string>('a', async () => {}));
     await act(async () => { result.current.change('b'); });
     await settle();
     const call = setSpy.mock.calls.findIndex(([, ms]) => ms === CLEAR_MS);
