@@ -1,10 +1,17 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import NetInfo from '@react-native-community/netinfo';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetFoodLogStore } from '@forkful/core/stores/foodLog';
 import { addDaysToLogDate, getTodayDateString } from '@forkful/core/utils/dateHelpers';
 import { getUnitLabel } from '@forkful/core/utils/unitConversion';
 
+import { OnlineProvider } from '@/lib/online';
 import DailyLogScreen from '../app/(tabs)/log/[date]';
+
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: { addEventListener: jest.fn(() => jest.fn()), configure: jest.fn() },
+}));
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ date: '2026-12-08' }),
@@ -219,5 +226,115 @@ describe('add food sheet: calories and estimate', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).not.toHaveProperty('estimatedMacros');
+  });
+});
+
+describe('add food sheet: review round 1', () => {
+  it('switching to a convertible unit after opening the estimate re-enables Save; switching back needs it again', async () => {
+    await pickBanana();
+    await pick('Unit', getUnitLabel('slice'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add your own estimate' }));
+    expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState.disabled).toBe(true);
+    await pick('Unit', getUnitLabel('g'));
+    expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState.disabled).toBe(false);
+    await pick('Unit', getUnitLabel('slice'));
+    expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('a convertible unit sends no estimatedMacros even after the estimate was opened on another unit', async () => {
+    await pickBanana();
+    await pick('Unit', getUnitLabel('slice'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add your own estimate' }));
+    await fireEvent.changeText(screen.getByLabelText('Calories'), '90');
+    await pick('Unit', getUnitLabel('g'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).not.toHaveProperty('estimatedMacros');
+  });
+
+  it('a failed save keeps the sheet open and a retry logs exactly one entry', async () => {
+    await pickBanana();
+    const ok = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async () => ({ ok: false, status: 500, json: async () => ({ error: 'Boom' }) }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Could not log that. Please try again.')).toBeTruthy();
+    expect(posted).toHaveLength(0);
+    fetchMock.mockImplementation(ok);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByLabelText('Amount')).toBeNull());
+  });
+
+  it('offline: shows the banner in the sheet and disables Save', async () => {
+    let listener: (s: { isConnected: boolean; isInternetReachable: boolean }) => void = () => {};
+    (NetInfo.addEventListener as jest.Mock).mockImplementation((l) => {
+      listener = l;
+      return jest.fn();
+    });
+    await render(<OnlineProvider><DailyLogScreen /></OnlineProvider>);
+    await act(() => listener({ isConnected: true, isInternetReachable: true }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add food to Lunch' }));
+    await fireEvent.changeText(screen.getByPlaceholderText('Search foods…'), 'banana');
+    await fireEvent.press(await screen.findByText('Banana'));
+    await act(() => listener({ isConnected: false, isInternetReachable: false }));
+    expect(screen.getAllByText("You're offline").length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(posted).toHaveLength(0);
+  });
+
+  it('a Product offers only its own measurements as units', async () => {
+    searchBody = search({ products: [{ ...bananaBar, measurements: [{ unit: 'bar' }, { unit: 'g' }] }] });
+    await openSheet();
+    await fireEvent.changeText(screen.getByPlaceholderText('Search foods…'), 'banana');
+    await fireEvent.press(await screen.findByText('Banana bar'));
+    const unitGroup = within(screen.getByLabelText('Unit'));
+    expect(unitGroup.getAllByRole('button').map((b) => b.props.accessibilityLabel ?? b.props.children)).toHaveLength(2);
+    expect(unitGroup.getByRole('button', { name: getUnitLabel('bar') })).toBeTruthy();
+    expect(unitGroup.getByRole('button', { name: getUnitLabel('g') })).toBeTruthy();
+    expect(unitGroup.queryByRole('button', { name: getUnitLabel('each') })).toBeNull();
+  });
+
+  it('a stale search answer never replaces a newer one', async () => {
+    const resolvers: Record<string, (v: unknown) => void> = {};
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+      if (url.startsWith('/api/users/me')) return ok(me);
+      if (url.startsWith('/api/log/search?q=')) {
+        const q = new URL(url, 'http://x').searchParams.get('q')!;
+        if (!q) return ok(search({ foods: [], products: [] }));
+        // Ignore the abort so the old answer still arrives, as a slow network can.
+        return new Promise((resolve) => { resolvers[q] = () => resolve(ok(q === 'ban' ? search({ foods: [{ ...banana, name: 'Old result' }], products: [] }) : search({ foods: [{ ...banana, name: 'New result' }], products: [] }))); });
+      }
+      return ok({ logDate: '2026-12-08', total: {}, entries: [] });
+    });
+    await openSheet();
+    const field = screen.getByPlaceholderText('Search foods…');
+    await fireEvent.changeText(field, 'ban');
+    await waitFor(() => expect(resolvers.ban).toBeDefined());
+    await fireEvent.changeText(field, 'bana');
+    await waitFor(() => expect(resolvers.bana).toBeDefined());
+    await act(async () => { resolvers.bana(null); });
+    expect(await screen.findByText('New result')).toBeTruthy();
+    await act(async () => { resolvers.ban(null); });
+    expect(screen.queryByText('Old result')).toBeNull();
+    expect(screen.getByText('New result')).toBeTruthy();
+  });
+
+  it('two Save presses in one tick send one request', async () => {
+    await pickBanana();
+    const save = screen.getByRole('button', { name: 'Save' });
+    await act(async () => {
+      fireEvent.press(save);
+      fireEvent.press(save);
+    });
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted).toHaveLength(1);
+  });
+
+  it('picking a result aborts the search still in flight', async () => {
+    await pickBanana();
+    const last = signals[signals.length - 1];
+    expect(last.signal?.aborted).toBe(true);
   });
 });
