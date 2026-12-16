@@ -95,6 +95,8 @@ function EditForm({ entry, slots, onClose, onSaved, onDelete }: Props & { entry:
         ...(unit !== (entry.unit ?? '') ? { unit } : {}),
         ...(slot !== entry.mealSlot ? { mealSlot: slot } : {}),
         ...(logDate !== entry.logDate ? { logDate } : {}),
+        // As on web (its checkbox defaults on): also move the Pantry Item's stock. The server ignores it for an entry with no Exact pantry item.
+        ...(qty !== entry.amount || unit !== (entry.unit ?? '') ? { updatePantry: true } : {}),
       });
       onSaved(saved);
       onClose();

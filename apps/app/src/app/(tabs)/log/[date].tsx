@@ -154,16 +154,21 @@ export default function DailyLogScreen() {
   const removeEntry = useFoodLogStore((s) => s.removeEntry);
   const restoreEntry = useFoodLogStore((s) => s.restoreEntry);
   const [editing, setEditing] = useState<FoodLogEntry | null>(null);
-  // The entry just deleted, offered for Undo until the window passes.
-  const [undo, setUndo] = useState<FoodLogEntry | null>(null);
+  // Entries just deleted, each offered for Undo until its own window passes (stacked, as the web toasts).
+  const [undos, setUndos] = useState<FoodLogEntry[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
-  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
+  const undoTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  useEffect(() => { const timers = undoTimers.current; return () => timers.forEach(clearTimeout); }, []);
 
-  const offerUndo = (entry: FoodLogEntry | null) => {
-    if (undoTimer.current) clearTimeout(undoTimer.current);
-    setUndo(entry);
-    undoTimer.current = entry ? setTimeout(() => setUndo(null), UNDO_WINDOW_MS) : null;
+  const dismissUndo = (id: number) => {
+    clearTimeout(undoTimers.current.get(id));
+    undoTimers.current.delete(id);
+    setUndos((list) => list.filter((e) => e.id !== id));
+  };
+  const offerUndo = (entry: FoodLogEntry) => {
+    dismissUndo(entry.id);
+    setUndos((list) => [...list, entry]);
+    undoTimers.current.set(entry.id, setTimeout(() => dismissUndo(entry.id), UNDO_WINDOW_MS));
   };
 
   // Deletes at once (soft-delete, no confirm), then offers Undo. Undo also takes the pantry stock again (#565).
@@ -183,7 +188,7 @@ export default function DailyLogScreen() {
   }
 
   async function undoDelete(entry: FoodLogEntry) {
-    offerUndo(null);
+    dismissUndo(entry.id);
     setActionError(null);
     try {
       restoreEntry(await apiRestoreFoodLogEntry(entry.id));
@@ -303,14 +308,14 @@ export default function DailyLogScreen() {
         </>
       )}
       {actionError !== null && <Text accessibilityRole="alert" className="mt-2 text-fork-danger-text">{actionError}</Text>}
-      {undo !== null && (
-        <View className="mt-2 flex-row items-center justify-between rounded border border-fork-border bg-fork-panel px-3">
+      {undos.map((undo) => (
+        <View key={undo.id} className="mt-2 flex-row items-center justify-between rounded border border-fork-border bg-fork-panel px-3">
           <Text className="flex-1 text-fork-text">{`Deleted ${entryName(undo)} · ${formatAmountWithUnit(undo.amount, undo.unit)}`}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Undo" className="min-h-[44px] justify-center pl-3" onPress={() => undoDelete(undo)}>
             <Text className="text-base font-semibold text-fork-accent-text">Undo</Text>
           </Pressable>
         </View>
-      )}
+      ))}
       <EditLogEntrySheet entry={editing} slots={profile.mealSlots} onClose={() => setEditing(null)} onSaved={saved} onDelete={deleteEntry} />
       <AddFoodSheet visible={adding !== null} slot={adding ?? ''} slots={profile.mealSlots} logDate={viewed} onClose={() => setAdding(null)} onLogged={addEntry} />
     </ScrollView>
