@@ -337,6 +337,8 @@ export async function updateFoodLogEntry(data: UpdateFoodLogEntryData): Promise<
       .select()
       .from(foodLogEntries)
       .where(and(eq(foodLogEntries.id, data.id), eq(foodLogEntries.userId, data.userId), isNull(foodLogEntries.dateDeleted)))
+      // Lock the entry first, as delete and Undo do, then the pantry row: one lock order, no deadlock.
+      .for('update')
     if (!row) throw new DomainError('not_found', 'Log entry not found')
 
     // A soft-deleted referent counts as absent: the entry stands on its snapshot.
