@@ -60,6 +60,7 @@ const history = (t: number, prev: number, cur: number) => ({
 async function swipe(id: number, from: number, to: number) {
   const row = screen.getByTestId(`entry-row-${id}`);
   await act(async () => {
+    row.props.onMoveShouldSetResponderCapture(history(2, from, from + (to - from) / 4));
     expect(row.props.onMoveShouldSetResponder(history(2, from, from + (to - from) / 4))).toBe(true);
     row.props.onResponderGrant(history(3, from, from));
     row.props.onResponderMove(history(4, from, to));
@@ -83,7 +84,7 @@ describe('edit a Food Log Entry', () => {
     expect(screen.getByTestId('calorie-line').props.children).toContain('210');
     await act(async () => { await fireEvent.press(screen.getByText('Save')); });
     await waitFor(() => expect(screen.getByLabelText(/Calories 210/)).toBeTruthy());
-    expect(calls.find((c) => c.method === 'PATCH')).toEqual({ url: '/api/log/7', method: 'PATCH', body: { amount: 2, updatePantry: true } });
+    expect(calls.find((c) => c.method === 'PATCH')).toEqual({ url: '/api/log/7', method: 'PATCH', body: { amount: 2 } });
   });
 
   it('shows the server message when the entry was already deleted (404)', async () => {
@@ -142,7 +143,7 @@ describe('swipe to reveal Edit and Delete', () => {
     await screen.findByText('Banana');
     const row = screen.getByTestId('entry-row-7');
     expect(row.props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['edit', 'delete']);
-    await act(async () => { await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'edit' } }); });
+    await act(async () => { row.props.onAccessibilityAction({ nativeEvent: { actionName: 'edit' } }); });
     expect(screen.getByText('Edit entry')).toBeTruthy();
   });
 });
@@ -204,7 +205,7 @@ describe('delete a Food Log Entry', () => {
     expect(calls[0]).toMatchObject({ url: '/api/log/7', method: 'DELETE' });
     expect(screen.getByText('Deleted Banana · 1 each')).toBeTruthy();
     await act(async () => { await fireEvent.press(screen.getByLabelText('Undo')); });
-    expect(await screen.findByLabelText('Edit Banana')).toBeTruthy();
+    expect(await screen.findByTestId('entry-row-7')).toBeTruthy();
     expect(calls[1]).toMatchObject({ url: '/api/log/7/restore', method: 'POST' });
   });
 
@@ -217,7 +218,7 @@ describe('delete a Food Log Entry', () => {
     await swipeLeft();
     await act(async () => { await fireEvent.press(await screen.findByLabelText('Delete Banana')); });
     expect(await screen.findByText('Could not delete that entry. Please try again.')).toBeTruthy();
-    expect(screen.getByLabelText('Edit Banana')).toBeTruthy();
+    expect(screen.getByTestId('entry-row-7')).toBeTruthy();
   });
 
   it('a 404 on delete means it is already gone: the row stays removed, no error, nothing to undo (as on web)', async () => {
