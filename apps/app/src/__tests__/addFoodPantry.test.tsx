@@ -33,7 +33,7 @@ let posted: Record<string, unknown>[];
 let createResponse: { status: number; body: unknown } | null;
 
 beforeEach(() => {
-  jest.resetAllMocks();
+  fetchMock.mockReset();
   resetApiClient();
   resetFoodLogStore();
   posted = [];
