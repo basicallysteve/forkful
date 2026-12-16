@@ -42,16 +42,16 @@ beforeEach(() => {
 
 async function openEdit() {
   await render(<DailyLogScreen />);
-  fireEvent.press(await screen.findByLabelText('Edit Banana'));
+  await fireEvent.press(await screen.findByLabelText('Edit Banana'));
 }
 
 describe('edit a Food Log Entry', () => {
   it('saving quantity 1 to 2 updates the totals', async () => {
     await openEdit();
     expect(screen.getByText('To change the food itself, delete this entry and log it again.')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Amount'), '2');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '2');
     expect(screen.getByTestId('calorie-line').props.children).toContain('210');
-    await act(async () => { fireEvent.press(screen.getByText('Save')); });
+    await act(async () => { await fireEvent.press(screen.getByText('Save')); });
     await waitFor(() => expect(screen.getByLabelText(/Calories 210/)).toBeTruthy());
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ url: '/api/log/7', body: { amount: 2 } });
   });
@@ -59,15 +59,15 @@ describe('edit a Food Log Entry', () => {
   it('shows the server message when the entry was already deleted (404)', async () => {
     patchResult = { status: 404, body: { error: 'Log entry not found' } };
     await openEdit();
-    fireEvent.changeText(screen.getByLabelText('Amount'), '2');
-    await act(async () => { fireEvent.press(screen.getByText('Save')); });
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '2');
+    await act(async () => { await fireEvent.press(screen.getByText('Save')); });
     expect(await screen.findByText('Log entry not found')).toBeTruthy();
   });
 
   it('blocks a zero amount', async () => {
     await openEdit();
-    fireEvent.changeText(screen.getByLabelText('Amount'), '0');
-    await act(async () => { fireEvent.press(screen.getByText('Save')); });
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '0');
+    await act(async () => { await fireEvent.press(screen.getByText('Save')); });
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
   });
 });
@@ -75,11 +75,11 @@ describe('edit a Food Log Entry', () => {
 describe('delete a Food Log Entry', () => {
   it('deletes at once without a confirm, then Undo restores it', async () => {
     await render(<DailyLogScreen />);
-    await act(async () => { fireEvent.press(await screen.findByLabelText('Delete Banana')); });
+    await act(async () => { await fireEvent.press(await screen.findByLabelText('Delete Banana')); });
     await waitFor(() => expect(screen.queryByLabelText('Edit Banana')).toBeNull());
     expect(calls[0]).toMatchObject({ url: '/api/log/7', method: 'DELETE' });
     expect(screen.getByText('Deleted Banana · 1 each')).toBeTruthy();
-    await act(async () => { fireEvent.press(screen.getByLabelText('Undo')); });
+    await act(async () => { await fireEvent.press(screen.getByLabelText('Undo')); });
     expect(await screen.findByLabelText('Edit Banana')).toBeTruthy();
     expect(calls[1]).toMatchObject({ url: '/api/log/7/restore', method: 'POST' });
   });
@@ -89,7 +89,7 @@ describe('delete a Food Log Entry', () => {
     const original = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
       init?.method === 'DELETE' ? { ok: false, status: 500, json: async () => ({}) } : original(url, init));
-    await act(async () => { fireEvent.press(await screen.findByLabelText('Delete Banana')); });
+    await act(async () => { await fireEvent.press(await screen.findByLabelText('Delete Banana')); });
     expect(await screen.findByText('Could not delete that entry. Please try again.')).toBeTruthy();
     expect(screen.getByLabelText('Edit Banana')).toBeTruthy();
   });
