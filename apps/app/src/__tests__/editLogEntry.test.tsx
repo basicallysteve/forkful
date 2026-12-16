@@ -23,6 +23,7 @@ const entry = (amount: number, calories: number, extra: Record<string, unknown> 
 let calls: { url: string; method?: string; body?: Record<string, unknown> }[];
 let patchResult: { status: number; body: unknown };
 let listed: unknown[];
+let pantryUnit: string;
 let deleteStatus: number;
 let restoreStatus: number;
 
@@ -32,12 +33,14 @@ beforeEach(() => {
   resetFoodLogStore();
   calls = [];
   listed = [entry(1, 105)];
+  pantryUnit = 'each';
   deleteStatus = 200;
   restoreStatus = 200;
   patchResult = { status: 200, body: { ...entry(2, 210), clearedPantryItems: [], levelChanges: [] } };
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     const respond = (r: { status: number; body: unknown }) => ({ ok: r.status < 300, status: r.status, json: async () => r.body });
     if (url.startsWith('/api/users/me')) return respond({ status: 200, body: me });
+    if (url.startsWith('/api/pantry')) return respond({ status: 200, body: [{ id: 3, fillLevel: null, currentSize: { size: 5, unit: pantryUnit }, addedDate: '2026-12-01T00:00:00.000Z', expirationDate: null, frozenDate: null }] });
     if (init?.method) calls.push({ url, method: init.method, body: init.body ? JSON.parse(init.body as string) : undefined });
     if (init?.method === 'PATCH') return respond(patchResult);
     if (init?.method === 'DELETE') return respond({ status: deleteStatus, body: deleteStatus === 200 ? {} : { error: 'Log entry not found' } });
@@ -47,8 +50,28 @@ beforeEach(() => {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
 });
 
+// A horizontal drag on a row, built as the touch history React Native's PanResponder reads (dx = to - from).
+const history = (t: number, prev: number, cur: number) => ({
+  touchHistory: {
+    touchBank: [{ touchActive: true, startPageX: 100, startPageY: 0, startTimeStamp: 1, previousPageX: prev, previousPageY: 0, previousTimeStamp: t - 1, currentPageX: cur, currentPageY: 0, currentTimeStamp: t }],
+    indexOfSingleActiveTouch: 0, mostRecentTimeStamp: t, numberActiveTouches: 1,
+  },
+});
+async function swipe(id: number, from: number, to: number) {
+  const row = screen.getByTestId(`entry-row-${id}`);
+  await act(async () => {
+    expect(row.props.onMoveShouldSetResponder(history(2, from, from + (to - from) / 4))).toBe(true);
+    row.props.onResponderGrant(history(3, from, from));
+    row.props.onResponderMove(history(4, from, to));
+    row.props.onResponderRelease(history(5, to, to));
+  });
+}
+const swipeLeft = (id = 7) => swipe(id, 300, 100);
+const swipeRight = (id = 7) => swipe(id, 100, 300);
+
 async function openEdit() {
   await render(<DailyLogScreen />);
+  await swipeLeft();
   await fireEvent.press(await screen.findByLabelText('Edit Banana'));
 }
 
@@ -79,6 +102,51 @@ describe('edit a Food Log Entry', () => {
   });
 });
 
+describe('swipe to reveal Edit and Delete', () => {
+  it('hides the buttons until a left swipe, which reveals both and acts on nothing', async () => {
+    await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    expect(screen.queryByLabelText('Edit Banana')).toBeNull();
+    await swipeLeft();
+    expect(screen.getByLabelText('Edit Banana')).toBeTruthy();
+    expect(screen.getByLabelText('Delete Banana')).toBeTruthy();
+    expect(calls).toEqual([]);
+    expect(screen.queryByText('Edit entry')).toBeNull();
+  });
+
+  it('a right swipe closes the row', async () => {
+    await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    await swipeLeft();
+    await swipeRight();
+    expect(screen.queryByLabelText('Edit Banana')).toBeNull();
+  });
+
+  it('a tap elsewhere closes the row', async () => {
+    await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    await swipeLeft();
+    await fireEvent(screen.getByTestId('daily-log-scroll'), 'touchStart');
+    expect(screen.queryByLabelText('Edit Banana')).toBeNull();
+  });
+
+  it('tapping Edit closes the row and it stays closed after the sheet closes', async () => {
+    await openEdit();
+    expect(screen.getByText('Edit entry')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Cancel'));
+    expect(screen.queryByLabelText('Edit Banana')).toBeNull();
+  });
+
+  it('exposes Edit and Delete as accessibility actions without swiping', async () => {
+    await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    const row = screen.getByTestId('entry-row-7');
+    expect(row.props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['edit', 'delete']);
+    await act(async () => { await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'edit' } }); });
+    expect(screen.getByText('Edit entry')).toBeTruthy();
+  });
+});
+
 describe('edit: pantry and Log date', () => {
   it('sends updatePantry when the amount changes on an entry taken from the pantry', async () => {
     listed = [entry(1, 105, { pantryItemId: 3 })];
@@ -86,6 +154,15 @@ describe('edit: pantry and Log date', () => {
     await fireEvent.changeText(screen.getByLabelText('Amount'), '2');
     await act(async () => { await fireEvent.press(screen.getByText('Save')); });
     await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ amount: 2, updatePantry: true }));
+  });
+
+  it('saves without updatePantry when the new unit cannot convert to the pantry unit', async () => {
+    pantryUnit = 'cup';
+    listed = [entry(1, 105, { pantryItemId: 3 })];
+    await openEdit();
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '2');
+    await act(async () => { await fireEvent.press(screen.getByText('Save')); });
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ amount: 2 }));
   });
 
   it('does not send updatePantry when only the Meal Slot changes', async () => {
@@ -109,8 +186,19 @@ describe('edit: pantry and Log date', () => {
 });
 
 describe('delete a Food Log Entry', () => {
+  it('keeps the Undo bar outside the scrolling list so it is visible wherever the row was', async () => {
+    await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    await swipeLeft();
+    await act(async () => { await fireEvent.press(await screen.findByLabelText('Delete Banana')); });
+    expect(await screen.findByLabelText('Undo')).toBeTruthy();
+    expect(within(screen.getByTestId('daily-log-scroll')).queryByLabelText('Undo')).toBeNull();
+  });
+
   it('deletes at once without a confirm, then Undo restores it', async () => {
     await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    await swipeLeft();
     await act(async () => { await fireEvent.press(await screen.findByLabelText('Delete Banana')); });
     await waitFor(() => expect(screen.queryByLabelText('Edit Banana')).toBeNull());
     expect(calls[0]).toMatchObject({ url: '/api/log/7', method: 'DELETE' });
@@ -125,6 +213,8 @@ describe('delete a Food Log Entry', () => {
     const original = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
       init?.method === 'DELETE' ? { ok: false, status: 500, json: async () => ({}) } : original(url, init));
+    await screen.findByText('Banana');
+    await swipeLeft();
     await act(async () => { await fireEvent.press(await screen.findByLabelText('Delete Banana')); });
     expect(await screen.findByText('Could not delete that entry. Please try again.')).toBeTruthy();
     expect(screen.getByLabelText('Edit Banana')).toBeTruthy();
@@ -133,6 +223,8 @@ describe('delete a Food Log Entry', () => {
   it('a 404 on delete means it is already gone: the row stays removed, no error, nothing to undo (as on web)', async () => {
     deleteStatus = 404;
     await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    await swipeLeft();
     await act(async () => { await fireEvent.press(await screen.findByLabelText('Delete Banana')); });
     await waitFor(() => expect(screen.queryByLabelText('Edit Banana')).toBeNull());
     expect(screen.queryByLabelText('Undo')).toBeNull();
@@ -142,6 +234,8 @@ describe('delete a Food Log Entry', () => {
   it('a failed Undo shows an error and keeps Undo available', async () => {
     restoreStatus = 500;
     await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    await swipeLeft();
     await act(async () => { await fireEvent.press(await screen.findByLabelText('Delete Banana')); });
     await act(async () => { await fireEvent.press(await screen.findByLabelText('Undo')); });
     expect(await screen.findByText('Could not restore that entry. Please try again.')).toBeTruthy();
@@ -151,7 +245,10 @@ describe('delete a Food Log Entry', () => {
   it('a second delete within the window stacks a second Undo bar', async () => {
     listed = [entry(1, 105), entry(1, 105, { id: 8, nameSnapshot: 'Apple' })];
     await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    await swipeLeft();
     await act(async () => { await fireEvent.press(await screen.findByLabelText('Delete Banana')); });
+    await swipeLeft(8);
     await act(async () => { await fireEvent.press(screen.getByLabelText('Delete Apple')); });
     expect(screen.getByText('Deleted Banana · 1 each')).toBeTruthy();
     expect(screen.getByText('Deleted Apple · 1 each')).toBeTruthy();
