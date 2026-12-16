@@ -7,7 +7,7 @@ import type { FoodLogEntry, LoggableSearchResult, LoggableSuggestion, Macros } f
 import type { Product } from '@forkful/core/types/Product';
 import { ESTIMATE_FIELDS, estimateFromInputs, toInputs } from '@forkful/core/utils/estimatedMacros';
 import { macrosFor, unitResolvesForFood } from '@forkful/core/utils/foodNutrition';
-import { MIN_CATALOG_SEARCH_LENGTH } from '@forkful/core/utils/logSearch';
+import { DISPLAY_RESULTS, MIN_CATALOG_SEARCH_LENGTH } from '@forkful/core/utils/logSearch';
 import { round2 } from '@forkful/core/utils/number';
 import { lastEnteredNote } from '@forkful/core/utils/pantryLogNote';
 import { allowedUnitsForFood, getUnitLabel } from '@forkful/core/utils/unitConversion';
@@ -214,14 +214,15 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
               )}
               {found !== null && found.foods.length > 0 && (
                 <Group title={groups > 1 ? 'Foods' : ''}>
-                  {found.foods.map((food) => (
+                  {found.foods.slice(0, DISPLAY_RESULTS).map((food) => (
                     <Row key={food.id} name={food.name} note={`${food.calories ?? 0} cal · P ${food.protein ?? 0}g · C ${food.carbs ?? 0}g · F ${food.fat ?? 0}g`} onPress={() => choose({ food })} />
                   ))}
+                  {found.foods.length > DISPLAY_RESULTS && <Text className="mt-1 text-sm text-fork-muted">{`Showing the top ${DISPLAY_RESULTS}. Refine your search to narrow the list.`}</Text>}
                 </Group>
               )}
               {found !== null && found.products.length > 0 && (
                 <Group title="Products">
-                  {found.products.map((product) => (
+                  {found.products.slice(0, DISPLAY_RESULTS).map((product) => (
                     <Row key={product.id} name={product.name} note={`${product.calories ?? 0} cal · P ${product.protein ?? 0}g · C ${product.carbs ?? 0}g · F ${product.fat ?? 0}g`} onPress={() => choose({ product })} />
                   ))}
                 </Group>
