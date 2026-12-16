@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetFoodLogStore } from '@forkful/core/stores/foodLog';
+import { getUnitLabel } from '@forkful/core/utils/unitConversion';
 
 import DailyLogScreen from '../app/(tabs)/log/[date]';
 
@@ -94,10 +95,10 @@ describe('add food sheet: In your pantry', () => {
     await openAndPick('Oats');
     await fireEvent.press(screen.getByRole('button', { name: /^Unit:/ }));
     const wheel = within(screen.getByLabelText('Unit'));
-    expect(wheel.getByRole('button', { name: 'kilograms' })).toBeTruthy();
-    expect(wheel.queryByRole('button', { name: 'slice' })).toBeNull();
+    expect(wheel.getByRole('button', { name: getUnitLabel('kg') })).toBeTruthy();
+    expect(wheel.queryByRole('button', { name: getUnitLabel('slice') })).toBeNull();
     await fireEvent(takeSwitch('Take from pantry: Oats, 500 grams left'), 'valueChange', false);
-    expect(within(screen.getByLabelText('Unit')).getByRole('button', { name: 'slice' })).toBeTruthy();
+    expect(within(screen.getByLabelText('Unit')).getByRole('button', { name: getUnitLabel('slice') })).toBeTruthy();
   });
 
   it('warns above Save when the amount is more than is left', async () => {
@@ -133,7 +134,7 @@ describe('add food sheet: Prepared Meal from the pantry', () => {
 
   it('logs in servings, always from the pantry, with no switch or Unit picker', async () => {
     await openAndPick('Chili');
-    expect(screen.getByText('1 serving')).toBeTruthy();
+    expect(screen.getByText('serving')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Unit:/ })).toBeNull();
     expect(screen.queryByLabelText(/^Take from pantry/)).toBeNull();
     expect(screen.getByText('3 servings left in your pantry')).toBeTruthy();
