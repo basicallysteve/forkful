@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { ApiError, isUnauthorizedError } from '@forkful/core/lib/api/errors';
 import { apiUpdateFoodLogEntry } from '@forkful/core/lib/api/foodLog';
+import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry';
 import type { FoodLogEntry } from '@forkful/core/types/FoodLogEntry';
 import { addDaysToLogDate, formatLogDay } from '@forkful/core/utils/dateHelpers';
-import { MAX_LOG_AMOUNT, roundedMacrosFor } from '@forkful/core/utils/logEntryEdit';
+import type { PantryItem } from '@forkful/core/types/PantryItem';
+import { MAX_LOG_AMOUNT, planPantryChange, roundedMacrosFor } from '@forkful/core/utils/logEntryEdit';
 import { round2 } from '@forkful/core/utils/number';
 import { allowedUnitsForFood, getUnitLabel } from '@forkful/core/utils/unitConversion';
 
@@ -57,6 +59,18 @@ function EditForm({ entry, slots, onClose, onSaved, onDelete }: Props & { entry:
   const keyboardUp = keyboardHeight > 0;
   const inFlight = useRef(false);
 
+  // The Pantry Item the entry took from: undefined while loading, null when gone or unreadable (then nothing moves).
+  const [pantry, setPantry] = useState<PantryItem | null | undefined>(entry.pantryItemId == null ? null : undefined);
+  useEffect(() => {
+    if (entry.pantryItemId == null) return;
+    let live = true;
+    apiFetchPantryItems().then(
+      (items) => { if (live) setPantry(items.find((i) => i.id === entry.pantryItemId) ?? null); },
+      () => { if (live) setPantry(null); },
+    );
+    return () => { live = false; };
+  }, [entry.pantryItemId]);
+
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboardHeight(e.endCoordinates.height));
     const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardHeight(0));
@@ -72,6 +86,14 @@ function EditForm({ entry, slots, onClose, onSaved, onDelete }: Props & { entry:
   const validAmount = Number.isFinite(qty) && qty > 0 && qty <= MAX_LOG_AMOUNT;
   const calories = source && validAmount ? roundedMacrosFor(source, qty, unit)?.calories ?? null : null;
   const changed = qty !== entry.amount || unit !== (entry.unit ?? '') || slot !== entry.mealSlot || logDate !== entry.logDate;
+
+  const measureChanged = qty !== entry.amount || unit !== (entry.unit ?? '');
+  // As on web, the pantry moves only for an Exact-tracked item when the new amount converts to its unit with a nonzero difference.
+  const pantryUnit = pantry && pantry.fillLevel == null ? pantry.currentSize?.unit : undefined;
+  const plan = source && pantryUnit && validAmount && measureChanged
+    ? planPantryChange(source, { amount: entry.amount, unit: entry.unit ?? '' }, { amount: qty, unit }, { amount: pantry!.currentSize.size, unit: pantryUnit })
+    : null;
+  const pantryLoading = pantry === undefined && measureChanged;
 
   const unitOptions = useMemo(() => {
     const own = source ? allowedUnitsForFood(source) : [];
@@ -95,8 +117,8 @@ function EditForm({ entry, slots, onClose, onSaved, onDelete }: Props & { entry:
         ...(unit !== (entry.unit ?? '') ? { unit } : {}),
         ...(slot !== entry.mealSlot ? { mealSlot: slot } : {}),
         ...(logDate !== entry.logDate ? { logDate } : {}),
-        // As on web (its checkbox defaults on): also move the Pantry Item's stock. The server ignores it for an entry with no Exact pantry item.
-        ...(qty !== entry.amount || unit !== (entry.unit ?? '') ? { updatePantry: true } : {}),
+        // As on web (its checkbox defaults on): also move the Pantry Item's stock.
+        ...(plan && plan.delta !== 0 ? { updatePantry: true } : {}),
       });
       onSaved(saved);
       onClose();
@@ -144,7 +166,7 @@ function EditForm({ entry, slots, onClose, onSaved, onDelete }: Props & { entry:
             <Text className="text-base font-semibold text-fork-accent-text">Done</Text>
           </Pressable>
         )}
-        <SaveButton label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !validAmount || !changed} />
+        <SaveButton label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !validAmount || !changed || pantryLoading} />
       </View>
     </View>
   );

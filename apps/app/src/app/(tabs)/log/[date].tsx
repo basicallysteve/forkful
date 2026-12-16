@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, PanResponder, Pressable, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { apiDeleteFoodLogEntry, apiFetchDailyLog, apiRestoreFoodLogEntry } from '@forkful/core/lib/api/foodLog';
 import { apiFetchMe } from '@forkful/core/lib/api/users';
 import { sumMacros, useFoodLogStore } from '@forkful/core/stores/foodLog';
@@ -109,11 +109,35 @@ const entryName = (e: FoodLogEntry) => e.nameSnapshot ?? e.food?.name ?? e.produ
 // How long the Undo bar stays up after a delete (web: 6 s). The delete itself is already saved (soft-deleted).
 const UNDO_WINDOW_MS = 6000;
 
-function EntryRow({ entry, onEdit, onDelete }: { entry: FoodLogEntry; onEdit: () => void; onDelete: () => void }) {
+// A left swipe reveals Edit and Delete and a right swipe hides them; a swipe never acts, only tapping a button does.
+const SWIPE_PX = 40;
+
+function EntryRow({ entry, open, onOpenChange, onEdit, onDelete }: { entry: FoodLogEntry; open: boolean; onOpenChange: (open: boolean) => void; onEdit: () => void; onDelete: () => void }) {
   const name = entryName(entry);
   const noNutrition = hasNoComputedNutrition(entry);
+  const change = useRef(onOpenChange);
+  useEffect(() => { change.current = onOpenChange; });
+  // Only a mostly horizontal drag takes the touch, so the list still scrolls vertically.
+  // The handlers read `change` only when a gesture ends, never during render.
+  // eslint-disable-next-line react-hooks/refs
+  const [pan] = useState(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > 2 * Math.abs(g.dy),
+    onPanResponderRelease: (_, g) => {
+      if (g.dx < -SWIPE_PX) change.current(true);
+      else if (g.dx > SWIPE_PX) change.current(false);
+    },
+  }));
   return (
-    <View className="border-t border-fork-border py-2">
+    <View
+      testID={`entry-row-${entry.id}`}
+      className="border-t border-fork-border py-2"
+      {...pan.panHandlers}
+      // A tap on the row's own buttons must not close it; the screen closes the others.
+      onTouchStart={(e) => { e.stopPropagation(); change.current(open); }}
+      // Always reachable for VoiceOver and TalkBack, swiped or not.
+      accessibilityActions={[{ name: 'edit', label: `Edit ${name}` }, { name: 'delete', label: `Delete ${name}` }]}
+      onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'edit') onEdit(); else if (e.nativeEvent.actionName === 'delete') onDelete(); }}
+    >
       <View className="flex-row items-center justify-between">
         <Text className="flex-1 text-base text-fork-text">{name}</Text>
         <Text className="ml-2 text-fork-muted">{formatAmountWithUnit(entry.amount, entry.unit)}</Text>
@@ -125,14 +149,16 @@ function EntryRow({ entry, onEdit, onDelete }: { entry: FoodLogEntry; onEdit: ()
           {`Protein ${entry.protein}g · Carbs ${entry.carbs}g · Fat ${entry.fat}g · Fiber ${entry.fiber}g`}
         </Text>
       )}
-      <View className="flex-row">
-        <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${name}`} className="min-h-[44px] justify-center pr-4" onPress={onEdit}>
-          <Text className="text-base text-fork-accent-text">Edit</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${name}`} className="min-h-[44px] justify-center pr-4" onPress={onDelete}>
-          <Text className="text-base text-fork-danger-text">Delete</Text>
-        </Pressable>
-      </View>
+      {open && (
+        <View className="flex-row">
+          <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${name}`} className="min-h-[44px] justify-center pr-4" onPress={onEdit}>
+            <Text className="text-base text-fork-accent-text">Edit</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${name}`} className="min-h-[44px] justify-center pr-4" onPress={onDelete}>
+            <Text className="text-base text-fork-danger-text">Delete</Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -153,6 +179,8 @@ export default function DailyLogScreen() {
   const updateEntry = useFoodLogStore((s) => s.updateEntry);
   const removeEntry = useFoodLogStore((s) => s.removeEntry);
   const restoreEntry = useFoodLogStore((s) => s.restoreEntry);
+  // The row whose Edit and Delete are revealed; only one at a time.
+  const [openId, setOpenId] = useState<number | null>(null);
   const [editing, setEditing] = useState<FoodLogEntry | null>(null);
   // Entries just deleted, each offered for Undo until its own window passes (stacked, as the web toasts).
   const [undos, setUndos] = useState<FoodLogEntry[]>([]);
@@ -264,7 +292,8 @@ export default function DailyLogScreen() {
   const groups = useMemo(() => groupEntriesBySlot(entries, profile.mealSlots), [entries, profile.mealSlots]);
 
   return (
-    <ScrollView testID="daily-log-scroll" className="flex-1 bg-fork-bg" contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined}>
+    <View className="flex-1 bg-fork-bg">
+    <ScrollView testID="daily-log-scroll" className="flex-1" onTouchStart={() => setOpenId(null)} onScrollBeginDrag={() => setOpenId(null)} contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined}>
       <Text className="text-sm text-fork-muted">Food Logging</Text>
       <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">{isToday ? "Today's Log" : 'Daily Log'}</Text>
       <View className="my-3 flex-row items-center justify-between">
@@ -296,7 +325,7 @@ export default function DailyLogScreen() {
             <View key={`${group.kind}:${group.label}`} className="mb-4">
               <Text accessibilityRole="header" className="mb-1 text-lg font-semibold text-fork-text">{group.label}</Text>
               {group.entries.map((e) => (
-                <EntryRow key={e.id} entry={e} onEdit={() => setEditing(e)} onDelete={() => deleteEntry(e)} />
+                <EntryRow key={e.id} entry={e} open={openId === e.id} onOpenChange={(o) => setOpenId(o ? e.id : null)} onEdit={() => { setOpenId(null); setEditing(e); }} onDelete={() => { setOpenId(null); deleteEntry(e); }} />
               ))}
               {group.kind === 'slot' && (
                 <Pressable accessibilityRole="button" accessibilityLabel={`Add food to ${group.label}`} className="min-h-[44px] justify-center border-t border-fork-border" onPress={() => setAdding(group.label)}>
@@ -307,6 +336,9 @@ export default function DailyLogScreen() {
           ))}
         </>
       )}
+    </ScrollView>
+    {/* Outside the scrolling list so an Undo is on screen wherever the deleted row was. */}
+    <View className="px-4 pb-2">
       {actionError !== null && <Text accessibilityRole="alert" className="mt-2 text-fork-danger-text">{actionError}</Text>}
       {undos.map((undo) => (
         <View key={undo.id} className="mt-2 flex-row items-center justify-between rounded border border-fork-border bg-fork-panel px-3">
@@ -316,8 +348,9 @@ export default function DailyLogScreen() {
           </Pressable>
         </View>
       ))}
+    </View>
       <EditLogEntrySheet entry={editing} slots={profile.mealSlots} onClose={() => setEditing(null)} onSaved={saved} onDelete={deleteEntry} />
       <AddFoodSheet visible={adding !== null} slot={adding ?? ''} slots={profile.mealSlots} logDate={viewed} onClose={() => setAdding(null)} onLogged={addEntry} />
-    </ScrollView>
+    </View>
   );
 }
