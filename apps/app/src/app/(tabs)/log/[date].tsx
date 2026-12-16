@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { apiFetchDailyLog } from '@forkful/core/lib/api/foodLog';
+import { apiDeleteFoodLogEntry, apiFetchDailyLog, apiRestoreFoodLogEntry } from '@forkful/core/lib/api/foodLog';
 import { apiFetchMe } from '@forkful/core/lib/api/users';
 import { sumMacros, useFoodLogStore } from '@forkful/core/stores/foodLog';
 import type { FoodLogEntry, Macros } from '@forkful/core/types/FoodLogEntry';
@@ -12,6 +12,7 @@ import { groupEntriesBySlot } from '@forkful/core/utils/mealSlots';
 import { hasNoComputedNutrition } from '@forkful/core/utils/nutritionStatus';
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
 import { AddFoodSheet } from '@/components/AddFoodSheet';
+import { EditLogEntrySheet } from '@/components/EditLogEntrySheet';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { useRefetchOnReconnect } from '@/lib/online';
 
@@ -103,8 +104,13 @@ function TotalsCarousel({ total, goal }: { total: Macros; goal: NutritionGoal | 
 type Loaded = { day: string; error?: string };
 type Profile = { mealSlots: string[]; goal: NutritionGoal | null };
 
-function EntryRow({ entry }: { entry: FoodLogEntry }) {
-  const name = entry.nameSnapshot ?? entry.food?.name ?? entry.product?.name ?? 'Deleted food';
+const entryName = (e: FoodLogEntry) => e.nameSnapshot ?? e.food?.name ?? e.product?.name ?? 'Deleted food';
+
+// How long the Undo bar stays up after a delete (web: 6 s). The delete itself is already saved (soft-deleted).
+const UNDO_WINDOW_MS = 6000;
+
+function EntryRow({ entry, onEdit, onDelete }: { entry: FoodLogEntry; onEdit: () => void; onDelete: () => void }) {
+  const name = entryName(entry);
   const noNutrition = hasNoComputedNutrition(entry);
   return (
     <View className="border-t border-fork-border py-2">
@@ -119,6 +125,14 @@ function EntryRow({ entry }: { entry: FoodLogEntry }) {
           {`Protein ${entry.protein}g · Carbs ${entry.carbs}g · Fat ${entry.fat}g · Fiber ${entry.fiber}g`}
         </Text>
       )}
+      <View className="flex-row">
+        <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${name}`} className="min-h-[44px] justify-center pr-4" onPress={onEdit}>
+          <Text className="text-base text-fork-accent-text">Edit</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${name}`} className="min-h-[44px] justify-center pr-4" onPress={onDelete}>
+          <Text className="text-base text-fork-danger-text">Delete</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -136,6 +150,51 @@ export default function DailyLogScreen() {
   const entries = useFoodLogStore((s) => s.entries);
   const setDailyLog = useFoodLogStore((s) => s.setDailyLog);
   const addEntry = useFoodLogStore((s) => s.addEntry);
+  const updateEntry = useFoodLogStore((s) => s.updateEntry);
+  const removeEntry = useFoodLogStore((s) => s.removeEntry);
+  const restoreEntry = useFoodLogStore((s) => s.restoreEntry);
+  const [editing, setEditing] = useState<FoodLogEntry | null>(null);
+  // The entry just deleted, offered for Undo until the window passes.
+  const [undo, setUndo] = useState<FoodLogEntry | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
+
+  const offerUndo = (entry: FoodLogEntry | null) => {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setUndo(entry);
+    undoTimer.current = entry ? setTimeout(() => setUndo(null), UNDO_WINDOW_MS) : null;
+  };
+
+  // Deletes at once (soft-delete, no confirm), then offers Undo. Undo also takes the pantry stock again (#565).
+  async function deleteEntry(entry: FoodLogEntry) {
+    setActionError(null);
+    removeEntry(entry.id);
+    try {
+      await apiDeleteFoodLogEntry(entry.id);
+    } catch (err) {
+      // 404: already deleted elsewhere, which is the state we wanted. Nothing to undo.
+      if ((err as { status?: unknown } | null)?.status === 404) return;
+      restoreEntry(entry);
+      setActionError('Could not delete that entry. Please try again.');
+      return;
+    }
+    offerUndo(entry);
+  }
+
+  async function undoDelete(entry: FoodLogEntry) {
+    offerUndo(null);
+    setActionError(null);
+    try {
+      restoreEntry(await apiRestoreFoodLogEntry(entry.id));
+    } catch {
+      setActionError('Could not restore that entry. Please try again.');
+      offerUndo(entry);
+    }
+  }
+
+  // A moved Log date takes the entry off this day.
+  const saved = (entry: FoodLogEntry) => (entry.logDate === viewed ? updateEntry(entry) : removeEntry(entry.id));
   // The Meal Slot whose Add food sheet is open, or null when closed.
   const [adding, setAdding] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -232,7 +291,7 @@ export default function DailyLogScreen() {
             <View key={`${group.kind}:${group.label}`} className="mb-4">
               <Text accessibilityRole="header" className="mb-1 text-lg font-semibold text-fork-text">{group.label}</Text>
               {group.entries.map((e) => (
-                <EntryRow key={e.id} entry={e} />
+                <EntryRow key={e.id} entry={e} onEdit={() => setEditing(e)} onDelete={() => deleteEntry(e)} />
               ))}
               {group.kind === 'slot' && (
                 <Pressable accessibilityRole="button" accessibilityLabel={`Add food to ${group.label}`} className="min-h-[44px] justify-center border-t border-fork-border" onPress={() => setAdding(group.label)}>
@@ -243,6 +302,16 @@ export default function DailyLogScreen() {
           ))}
         </>
       )}
+      {actionError !== null && <Text accessibilityRole="alert" className="mt-2 text-fork-danger-text">{actionError}</Text>}
+      {undo !== null && (
+        <View className="mt-2 flex-row items-center justify-between rounded border border-fork-border bg-fork-panel px-3">
+          <Text className="flex-1 text-fork-text">{`Deleted ${entryName(undo)} · ${formatAmountWithUnit(undo.amount, undo.unit)}`}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Undo" className="min-h-[44px] justify-center pl-3" onPress={() => undoDelete(undo)}>
+            <Text className="text-base font-semibold text-fork-accent-text">Undo</Text>
+          </Pressable>
+        </View>
+      )}
+      <EditLogEntrySheet entry={editing} slots={profile.mealSlots} onClose={() => setEditing(null)} onSaved={saved} onDelete={deleteEntry} />
       <AddFoodSheet visible={adding !== null} slot={adding ?? ''} slots={profile.mealSlots} logDate={viewed} onClose={() => setAdding(null)} onLogged={addEntry} />
     </ScrollView>
   );
