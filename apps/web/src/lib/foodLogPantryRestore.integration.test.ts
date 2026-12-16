@@ -248,6 +248,45 @@ describe('restoring pantry stock when a log entry is deleted (integration, #565 
     expect((await pantryRow(item.id)).amount).toBe(5)
   })
 
+  it('locks the entry before the pantry row, so an edit and a delete of one entry cannot deadlock', async () => {
+    const userId = await signedInUser('lockorder')
+    const food = await makeFood()
+    const item = await stockOf(userId, food.id, 5)
+    const entry = await logFrom(userId, food.id, item.id, 1)
+
+    // A delete in flight: it has taken the entry row and next wants the pantry row.
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query('UPDATE food_log_entries SET date_deleted = now() WHERE id = $1', [entry.id])
+      const edit = updateFoodLogEntry({ id: entry.id, userId, amount: 2, updatePantry: true }).then(
+        () => null,
+        (e: unknown) => e,
+      )
+      await new Promise((r) => setTimeout(r, 400)) // let the edit reach its locks
+      let deleteError: unknown = null
+      try {
+        await client.query('SELECT id FROM pantry_items WHERE id = $1 FOR UPDATE', [item.id])
+        await client.query('UPDATE pantry_items SET current_size_amount = current_size_amount + 1 WHERE id = $1', [item.id])
+        await client.query('COMMIT')
+      } catch (e) {
+        deleteError = e
+        await client.query('ROLLBACK').catch(() => {})
+      }
+      const editError = await edit
+      // Wrong lock order shows up as Postgres killing one side with "deadlock detected" (40P01).
+      expect((deleteError as { code?: string } | null)?.code).not.toBe('40P01')
+      expect((editError as { code?: string; cause?: { code?: string } } | null)?.cause?.code).not.toBe('40P01')
+      expect((editError as { code?: string } | null)?.code).not.toBe('40P01')
+      expect(deleteError).toBeNull()
+      // The delete won: the edit finds no live entry and changes nothing.
+      expect(editError).not.toBeNull()
+      expect((await pantryRow(item.id)).amount).toBe(5)
+    } finally {
+      client.release()
+    }
+  })
+
   it('stores each real deduction when two logs hit one item at the same time', async () => {
     const userId = await signedInUser('n')
     const food = await makeFood()
