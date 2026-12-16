@@ -11,6 +11,7 @@ import { round2 } from '@forkful/core/utils/number';
 import { groupEntriesBySlot } from '@forkful/core/utils/mealSlots';
 import { hasNoComputedNutrition } from '@forkful/core/utils/nutritionStatus';
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
+import { AddFoodSheet } from '@/components/AddFoodSheet';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { useRefetchOnReconnect } from '@/lib/online';
 
@@ -134,6 +135,9 @@ export default function DailyLogScreen() {
   const isToday = viewed === today;
   const entries = useFoodLogStore((s) => s.entries);
   const setDailyLog = useFoodLogStore((s) => s.setDailyLog);
+  const addEntry = useFoodLogStore((s) => s.addEntry);
+  // The Meal Slot whose Add food sheet is open, or null when closed.
+  const [adding, setAdding] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Meal Slots and the goal come once per screen, not per day. If this fails the day still shows, with no
   // user slots (everything under "Other") and plain totals.
@@ -230,10 +234,16 @@ export default function DailyLogScreen() {
               {group.entries.map((e) => (
                 <EntryRow key={e.id} entry={e} />
               ))}
+              {group.kind === 'slot' && (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Add food to ${group.label}`} className="min-h-[44px] justify-center border-t border-fork-border" onPress={() => setAdding(group.label)}>
+                  <Text className="text-base text-fork-accent-text">+ Add food</Text>
+                </Pressable>
+              )}
             </View>
           ))}
         </>
       )}
+      <AddFoodSheet visible={adding !== null} slot={adding ?? ''} slots={profile.mealSlots} logDate={viewed} onClose={() => setAdding(null)} onLogged={addEntry} />
     </ScrollView>
   );
 }
