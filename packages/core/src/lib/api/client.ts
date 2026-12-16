@@ -1,3 +1,4 @@
+import { ApiError } from './errors'
 // The single place that decides where API requests go and how they are authenticated.
 // The web app never configures it (relative URLs, cookie session); the Expo App points it at the
 // deployed origin with a bearer Access Token (ADR-0039, ADR-0040). No browser globals here: core stays portable.
@@ -14,6 +15,10 @@ export type ApiClientOptions = {
 }
 
 let options: ApiClientOptions | null = null
+
+/** How long a request from the configured (App) client may wait for the server before it is aborted. */
+export const API_TIMEOUT_MS = 30_000
+export const TIMEOUT_MESSAGE = 'The server took too long to respond. Please try again.'
 
 export function configureApiClient(next: ApiClientOptions): void {
   options = next
@@ -33,6 +38,32 @@ function isSameOrigin(input: Parameters<typeof fetch>[0], baseUrl: string): bool
   }
 }
 
+/**
+ * fetch with a timeout. The request is aborted (not just ignored) after API_TIMEOUT_MS and fails with a network
+ * ApiError; the caller's own `signal` still aborts it and its abort is rethrown untouched, so a cancel never looks like a timeout.
+ */
+async function fetchWithTimeout(input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
+  const controller = new AbortController()
+  const callerSignal = init?.signal
+  const onCallerAbort = () => controller.abort(callerSignal?.reason)
+  if (callerSignal?.aborted) onCallerAbort()
+  else callerSignal?.addEventListener('abort', onCallerAbort)
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, API_TIMEOUT_MS)
+  try {
+    return await fetch(input, { ...init, signal: controller.signal })
+  } catch (err) {
+    if (timedOut && !callerSignal?.aborted) throw new ApiError({ status: 0, kind: 'network', message: TIMEOUT_MESSAGE })
+    throw err
+  } finally {
+    clearTimeout(timer)
+    callerSignal?.removeEventListener('abort', onCallerAbort)
+  }
+}
+
 /** fetch through the configured base URL and token. Unconfigured, it is plain `fetch`. */
 export async function apiRequest(...args: Parameters<typeof fetch>): Promise<Response> {
   if (!options) return fetch(...args)
@@ -40,13 +71,13 @@ export async function apiRequest(...args: Parameters<typeof fetch>): Promise<Res
   const baseUrl = options.baseUrl.replace(/\/+$/, '')
   const isRelative = typeof input === 'string' && input.startsWith('/')
   // The token goes only to our own origin: a relative path, or an absolute URL on the configured origin.
-  if (!isRelative && !isSameOrigin(input, baseUrl)) return fetch(input, init)
+  if (!isRelative && !isSameOrigin(input, baseUrl)) return fetchWithTimeout(input, init)
   const token = await options.getToken()
   const url = isRelative ? baseUrl + input : input
   const headers = new Headers(input instanceof Request ? input.headers : undefined)
   new Headers(init?.headers).forEach((value, key) => headers.set(key, value))
   if (token) headers.set('Authorization', `Bearer ${token}`)
-  const res = await fetch(url, { ...init, headers })
+  const res = await fetchWithTimeout(url, { ...init, headers })
   if (res.status === 401 && token) options.onUnauthorized?.(token)
   return res
 }
