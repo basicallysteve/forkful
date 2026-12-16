@@ -313,6 +313,7 @@ erDiagram
         enum nutrition_status "food_log_nutrition_status: complete, estimated, incomplete. Default complete"
         numeric amount "(10,2)"
         varchar unit "(50), Nullable"
+        numeric pantry_deducted_amount "(10,2), Nullable, what the entry really took from its pantry item, in that item's unit, after flooring at 0 (#565). Null: no pantry item, or logged before the column existed"
         numeric calories "(10,2), frozen snapshot, default 0"
         numeric protein "(10,2), frozen snapshot, default 0"
         numeric carbs "(10,2), frozen snapshot, default 0"

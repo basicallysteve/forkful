@@ -50,3 +50,16 @@ export function planPantryChange(
   }
   return { delta, newAmount: round6(pantry.amount - delta), shortBy: 0 }
 }
+
+/**
+ * The Pantry Item's amount after a deleted log entry gives its stock back (#565). A stored deduction
+ * goes back as is. An entry logged before it was stored passes `legacyAmount` (its amount converted to
+ * the pantry unit, null when that is not possible) and is capped at the item's original size, but never
+ * lowers a stock that is already above it.
+ */
+export function planPantryRestore(input: { deducted: number | null; legacyAmount: number | null; current: number; original: number }): number {
+  const { deducted, legacyAmount, current, original } = input
+  if (deducted !== null) return round6(current + deducted)
+  if (legacyAmount === null) return current
+  return round6(Math.max(current, Math.min(current + legacyAmount, original)))
+}

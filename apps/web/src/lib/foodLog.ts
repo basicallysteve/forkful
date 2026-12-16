@@ -8,14 +8,14 @@ import type { Product } from '@forkful/core/types/Product'
 import type { DailyLog, FoodLogEntry, LoggableSearchResult, LoggableSuggestion, Macros } from '@forkful/core/types/FoodLogEntry'
 import { mapFood, mapProduct } from '@/lib/foodMappers'
 import { searchProductGroups } from '@/lib/products'
-import { clearUsedUpPantryItems, readFillLevelItems, applyFillLevelChanges } from '@/lib/pantry'
+import { clearUsedUpPantryItems, readFillLevelItems, applyFillLevelChanges, type DbOrTx } from '@/lib/pantry'
 import type { ClearedPantryItem, FillLevel, FillLevelChange } from '@forkful/core/types/PantryItem'
 import { dbSpan } from '@/lib/sentry/dbSpan'
 import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
 import { allowedUnitsForFood } from '@forkful/core/utils/unitConversion'
 import { convertFoodAmount, unitsForPantryItem } from '@forkful/core/utils/convertFoodAmount'
 import { macrosFor } from '@forkful/core/utils/foodNutrition'
-import { planPantryChange, roundedMacrosFor } from '@forkful/core/utils/logEntryEdit'
+import { planPantryChange, planPantryRestore, roundedMacrosFor } from '@forkful/core/utils/logEntryEdit'
 import { ZERO_MACROS, sumMacros } from '@forkful/core/utils/macros'
 import { round2 } from '@forkful/core/utils/number'
 import { preparedMealServingMacros } from '@forkful/core/utils/preparedMealNutrition'
@@ -76,7 +76,7 @@ export type CreateFoodLogEntryData = {
   // Required Meal Slot label snapshot (#637); a label no longer in the User's set is still accepted.
   mealSlot: string
   // Optional Pantry Item to take from (D2/D11, ADR-0025 amendment). The converted amount is deducted in
-  // the same transaction as the insert; nothing about the deduction is stored on the entry.
+  // the same transaction as the insert; the amount really taken is stored on the entry so deleting it can give it back.
   pantryItemId?: number
   // Estimated Nutrition typed for this entry only (D7/D9); valid only when the macros cannot be computed.
   estimatedMacros?: Macros
@@ -120,6 +120,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
   let clearedPantryItems: ClearedPantryItem[] = []
   let levelChanges: FillLevelChange[] = []
   const row = await db.transaction(async (tx) => {
+    let deducted: number | null = null
     if (data.pantryItemId != null) {
       // Ownership and liveness first (404), then the source match (400), then unit conversion (400).
       // Frozen and expired items are deducted like any other; frozenDate is never touched.
@@ -131,6 +132,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
           eq(pantryItems.userId, data.userId),
           isNull(pantryItems.dateDeleted),
         ))
+        .for('update')
       if (!item) throw new DomainError('not_found', 'Pantry item not found')
       const matches = product ? item.productId === product.id : item.foodId === food!.id
       if (!matches) throw new DomainError('invalid', 'That pantry item is not the food or product being logged', { message: 'Pantry item does not match' })
@@ -143,10 +145,12 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
       if (converted === null) throw new DomainError('invalid', "That unit cannot be converted to the pantry item's unit", { message: 'Unit not convertible to pantry item' })
       const before = await readFillLevelItems(tx, data.userId, [item.id])
       // Atomic floor at 0: a short pantry is allowed and is not recorded (ADR-0025 amendment).
-      await tx
+      const [after] = await tx
         .update(pantryItems)
         .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(Math.round(converted * 1e6) / 1e6)})` })
         .where(eq(pantryItems.id, item.id))
+        .returning({ current: pantryItems.currentSizeAmount })
+      deducted = round2(Number(item.currentSizeAmount) - Number(after.current))
       // A Fill Level item moves to its new level (ADR-0038); an Exact item is not in `before`.
       levelChanges = await applyFillLevelChanges(tx, before)
       // Taking the rest uses the item up: remove it in this transaction (#555). The entry keeps its
@@ -158,6 +162,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
       .insert(foodLogEntries)
       .values({
         pantryItemId: data.pantryItemId ?? null,
+        pantryDeductedAmount: deducted === null ? null : String(deducted),
         userId: data.userId,
         sourceType: product ? 'product' : 'food',
         foodId: food ? food.id : null,
@@ -198,7 +203,7 @@ export type CreatePreparedMealLogEntryData = {
  * nutrition divided by the servings the User said they made (the item's original size), not by Serves. The
  * Recipe may be soft-deleted. A Recipe that is not Nutrition Complete logs its partial total as
  * 'incomplete'. The servings are deducted (floored at 0) in the same transaction; raw ingredients are never
- * touched, and the deduction is not stored on the entry.
+ * touched, and the amount really taken is stored on the entry.
  */
 export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {
   if (data.unit !== 'serving') throw new DomainError('invalid', 'Invalid unit')
@@ -213,6 +218,7 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
         eq(pantryItems.sourceType, 'recipe'),
         isNull(pantryItems.dateDeleted),
       ))
+      .for('update')
     if (!item) throw new DomainError('not_found', 'Pantry item not found')
     if (item.recipeId == null) throw new DomainError('not_found', 'Recipe not found')
     // Without a positive servings made there is no per-serving size: refuse rather than log 0 kcal.
@@ -223,10 +229,11 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
     if (data.estimatedMacros && recipeTotal.nutritionComplete) throw new DomainError('invalid', 'Its nutrition is already computed, so it cannot be estimated', { message: 'Estimate not allowed' })
     const macros = data.estimatedMacros ?? preparedMealServingMacros(recipeTotal.total, Number(item.originalSizeAmount), data.amount)
 
-    await tx
+    const [after] = await tx
       .update(pantryItems)
       .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(data.amount)})` })
       .where(eq(pantryItems.id, item.id))
+      .returning({ current: pantryItems.currentSizeAmount })
     clearedPantryItems = await clearUsedUpPantryItems(tx, data.userId, [item.id])
 
     const [inserted] = await tx
@@ -236,6 +243,7 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
         sourceType: 'prepared_meal',
         recipeId: item.recipeId,
         pantryItemId: item.id,
+        pantryDeductedAmount: String(round2(Number(item.currentSizeAmount) - Number(after.current))),
         nameSnapshot: item.recipeNameSnapshot,
         nutritionStatus: recipeTotal.nutritionComplete ? 'complete' : data.estimatedMacros ? 'estimated' : 'incomplete',
         amount: String(data.amount),
@@ -329,6 +337,8 @@ export async function updateFoodLogEntry(data: UpdateFoodLogEntryData): Promise<
       .select()
       .from(foodLogEntries)
       .where(and(eq(foodLogEntries.id, data.id), eq(foodLogEntries.userId, data.userId), isNull(foodLogEntries.dateDeleted)))
+      // Lock the entry first, as delete and Undo do, then the pantry row: one lock order, no deadlock.
+      .for('update')
     if (!row) throw new DomainError('not_found', 'Log entry not found')
 
     // A soft-deleted referent counts as absent: the entry stands on its snapshot.
@@ -360,6 +370,7 @@ export async function updateFoodLogEntry(data: UpdateFoodLogEntryData): Promise<
         .select()
         .from(pantryItems)
         .where(and(eq(pantryItems.id, row.pantryItemId), eq(pantryItems.userId, data.userId), isNull(pantryItems.dateDeleted)))
+        .for('update')
       const allowed = allowedUnitsForFood(source)
       if (allowed.length > 0 && !allowed.includes(unit) && !(item?.currentSizeUnit && unitsForPantryItem(source, item.currentSizeUnit).includes(unit))) {
         throw new DomainError('invalid', 'Invalid unit')
@@ -383,10 +394,15 @@ export async function updateFoodLogEntry(data: UpdateFoodLogEntryData): Promise<
         const plan = planPantryChange(source, { amount: Number(row.amount), unit: row.unit ?? '' }, { amount, unit }, { amount: Number(item.currentSizeAmount), unit: item.currentSizeUnit })
         if (plan === null) throw new DomainError('invalid', "That unit cannot be converted to the pantry item's unit", { message: 'Unit not convertible to pantry item' })
         const change = String(Math.abs(plan.delta))
-        await tx
+        const [after] = await tx
           .update(pantryItems)
           .set({ currentSizeAmount: plan.delta >= 0 ? sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${change})` : sql`${pantryItems.currentSizeAmount} + ${change}` })
           .where(eq(pantryItems.id, item.id))
+          .returning({ current: pantryItems.currentSizeAmount })
+        // Keep the stored deduction equal to what the entry now holds out of the pantry (old entries stay null).
+        if (row.pantryDeductedAmount !== null) {
+          updates.pantryDeductedAmount = String(Math.max(0, round2(Number(row.pantryDeductedAmount) + Number(item.currentSizeAmount) - Number(after.current))))
+        }
         clearedPantryItems = await clearUsedUpPantryItems(tx, data.userId, [item.id])
       }
     }
@@ -399,34 +415,101 @@ export async function updateFoodLogEntry(data: UpdateFoodLogEntryData): Promise<
 }
 
 /**
- * Soft-delete one of the user's log entries (sets `dateDeleted`). Returns false when there is no such
- * live entry for this user, so a missing id and someone else's id are indistinguishable (404).
- * Pantry stock is never touched: the ledger is decoupled from the pantry (ADR-0025).
+ * The Pantry Item amount an entry took, in the item's unit: the stored deduction, else (an entry logged
+ * before it was stored) the entry's own amount converted to the item's unit, null when that is not possible.
  */
-export async function deleteFoodLogEntry(id: number, userId: number): Promise<boolean> {
-  const rows = await db
-    .update(foodLogEntries)
-    .set({ dateDeleted: new Date() })
-    .where(and(eq(foodLogEntries.id, id), eq(foodLogEntries.userId, userId), isNull(foodLogEntries.dateDeleted)))
-    .returning({ id: foodLogEntries.id })
-  return rows.length > 0
+async function legacyDeduction(tx: DbOrTx, entry: typeof foodLogEntries.$inferSelect, itemUnit: string | null): Promise<number | null> {
+  if (entry.sourceType === 'prepared_meal') return itemUnit === 'serving' ? Number(entry.amount) : null
+  if (!itemUnit) return null
+  const sourceId = entry.productId ?? entry.foodId
+  if (sourceId == null) return null
+  const [row] = entry.productId != null
+    ? await tx.select().from(products).where(eq(products.id, entry.productId))
+    : await tx.select().from(foods).where(eq(foods.id, entry.foodId!))
+  if (!row) return null
+  const source = entry.productId != null ? mapProduct(row as typeof products.$inferSelect) : mapFood(row as typeof foods.$inferSelect)
+  return convertFoodAmount(source, Number(entry.amount), entry.unit ?? '', itemUnit)
 }
 
-/** Undo a soft-delete (clears `dateDeleted`). Returns the entry, or null when the user has no deleted entry with this id. */
+/** The entry's Pantry Item (the user's own, live or removed), row-locked for the transaction, when it holds Exact stock; otherwise null. */
+async function exactPantryItemOf(tx: DbOrTx, entry: typeof foodLogEntries.$inferSelect) {
+  if (entry.pantryItemId == null) return null
+  const [item] = await tx
+    .select()
+    .from(pantryItems)
+    .where(and(eq(pantryItems.id, entry.pantryItemId), eq(pantryItems.userId, entry.userId)))
+    .for('update')
+  return item && item.fillLevel == null ? item : null
+}
+
+/**
+ * Soft-delete one of the user's log entries (sets `dateDeleted`). Returns false when there is no such
+ * live entry for this user, so a missing id and someone else's id are indistinguishable (404).
+ * The stock the entry took from its Pantry Item goes back in the same transaction (#565, ADR-0025
+ * amendment). An item removed at 0 (#555) comes back; one the user deleted with stock left stays deleted.
+ */
+export async function deleteFoodLogEntry(id: number, userId: number): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [entry] = await tx
+      .update(foodLogEntries)
+      .set({ dateDeleted: new Date() })
+      .where(and(eq(foodLogEntries.id, id), eq(foodLogEntries.userId, userId), isNull(foodLogEntries.dateDeleted)))
+      .returning()
+    if (!entry) return false
+    const item = await exactPantryItemOf(tx, entry)
+    if (!item) return true
+    const wasUsedUp = item.dateDeleted !== null
+    const current = Number(item.currentSizeAmount)
+    if (wasUsedUp && current > 0) return true
+    const revive = wasUsedUp ? { dateDeleted: null } : {}
+    if (entry.pantryDeductedAmount !== null) {
+      // Atomic add: the row is locked, and the SQL never works from a stale read.
+      await tx.update(pantryItems).set({ currentSizeAmount: sql`${pantryItems.currentSizeAmount} + ${entry.pantryDeductedAmount}`, ...revive }).where(eq(pantryItems.id, item.id))
+      return true
+    }
+    // Logged before the amount was stored: recompute, capped at the original size, and store what was
+    // really added so Undo takes back exactly that.
+    const next = planPantryRestore({
+      deducted: null,
+      legacyAmount: await legacyDeduction(tx, entry, item.currentSizeUnit),
+      current,
+      original: Number(item.originalSizeAmount),
+    })
+    await tx.update(foodLogEntries).set({ pantryDeductedAmount: String(round2(next - current)) }).where(eq(foodLogEntries.id, entry.id))
+    if (next !== current) await tx.update(pantryItems).set({ currentSizeAmount: String(next), ...revive }).where(eq(pantryItems.id, item.id))
+    return true
+  })
+}
+
+/** Undo a soft-delete (clears `dateDeleted`) and takes the entry's stock out of its live Pantry Item again. Returns the entry, or null when the user has no deleted entry with this id. */
 export async function restoreFoodLogEntry(id: number, userId: number): Promise<FoodLogEntry | null> {
-  const rows = await db
-    .update(foodLogEntries)
-    .set({ dateDeleted: null })
-    .where(and(eq(foodLogEntries.id, id), eq(foodLogEntries.userId, userId), isNotNull(foodLogEntries.dateDeleted)))
-    .returning()
-  if (rows.length === 0) return null
-  const [foodRow] = rows[0].foodId
-    ? await db.select().from(foods).where(and(eq(foods.id, rows[0].foodId), isNull(foods.dateDeleted)))
-    : []
-  const [productRow] = rows[0].productId
-    ? await db.select().from(products).where(and(eq(products.id, rows[0].productId), isNull(products.dateDeleted)))
-    : []
-  return mapEntry(rows[0], foodRow ? mapFood(foodRow) : null, productRow ? mapProduct(productRow) : null)
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(foodLogEntries)
+      .set({ dateDeleted: null })
+      .where(and(eq(foodLogEntries.id, id), eq(foodLogEntries.userId, userId), isNotNull(foodLogEntries.dateDeleted)))
+      .returning()
+    if (rows.length === 0) return null
+    const entry = rows[0]
+    const item = await exactPantryItemOf(tx, entry)
+    if (item && item.dateDeleted === null) {
+      const deducted = entry.pantryDeductedAmount !== null ? Number(entry.pantryDeductedAmount) : await legacyDeduction(tx, entry, item.currentSizeUnit)
+      if (deducted !== null && deducted > 0) {
+        await tx
+          .update(pantryItems)
+          .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(deducted)})` })
+          .where(eq(pantryItems.id, item.id))
+        await clearUsedUpPantryItems(tx, userId, [item.id])
+      }
+    }
+    const [foodRow] = entry.foodId
+      ? await tx.select().from(foods).where(and(eq(foods.id, entry.foodId), isNull(foods.dateDeleted)))
+      : []
+    const [productRow] = entry.productId
+      ? await tx.select().from(products).where(and(eq(products.id, entry.productId), isNull(products.dateDeleted)))
+      : []
+    return mapEntry(entry, foodRow ? mapFood(foodRow) : null, productRow ? mapProduct(productRow) : null)
+  })
 }
 
 const SEARCH_LIMIT = 20

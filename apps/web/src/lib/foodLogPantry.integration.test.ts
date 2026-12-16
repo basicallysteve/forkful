@@ -230,7 +230,7 @@ describe('POST /api/log with pantryItemId (integration)', () => {
     expect(rows[0].frozen_date).not.toBeNull()
   })
 
-  it('leaves stock unchanged when the entry is later deleted', async () => {
+  it('gives the stock back when the entry is later deleted (#565, replaces ADR-0025 Decision 3)', async () => {
     const userId = await signedInUser('j')
     const food = await makeFood()
     const item = await stockOf(userId, 2, 'cup', { foodId: food.id })
@@ -239,7 +239,7 @@ describe('POST /api/log with pantryItemId (integration)', () => {
 
     expect(await deleteFoodLogEntry(entry.id, userId)).toBe(true)
 
-    expect(await currentAmount(item.id)).toBe(1)
+    expect(await currentAmount(item.id)).toBe(2)
   })
 
   it('deducts from both of two parallel logs against the same pantry item', async () => {

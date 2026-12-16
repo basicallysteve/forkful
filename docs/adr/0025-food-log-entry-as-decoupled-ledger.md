@@ -60,3 +60,15 @@ Replaces "An explicit *edit* of the entry re-computes and re-freezes" in Decisio
 **Estimated Nutrition is per entry and never written back.** When an entry's macros can't be fully computed (a Recipe that is not Nutrition Complete, or a declined calibration of an Uncalibrated Custom Unit), the User may type an estimate. It is frozen onto that entry only (`nutritionStatus = 'estimated'`) and never edits the Recipe, Food or Product, because a guess about one meal is not a correction to the catalog. Skipping the estimate logs what could be computed with `nutritionStatus = 'incomplete'`. Logging stays never a dead end and never silently wrong.
 
 **Alternative considered:** storing the deducted amount for display or audit (rejected: no reader, and the ledger never reconciles stock); writing estimates back to the Recipe (rejected: pollutes shared nutrition with a one-off guess, and Recipe edits belong to the Recipe's owner).
+
+## Amendment (2026-12, #565): the deducted amount is stored, and deleting an entry gives it back
+
+Replaces "Decision 3: Pantry deduction is fire-and-forget" and "Deducted amount is not stored" in the 2026-12 (#301) amendment above. A reader now exists: deleting an entry that took from a Pantry Item put nothing back, so the pantry drifted from what the User really had.
+
+- `food_log_entries.pantry_deducted_amount numeric(10,2)`, nullable, holds what the entry actually took from its Pantry Item, in that item's unit, after the floor at 0. It is written in the same transaction as the deduction (a short pantry stores the shortened amount). Editing an entry with "update pantry" moves it by the same change.
+- Deleting the entry adds the amount back to the Pantry Item in the same transaction as the soft delete; Undo takes it out again. An entry with no pantry item changes no pantry row, and another User's pantry is never touched.
+- A Pantry Item removed at 0 (the #555 used-up removal) comes back with the restored amount. One the User deleted with stock left stays deleted. Fill Level items are not restored (their amount is an estimate behind a level, ADR-0038).
+- Entries logged before the column existed (null) recompute the amount from the entry's amount and unit, and the stock is capped at the item's original size.
+- Editing an entry never re-trues stock on its own; only the explicit "update pantry" edit does. Meal Preparation Deduction still never reverses.
+
+**Alternative considered:** keep deletes ledger-only (the old decision), rejected because the User then had to fix every mis-logged or removed entry in the pantry by hand.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planPantryChange, roundedMacrosFor } from './logEntryEdit'
+import { planPantryChange, planPantryRestore, roundedMacrosFor } from './logEntryEdit'
 import type { Food } from '../types/Food'
 
 // 100 kcal per 100 g.
@@ -43,5 +43,26 @@ describe('planPantryChange', () => {
 
   it('is null when a unit does not convert to the pantry unit', () => {
     expect(planPantryChange(oats, { amount: 200, unit: 'g' }, { amount: 2, unit: 'slice' }, pantry(100))).toBeNull()
+  })
+})
+
+describe('planPantryRestore', () => {
+  it('adds back the stored deduction as is', () => {
+    expect(planPantryRestore({ deducted: 0.5, legacyAmount: null, current: 0, original: 2 })).toBe(0.5)
+  })
+  it('does not cap a stored deduction at the original size', () => {
+    expect(planPantryRestore({ deducted: 1, legacyAmount: null, current: 2, original: 2 })).toBe(3)
+  })
+  it('puts back the recomputed amount for an entry logged before the amount was stored', () => {
+    expect(planPantryRestore({ deducted: null, legacyAmount: 1, current: 0.5, original: 2 })).toBe(1.5)
+  })
+  it('caps a recomputed amount at the original size', () => {
+    expect(planPantryRestore({ deducted: null, legacyAmount: 1, current: 1.5, original: 2 })).toBe(2)
+  })
+  it('never lowers a stock that is already above the original size', () => {
+    expect(planPantryRestore({ deducted: null, legacyAmount: 1, current: 3, original: 2 })).toBe(3)
+  })
+  it('changes nothing when an old entry cannot be converted to the pantry unit', () => {
+    expect(planPantryRestore({ deducted: null, legacyAmount: null, current: 1, original: 2 })).toBe(1)
   })
 })
