@@ -11,7 +11,7 @@ import { apiCreateFoodLogEntry, apiSearchLoggables } from '@forkful/core/lib/api
 import { isUnauthorizedError } from '@forkful/core/lib/api/errors'
 import { defaultMealSlots } from '@/constants/userPreferences'
 import { getTodayDateString } from '@forkful/core/utils/dateHelpers'
-import { MIN_CATALOG_SEARCH_LENGTH } from '@forkful/core/utils/logSearch'
+import { DISPLAY_RESULTS, MAX_RESULTS, MIN_CATALOG_SEARCH_LENGTH } from '@forkful/core/utils/logSearch'
 import { getUnitLabel, allowedUnitsForFood } from '@forkful/core/utils/unitConversion'
 import { convertFoodAmount, unitsForPantryItem } from '@forkful/core/utils/convertFoodAmount'
 import { pantryExpiryNote, pantryInText, pantryLeftText, lastEnteredNote } from '@forkful/core/utils/pantryLogNote'
@@ -45,11 +45,6 @@ interface LogFoodDialogProps {
 
 // Where the Unit and Meal slot lists render: <body>, so they float above the dialog instead of adding to its height.
 const listParent = typeof document === 'undefined' ? undefined : document.body
-
-// Results kept in memory, and how many of them are listed. Beyond DISPLAY_RESULTS the user refines the
-// search instead of paging (a paginator wraps badly on a phone).
-const MAX_RESULTS = 50
-const DISPLAY_RESULTS = 20
 
 // A Product only offers its own Measurements (its Serving Definition unit when it has none).
 function unitsForProduct(product: Product): string[] {
