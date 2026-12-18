@@ -161,7 +161,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   }
   // A stocked suggestion is picked like its pantry row (Take from pantry ticked), as on web (issue 799).
   const chooseSuggestion = (row: LoggableSuggestion) => {
-    const last = { amount: row.lastAmount, unit: row.lastUnit };
+    const last = row.lastAmount > 0 ? { amount: row.lastAmount, unit: row.lastUnit } : undefined;
     if (row.pantry && choosePantry(row.pantry, last)) return;
     choose(row.product ? { product: row.product } : { food: row.food! }, last);
   };
@@ -194,7 +194,11 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
         setUnit(last.unit);
         setAmount(String(last.amount));
       } else if (row.unit) {
-        const converted = convertFoodAmount(next.food ?? next.product!, last.amount, last.unit, row.unit);
+        const src = next.food ?? next.product!;
+        // A standard unit with its own gramsPerUnit calibration (cup = 150 g) converts through it when Density is missing.
+        const gramsPer = src.measurements.find((m) => m.unit === last.unit)?.gramsPerUnit;
+        const converted = convertFoodAmount(src, last.amount, last.unit, row.unit)
+          ?? (gramsPer && gramsPer > 0 ? convertFoodAmount(src, last.amount * gramsPer, 'g', row.unit) : null);
         if (converted !== null && converted > 0) {
           setUnit(row.unit);
           setAmount(String(Math.round(converted * 100) / 100));
