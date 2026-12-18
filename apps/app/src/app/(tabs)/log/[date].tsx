@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, PanResponder, Pressable, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
@@ -15,6 +16,7 @@ import { AddFoodSheet } from '@/components/AddFoodSheet';
 import { EditLogEntrySheet } from '@/components/EditLogEntrySheet';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { useRefetchOnReconnect } from '@/lib/online';
+import { useThemeColors } from '@/theme/ThemeProvider';
 
 // Same five stats, order and units as the web Daily Log.
 const MACRO_FIELDS: readonly { key: keyof Macros; label: string; unit: string }[] = [
@@ -111,6 +113,8 @@ const UNDO_WINDOW_MS = 6000;
 
 // A left swipe reveals Edit and Delete and a right swipe hides them; a swipe never acts, only tapping a button does.
 const SWIPE_PX = 40;
+// Edit and Delete are 72 wide each, as on web.
+const ACTIONS_PX = 144;
 
 function EntryRow({ entry, open, onOpenChange, onEdit, onDelete }: { entry: FoodLogEntry; open: boolean; onOpenChange: (open: boolean) => void; onEdit: () => void; onDelete: () => void }) {
   const name = entryName(entry);
@@ -127,35 +131,43 @@ function EntryRow({ entry, open, onOpenChange, onEdit, onDelete }: { entry: Food
       else if (g.dx > SWIPE_PX) change.current(false);
     },
   }));
+  const colors = useThemeColors();
   return (
     <View
       testID={`entry-row-${entry.id}`}
-      className="border-t border-fork-border py-2"
+      className="overflow-hidden border-t border-fork-border"
       {...pan.panHandlers}
       // A tap on the row's own buttons must not close it; the screen closes the others.
       onTouchStart={(e) => { e.stopPropagation(); change.current(open); }}
       // Always reachable for VoiceOver and TalkBack, swiped or not.
+      accessible
       accessibilityActions={[{ name: 'edit', label: `Edit ${name}` }, { name: 'delete', label: `Delete ${name}` }]}
       onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'edit') onEdit(); else if (e.nativeEvent.actionName === 'delete') onDelete(); }}
     >
-      <View className="flex-row items-center justify-between">
-        <Text className="flex-1 text-base text-fork-text">{name}</Text>
-        <Text className="ml-2 text-fork-muted">{formatAmountWithUnit(entry.amount, entry.unit)}</Text>
-        <Text className="ml-2 text-fork-text">{noNutrition ? '—' : `${entry.calories} kcal`}</Text>
+      {/* Open: the content slides left by the two buttons' width, which sit beside it in the same row (web: 72px each). */}
+      <View testID={`entry-content-${entry.id}`} className="py-2" style={open ? { transform: [{ translateX: -ACTIONS_PX }] } : undefined}>
+        <View className="flex-row items-center justify-between">
+          <Text className="flex-1 text-base text-fork-text">{name}</Text>
+          <Text className="ml-2 text-fork-muted">{formatAmountWithUnit(entry.amount, entry.unit)}</Text>
+          <Text className="ml-2 text-fork-text">{noNutrition ? '—' : `${entry.calories} kcal`}</Text>
+        </View>
+        {entry.pantryItemId != null && <Text className="text-sm text-fork-muted">From pantry</Text>}
+        {!noNutrition && (
+          <Text className="text-sm text-fork-muted">
+            {`Protein ${entry.protein}g · Carbs ${entry.carbs}g · Fat ${entry.fat}g · Fiber ${entry.fiber}g`}
+          </Text>
+        )}
       </View>
-      {entry.pantryItemId != null && <Text className="text-sm text-fork-muted">From pantry</Text>}
-      {!noNutrition && (
-        <Text className="text-sm text-fork-muted">
-          {`Protein ${entry.protein}g · Carbs ${entry.carbs}g · Fat ${entry.fat}g · Fiber ${entry.fiber}g`}
-        </Text>
-      )}
       {open && (
-        <View className="flex-row">
-          <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${name}`} className="min-h-[44px] justify-center pr-4" onPress={onEdit}>
-            <Text className="text-base text-fork-accent-text">Edit</Text>
+        // Full row height, flush with the right edge: it covers the slid-away content and adds no height.
+        <View testID={`entry-actions-${entry.id}`} style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: ACTIONS_PX, flexDirection: 'row' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${name}`} className="w-[72px] items-center justify-center gap-0.5 bg-fork-accent-solid" onPress={onEdit}>
+            <Ionicons name="pencil" size={18} color={colors['fork-on-solid']} />
+            <Text className="text-xs font-semibold text-fork-on-solid">Edit</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${name}`} className="min-h-[44px] justify-center pr-4" onPress={onDelete}>
-            <Text className="text-base text-fork-danger-text">Delete</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${name}`} className="w-[72px] items-center justify-center gap-0.5 bg-fork-danger-solid" onPress={onDelete}>
+            <Ionicons name="trash" size={18} color={colors['fork-on-solid']} />
+            <Text className="text-xs font-semibold text-fork-on-solid">Delete</Text>
           </Pressable>
         </View>
       )}
