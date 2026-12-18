@@ -86,6 +86,7 @@ describe('add food sheet: In your pantry', () => {
       const label = n.props?.accessibilityLabel;
       if (typeof label === 'string') order.push(label);
       if (Array.isArray(n.children) && typeof n.children[0] === 'string' && n.children[0].startsWith('Only ')) order.push('overstock');
+      if (Array.isArray(n.children) && n.children[0] === 'Save') order.push('Save');
       walk(n.children);
     };
     walk(screen.toJSON());
