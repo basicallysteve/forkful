@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetFoodLogStore } from '@forkful/core/stores/foodLog';
@@ -113,6 +114,41 @@ describe('swipe to reveal Edit and Delete', () => {
     expect(screen.getByLabelText('Delete Banana')).toBeTruthy();
     expect(calls).toEqual([]);
     expect(screen.queryByText('Edit entry')).toBeNull();
+  });
+
+  it('shows Edit and Delete inline in the same row, beside the content, as web does', async () => {
+    await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    expect(screen.queryByTestId('entry-actions-7')).toBeNull();
+    await swipeLeft();
+    const row = screen.getByTestId('entry-row-7');
+    const actions = within(row).getByTestId('entry-actions-7');
+    // Both buttons live in one actions strip inside the row container, a sibling of the content (not a line below it).
+    expect(within(actions).getByLabelText('Edit Banana')).toBeTruthy();
+    expect(within(actions).getByLabelText('Delete Banana')).toBeTruthy();
+    expect(within(actions).getByText('Edit')).toBeTruthy();
+    expect(within(actions).getByText('Delete')).toBeTruthy();
+    expect(actions.parent).toBe(screen.getByTestId('entry-content-7').parent);
+    // The strip is laid over the row's right edge, so it adds no height: the row does not grow or push rows below.
+    const style = StyleSheet.flatten(actions.props.style);
+    expect(style.position).toBe('absolute');
+    expect(style.top).toBe(0);
+    expect(style.bottom).toBe(0);
+    expect(style.right).toBe(0);
+  });
+
+  it('slides the content left by the width of the two buttons when open', async () => {
+    await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    expect(StyleSheet.flatten(screen.getByTestId('entry-content-7').props.style)?.transform ?? []).toEqual([]);
+    await swipeLeft();
+    expect(StyleSheet.flatten(screen.getByTestId('entry-content-7').props.style).transform).toEqual([{ translateX: -144 }]);
+  });
+
+  it('the row wrapper is accessible so VoiceOver can offer the actions while it is closed', async () => {
+    await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    expect(screen.getByTestId('entry-row-7').props.accessible).toBe(true);
   });
 
   it('a right swipe closes the row', async () => {
