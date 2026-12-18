@@ -321,17 +321,6 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
                 <PickerField label="Unit" value={unit} open={openWheel === 'unit'} onToggle={() => toggleWheel('unit')} onChange={setUnit} options={units.map((u) => ({ label: getUnitLabel(u), value: u }))} />
               )}
               {meal && <Text className="mt-1 text-sm text-fork-muted">{`${pantryLeftText(meal.amountLeft, meal.unit)} in your pantry`}</Text>}
-              {pantryPick && convertible.length > 0 && (
-                <View className="mt-3 min-h-[44px] flex-row items-center justify-between gap-3">
-                  <Text className="flex-1 text-base text-fork-text">{`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit, pantryPick.fillLevel)}`}</Text>
-                  <Switch
-                    accessibilityLabel={`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit, pantryPick.fillLevel)}`}
-                    value={takeFromPantry}
-                    onValueChange={toggleTake}
-                    trackColor={{ false: colors['fork-border'], true: colors['fork-accent-solid'] }}
-                  />
-                </View>
-              )}
               {needsEstimate && (
                 <View className="mt-3">
                   <Text accessibilityRole="alert" className="text-fork-warning-text">{meal ? 'Some ingredients have no calories, so this is a partial count.' : 'We cannot calculate calories for this unit.'}</Text>
@@ -365,9 +354,20 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
               {slots.length > 0 && (
                 <PickerField label="Meal slot" value={slot} open={openWheel === 'slot'} onToggle={() => toggleWheel('slot')} onChange={setSlot} options={slots.map((s) => ({ label: s, value: s }))} />
               )}
+              {pantryPick && convertible.length > 0 && (
+                <View className="mt-3 min-h-[44px] flex-row items-center justify-between gap-3">
+                  <Text className="flex-1 text-base text-fork-text">{`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit, pantryPick.fillLevel)}`}</Text>
+                  <Switch
+                    accessibilityLabel={`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit, pantryPick.fillLevel)}`}
+                    value={takeFromPantry}
+                    onValueChange={toggleTake}
+                    trackColor={{ false: colors['fork-border'], true: colors['fork-accent-solid'] }}
+                  />
+                </View>
+              )}
+              {overdrawNote !== null && <Text accessibilityRole="alert" className="mt-2 text-fork-warning-text">{overdrawNote}</Text>}
             </ScrollView>
             <View testID="save-bar" className="border-t border-fork-border p-4" style={Platform.OS === 'ios' && keyboardUp ? { paddingBottom: keyboardHeight + 8 } : undefined}>
-              {overdrawNote !== null && <Text accessibilityRole="alert" className="mb-2 text-fork-warning-text">{overdrawNote}</Text>}
               {error !== null && <Text accessibilityRole="alert" className="mb-2 text-fork-danger-text">{error}</Text>}
               {keyboardUp && (
                 <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={Keyboard.dismiss} className="mb-2 min-h-[44px] justify-center self-end">
