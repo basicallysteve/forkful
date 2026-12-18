@@ -75,6 +75,28 @@ describe('add food sheet: In your pantry', () => {
     expect(header).toBeTruthy();
   });
 
+  it('puts the switch and over-stock note after every other input, directly above Save', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    const order: string[] = [];
+    const walk = (node: unknown) => {
+      if (!node || typeof node === 'string') return;
+      if (Array.isArray(node)) return node.forEach(walk);
+      const n = node as { props?: Record<string, unknown>; children?: unknown };
+      const label = n.props?.accessibilityLabel;
+      if (typeof label === 'string') order.push(label);
+      if (typeof n.props?.children === 'string' && /^Only /.test(n.props.children as string)) order.push('overstock');
+      walk(n.children);
+    };
+    walk(screen.toJSON());
+    const at = (l: string) => order.findIndex((x) => x === l || x.startsWith(`${l}:`));
+    const sw = at('Take from pantry');
+    expect(sw).toBeGreaterThan(-1);
+    for (const other of ['Amount', 'Unit', 'Meal slot']) expect(at(other)).toBeLessThan(sw);
+    expect(order.indexOf('overstock')).toBeGreaterThan(sw);
+    expect(order.indexOf('overstock')).toBeLessThan(at('Save'));
+  });
+
   it('picking a row takes from the pantry by default and sends the pantryItemId', async () => {
     await openAndPick('Oats');
     expect(takeSwitch('Take from pantry: Oats, 500 grams left').props.value).toBe(true);
