@@ -137,12 +137,23 @@ describe('swipe to reveal Edit and Delete', () => {
     expect(style.right).toBe(0);
   });
 
-  it('slides the content left by the width of the two buttons when open', async () => {
+  it('keeps amount and kcal visible when open: content stops short of the strip and the amount and kcal wrap below the name', async () => {
     await render(<DailyLogScreen />);
     await screen.findByText('Banana');
-    expect(StyleSheet.flatten(screen.getByTestId('entry-content-7').props.style)?.transform ?? []).toEqual([]);
+    const closed = StyleSheet.flatten(screen.getByTestId('entry-content-7').props.style) ?? {};
+    expect(closed.paddingRight ?? 0).toBe(0);
     await swipeLeft();
-    expect(StyleSheet.flatten(screen.getByTestId('entry-content-7').props.style).transform).toEqual([{ translateX: -144 }]);
+    const content = StyleSheet.flatten(screen.getByTestId('entry-content-7').props.style);
+    const strip = StyleSheet.flatten(screen.getByTestId('entry-actions-7').props.style);
+    // Nothing slides under the strip; the content's right padding clears it (web: 156px for two 72px buttons).
+    expect(content.transform).toBeUndefined();
+    expect(content.paddingRight).toBe(156);
+    expect(content.paddingRight).toBeGreaterThanOrEqual(strip.width);
+    // The name takes the full narrowed width; amount and kcal wrap to the line below.
+    expect(StyleSheet.flatten(screen.getByTestId('entry-main-7').props.style).flexWrap).toBe('wrap');
+    expect(StyleSheet.flatten(screen.getByText('Banana').props.style).width).toBe('100%');
+    expect(screen.getByText('105 kcal')).toBeTruthy();
+    expect(screen.getByText('1 each')).toBeTruthy();
   });
 
   it('the row wrapper is accessible so VoiceOver can offer the actions while it is closed', async () => {
