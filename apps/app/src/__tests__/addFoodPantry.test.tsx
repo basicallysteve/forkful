@@ -175,7 +175,7 @@ describe('add food sheet: Prepared Meal from the pantry', () => {
   });
 });
 
-describe('add food sheet: a stocked suggestion (#799)', () => {
+describe('add food sheet: a stocked suggestion (issue 799)', () => {
   const stockedSuggestion = (extra: object = {}) => ({
     name: 'Oats', food: oats, product: null, lastAmount: 40, lastUnit: 'g', lastLogDate: '2026-12-08',
     pantry: pantryOats, pantryTotal: 500, ...extra,
@@ -190,12 +190,12 @@ describe('add food sheet: a stocked suggestion (#799)', () => {
     expect(posted[0]).toMatchObject({ foodId: 6, pantryItemId: 31, amount: 40, unit: 'g', mealSlot: 'Lunch' });
   });
 
-  it('converts the last amount into the pantry unit when its own unit is not offered', async () => {
+  it('keeps the last amount in its own unit when that unit converts to the pantry unit', async () => {
     searchBody = { suggested: [stockedSuggestion({ lastAmount: 0.1, lastUnit: 'kg' })], pantry: [], foods: [], products: [] };
     await openAndPick('Oats');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]).toMatchObject({ pantryItemId: 31, amount: 100, unit: 'g' });
+    expect(posted[0]).toMatchObject({ pantryItemId: 31, amount: 0.1, unit: 'kg' });
   });
 
   it('a suggestion without stock still logs plainly with no switch', async () => {
