@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { convertFoodAmount } from './convertFoodAmount'
+import { convertFoodAmount, unitsForProduct } from './convertFoodAmount'
 import type { Food } from '../types/Food'
 
 type ConvFood = Pick<Food, 'measurements' | 'density'>
@@ -43,5 +43,23 @@ describe('convertFoodAmount', () => {
     ['zero calibration', { measurements: [{ unit: 'slice', gramsPerUnit: 0 }] } as ConvFood, 'slice', 'g'],
   ])('returns null: %s', (_n, food, from, to) => {
     expect(convertFoodAmount(food, 1, from, to)).toBeNull()
+  })
+})
+
+describe('unitsForProduct', () => {
+  it('offers a Product its own Measurements, in order', () => {
+    expect(unitsForProduct({ measurements: [{ unit: 'g' }, { unit: 'slice' }], servingUnit: 'cup' })).toEqual(['g', 'slice'])
+  })
+
+  it('skips Measurements with an empty unit', () => {
+    expect(unitsForProduct({ measurements: [{ unit: '' }, { unit: 'piece' }], servingUnit: 'cup' })).toEqual(['piece'])
+  })
+
+  it('falls back to the Serving Definition unit when there are no Measurements', () => {
+    expect(unitsForProduct({ measurements: [], servingUnit: 'cup' })).toEqual(['cup'])
+  })
+
+  it('falls back to serving when there is no Measurement and no Serving Definition unit', () => {
+    expect(unitsForProduct({ measurements: [], servingUnit: '' })).toEqual(['serving'])
   })
 })
