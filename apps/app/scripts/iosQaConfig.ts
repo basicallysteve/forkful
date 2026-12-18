@@ -90,3 +90,15 @@ export function videoProblem(size: number | undefined): string | undefined {
   if (size === 0) return 'video.mp4 is empty: the recorder wrote nothing';
   return undefined;
 }
+
+/**
+ * simctl calls that keep the Simulator's soft keyboard usable (#794). Headless Simulators (no
+ * Simulator.app) draw the soft keyboard, but the first-run "Slide to Type" sheet covers it until it is
+ * dismissed, and a remembered hardware keyboard shrinks it to the Prev/Next/Done bar.
+ */
+export function softKeyboardCommands(): string[][] {
+  const write = (key: string, value: 'true' | 'false') => [
+    'simctl', 'spawn', 'booted', 'defaults', 'write', 'com.apple.keyboard.preferences', key, '-bool', value,
+  ];
+  return [write('DidShowContinuousPathIntroduction', 'true'), write('HardwareKeyboardLastSeen', 'false')];
+}
