@@ -144,10 +144,11 @@ function EntryRow({ entry, open, onOpenChange, onEdit, onDelete }: { entry: Food
       accessibilityActions={[{ name: 'edit', label: `Edit ${name}` }, { name: 'delete', label: `Delete ${name}` }]}
       onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'edit') onEdit(); else if (e.nativeEvent.actionName === 'delete') onDelete(); }}
     >
-      {/* Open: the content slides left by the two buttons' width, which sit beside it in the same row (web: 72px each). */}
-      <View testID={`entry-content-${entry.id}`} className="py-2" style={open ? { transform: [{ translateX: -ACTIONS_PX }] } : undefined}>
-        <View className="flex-row items-center justify-between">
-          <Text className="flex-1 text-base text-fork-text">{name}</Text>
+      {/* Open: the content stops short of the buttons (web: padding-right 156px), the name takes the full narrowed width
+          and amount and kcal wrap below it, so nothing sits under the strip. */}
+      <View testID={`entry-content-${entry.id}`} className="py-2" style={open ? { paddingRight: ACTIONS_PX + 12 } : undefined}>
+        <View testID={`entry-main-${entry.id}`} className="flex-row items-center justify-between" style={open ? { flexWrap: 'wrap' } : undefined}>
+          <Text className="flex-1 text-base text-fork-text" style={open ? { width: '100%', flexBasis: '100%' } : undefined}>{name}</Text>
           <Text className="ml-2 text-fork-muted">{formatAmountWithUnit(entry.amount, entry.unit)}</Text>
           <Text className="ml-2 text-fork-text">{noNutrition ? '—' : `${entry.calories} kcal`}</Text>
         </View>
