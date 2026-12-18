@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { isUnauthorizedError } from '@forkful/core/lib/api/errors';
+import { Keyboard, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { ApiError, isUnauthorizedError } from '@forkful/core/lib/api/errors';
 import { apiCreateFoodLogEntry, apiSearchLoggables } from '@forkful/core/lib/api/foodLog';
 import type { Food } from '@forkful/core/types/Food';
-import type { FoodLogEntry, LoggableSearchResult, LoggableSuggestion, Macros } from '@forkful/core/types/FoodLogEntry';
+import type { FoodLogEntry, LoggablePantryItem, LoggableSearchResult, LoggableSuggestion, Macros } from '@forkful/core/types/FoodLogEntry';
 import type { Product } from '@forkful/core/types/Product';
 import { ESTIMATE_FIELDS, estimateFromInputs, toInputs } from '@forkful/core/utils/estimatedMacros';
 import { macrosFor, unitResolvesForFood } from '@forkful/core/utils/foodNutrition';
 import { DISPLAY_RESULTS, MIN_CATALOG_SEARCH_LENGTH } from '@forkful/core/utils/logSearch';
 import { round2 } from '@forkful/core/utils/number';
-import { lastEnteredNote } from '@forkful/core/utils/pantryLogNote';
+import { convertFoodAmount, unitsForPantryItem } from '@forkful/core/utils/convertFoodAmount';
+import { lastEnteredNote, pantryExpiryNote, pantryLeftText } from '@forkful/core/utils/pantryLogNote';
 import { allowedUnitsForFood, getUnitLabel } from '@forkful/core/utils/unitConversion';
 import { getTodayDateString } from '@forkful/core/utils/dateHelpers';
 
@@ -40,7 +41,14 @@ function unitsFor(pick: Pick): string[] {
 }
 
 const DEBOUNCE_MS = 300;
+const overdrawText = (row: LoggablePantryItem) => `Only ${pantryLeftText(row.amountLeft, row.unit)}. Your pantry will go to 0.`;
 const nameOf = (p: Pick) => (p.food ?? p.product).name;
+
+// While taking from the pantry: the pantry unit's whole family plus the source's own units that convert to it.
+function pantryUnitsFor(row: LoggablePantryItem | null, pick: Pick | null): string[] {
+  const source = pick?.food ?? pick?.product;
+  return row?.unit && source ? unitsForPantryItem(source, row.unit) : [];
+}
 
 function Row({ name, note, onPress }: { name: string; note?: string | null; onPress: () => void }) {
   return (
@@ -68,6 +76,11 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   const [searchError, setSearchError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [pick, setPick] = useState<Pick | null>(null);
+  // The In your pantry row the pick came from, and whether to take from it (ticked by default, as on the web).
+  const [pantryPick, setPantryPick] = useState<LoggablePantryItem | null>(null);
+  const [takeFromPantry, setTakeFromPantry] = useState(false);
+  // A Prepared Meal from In your pantry: logged in servings, always taken from the pantry.
+  const [meal, setMeal] = useState<LoggablePantryItem | null>(null);
   const [amount, setAmount] = useState('1');
   const [unit, setUnit] = useState('');
   const [slot, setSlot] = useState(launchSlot);
@@ -102,6 +115,8 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
     setQuery('');
     setFound(null);
     setPick(null);
+    setPantryPick(null);
+    setMeal(null);
     setSlot(launchSlot);
     setError(null);
     setOpenWheel(null);
@@ -136,6 +151,8 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
     const units = unitsFor(next);
     const useLast = last?.unit != null && last.amount > 0 && units.includes(last.unit);
     setPick(next);
+    setPantryPick(null);
+    setMeal(null);
     setUnit(useLast ? last.unit! : units[0]);
     setAmount(useLast ? String(last.amount) : '1');
     setEstimating(false);
@@ -144,29 +161,71 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   }
   const chooseSuggestion = (row: LoggableSuggestion) => choose(row.product ? { product: row.product } : { food: row.food! }, { amount: row.lastAmount, unit: row.lastUnit });
 
+  // A row from In your pantry: Take from pantry starts ticked when a unit converts to the item's unit.
+  function choosePantry(row: LoggablePantryItem) {
+    if (row.preparedMeal) {
+      searchAbort.current?.abort();
+      setPick(null);
+      setPantryPick(null);
+      setMeal(row);
+      setUnit('serving');
+      setAmount('1');
+      setEstimating(false);
+      setError(null);
+      setOpenWheel(null);
+      return;
+    }
+    const next: Pick = row.product ? { product: row.product } : { food: row.food! };
+    choose(next);
+    const convertible = pantryUnitsFor(row, next);
+    setPantryPick(row);
+    setTakeFromPantry(convertible.length > 0);
+    if (convertible.length > 0) setUnit(convertible[0]);
+  }
+  const backToSearch = () => { setPick(null); setPantryPick(null); setMeal(null); };
+
   const source = pick?.food ?? pick?.product ?? null;
+  const convertible = pantryUnitsFor(pantryPick, pick);
+  const taking = pantryPick !== null && takeFromPantry;
+  const units = pick ? (taking ? convertible : unitsFor(pick)) : [];
+  function toggleTake(on: boolean) {
+    setTakeFromPantry(on);
+    const next = on ? convertible : pick ? unitsFor(pick) : [];
+    if (!next.includes(unit)) setUnit(next[0]);
+  }
   const qty = amount.trim() === '' ? NaN : Number(amount);
   const validAmount = Number.isFinite(qty) && qty > 0;
-  const calories = source && validAmount ? macrosFor(source, qty, unit)?.calories ?? null : null;
+  const calories = meal?.preparedMeal ? (validAmount ? meal.preparedMeal.perServing.calories * qty : null) : source && validAmount ? macrosFor(source, qty, unit)?.calories ?? null : null;
+  // Logging more than is left is allowed (it floors at 0), so only warn. Not for a Fill Level item or an unconvertible unit.
+  const overdrawNote = (() => {
+    if (!validAmount) return null;
+    if (meal) return qty > meal.amountLeft ? overdrawText(meal) : null;
+    if (!pantryPick || !taking || pantryPick.fillLevel || !source || !pantryPick.unit) return null;
+    const inPantryUnit = convertFoodAmount(source, qty, unit, pantryPick.unit);
+    return inPantryUnit !== null && inPantryUnit > pantryPick.amountLeft ? overdrawText(pantryPick) : null;
+  })();
   // Nutrition that cannot be computed: this unit has no weight or volume for the Food.
-  const needsEstimate = source !== null && !unitResolvesForFood(source, unit);
+  const needsEstimate = meal ? meal.preparedMeal?.nutritionStatus === 'incomplete' : source !== null && !unitResolvesForFood(source, unit);
   const estimate = estimating && needsEstimate ? estimateFromInputs(estimateText) : null;
 
   async function save() {
-    if (!pick || !validAmount || !unit || inFlight.current) return;
+    if ((!pick && !meal) || !validAmount || !unit || inFlight.current) return;
     inFlight.current = true;
     setOpenWheel(null);
     setSaving(true);
     setError(null);
     try {
       const entry = await apiCreateFoodLogEntry({
-        ...(pick.product ? { sourceType: 'product' as const, productId: pick.product.id } : { foodId: pick.food.id }),
+        ...(meal ? { sourceType: 'prepared_meal' as const, pantryItemId: meal.pantryItemId }
+          : pick!.product ? { sourceType: 'product' as const, productId: pick!.product.id } : { foodId: pick!.food!.id }),
+        ...(pantryPick && takeFromPantry ? { pantryItemId: pantryPick.pantryItemId } : {}),
         amount: qty, unit, logDate, mealSlot: slot, ...(estimate ? { estimatedMacros: estimate } : {}),
       });
       onLogged(entry);
       onClose();
     } catch (err) {
-      setError(isUnauthorizedError(err) ? 'Please sign in to log food.' : 'Could not log that. Please try again.');
+      // A rejected save (4xx) carries the server's own words; anything else gets the generic line.
+      setError(isUnauthorizedError(err) ? 'Please sign in to log food.' : err instanceof ApiError && err.kind === 'invalid' ? err.message : 'Could not log that. Please try again.');
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -174,8 +233,8 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   }
 
   const trimmed = query.trim().length;
-  const hasResults = found !== null && (found.suggested.length > 0 || found.foods.length > 0 || found.products.length > 0);
-  const groups = found ? [found.suggested.length > 0, found.foods.length > 0, found.products.length > 0].filter(Boolean).length : 0;
+  const hasResults = found !== null && (found.suggested.length > 0 || found.pantry.length > 0 || found.foods.length > 0 || found.products.length > 0);
+  const groups = found ? [found.suggested.length > 0, found.pantry.length > 0, found.foods.length > 0, found.products.length > 0].filter(Boolean).length : 0;
   const today = getTodayDateString();
 
   return (
@@ -188,7 +247,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
             <Text className="text-base text-fork-accent-text">Cancel</Text>
           </Pressable>
         </View>
-        {pick === null ? (
+        {pick === null && meal === null ? (
           <View className="flex-1 p-4">
             <TextInput
               accessibilityLabel="Search foods"
@@ -212,6 +271,16 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
                   ))}
                 </Group>
               )}
+              {found !== null && found.pantry.length > 0 && (
+                <Group title="In your pantry">
+                  {found.pantry.slice(0, DISPLAY_RESULTS).map((row) => {
+                    const expiry = pantryExpiryNote(row.expirationDate, row.frozen, new Date());
+                    const per = row.preparedMeal ? `${round2(row.preparedMeal.perServing.calories)} kcal per serving${row.preparedMeal.nutritionStatus === 'incomplete' ? ' (partial)' : ''} · ` : '';
+                    return <Row key={row.pantryItemId} name={row.name} note={`${per}${pantryLeftText(row.amountLeft, row.unit, row.fillLevel)}${expiry ? ` · ${expiry}` : ''}`} onPress={() => choosePantry(row)} />;
+                  })}
+                  {found.pantry.length > DISPLAY_RESULTS && <Text className="mt-1 text-sm text-fork-muted">{`Showing the top ${DISPLAY_RESULTS}. Refine your search to narrow the list.`}</Text>}
+                </Group>
+              )}
               {found !== null && found.foods.length > 0 && (
                 <Group title={groups > 1 ? 'Foods' : ''}>
                   {found.foods.slice(0, DISPLAY_RESULTS).map((food) => (
@@ -232,10 +301,10 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
         ) : (
           <>
             <ScrollView className="flex-1" contentContainerClassName="p-4" keyboardShouldPersistTaps="always">
-              <Pressable accessibilityRole="button" onPress={() => setPick(null)} className="mb-2 min-h-[44px] justify-center self-start">
+              <Pressable accessibilityRole="button" onPress={backToSearch} className="mb-2 min-h-[44px] justify-center self-start">
                 <Text className="text-base text-fork-accent-text">← Back to search</Text>
               </Pressable>
-              <Text className="text-xl font-semibold text-fork-text">{nameOf(pick)}</Text>
+              <Text className="text-xl font-semibold text-fork-text">{meal ? meal.name : nameOf(pick!)}</Text>
               <Text className="mt-4 text-sm text-fork-muted">Amount</Text>
               <TextInput
                 accessibilityLabel="Amount"
@@ -246,10 +315,15 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
                 value={amount}
               />
               {calories !== null && <Text testID="calorie-line" className="mt-1 text-sm text-fork-muted">{`${round2(calories)} kcal`}</Text>}
-              <PickerField label="Unit" value={unit} open={openWheel === 'unit'} onToggle={() => toggleWheel('unit')} onChange={setUnit} options={unitsFor(pick).map((u) => ({ label: getUnitLabel(u), value: u }))} />
+              {meal ? (
+                <Text className="mt-3 text-base text-fork-text">{qty === 1 ? 'serving' : 'servings'}</Text>
+              ) : (
+                <PickerField label="Unit" value={unit} open={openWheel === 'unit'} onToggle={() => toggleWheel('unit')} onChange={setUnit} options={units.map((u) => ({ label: getUnitLabel(u), value: u }))} />
+              )}
+              {meal && <Text className="mt-1 text-sm text-fork-muted">{`${pantryLeftText(meal.amountLeft, meal.unit)} in your pantry`}</Text>}
               {needsEstimate && (
                 <View className="mt-3">
-                  <Text accessibilityRole="alert" className="text-fork-warning-text">We cannot calculate calories for this unit.</Text>
+                  <Text accessibilityRole="alert" className="text-fork-warning-text">{meal ? 'Some ingredients have no calories, so this is a partial count.' : 'We cannot calculate calories for this unit.'}</Text>
                   {!estimating ? (
                     <Pressable accessibilityRole="button" onPress={() => { setEstimateText(toInputs(null)); setEstimating(true); }} className="mt-2 min-h-[44px] justify-center self-start">
                       <Text className="text-base text-fork-accent-text">Add your own estimate</Text>
@@ -280,6 +354,18 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
               {slots.length > 0 && (
                 <PickerField label="Meal slot" value={slot} open={openWheel === 'slot'} onToggle={() => toggleWheel('slot')} onChange={setSlot} options={slots.map((s) => ({ label: s, value: s }))} />
               )}
+              {pantryPick && convertible.length > 0 && (
+                <View className="mt-3 min-h-[44px] flex-row items-center justify-between gap-3">
+                  <Text className="flex-1 text-base text-fork-text">{`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit, pantryPick.fillLevel)}`}</Text>
+                  <Switch
+                    accessibilityLabel={`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit, pantryPick.fillLevel)}`}
+                    value={takeFromPantry}
+                    onValueChange={toggleTake}
+                    trackColor={{ false: colors['fork-border'], true: colors['fork-accent-solid'] }}
+                  />
+                </View>
+              )}
+              {overdrawNote !== null && <Text accessibilityRole="alert" className="mt-2 text-fork-warning-text">{overdrawNote}</Text>}
             </ScrollView>
             <View testID="save-bar" className="border-t border-fork-border p-4" style={Platform.OS === 'ios' && keyboardUp ? { paddingBottom: keyboardHeight + 8 } : undefined}>
               {error !== null && <Text accessibilityRole="alert" className="mb-2 text-fork-danger-text">{error}</Text>}
