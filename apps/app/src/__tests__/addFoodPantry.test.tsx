@@ -198,6 +198,26 @@ describe('add food sheet: a stocked suggestion (issue 799)', () => {
     expect(posted[0]).toMatchObject({ pantryItemId: 31, amount: 0.1, unit: 'kg' });
   });
 
+  it('converts a last amount through the unit\'s own gramsPerUnit calibration into the pantry unit', async () => {
+    // QA data shape: cup is a standard unit with a gramsPerUnit calibration and the Food has no density, so convertFoodAmount gives null.
+    const cupOats = { ...oats, measurements: [{ unit: 'g' }, { unit: 'cup', gramsPerUnit: 150 }] };
+    const stocked = { ...pantryOats, food: cupOats };
+    searchBody = { suggested: [stockedSuggestion({ food: cupOats, pantry: stocked, lastAmount: 2, lastUnit: 'cup' })], pantry: [], foods: [], products: [] };
+    await openAndPick('Oats');
+    expect(takeSwitch('Take from pantry: Oats, 500 grams left').props.value).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ pantryItemId: 31, amount: 300, unit: 'g' });
+  });
+
+  it('a suggestion with lastAmount 0 is picked like a plain pantry row', async () => {
+    searchBody = { suggested: [stockedSuggestion({ lastAmount: 0, lastUnit: 'kg' })], pantry: [], foods: [], products: [] };
+    await openAndPick('Oats');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ pantryItemId: 31, amount: 1, unit: 'g' });
+  });
+
   it('a suggestion without stock still logs plainly with no switch', async () => {
     searchBody = { suggested: [stockedSuggestion({ pantry: null, pantryTotal: null })], pantry: [], foods: [], products: [] };
     await openAndPick('Oats');
