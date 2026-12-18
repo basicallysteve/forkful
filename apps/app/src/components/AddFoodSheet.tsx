@@ -158,10 +158,17 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
     setError(null);
     setOpenWheel(null);
   }
-  const chooseSuggestion = (row: LoggableSuggestion) => choose(row.product ? { product: row.product } : { food: row.food! }, { amount: row.lastAmount, unit: row.lastUnit });
+  // A stocked suggestion is picked like its pantry row (Take from pantry ticked), as on web (issue 799).
+  const chooseSuggestion = (row: LoggableSuggestion) => {
+    const last = row.lastAmount > 0 ? { amount: row.lastAmount, unit: row.lastUnit } : undefined;
+    if (row.pantry && choosePantry(row.pantry, last)) return;
+    choose(row.product ? { product: row.product } : { food: row.food! }, last);
+  };
 
   // A row from In your pantry: Take from pantry starts ticked when a unit converts to the item's unit.
-  function choosePantry(row: LoggablePantryItem) {
+  // `last` (a suggestion's latest entry) prefills the amount when its unit is offered, or converts into the pantry
+  // unit when it is not. Returns false when nothing converts, so a suggestion falls back to a plain pick.
+  function choosePantry(row: LoggablePantryItem, last?: { amount: number; unit: string | null }): boolean {
     if (row.preparedMeal) {
       searchAbort.current?.abort();
       setPick(null);
@@ -172,14 +179,32 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
       setEstimating(false);
       setError(null);
       setOpenWheel(null);
-      return;
+      return true;
     }
     const next: Pick = row.product ? { product: row.product } : { food: row.food! };
-    choose(next);
     const convertible = pantryUnitsFor(row, next);
+    if (last && convertible.length === 0) return false;
+    choose(next);
     setPantryPick(row);
     setTakeFromPantry(convertible.length > 0);
     if (convertible.length > 0) setUnit(convertible[0]);
+    if (last?.unit && last.amount > 0) {
+      if (convertible.includes(last.unit)) {
+        setUnit(last.unit);
+        setAmount(String(last.amount));
+      } else if (row.unit) {
+        const src = next.food ?? next.product!;
+        // A standard unit with its own gramsPerUnit calibration (cup = 150 g) converts through it when Density is missing.
+        const gramsPer = src.measurements.find((m) => m.unit === last.unit)?.gramsPerUnit;
+        const converted = convertFoodAmount(src, last.amount, last.unit, row.unit)
+          ?? (gramsPer && gramsPer > 0 ? convertFoodAmount(src, last.amount * gramsPer, 'g', row.unit) : null);
+        if (converted !== null && converted > 0) {
+          setUnit(row.unit);
+          setAmount(String(Math.round(converted * 100) / 100));
+        }
+      }
+    }
+    return true;
   }
   const backToSearch = () => { setPick(null); setPantryPick(null); setMeal(null); };
 
