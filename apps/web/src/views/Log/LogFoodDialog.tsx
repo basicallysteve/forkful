@@ -13,7 +13,7 @@ import { defaultMealSlots } from '@/constants/userPreferences'
 import { getTodayDateString } from '@forkful/core/utils/dateHelpers'
 import { DISPLAY_RESULTS, MAX_RESULTS, MIN_CATALOG_SEARCH_LENGTH } from '@forkful/core/utils/logSearch'
 import { getUnitLabel, allowedUnitsForFood } from '@forkful/core/utils/unitConversion'
-import { convertFoodAmount, unitsForPantryItem } from '@forkful/core/utils/convertFoodAmount'
+import { convertFoodAmount, unitsForPantryItem, unitsForProduct } from '@forkful/core/utils/convertFoodAmount'
 import { pantryExpiryNote, pantryInText, pantryLeftText, lastEnteredNote } from '@forkful/core/utils/pantryLogNote'
 import { unitResolvesForFood } from '@forkful/core/utils/foodNutrition'
 import { round2 } from '@forkful/core/utils/number'
@@ -45,12 +45,6 @@ interface LogFoodDialogProps {
 
 // Where the Unit and Meal slot lists render: <body>, so they float above the dialog instead of adding to its height.
 const listParent = typeof document === 'undefined' ? undefined : document.body
-
-// A Product only offers its own Measurements (its Serving Definition unit when it has none).
-function unitsForProduct(product: Product): string[] {
-  const units = product.measurements.map((m) => m.unit).filter(Boolean)
-  return units.length > 0 ? units : [product.servingUnit || 'serving']
-}
 
 // While taking from the pantry: the pantry unit's whole family plus the source's own units that convert to it.
 function pantryUnitsFor(pick: LoggablePantryItem | null, source: Food | Product | null | undefined): string[] {

@@ -1,4 +1,5 @@
 import type { Food } from '../types/Food'
+import type { Product } from '../types/Product'
 import { MASS_UNITS, VOLUME_UNITS, allowedUnitsForFood, convertUnit, getUnitCategory } from './unitConversion'
 
 type Kind = 'mass' | 'volume'
@@ -68,6 +69,12 @@ export function convertFoodAmount(
 
   if (toCat === 'custom') return inTargetKind / perUnit
   return convertUnit({ value: inTargetKind, fromUnit: targetKind === 'mass' ? 'g' : 'ml', toUnit: to })
+}
+
+/** A Product only offers its own Measurements (its Serving Definition unit when it has none). */
+export function unitsForProduct(product: Pick<Product, 'measurements' | 'servingUnit'>): string[] {
+  const units = product.measurements.map((m) => m.unit).filter(Boolean)
+  return units.length > 0 ? units : [product.servingUnit || 'serving']
 }
 
 /**

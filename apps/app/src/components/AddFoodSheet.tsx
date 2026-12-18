@@ -9,7 +9,7 @@ import { ESTIMATE_FIELDS, estimateFromInputs, toInputs } from '@forkful/core/uti
 import { macrosFor, unitResolvesForFood } from '@forkful/core/utils/foodNutrition';
 import { DISPLAY_RESULTS, MIN_CATALOG_SEARCH_LENGTH } from '@forkful/core/utils/logSearch';
 import { round2 } from '@forkful/core/utils/number';
-import { convertFoodAmount, unitsForPantryItem } from '@forkful/core/utils/convertFoodAmount';
+import { convertFoodAmount, unitsForPantryItem, unitsForProduct } from '@forkful/core/utils/convertFoodAmount';
 import { lastEnteredNote, pantryExpiryNote, pantryLeftText } from '@forkful/core/utils/pantryLogNote';
 import { allowedUnitsForFood, getUnitLabel } from '@forkful/core/utils/unitConversion';
 import { getTodayDateString } from '@forkful/core/utils/dateHelpers';
@@ -33,11 +33,10 @@ type Props = {
 
 type Pick = { food: Food; product?: undefined } | { product: Product; food?: undefined };
 
-// A Product only offers its own Measurements (its Serving Definition unit when it has none), as on the web.
+// A Product only offers its own Measurements (see unitsForProduct).
 function unitsFor(pick: Pick): string[] {
   if (pick.food) return allowedUnitsForFood(pick.food);
-  const units = pick.product.measurements.map((m) => m.unit).filter(Boolean);
-  return units.length > 0 ? units : [pick.product.servingUnit || 'serving'];
+  return unitsForProduct(pick.product);
 }
 
 const DEBOUNCE_MS = 300;
