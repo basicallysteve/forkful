@@ -156,6 +156,19 @@ describe('swipe to reveal Edit and Delete', () => {
     expect(screen.getByText('1 each')).toBeTruthy();
   });
 
+  it('when open the name cannot shrink or grow, so its 100% basis forces amount and kcal onto the next line', async () => {
+    await render(<DailyLogScreen />);
+    await screen.findByText('Banana');
+    // Closed: the name keeps its flex-1 className and has no inline override.
+    expect(screen.getByText('Banana').props.style).toBeUndefined();
+    expect(screen.getByText('Banana').props.className).toContain('flex-1');
+    await swipeLeft();
+    const name = StyleSheet.flatten(screen.getByText('Banana').props.style);
+    expect(name.flexShrink).toBe(0);
+    expect(name.flexGrow).toBe(0);
+    expect(name.flexBasis).toBe('100%');
+  });
+
   it('the row wrapper is accessible so VoiceOver can offer the actions while it is closed', async () => {
     await render(<DailyLogScreen />);
     await screen.findByText('Banana');
