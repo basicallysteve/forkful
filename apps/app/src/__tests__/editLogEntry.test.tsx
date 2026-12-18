@@ -137,36 +137,22 @@ describe('swipe to reveal Edit and Delete', () => {
     expect(style.right).toBe(0);
   });
 
-  it('keeps amount and kcal visible when open: content stops short of the strip and the amount and kcal wrap below the name', async () => {
+  it('opening slides the content left by the strip width and changes nothing that sets the row height', async () => {
     await render(<DailyLogScreen />);
     await screen.findByText('Banana');
-    const closed = StyleSheet.flatten(screen.getByTestId('entry-content-7').props.style) ?? {};
-    expect(closed.paddingRight ?? 0).toBe(0);
+    const styleOf = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style) ?? {};
+    const nameStyle = () => StyleSheet.flatten(screen.getByText('Banana').props.style) ?? {};
+    const closed = { content: styleOf('entry-content-7'), main: styleOf('entry-main-7'), name: nameStyle() };
+    expect(closed.content.transform).toBeUndefined();
     await swipeLeft();
-    const content = StyleSheet.flatten(screen.getByTestId('entry-content-7').props.style);
-    const strip = StyleSheet.flatten(screen.getByTestId('entry-actions-7').props.style);
-    // Nothing slides under the strip; the content's right padding clears it (web: 156px for two 72px buttons).
-    expect(content.transform).toBeUndefined();
-    expect(content.paddingRight).toBe(156);
-    expect(content.paddingRight).toBeGreaterThanOrEqual(strip.width);
-    // The name takes the full narrowed width; amount and kcal wrap to the line below.
-    expect(StyleSheet.flatten(screen.getByTestId('entry-main-7').props.style).flexWrap).toBe('wrap');
-    expect(StyleSheet.flatten(screen.getByText('Banana').props.style).width).toBe('100%');
-    expect(screen.getByText('105 kcal')).toBeTruthy();
-    expect(screen.getByText('1 each')).toBeTruthy();
-  });
-
-  it('when open the name cannot shrink or grow, so its 100% basis forces amount and kcal onto the next line', async () => {
-    await render(<DailyLogScreen />);
-    await screen.findByText('Banana');
-    // Closed: the name keeps its flex-1 className and has no inline override.
-    expect(screen.getByText('Banana').props.style).toBeUndefined();
+    const content = styleOf('entry-content-7');
+    expect(content.transform).toEqual([{ translateX: -144 }]);
+    // No padding, wrapping or name sizing changes, so the text lays out the same and the row keeps its height.
+    expect(content.paddingRight).toBe(closed.content.paddingRight);
+    expect(styleOf('entry-main-7')).toEqual(closed.main);
+    expect(nameStyle()).toEqual(closed.name);
     expect(screen.getByText('Banana').props.className).toContain('flex-1');
-    await swipeLeft();
-    const name = StyleSheet.flatten(screen.getByText('Banana').props.style);
-    expect(name.flexShrink).toBe(0);
-    expect(name.flexGrow).toBe(0);
-    expect(name.flexBasis).toBe('100%');
+    expect(StyleSheet.flatten(screen.getByTestId('entry-actions-7').props.style).position).toBe('absolute');
   });
 
   it('the row wrapper is accessible so VoiceOver can offer the actions while it is closed', async () => {
