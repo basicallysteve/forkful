@@ -7,6 +7,7 @@ import {
   recorderProblem,
   redact,
   secretForms,
+  softKeyboardCommands,
   videoProblem,
 } from './iosQaConfig';
 
@@ -154,5 +155,14 @@ describe('videoProblem', () => {
 
   it('fails when the video is empty', () => {
     expect(videoProblem(0)).toContain('empty');
+  });
+});
+
+describe('softKeyboardCommands', () => {
+  it('marks the Slide to Type intro as seen and the hardware keyboard as not seen, on the booted device', () => {
+    expect(softKeyboardCommands()).toEqual([
+      ['simctl', 'spawn', 'booted', 'defaults', 'write', 'com.apple.keyboard.preferences', 'DidShowContinuousPathIntroduction', '-bool', 'true'],
+      ['simctl', 'spawn', 'booted', 'defaults', 'write', 'com.apple.keyboard.preferences', 'HardwareKeyboardLastSeen', '-bool', 'false'],
+    ]);
   });
 });
