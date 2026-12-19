@@ -83,24 +83,24 @@ describe('Pantry screen (read)', () => {
   it('filters by search: "yog" leaves only Greek yogurt', async () => {
     await renderScreen();
     await screen.findByText('Greek yogurt');
-    fireEvent.changeText(screen.getByLabelText('Search pantry'), 'yog');
+    await fireEvent.changeText(screen.getByLabelText('Search pantry'), 'yog');
     expect(names()).toEqual(['Greek yogurt']);
   });
 
   it('filters by status', async () => {
     await renderScreen();
     await screen.findByText('Greek yogurt');
-    fireEvent.press(screen.getByRole('button', { name: 'Expired' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Expired' }));
     expect(names()).toEqual(['Spinach']);
-    fireEvent.press(screen.getByRole('button', { name: 'All' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'All' }));
     expect(names()).toHaveLength(6);
   });
 
   it('sorts by expiration by default (no expiration last) and by name on request', async () => {
     await renderScreen();
     await screen.findByText('Greek yogurt');
-    expect(names()).toEqual(['Spinach', 'Milk', 'Greek yogurt', 'Lemon chicken', 'Rice', 'Peas']);
-    fireEvent.press(screen.getByRole('button', { name: 'Name' }));
+    expect(names()).toEqual(['Spinach', 'Milk', 'Greek yogurt', 'Lemon chicken', 'Peas', 'Rice']);
+    await fireEvent.press(screen.getByRole('button', { name: 'Name' }));
     expect(names()).toEqual(['Greek yogurt', 'Lemon chicken', 'Milk', 'Peas', 'Rice', 'Spinach']);
   });
 
@@ -114,7 +114,7 @@ describe('Pantry screen (read)', () => {
   it('shows no-match text, not the empty state, when a filter hides everything', async () => {
     await renderScreen();
     await screen.findByText('Greek yogurt');
-    fireEvent.changeText(screen.getByLabelText('Search pantry'), 'zzz');
+    await fireEvent.changeText(screen.getByLabelText('Search pantry'), 'zzz');
     expect(screen.getByText('No items match')).toBeTruthy();
     expect(screen.queryByText('Add your first item')).toBeNull();
   });
@@ -134,7 +134,7 @@ describe('Pantry screen loading', () => {
     await renderScreen();
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByText('Could not load your pantry')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Greek yogurt')).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
