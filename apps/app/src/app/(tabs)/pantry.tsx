@@ -86,7 +86,7 @@ function Choice({ label, selected, onPress }: { label: string; selected: boolean
       className={`items-center justify-center rounded-full border px-1 ${selected ? 'border-fork-accent-solid bg-fork-accent-solid' : 'border-fork-border bg-fork-panel'}`}
       onPress={onPress}
     >
-      <Text numberOfLines={1} className={`text-center text-xs font-semibold ${selected ? 'text-fork-on-solid' : 'text-fork-text'}`}>{label}</Text>
+      <Text className={`text-center text-xs font-semibold ${selected ? 'text-fork-on-solid' : 'text-fork-text'}`}>{label}</Text>
     </Pressable>
   );
 }
@@ -150,12 +150,14 @@ export default function PantryScreen() {
             style={TARGET}
             className="mt-3 rounded border border-fork-border bg-fork-panel px-3 text-base text-fork-text"
           />
-          <View className="mt-2 flex-row gap-2">
+          <View testID="pantry-status-chips" className="mt-2 flex-row items-stretch gap-2">
             {STATUS_FILTERS.map((f) => <Choice key={f.value} label={f.label} selected={status === f.value} onPress={() => setStatus(f.value)} />)}
           </View>
           <View className="mt-2 flex-row items-center gap-2">
             <Text className="text-sm text-fork-muted">Sort by</Text>
-            {SORTS.map((s) => <Choice key={s.value} label={s.label} selected={sort === s.value} onPress={() => setSort(s.value)} />)}
+            <View testID="pantry-sort-chips" className="flex-1 flex-row items-stretch gap-2">
+              {SORTS.map((s) => <Choice key={s.value} label={s.label} selected={sort === s.value} onPress={() => setSort(s.value)} />)}
+            </View>
           </View>
           <View className="mt-2">
             {shown.length === 0 ? <Text className="py-6 text-center text-fork-muted">No items match</Text> : shown.map((i) => <Row key={i.id} item={i} />)}
