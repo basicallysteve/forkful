@@ -36,6 +36,7 @@ const listed = (id: number, extra: Record<string, unknown> = {}) => ({
 let stored: unknown[];
 let posted: Record<string, unknown>[];
 let postFails: boolean;
+let searchBody: unknown;
 let getCount: number;
 
 beforeEach(() => {
@@ -45,10 +46,11 @@ beforeEach(() => {
   stored = [];
   posted = [];
   postFails = false;
+  searchBody = { suggested: [], pantry: [], foods: [yogurt], products: [] };
   getCount = 0;
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     const ok = (body: unknown, status = 200) => ({ ok: true, status, json: async () => body });
-    if (url.startsWith('/api/log/search')) return ok({ suggested: [], pantry: [], foods: [yogurt], products: [] });
+    if (url.startsWith('/api/log/search')) return ok(searchBody);
     if (url.startsWith('/api/pantry') && init?.method === 'POST') {
       if (postFails) return { ok: false, status: 500, json: async () => ({ error: 'boom' }) };
       const body = JSON.parse(init.body as string);
@@ -161,5 +163,61 @@ describe('Pantry add sheet', () => {
     expect(await screen.findByText('Could not add that. Please try again.')).toBeTruthy();
     expect(screen.getByLabelText('Amount')).toBeTruthy();
     await act(async () => {});
+  });
+
+  it('offers a food already in the pantry (it sits only in the pantry bucket) and adds a second item', async () => {
+    searchBody = {
+      suggested: [{ name: 'Greek yogurt', food: yogurt, product: null, lastAmount: 1, lastUnit: 'cup', lastLogDate: '2026-12-18', pantry: null, pantryTotal: null }],
+      pantry: [
+        { pantryItemId: 9, name: 'Greek yogurt', food: yogurt, product: null, amountLeft: 2, unit: 'cup', expirationDate: null, frozen: false },
+        { pantryItemId: 10, name: 'Bar', food: null, product: { id: 4, name: 'Bar' }, amountLeft: 1, unit: 'bar', expirationDate: null, frozen: false },
+      ],
+      foods: [],
+      products: [{ id: 4, name: 'Bar' }],
+    };
+    await openAndPick();
+    expect(posted).toHaveLength(0);
+    await fireEvent.press(save());
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ sourceType: 'food', foodId: 3 });
+    expect(posted[0].pantryItemId).toBeUndefined();
+  });
+
+  it('lists a food once and no products or prepared meals', async () => {
+    searchBody = {
+      suggested: [{ name: 'Greek yogurt', food: yogurt, product: null, lastAmount: 1, lastUnit: 'cup', lastLogDate: '2026-12-18', pantry: null, pantryTotal: null }],
+      pantry: [
+        { pantryItemId: 9, name: 'Greek yogurt', food: yogurt, product: null, amountLeft: 2, unit: 'cup', expirationDate: null, frozen: false },
+        { pantryItemId: 10, name: 'Bar', food: null, product: { id: 4, name: 'Bar' }, amountLeft: 1, unit: 'bar', expirationDate: null, frozen: false },
+      ],
+      foods: [yogurt],
+      products: [{ id: 4, name: 'Bar' }],
+    };
+    await renderScreen();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add pantry item' }));
+    await fireEvent.changeText(screen.getByPlaceholderText('Search foods…'), 'yogurt');
+    expect(await screen.findAllByRole('button', { name: 'Greek yogurt' })).toHaveLength(1);
+    expect(screen.queryByText('Bar')).toBeNull();
+  });
+
+  it('keeps the expiry unset until a date is picked, and Clear removes it', async () => {
+    await openAndPick();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add expiry date' }));
+    expect(screen.queryByText(/^Expires/)).toBeNull();
+    await fireEvent.press(save());
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0].expirationDate).toBeNull();
+  });
+
+  it('shows a picked expiry as a formatted date, and Clear drops it', async () => {
+    await openAndPick();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add expiry date' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Pick expiry' }));
+    expect(screen.getByText('Expires Dec 31, 2026')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear expiry date' }));
+    expect(screen.queryByText(/^Expires/)).toBeNull();
+    await fireEvent.press(save());
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0].expirationDate).toBeNull();
   });
 });
