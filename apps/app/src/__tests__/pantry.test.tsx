@@ -129,13 +129,16 @@ describe('Pantry screen (read)', () => {
 });
 
 describe('Pantry chips', () => {
-  it('sizes every chip in a row equally (flex 1) on one line', async () => {
+  it('sizes every chip in a row equally (flex 1), stretched to one height, and lets labels wrap instead of clipping', async () => {
     await renderScreen();
     await screen.findByText('Greek yogurt');
     for (const name of ['All', 'Good', 'Expiring soon', 'Expired', 'Expiration', 'Name']) {
       const chip = screen.getByRole('button', { name });
       expect(chip.props.style).toEqual(expect.objectContaining({ flex: 1, minHeight: 44 }));
-      expect(within(chip).getByText(name).props.numberOfLines).toBe(1);
+      expect(within(chip).getByText(name).props.numberOfLines).toBeUndefined();
+    }
+    for (const id of ['pantry-status-chips', 'pantry-sort-chips']) {
+      expect(screen.getByTestId(id).props.className).toContain('items-stretch');
     }
   });
 });
