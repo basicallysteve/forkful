@@ -34,14 +34,14 @@ export type UpdatePantryItemData = Partial<Omit<CreatePantryItemData, 'foodId' |
   fillLevel?: FillLevel | 'empty' | null
 }
 
-export async function apiFetchPantryItems(options: PantryQueryOptions = {}): Promise<PantryItem[]> {
+export async function apiFetchPantryItems(options: PantryQueryOptions = {}, signal?: AbortSignal): Promise<PantryItem[]> {
   const params = new URLSearchParams()
   if (options.search) params.set('search', options.search)
   if (options.status && options.status !== 'all') params.set('status', options.status)
   if (options.sortBy) params.set('sortBy', options.sortBy)
   if (options.sortDir) params.set('sortDir', options.sortDir)
   const query = params.toString()
-  const res = await apiFetch(`/api/pantry${query ? `?${query}` : ''}`)
+  const res = await apiFetch(`/api/pantry${query ? `?${query}` : ''}`, { signal })
   await ensureOk(res, 'Failed to fetch pantry items')
   const raw: RawPantryItem[] = await res.json()
   return raw.map(parsePantryItem)

@@ -44,7 +44,7 @@ describe('apiFetchPantryItems', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => [mockRawItem] } as Response)
     const result = await apiFetchPantryItems()
     expect(result).toEqual([mockParsedItem])
-    expect(fetch).toHaveBeenCalledWith('/api/pantry')
+    expect(fetch).toHaveBeenCalledWith('/api/pantry', { signal: undefined })
   })
 
   it('throws on non-ok response', async () => {
