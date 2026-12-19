@@ -33,6 +33,8 @@ const DOT: Record<PantryItemStatus | 'frozen' | 'prepared', string> = {
 // Filled segments of the level gauge.
 const LEVEL_SEGMENTS: Record<FillLevel, number> = { full: 3, partially_used: 2, almost_empty: 1 };
 const TARGET = { minHeight: 44 };
+// Chips share their row evenly.
+const CHIP = { minHeight: 44, flex: 1 };
 
 function Dot({ kind, label }: { kind: keyof typeof DOT; label: string }) {
   return (
@@ -80,11 +82,11 @@ function Choice({ label, selected, onPress }: { label: string; selected: boolean
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
-      style={TARGET}
-      className={`mr-2 justify-center rounded-full border px-4 ${selected ? 'border-fork-accent-solid bg-fork-accent-solid' : 'border-fork-border bg-fork-panel'}`}
+      style={CHIP}
+      className={`items-center justify-center rounded-full border px-1 ${selected ? 'border-fork-accent-solid bg-fork-accent-solid' : 'border-fork-border bg-fork-panel'}`}
       onPress={onPress}
     >
-      <Text className={`text-sm font-semibold ${selected ? 'text-fork-on-solid' : 'text-fork-text'}`}>{label}</Text>
+      <Text numberOfLines={1} className={`text-center text-xs font-semibold ${selected ? 'text-fork-on-solid' : 'text-fork-text'}`}>{label}</Text>
     </Pressable>
   );
 }
@@ -148,11 +150,11 @@ export default function PantryScreen() {
             style={TARGET}
             className="mt-3 rounded border border-fork-border bg-fork-panel px-3 text-base text-fork-text"
           />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2 flex-grow-0">
+          <View className="mt-2 flex-row gap-2">
             {STATUS_FILTERS.map((f) => <Choice key={f.value} label={f.label} selected={status === f.value} onPress={() => setStatus(f.value)} />)}
-          </ScrollView>
-          <View className="mt-1 flex-row items-center">
-            <Text className="mr-2 text-sm text-fork-muted">Sort by</Text>
+          </View>
+          <View className="mt-2 flex-row items-center gap-2">
+            <Text className="text-sm text-fork-muted">Sort by</Text>
             {SORTS.map((s) => <Choice key={s.value} label={s.label} selected={sort === s.value} onPress={() => setSort(s.value)} />)}
           </View>
           <View className="mt-2">
