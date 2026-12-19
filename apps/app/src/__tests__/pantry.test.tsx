@@ -104,11 +104,10 @@ describe('Pantry screen (read)', () => {
     expect(names()).toEqual(['Greek yogurt', 'Lemon chicken', 'Milk', 'Peas', 'Rice', 'Spinach']);
   });
 
-  it('shows plain empty-state text with no add button for an empty pantry', async () => {
+  it('shows a tappable Add your first item action for an empty pantry (#666)', async () => {
     body = [];
     await renderScreen();
-    expect(await screen.findByText('Add your first item')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /add/i })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Add your first item' })).toBeTruthy();
   });
 
   it('shows no-match text, not the empty state, when a filter hides everything', async () => {
