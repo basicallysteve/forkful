@@ -9,6 +9,7 @@ import { itemDisplayName } from '@forkful/core/utils/pantryItemName';
 import { round2 } from '@forkful/core/utils/number';
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
+import { PantryAddSheet } from '@/components/PantryAddSheet';
 import { useRefetchOnReconnect } from '@/lib/online';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
@@ -107,6 +108,7 @@ export default function PantryScreen() {
   const [sort, setSort] = useState<Sort>('expiration');
   const [loaded, setLoaded] = useState<{ error?: string } | null>(null);
   const [reloads, setReloads] = useState(0);
+  const [adding, setAdding] = useState(false);
   useRefetchOnReconnect(() => setReloads((n) => n + 1));
 
   useEffect(() => {
@@ -131,13 +133,22 @@ export default function PantryScreen() {
   const failure = loaded?.error ?? null;
   return (
     <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined} keyboardShouldPersistTaps="handled">
-      <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">Pantry</Text>
+      <View className="flex-row items-center justify-between">
+        <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">Pantry</Text>
+        {failure === null && loaded !== null && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Add pantry item" onPress={() => setAdding(true)} style={TARGET} className="justify-center rounded-full bg-fork-accent-solid px-5">
+            <Text className="text-base font-semibold text-fork-on-solid">Add</Text>
+          </Pressable>
+        )}
+      </View>
       {failure !== null ? (
         <LoadFailure title="Could not load your pantry" message={failure} onRetry={() => { setLoaded(null); setReloads((n) => n + 1); }} />
       ) : loaded === null ? (
         <Text className="mt-4 text-fork-muted">Loading your pantry…</Text>
       ) : items.length === 0 ? (
-        <Text className="mt-6 text-center text-lg text-fork-muted">Add your first item</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add your first item" onPress={() => setAdding(true)} style={TARGET} className="mt-6 items-center justify-center">
+          <Text className="text-lg text-fork-accent-text">Add your first item</Text>
+        </Pressable>
       ) : (
         <>
           <TextInput
@@ -164,6 +175,7 @@ export default function PantryScreen() {
           </View>
         </>
       )}
+      <PantryAddSheet visible={adding} onClose={() => setAdding(false)} onAdded={() => setReloads((n) => n + 1)} />
     </ScrollView>
   );
 }
