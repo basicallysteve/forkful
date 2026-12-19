@@ -104,7 +104,7 @@ describe('Pantry screen (read)', () => {
     expect(names()).toEqual(['Greek yogurt', 'Lemon chicken', 'Milk', 'Peas', 'Rice', 'Spinach']);
   });
 
-  it('shows a tappable Add your first item action for an empty pantry (#666)', async () => {
+  it('shows a tappable Add your first item action for an empty pantry', async () => {
     body = [];
     await renderScreen();
     expect(await screen.findByRole('button', { name: 'Add your first item' })).toBeTruthy();

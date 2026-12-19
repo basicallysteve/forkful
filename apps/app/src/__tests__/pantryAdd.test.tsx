@@ -70,7 +70,7 @@ async function openAndPick() {
   await renderScreen();
   await fireEvent.press(await screen.findByRole('button', { name: 'Add pantry item' }));
   await fireEvent.changeText(screen.getByPlaceholderText('Search foods…'), 'yogurt');
-  await fireEvent.press(await screen.findByText('Greek yogurt'));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Greek yogurt' }));
 }
 const save = () => screen.getByRole('button', { name: 'Save' });
 // A wheel is mounted only while its row is open.
@@ -149,7 +149,7 @@ describe('Pantry add sheet', () => {
     await waitFor(() => expect(posted).toHaveLength(1));
     await fireEvent.press(await screen.findByRole('button', { name: 'Add pantry item' }));
     await fireEvent.changeText(screen.getByPlaceholderText('Search foods…'), 'yogurt');
-    await fireEvent.press(await screen.findByText('Greek yogurt'));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Greek yogurt' }));
     await fireEvent.press(save());
     await waitFor(() => expect(posted).toHaveLength(2));
     expect(await screen.findAllByText('Greek yogurt')).toHaveLength(2);
