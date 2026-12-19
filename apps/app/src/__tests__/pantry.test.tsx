@@ -128,6 +128,18 @@ describe('Pantry screen (read)', () => {
   });
 });
 
+describe('Pantry chips', () => {
+  it('sizes every chip in a row equally (flex 1) on one line', async () => {
+    await renderScreen();
+    await screen.findByText('Greek yogurt');
+    for (const name of ['All', 'Good', 'Expiring soon', 'Expired', 'Expiration', 'Name']) {
+      const chip = screen.getByRole('button', { name });
+      expect(chip.props.style).toEqual(expect.objectContaining({ flex: 1, minHeight: 44 }));
+      expect(within(chip).getByText(name).props.numberOfLines).toBe(1);
+    }
+  });
+});
+
 describe('Pantry screen loading', () => {
   it('shows the failure card and loads again on Try again', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
