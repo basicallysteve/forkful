@@ -28,7 +28,7 @@ describe('configureApiClient', () => {
 
   it('stays relative with no Authorization header when unconfigured', async () => {
     await apiFetchPantryItems()
-    expect(fetchMock).toHaveBeenCalledWith('/api/pantry')
+    expect(fetchMock).toHaveBeenCalledWith('/api/pantry', { signal: undefined })
   })
 
   it('sends no Authorization header when getToken returns null', async () => {
@@ -103,6 +103,6 @@ describe('configureApiClient', () => {
     configureApiClient({ baseUrl: 'https://x', getToken: () => 'abc' })
     resetApiClient()
     await apiFetchPantryItems()
-    expect(fetchMock).toHaveBeenCalledWith('/api/pantry')
+    expect(fetchMock).toHaveBeenCalledWith('/api/pantry', { signal: undefined })
   })
 })

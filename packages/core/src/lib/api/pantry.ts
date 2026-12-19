@@ -41,7 +41,7 @@ export async function apiFetchPantryItems(options: PantryQueryOptions = {}, sign
   if (options.sortBy) params.set('sortBy', options.sortBy)
   if (options.sortDir) params.set('sortDir', options.sortDir)
   const query = params.toString()
-  const res = await apiFetch(`/api/pantry${query ? `?${query}` : ''}`, signal ? { signal } : undefined)
+  const res = await apiFetch(`/api/pantry${query ? `?${query}` : ''}`, { signal })
   await ensureOk(res, 'Failed to fetch pantry items')
   const raw: RawPantryItem[] = await res.json()
   return raw.map(parsePantryItem)
