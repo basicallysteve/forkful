@@ -14,14 +14,13 @@ jest.mock('@react-native-community/netinfo', () => ({
 // The native iOS date picker does not render in Jest. The stand-in is a button that picks 31 Dec 2026.
 jest.mock('@expo/ui/community/datetime-picker', () => {
   const { Pressable, Text } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: ({ onValueChange }: { onValueChange: (e: unknown, d: Date) => void }) => (
-      <Pressable accessibilityRole="button" accessibilityLabel="Pick expiry" onPress={() => onValueChange({ nativeEvent: {} }, new Date(2026, 11, 31))}>
-        <Text>Pick expiry</Text>
-      </Pressable>
-    ),
-  };
+  const DateTimePicker = ({ onValueChange }: { onValueChange: (e: unknown, d: Date) => void }) => (
+    <Pressable accessibilityRole="button" accessibilityLabel="Pick expiry" onPress={() => onValueChange({ nativeEvent: {} }, new Date(2026, 11, 31))}>
+      <Text>Pick expiry</Text>
+    </Pressable>
+  );
+  // The package exports it both ways; the app imports the named one (the default import trips import/no-named-as-default).
+  return { __esModule: true, default: DateTimePicker, DateTimePicker };
 });
 
 const fetchMock = jest.fn();
