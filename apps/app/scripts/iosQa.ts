@@ -24,6 +24,7 @@ import {
   recorderProblem,
   redact,
   secretForms,
+  softKeyboardCommands,
   videoProblem,
 } from './iosQaConfig';
 
@@ -104,6 +105,7 @@ async function runOnce(n: number, flow: string, outDir: string, metroPort: numbe
   try {
     // Expo Go keeps the previous JS bundle until it is terminated; "not running" is fine, so ignore the result.
     spawnSync('xcrun', ['simctl', 'terminate', 'booted', EXPO_GO_BUNDLE_ID]);
+    for (const cmd of softKeyboardCommands()) spawnSync('xcrun', cmd); // soft keyboard, see #794
 
     // Device log (app and JS console) and screen recording, both through simctl: nothing leaves the Mac.
     const log = spawn('xcrun', ['simctl', 'spawn', 'booted', 'log', 'stream', '--style', 'compact', '--predicate', 'process == "Expo Go"']);
