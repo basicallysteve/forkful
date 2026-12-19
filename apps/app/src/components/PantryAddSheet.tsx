@@ -5,7 +5,9 @@ import { apiSearchLoggables } from '@forkful/core/lib/api/foodLog';
 import { apiCreatePantryItem } from '@forkful/core/lib/api/pantry';
 import { ApiError } from '@forkful/core/lib/api/errors';
 import type { Food } from '@forkful/core/types/Food';
+import type { LoggableSearchResult } from '@forkful/core/types/FoodLogEntry';
 import type { FillLevel } from '@forkful/core/types/PantryItem';
+import { formatDisplayDate } from '@forkful/core/utils/dateHelpers';
 import { estimateForLevel, fillLevelLabel } from '@forkful/core/utils/fillLevel';
 import { DISPLAY_RESULTS, MIN_CATALOG_SEARCH_LENGTH } from '@forkful/core/utils/logSearch';
 import { allowedUnitsForFood, getUnitLabel } from '@forkful/core/utils/unitConversion';
@@ -23,6 +25,13 @@ const LEVELS: readonly FillLevel[] = ['full', 'partially_used', 'almost_empty'];
 const DEBOUNCE_MS = 300;
 // Chips share their row evenly.
 const CHIP = { minHeight: 44, flex: 1 };
+
+// A Food the User already stocks sits only in the search's pantry bucket (and may also be Suggested), so all three
+// are read. Pantry rows only lend their Food: nothing is linked or deducted. Products and Prepared Meals are skipped.
+function foodsOf(r: LoggableSearchResult): Food[] {
+  const all = [...r.pantry.map((p) => p.food), ...r.suggested.map((s) => s.food), ...r.foods];
+  return all.filter((f, i): f is Food => f !== null && all.findIndex((o) => o?.id === f.id) === i);
+}
 
 // A calendar date as the API takes it (YYYY-MM-DD), from the picked local date.
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -56,6 +65,8 @@ export function PantryAddSheet({ visible, onClose, onAdded }: Props) {
   const [trackBy, setTrackBy] = useState<TrackBy>('exact');
   const [level, setLevel] = useState<FillLevel>('full');
   const [expiry, setExpiry] = useState<Date | null>(null);
+  // The picker is open but no date is chosen yet: the expiry stays unset until the User picks one.
+  const [pickingExpiry, setPickingExpiry] = useState(false);
   const [openWheel, setOpenWheel] = useState<'unit' | 'level' | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +86,7 @@ export function PantryAddSheet({ visible, onClose, onAdded }: Props) {
   useEffect(() => {
     if (!visible) return;
     setQuery(''); setFoods(null); setFood(null); setTrackBy('exact'); setLevel('full');
-    setExpiry(null); setOpenWheel(null); setError(null);
+    setExpiry(null); setPickingExpiry(false); setOpenWheel(null); setError(null);
   }, [visible]);
 
   // Debounced search of the library, the same one the Log sheet uses; only Foods are offered here.
@@ -87,7 +98,7 @@ export function PantryAddSheet({ visible, onClose, onAdded }: Props) {
     setSearchError(null);
     const timer = setTimeout(() => {
       apiSearchLoggables(q, controller.signal)
-        .then((r) => { if (!controller.signal.aborted) setFoods(r.foods); })
+        .then((r) => { if (!controller.signal.aborted) setFoods(foodsOf(r)); })
         .catch((err: unknown) => { if (!controller.signal.aborted) setSearchError(loadFailureMessage(err, 'search foods')); });
     }, DEBOUNCE_MS);
     return () => { clearTimeout(timer); controller.abort(); };
@@ -197,19 +208,19 @@ export function PantryAddSheet({ visible, onClose, onAdded }: Props) {
               {byLevel && (
                 <PickerField label="Level" value={level} open={openWheel === 'level'} onToggle={() => toggleWheel('level')} onChange={(v) => setLevel(v as FillLevel)} options={LEVELS.map((l) => ({ label: fillLevelLabel(l), value: l }))} />
               )}
-              {expiry === null ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Add expiry date" onPress={() => { Keyboard.dismiss(); setOpenWheel(null); setExpiry(new Date()); }} className="mt-3 min-h-[44px] justify-center self-start">
+              {!pickingExpiry ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Add expiry date" onPress={() => { Keyboard.dismiss(); setOpenWheel(null); setPickingExpiry(true); }} className="mt-3 min-h-[44px] justify-center self-start">
                   <Text className="text-base text-fork-accent-text">Add expiry date</Text>
                 </Pressable>
               ) : (
                 <View className="mt-3">
                   <View className="min-h-[44px] flex-row items-center justify-between">
-                    <Text className="text-base text-fork-text">{`Expires ${toDateString(expiry)}`}</Text>
-                    <Pressable accessibilityRole="button" accessibilityLabel="Remove expiry date" onPress={() => setExpiry(null)} className="min-h-[44px] justify-center px-2">
-                      <Text className="text-base text-fork-accent-text">Remove</Text>
+                    <Text className="text-base text-fork-text">{expiry ? `Expires ${formatDisplayDate(expiry)}` : 'No expiry date chosen'}</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Clear expiry date" onPress={() => { setExpiry(null); setPickingExpiry(false); }} className="min-h-[44px] justify-center px-2">
+                      <Text className="text-base text-fork-accent-text">Clear</Text>
                     </Pressable>
                   </View>
-                  <DateTimePicker value={expiry} mode="date" display="inline" onValueChange={(_e, d) => setExpiry(d)} />
+                  <DateTimePicker value={expiry ?? new Date()} mode="date" display="inline" onValueChange={(_e, d) => setExpiry(d)} />
                 </View>
               )}
             </ScrollView>
