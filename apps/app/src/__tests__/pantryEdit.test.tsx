@@ -70,7 +70,7 @@ beforeEach(() => {
       server = server.filter((i) => i.id !== id);
       return ok({ ...found, currentSize: { size: 0, unit: 'cup' }, clearedPantryItems: [{ id, name: `Item ${id}` }] });
     }
-    const merged = { ...found, ...(body.currentSizeAmount !== undefined ? { currentSize: { size: body.currentSizeAmount, unit: body.currentSizeUnit ?? 'cup' } } : {}), ...(body.fillLevel ? { fillLevel: body.fillLevel } : {}) };
+    const merged = { ...found, ...(body.currentSizeAmount !== undefined ? { currentSize: { size: body.currentSizeAmount, unit: body.currentSizeUnit ?? 'cup' } } : {}), ...(body.fillLevel !== undefined ? { fillLevel: body.fillLevel } : {}) };
     server = server.map((i) => (i.id === id ? merged : i));
     return ok(merged);
   });
@@ -222,5 +222,58 @@ describe('Pantry edit sheet', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  describe('tracking switch', () => {
+    it('offers Exact and Fill level chips, selected to match the item', async () => {
+      await openItem(2);
+      expect(screen.getByRole('button', { name: 'Fill level' }).props.accessibilityState.selected).toBe(true);
+      expect(screen.getByRole('button', { name: 'Exact' }).props.accessibilityState.selected).toBe(false);
+    });
+
+    it('has no switch for a Prepared Meal', async () => {
+      server = [{ ...make(1), sourceType: 'recipe', food: undefined, recipeNameSnapshot: 'Lemon chicken' }];
+      await openItem(1);
+      expect(screen.queryByRole('button', { name: 'Fill level' })).toBeNull();
+    });
+
+    it('Exact to Fill level suggests the level from the share left and keeps a valid amount', async () => {
+      await openItem(1);
+      await fireEvent.press(screen.getByRole('button', { name: 'Fill level' }));
+      expect(screen.getByRole('button', { name: 'Level: Partially used' })).toBeTruthy();
+      expect(screen.getByLabelText('Original size').props.value).toBe('4');
+      await fireEvent.press(save());
+      await waitFor(() => expect(writes()).toHaveLength(1));
+      expect(writes()[0].body).toMatchObject({ fillLevel: 'partially_used', currentSizeAmount: 3, currentSizeUnit: 'cup', originalSizeAmount: 4, originalSizeUnit: 'cup' });
+    });
+
+    it('Exact to Fill level lets the level set the amount when the typed amount is in another unit', async () => {
+      await openItem(1);
+      await pick('Unit', 'grams');
+      await fireEvent.press(screen.getByRole('button', { name: 'Fill level' }));
+      await fireEvent.press(save());
+      await waitFor(() => expect(writes()).toHaveLength(1));
+      expect(writes()[0].body).toMatchObject({ fillLevel: 'partially_used', currentSizeUnit: 'cup' });
+      expect(writes()[0].body?.currentSizeAmount).toBeUndefined();
+    });
+
+    it('Fill level to Exact keeps the item amount when the level and original are untouched', async () => {
+      await openItem(2);
+      await fireEvent.press(screen.getByRole('button', { name: 'Exact' }));
+      expect(screen.getByLabelText('Amount').props.value).toBe('2');
+      await fireEvent.press(save());
+      await waitFor(() => expect(writes()).toHaveLength(1));
+      expect(writes()[0].body).toMatchObject({ fillLevel: null, currentSizeAmount: 2, currentSizeUnit: 'cup', originalSizeAmount: 4 });
+    });
+
+    it('Fill level to Exact prefills the estimate of a changed level, in the original unit', async () => {
+      await openItem(2);
+      await pick('Level', 'Almost empty');
+      await fireEvent.press(screen.getByRole('button', { name: 'Exact' }));
+      expect(screen.getByLabelText('Amount').props.value).toBe('0.6');
+      await fireEvent.press(save());
+      await waitFor(() => expect(writes()).toHaveLength(1));
+      expect(writes()[0].body).toMatchObject({ fillLevel: null, currentSizeAmount: 0.6, currentSizeUnit: 'cup' });
+    });
   });
 });
