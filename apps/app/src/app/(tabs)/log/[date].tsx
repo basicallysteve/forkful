@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, PanResponder, Pressable, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, PanResponder, Pressable, RefreshControl, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { apiDeleteFoodLogEntry, apiFetchDailyLog, apiRestoreFoodLogEntry } from '@forkful/core/lib/api/foodLog';
 import { apiFetchMe } from '@forkful/core/lib/api/users';
 import { sumMacros, useFoodLogStore } from '@forkful/core/stores/foodLog';
@@ -16,6 +16,7 @@ import { AddFoodSheet } from '@/components/AddFoodSheet';
 import { EditLogEntrySheet } from '@/components/EditLogEntrySheet';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { useRefetchOnReconnect } from '@/lib/online';
+import { REFRESH_FAILED, useRefetchOnFocus } from '@/lib/refetchOnFocus';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
 // Same five stats, order and units as the web Daily Log.
@@ -176,6 +177,7 @@ function EntryRow({ entry, open, onOpenChange, onEdit, onDelete }: { entry: Food
 }
 
 export default function DailyLogScreen() {
+  const colors = useThemeColors();
   const router = useRouter();
   // Day controls change the date param on this screen instead of pushing another one, so there is one Daily Log
   // in the stack, Back leaves it, and the profile is not fetched again for each day.
@@ -256,6 +258,12 @@ export default function DailyLogScreen() {
     if (profileFailed) setProfileReloads((n) => n + 1);
   });
 
+  // A refresh (focus or pull-down) keeps the day on screen: no loading text, and a failure shows a line, not the card.
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
+  const loadedDay = useRef<string | null>(null);
+  useRefetchOnFocus(() => setReloads((n) => n + 1));
+
   useEffect(() => {
     // Unmounting aborts the request, so an aborted one never reaches the state setters.
     const controller = new AbortController();
@@ -278,9 +286,17 @@ export default function DailyLogScreen() {
       .then((log) => {
         setDailyLog(log);
         setLoaded({ day: viewed });
+        loadedDay.current = viewed;
+        setRefreshError(false);
+        setRefreshing(false);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
+        setRefreshing(false);
+        if (loadedDay.current === viewed) {
+          setRefreshError(true);
+          return;
+        }
         // A 401 signs the App out through the API client. HTTP errors show the server's own message; a
         // request that never got a response (offline, no connection) gets the shared network wording.
         const message = loadFailureMessage(err, action, { serverMessage: true });
@@ -305,7 +321,10 @@ export default function DailyLogScreen() {
 
   return (
     <View className="flex-1 bg-fork-bg">
-    <ScrollView testID="daily-log-scroll" className="flex-1" onTouchStart={() => setOpenId(null)} onScrollBeginDrag={() => setOpenId(null)} contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined}>
+    <ScrollView
+      testID="daily-log-scroll"
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors['fork-muted']} onRefresh={() => { setRefreshing(true); setReloads((n) => n + 1); }} />}
+      className="flex-1" onTouchStart={() => setOpenId(null)} onScrollBeginDrag={() => setOpenId(null)} contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined}>
       <Text className="text-sm text-fork-muted">Food Logging</Text>
       <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">{isToday ? "Today's Log" : 'Daily Log'}</Text>
       <View className="my-3 flex-row items-center justify-between">
@@ -323,6 +342,7 @@ export default function DailyLogScreen() {
         </Pressable>
       )}
 
+      {ready && refreshError && <Text accessibilityRole="alert" className="mb-3 text-fork-danger-text">{REFRESH_FAILED}</Text>}
       {state === null && <Text className="text-fork-muted">{`Loading ${isToday ? 'today’s' : 'this day’s'} log…`}</Text>}
       {failure !== null && <LoadFailure title={`Couldn't load ${isToday ? "today's" : "this day's"} log`} message={failure} onRetry={retry} />}
       {ready && (

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { apiFetchPantryItems, apiRestorePantryItem, apiUpdatePantryItem } from '@forkful/core/lib/api/pantry';
 import { usePantryStore } from '@forkful/core/stores/pantry';
 import type { FillLevel, PantryItem, PantryItemStatus } from '@forkful/core/types/PantryItem';
@@ -12,6 +12,7 @@ import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { PantryAddSheet } from '@/components/PantryAddSheet';
 import { PantryEditSheet } from '@/components/PantryEditSheet';
 import { useRefetchOnReconnect } from '@/lib/online';
+import { REFRESH_FAILED, useRefetchOnFocus } from '@/lib/refetchOnFocus';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
 type StatusFilter = 'all' | PantryItemStatus;
@@ -120,7 +121,12 @@ export default function PantryScreen() {
   const [actionError, setActionError] = useState<string | null>(null);
   const undoTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   useEffect(() => { const timers = undoTimers.current; return () => timers.forEach(clearTimeout); }, []);
+  // A refresh (focus or pull-down) keeps the list on screen: no loading text, and a failure shows a line, not the card.
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
+  const hasLoaded = useRef(false);
   useRefetchOnReconnect(() => setReloads((n) => n + 1));
+  useRefetchOnFocus(() => setReloads((n) => n + 1));
 
   useEffect(() => {
     // Unmounting or a reload aborts the request still running, so an aborted one never reaches the state setters.
@@ -129,9 +135,15 @@ export default function PantryScreen() {
       .then((list) => {
         setItems(list);
         setLoaded({});
+        hasLoaded.current = true;
+        setRefreshError(false);
+        setRefreshing(false);
       })
       .catch((err: unknown) => {
-        if (!controller.signal.aborted) setLoaded({ error: loadFailureMessage(err, 'load your pantry', { serverMessage: true }) });
+        if (controller.signal.aborted) return;
+        setRefreshing(false);
+        if (hasLoaded.current) setRefreshError(true);
+        else setLoaded({ error: loadFailureMessage(err, 'load your pantry', { serverMessage: true }) });
       });
     return () => controller.abort();
   }, [setItems, reloads]);
@@ -176,7 +188,10 @@ export default function PantryScreen() {
   const failure = loaded?.error ?? null;
   return (
     <View className="flex-1 bg-fork-bg">
-    <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      testID="pantry-scroll"
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors['fork-muted']} onRefresh={() => { setRefreshing(true); reload(); }} />}
+      className="flex-1 bg-fork-bg" contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined} keyboardShouldPersistTaps="handled">
       <View className="flex-row items-center justify-between">
         <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">Pantry</Text>
         {failure === null && loaded !== null && (
@@ -185,6 +200,7 @@ export default function PantryScreen() {
           </Pressable>
         )}
       </View>
+      {refreshError && <Text accessibilityRole="alert" className="mt-2 text-fork-danger-text">{REFRESH_FAILED}</Text>}
       {failure !== null ? (
         <LoadFailure title="Could not load your pantry" message={failure} onRetry={() => { setLoaded(null); setReloads((n) => n + 1); }} />
       ) : loaded === null ? (
