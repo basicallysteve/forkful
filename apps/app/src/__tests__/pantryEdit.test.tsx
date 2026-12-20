@@ -166,8 +166,9 @@ describe('Pantry edit sheet', () => {
     expect(await screen.findByText('Could not save that. Please try again.')).toBeTruthy();
     expect(screen.getByText('Edit pantry item')).toBeTruthy();
     failWrites = false;
-    await fireEvent.press(save());
-    await fireEvent.press(save());
+    const button = save();
+    // Both taps land before the first save finishes; the sheet is gone by the time a fresh lookup would run.
+    await Promise.all([fireEvent.press(button), fireEvent.press(button)]);
     await waitFor(() => expect(writes()).toHaveLength(1));
   });
 
