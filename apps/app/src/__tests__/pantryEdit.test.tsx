@@ -266,6 +266,7 @@ describe('Pantry edit sheet', () => {
     const direction = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.flexDirection;
 
     it('keeps the actions in one row at the default text size', async () => {
+      jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1);
       await openItem(1);
       expect(direction('edit-actions')).toBe('row');
     });
