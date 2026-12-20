@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import NetInfo from '@react-native-community/netinfo';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetPantryStore } from '@forkful/core/stores/pantry';
 
@@ -33,6 +32,8 @@ let server: Record<string, unknown>[];
 let removed: Record<string, unknown>[];
 let calls: { method: string; url: string; body?: Record<string, unknown> }[];
 let failWrites: boolean;
+let hold: Promise<void> | null;
+let release: () => void;
 
 beforeEach(() => {
   jest.resetAllMocks();
@@ -42,10 +43,12 @@ beforeEach(() => {
   removed = [];
   calls = [];
   failWrites = false;
+  hold = null;
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     const ok = (body: unknown, status = 200) => ({ ok: true, status, json: async () => body });
     const method = init?.method ?? 'GET';
     if (method === 'GET') return ok(server);
+    if (hold) await hold;
     if (failWrites) return { ok: false, status: 500, json: async () => ({ error: 'boom' }) };
     const id = Number(url.split('/')[3]);
     const body = init?.body ? JSON.parse(init.body as string) : undefined;
@@ -158,7 +161,7 @@ describe('Pantry edit sheet', () => {
     expect(screen.queryByRole('button', { name: 'Thaw' })).toBeNull();
   });
 
-  it('shows a message and stays open when a save fails, and sends once for a double tap', async () => {
+  it('shows a message and stays open when a save fails, and blocks a second tap while saving', async () => {
     await openItem(1);
     failWrites = true;
     await fireEvent.changeText(screen.getByLabelText('Amount'), '2');
@@ -166,9 +169,13 @@ describe('Pantry edit sheet', () => {
     expect(await screen.findByText('Could not save that. Please try again.')).toBeTruthy();
     expect(screen.getByText('Edit pantry item')).toBeTruthy();
     failWrites = false;
-    const button = save();
-    // Both taps land before the first save finishes; the sheet is gone by the time a fresh lookup would run.
-    await Promise.all([fireEvent.press(button), fireEvent.press(button)]);
+    hold = new Promise<void>((resolve) => { release = resolve; });
+    // The save is held open: the button is disabled while it is in flight, and one request is sent.
+    const first = fireEvent.press(save());
+    const saving = await screen.findByRole('button', { name: 'Saving…' });
+    expect(saving.props.accessibilityState.disabled).toBe(true);
+    release();
+    await first;
     await waitFor(() => expect(writes()).toHaveLength(1));
   });
 
