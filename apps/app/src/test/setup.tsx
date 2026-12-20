@@ -30,3 +30,7 @@ jest.mock('@expo/ui', () => {
   Picker.Item = Item;
   return { __esModule: true, Host: ({ children }: { children: React.ReactNode }) => children, Picker };
 });
+
+// Screens refetch when their tab regains focus, which needs a navigator. Most tests render a screen alone, so the
+// hook is a no-op there; `refetchOnFocus.test.tsx` unmocks it.
+jest.mock('@/lib/refetchOnFocus', () => ({ useRefetchOnFocus: () => {} }));
