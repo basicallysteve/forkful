@@ -1,4 +1,4 @@
-import { Keyboard, StyleSheet } from 'react-native';
+import { Keyboard, PixelRatio, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetPantryStore } from '@forkful/core/stores/pantry';
@@ -259,6 +259,24 @@ describe('Pantry edit sheet', () => {
     release();
     await waitFor(() => expect(screen.queryByText('Edit pantry item')).toBeNull());
     expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(1);
+  });
+
+  describe('large text', () => {
+    afterEach(() => { jest.restoreAllMocks(); });
+    const direction = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.flexDirection;
+
+    it('keeps the actions in one row at the default text size', async () => {
+      await openItem(1);
+      expect(direction('edit-actions')).toBe('row');
+    });
+
+    it('stacks the actions and lets the header title shrink at accessibility text sizes, so Cancel stays whole', async () => {
+      jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(2.5);
+      await openItem(1);
+      expect(direction('edit-actions')).toBe('column');
+      expect(StyleSheet.flatten(screen.getByTestId('edit-header-title').props.style)?.flexShrink).toBe(1);
+      expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Cancel' }).props.style)?.flexShrink).toBe(0);
+    });
   });
 
   describe('keyboard', () => {
