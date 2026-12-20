@@ -67,7 +67,7 @@ beforeEach(() => {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
 });
 
-const pull = (scroll: { props: Record<string, any> }) => act(async () => { scroll.props.refreshControl.props.onRefresh(); }); // eslint-disable-line @typescript-eslint/no-explicit-any
+const pull = (scroll: { props: Record<string, any> }) => act(async () => { scroll.props.refreshControl.props.onRefresh(); });
 
 describe('Pantry tab', () => {
   const renderScreen = () => render(<OnlineProvider><PantryScreen /></OnlineProvider>);
