@@ -5,7 +5,7 @@ import { ApiError } from '@forkful/core/lib/api/errors';
 import { apiDeletePantryItem, apiUpdatePantryItem, apiUpdatePantryItemWithCleared, type UpdatePantryItemData } from '@forkful/core/lib/api/pantry';
 import type { FillLevel, PantryItem } from '@forkful/core/types/PantryItem';
 import { formatDisplayDate, utcDateToCalendarValue } from '@forkful/core/utils/dateHelpers';
-import { fillLevelLabel } from '@forkful/core/utils/fillLevel';
+import { estimateForLevel, fillLevelLabel, suggestLevelForSizes } from '@forkful/core/utils/fillLevel';
 import { itemDisplayName } from '@forkful/core/utils/pantryItemName';
 import { allowedUnitsForFood, getUnitLabel } from '@forkful/core/utils/unitConversion';
 
@@ -26,7 +26,24 @@ const LEVELS: readonly FillLevel[] = ['full', 'partially_used', 'almost_empty'];
 const pad = (n: number) => String(n).padStart(2, '0');
 // A calendar date as the API takes it (YYYY-MM-DD), from the picked local date.
 const toDateString = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// Chips share their row evenly.
+const CHIP = { minHeight: 44, flex: 1 };
 const ACTION = 'min-h-[44px] flex-1 items-center justify-center rounded-full border border-fork-border bg-fork-panel px-2';
+
+function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      style={CHIP}
+      className={`items-center justify-center rounded-full border px-1 ${selected ? 'border-fork-accent-solid bg-fork-accent-solid' : 'border-fork-border bg-fork-panel'}`}
+      onPress={onPress}
+    >
+      <Text className={`text-center text-sm font-semibold ${selected ? 'text-fork-on-solid' : 'text-fork-text'}`}>{label}</Text>
+    </Pressable>
+  );
+}
 
 /** Edit a Pantry Item: amount and unit (Exact) or Fill Level and original size, expiry; Freeze or Thaw, Use it up, Remove (web: Pantry edit page). */
 export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) {
@@ -34,6 +51,7 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
   const [unit, setUnit] = useState('');
   const [original, setOriginal] = useState('');
   const [level, setLevel] = useState<FillLevel>('full');
+  const [trackBy, setTrackBy] = useState<'exact' | 'level'>('exact');
   const [expiry, setExpiry] = useState<Date | null>(null);
   const [pickingExpiry, setPickingExpiry] = useState(false);
   const [openWheel, setOpenWheel] = useState<'unit' | 'level' | null>(null);
@@ -48,19 +66,38 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
     setUnit(item.currentSize.unit ?? '');
     setOriginal(String(item.originalSize.size));
     setLevel(item.fillLevel ?? 'full');
+    setTrackBy(item.fillLevel ? 'level' : 'exact');
     setExpiry(item.expirationDate ? utcDateToCalendarValue(new Date(item.expirationDate)) : null);
     setPickingExpiry(false); setOpenWheel(null); setError(null);
   }, [item]);
 
   if (!item) return <Modal visible={false} />;
-  const byLevel = Boolean(item.fillLevel);
+  const byLevel = trackBy === 'level';
   const origUnit = item.originalSize.unit ?? '';
   const source = item.food ?? item.product;
   const units = source ? allowedUnitsForFood(source) : [];
   if (unit && !units.includes(unit)) units.unshift(unit);
   const num = (s: string) => (s.trim() === '' ? NaN : Number(s));
   const valid = byLevel ? num(original) > 0 : num(amount) > 0;
-  const levelChanged = level !== item.fillLevel || num(original) !== item.originalSize.size;
+  const originalChanged = num(original) !== item.originalSize.size;
+  // The level keeps the item's own amount only while neither it nor the original size has been touched.
+  const levelUntouched = level === item.fillLevel && !originalChanged;
+
+  // As web's edit page: Exact to Fill level suggests the level from the share left; Fill level to Exact
+  // prefills the estimate (in the original unit) unless the item's own amount still applies.
+  function switchTrack(next: 'exact' | 'level') {
+    if (next === trackBy) return;
+    setOpenWheel(null);
+    if (next === 'level') {
+      const suggested = suggestLevelForSizes({ size: num(amount) || 0, unit }, { size: num(original) || 0, unit: origUnit });
+      setLevel(suggested === 'empty' ? 'almost_empty' : suggested);
+    } else if (levelUntouched) {
+      setAmount(String(item!.currentSize.size)); setUnit(item!.currentSize.unit ?? '');
+    } else {
+      setAmount(String(estimateForLevel(num(original) || 0, level))); setUnit(origUnit);
+    }
+    setTrackBy(next);
+  }
 
   // One write at a time; a failure keeps the sheet open with a message.
   async function run(act: () => Promise<void>, failure: string) {
@@ -81,10 +118,15 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
   const done = () => { onChanged(); onClose(); };
 
   const save = () => run(async () => {
-    const data: UpdatePantryItemData = byLevel
-      ? { originalSizeAmount: num(original), originalSizeUnit: origUnit, ...(levelChanged ? { fillLevel: level, currentSizeUnit: origUnit } : {}) }
-      : { currentSizeAmount: num(amount), currentSizeUnit: unit };
-    await apiUpdatePantryItem(item.id, { ...data, expirationDate: expiry ? toDateString(expiry) : null });
+    const size = { currentSizeAmount: num(amount), currentSizeUnit: unit };
+    // A typed amount is kept for a level only when it fits the original size; otherwise the level sets it.
+    const fits = num(amount) > 0 && unit === origUnit && num(amount) <= num(original);
+    const tracking: UpdatePantryItemData = !byLevel
+      ? { ...size, ...(item.fillLevel ? { fillLevel: null } : {}) }
+      : item.fillLevel
+        ? (levelUntouched ? {} : { fillLevel: level, currentSizeUnit: origUnit })
+        : { fillLevel: level, ...(fits ? size : { currentSizeUnit: origUnit }) };
+    await apiUpdatePantryItem(item.id, { originalSizeAmount: num(original), originalSizeUnit: origUnit, ...tracking, expirationDate: expiry ? toDateString(expiry) : null });
     done();
   }, 'Could not save that. Please try again.');
   const freeze = () => run(async () => {
@@ -119,6 +161,15 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
         </View>
         <ScrollView className="flex-1" contentContainerClassName="p-4" keyboardShouldPersistTaps="always">
           <Text className="text-xl font-semibold text-fork-text">{itemDisplayName(item)}</Text>
+          {item.sourceType !== 'recipe' && (
+            <>
+              <Text className="mt-4 text-sm text-fork-muted">Track by</Text>
+              <View className="mt-1 flex-row items-stretch gap-2">
+                <Choice label="Exact" selected={!byLevel} onPress={() => switchTrack('exact')} />
+                <Choice label="Fill level" selected={byLevel} onPress={() => switchTrack('level')} />
+              </View>
+            </>
+          )}
           {byLevel ? (
             <>
               <Text className="mt-4 text-sm text-fork-muted">Original size</Text>
