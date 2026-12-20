@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry';
+import { apiFetchPantryItems, apiRestorePantryItem, apiUpdatePantryItem } from '@forkful/core/lib/api/pantry';
 import { usePantryStore } from '@forkful/core/stores/pantry';
 import type { FillLevel, PantryItem, PantryItemStatus } from '@forkful/core/types/PantryItem';
 import { formatUtcDisplayDate } from '@forkful/core/utils/dateHelpers';
@@ -10,6 +10,7 @@ import { round2 } from '@forkful/core/utils/number';
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { PantryAddSheet } from '@/components/PantryAddSheet';
+import { PantryEditSheet } from '@/components/PantryEditSheet';
 import { useRefetchOnReconnect } from '@/lib/online';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
@@ -34,6 +35,9 @@ const DOT: Record<PantryItemStatus | 'frozen' | 'prepared', string> = {
 // Filled segments of the level gauge.
 const LEVEL_SEGMENTS: Record<FillLevel, number> = { full: 3, partially_used: 2, almost_empty: 1 };
 const TARGET = { minHeight: 44 };
+// How long the Undo bar stays up after a removal (as the Log tab). The removal is already saved (soft-deleted).
+const UNDO_WINDOW_MS = 6000;
+type Undo = { item: PantryItem; used: boolean };
 // Chips share their row evenly.
 const CHIP = { minHeight: 44, flex: 1 };
 
@@ -59,10 +63,10 @@ function Gauge({ level }: { level: FillLevel }) {
   );
 }
 
-function Row({ item }: { item: PantryItem }) {
+function Row({ item, onPress }: { item: PantryItem; onPress: () => void }) {
   const size = (s: PantryItem['originalSize']) => formatAmountWithUnit(round2(s.size), s.unit);
   return (
-    <View testID={`pantry-row-${item.id}`} className="min-h-[44px] border-t border-fork-border py-3">
+    <Pressable accessibilityRole="button" testID={`pantry-row-${item.id}`} onPress={onPress} className="min-h-[44px] border-t border-fork-border py-3">
       <Text testID="pantry-name" className="text-base font-semibold text-fork-text">{itemDisplayName(item)}</Text>
       <View className="mt-1">
         {item.fillLevel ? <Gauge level={item.fillLevel} /> : <Text className="text-sm text-fork-muted">{`${size(item.currentSize)} / ${size(item.originalSize)}`}</Text>}
@@ -73,7 +77,7 @@ function Row({ item }: { item: PantryItem }) {
         {item.sourceType === 'recipe' && <Dot kind="prepared" label="Prepared" />}
         <Text className="text-sm text-fork-muted">{item.expirationDate ? `Expires ${formatUtcDisplayDate(new Date(item.expirationDate))}` : 'No expiration'}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -109,6 +113,12 @@ export default function PantryScreen() {
   const [loaded, setLoaded] = useState<{ error?: string } | null>(null);
   const [reloads, setReloads] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<PantryItem | null>(null);
+  // Items just removed or used up, each offered for Undo until its own window passes.
+  const [undos, setUndos] = useState<Undo[]>([]);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const undoTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  useEffect(() => { const timers = undoTimers.current; return () => timers.forEach(clearTimeout); }, []);
   useRefetchOnReconnect(() => setReloads((n) => n + 1));
 
   useEffect(() => {
@@ -125,6 +135,32 @@ export default function PantryScreen() {
     return () => controller.abort();
   }, [setItems, reloads]);
 
+  const reload = () => setReloads((n) => n + 1);
+  const dismissUndo = (id: number) => {
+    clearTimeout(undoTimers.current.get(id));
+    undoTimers.current.delete(id);
+    setUndos((list) => list.filter((u) => u.item.id !== id));
+  };
+  const offerUndo = (undo: Undo) => {
+    dismissUndo(undo.item.id);
+    setUndos((list) => [...list, undo]);
+    undoTimers.current.set(undo.item.id, setTimeout(() => dismissUndo(undo.item.id), UNDO_WINDOW_MS));
+  };
+  const removed = (item: PantryItem, used: boolean) => { setActionError(null); offerUndo({ item, used }); reload(); };
+  // Restore brings a used-up item back at size 0, so its old size is put back too.
+  async function undo({ item, used }: Undo) {
+    dismissUndo(item.id);
+    setActionError(null);
+    try {
+      await apiRestorePantryItem(item.id);
+      if (used) await apiUpdatePantryItem(item.id, { currentSizeAmount: item.currentSize.size, currentSizeUnit: item.currentSize.unit });
+      reload();
+    } catch {
+      setActionError(`Could not restore ${itemDisplayName(item)}. Please try again.`);
+      offerUndo({ item, used });
+    }
+  }
+
   const shown = useMemo(() => {
     const term = search.trim().toLowerCase();
     return sortItems(items.filter((i) => (status === 'all' || i.status === status) && itemDisplayName(i).toLowerCase().includes(term)), sort);
@@ -132,6 +168,7 @@ export default function PantryScreen() {
 
   const failure = loaded?.error ?? null;
   return (
+    <View className="flex-1 bg-fork-bg">
     <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined} keyboardShouldPersistTaps="handled">
       <View className="flex-row items-center justify-between">
         <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">Pantry</Text>
@@ -171,11 +208,25 @@ export default function PantryScreen() {
             </View>
           </View>
           <View className="mt-2">
-            {shown.length === 0 ? <Text className="py-6 text-center text-fork-muted">No items match</Text> : shown.map((i) => <Row key={i.id} item={i} />)}
+            {shown.length === 0 ? <Text className="py-6 text-center text-fork-muted">No items match</Text> : shown.map((i) => <Row key={i.id} item={i} onPress={() => setEditing(i)} />)}
           </View>
         </>
       )}
-      <PantryAddSheet visible={adding} onClose={() => setAdding(false)} onAdded={() => setReloads((n) => n + 1)} />
+      <PantryAddSheet visible={adding} onClose={() => setAdding(false)} onAdded={reload} />
+      <PantryEditSheet item={editing} onClose={() => setEditing(null)} onChanged={reload} onRemoved={removed} />
     </ScrollView>
+    {/* Outside the scrolling list so an Undo is on screen wherever the removed row was. */}
+    <View className="bg-fork-bg px-4 pb-2">
+      {actionError !== null && <Text accessibilityRole="alert" className="mt-2 text-fork-danger-text">{actionError}</Text>}
+      {undos.map((u) => (
+        <View key={u.item.id} className="mt-2 flex-row items-center justify-between rounded border border-fork-border bg-fork-panel px-3">
+          <Text className="flex-1 text-fork-text">{u.used ? `${itemDisplayName(u.item)} used up` : `Removed ${itemDisplayName(u.item)}`}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Undo" className="min-h-[44px] justify-center pl-3" onPress={() => undo(u)}>
+            <Text className="text-base font-semibold text-fork-accent-text">Undo</Text>
+          </Pressable>
+        </View>
+      ))}
+    </View>
+    </View>
   );
 }
