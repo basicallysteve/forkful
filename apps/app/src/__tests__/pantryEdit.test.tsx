@@ -1,3 +1,4 @@
+import { Keyboard, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetPantryStore } from '@forkful/core/stores/pantry';
@@ -32,6 +33,7 @@ let server: Record<string, unknown>[];
 let removed: Record<string, unknown>[];
 let calls: { method: string; url: string; body?: Record<string, unknown> }[];
 let failWrites: boolean;
+let failPut: boolean;
 let hold: Promise<void> | null;
 let release: () => void;
 
@@ -43,6 +45,7 @@ beforeEach(() => {
   removed = [];
   calls = [];
   failWrites = false;
+  failPut = false;
   hold = null;
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     const ok = (body: unknown, status = 200) => ({ ok: true, status, json: async () => body });
@@ -65,6 +68,7 @@ beforeEach(() => {
       server = server.filter((i) => i.id !== id);
       return { ok: true, status: 204, json: async () => ({}) };
     }
+    if (method === 'PUT' && failPut) return { ok: false, status: 500, json: async () => ({ error: 'boom' }) };
     if (body.currentSizeAmount === 0) {
       removed.push(found!);
       server = server.filter((i) => i.id !== id);
@@ -83,6 +87,7 @@ const openItem = async (id: number) => {
   await fireEvent.press(await screen.findByTestId(`pantry-row-${id}`));
 };
 const save = () => screen.getByRole('button', { name: 'Save' });
+const StyleSheetFlatten = (s: unknown) => StyleSheet.flatten(s as never);
 const writes = () => calls.filter((c) => c.method === 'PUT');
 async function pick(group: string, label: string) {
   if (!screen.queryByLabelText(group)) await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${group}:`) }));
@@ -222,6 +227,60 @@ describe('Pantry edit sheet', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('Undo of a used-up item that fails after the restore reloads the list and retries only the size write', async () => {
+    await openItem(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Use it up' }));
+    expect(await screen.findByText('Item 1 used up')).toBeTruthy();
+    failPut = true;
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Could not restore Item 1. Please try again.')).toBeTruthy();
+    // The restore went through, so the list is reloaded and shows the item again.
+    expect(await screen.findByTestId('pantry-row-1')).toBeTruthy();
+    expect(calls.filter((c) => c.url.endsWith('/restore'))).toHaveLength(1);
+    // The Undo bar stays so the User can retry.
+    failPut = false;
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(writes().filter((c) => c.body?.currentSizeAmount === 3)).toHaveLength(2));
+    expect(calls.filter((c) => c.url.endsWith('/restore'))).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByText('Could not restore Item 1. Please try again.')).toBeNull());
+  });
+
+  it.each(['Use it up', 'Remove'])('sends one write when %s is pressed twice before the first resolves', async (name) => {
+    await openItem(1);
+    hold = new Promise<void>((resolve) => { release = resolve; });
+    const button = screen.getByRole('button', { name });
+    // Both presses land in one batch, before `busy` has re-rendered the buttons as disabled.
+    await act(async () => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+    release();
+    await waitFor(() => expect(screen.queryByText('Edit pantry item')).toBeNull());
+    expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(1);
+  });
+
+  describe('keyboard', () => {
+    // Keyboard is mocked in jest, so capture the listeners the sheet registers and call them as iOS would.
+    const handlers: Record<string, (e: unknown) => void> = {};
+    beforeEach(() => {
+      jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, cb: (e: unknown) => void) => { handlers[event] = cb; return { remove: jest.fn() }; }) as never);
+    });
+    afterEach(() => { jest.restoreAllMocks(); });
+    const showKeyboard = () => act(() => { handlers.keyboardWillShow({ endCoordinates: { height: 300 } }); });
+    it.each([['exact', 1, 'Amount'], ['level', 2, 'Original size']])('lifts the Save bar and offers Done while the keyboard is up (%s)', async (_n, id, field) => {
+      await openItem(id as number);
+      expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+      await fireEvent(screen.getByLabelText(field as string), 'focus');
+      await showKeyboard();
+      expect(StyleSheetFlatten(screen.getByTestId('save-bar').props.style)).toMatchObject({ paddingBottom: 308 });
+      const dismiss = jest.spyOn(Keyboard, 'dismiss');
+      await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+      expect(dismiss).toHaveBeenCalled();
+      await act(() => { handlers.keyboardWillHide({}); });
+      expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    });
   });
 
   describe('tracking switch', () => {
