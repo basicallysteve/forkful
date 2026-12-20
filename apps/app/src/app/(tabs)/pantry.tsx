@@ -37,7 +37,8 @@ const LEVEL_SEGMENTS: Record<FillLevel, number> = { full: 3, partially_used: 2, 
 const TARGET = { minHeight: 44 };
 // How long the Undo bar stays up after a removal (as the Log tab). The removal is already saved (soft-deleted).
 const UNDO_WINDOW_MS = 6000;
-type Undo = { item: PantryItem; used: boolean };
+// `restored` is set once the restore call succeeded, so a retry redoes only the size write.
+type Undo = { item: PantryItem; used: boolean; restored?: boolean };
 // Chips share their row evenly.
 const CHIP = { minHeight: 44, flex: 1 };
 
@@ -148,16 +149,22 @@ export default function PantryScreen() {
   };
   const removed = (item: PantryItem, used: boolean) => { setActionError(null); offerUndo({ item, used }); reload(); };
   // Restore brings a used-up item back at size 0, so its old size is put back too.
-  async function undo({ item, used }: Undo) {
+  async function undo({ item, used, restored }: Undo) {
     dismissUndo(item.id);
     setActionError(null);
+    let didRestore = restored === true;
     try {
-      await apiRestorePantryItem(item.id);
+      if (!didRestore) {
+        await apiRestorePantryItem(item.id);
+        didRestore = true;
+      }
       if (used) await apiUpdatePantryItem(item.id, { currentSizeAmount: item.currentSize.size, currentSizeUnit: item.currentSize.unit });
       reload();
     } catch {
       setActionError(`Could not restore ${itemDisplayName(item)}. Please try again.`);
-      offerUndo({ item, used });
+      offerUndo({ item, used, restored: didRestore });
+      // The item is back in the pantry (at size 0) when only the size write failed, so show it.
+      if (didRestore) reload();
     }
   }
 

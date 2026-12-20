@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, Modal, PixelRatio, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { ApiError } from '@forkful/core/lib/api/errors';
 import { apiDeletePantryItem, apiUpdatePantryItem, apiUpdatePantryItemWithCleared, type UpdatePantryItemData } from '@forkful/core/lib/api/pantry';
@@ -26,6 +26,8 @@ const LEVELS: readonly FillLevel[] = ['full', 'partially_used', 'almost_empty'];
 const pad = (n: number) => String(n).padStart(2, '0');
 // A calendar date as the API takes it (YYYY-MM-DD), from the picked local date.
 const toDateString = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// From this text scale the three actions stack, so none of their labels breaks mid-word.
+const STACK_ACTIONS_FROM = 1.3;
 // Chips share their row evenly.
 const CHIP = { minHeight: 44, flex: 1 };
 const ACTION = 'min-h-[44px] flex-1 items-center justify-center rounded-full border border-fork-border bg-fork-panel px-2';
@@ -59,6 +61,15 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
   const [error, setError] = useState<string | null>(null);
   // Set synchronously so a double tap cannot send two requests before `busy` re-renders.
   const inFlight = useRef(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const keyboardUp = keyboardHeight > 0;
+
+  // The decimal pad has no Done key, so a Done button sits above the keyboard and the Save bar lifts with it (as the add sheet).
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboardHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   useEffect(() => {
     if (!item) return;
@@ -153,9 +164,9 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View className="flex-1 bg-fork-bg">
         <OfflineBanner />
-        <View className="flex-row items-center justify-between border-b border-fork-border px-4 py-3">
-          <Text accessibilityRole="header" className="text-lg font-bold text-fork-text">Edit pantry item</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={onClose} className="min-h-[44px] justify-center px-2">
+        <View className="flex-row items-center justify-between gap-2 border-b border-fork-border px-4 py-3">
+          <Text testID="edit-header-title" accessibilityRole="header" style={{ flexShrink: 1 }} className="text-lg font-bold text-fork-text">Edit pantry item</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={onClose} style={{ flexShrink: 0 }} className="min-h-[44px] justify-center px-2">
             <Text className="text-base text-fork-accent-text">Cancel</Text>
           </Pressable>
         </View>
@@ -196,7 +207,7 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
             )}
           </View>
           {pickingExpiry && <DateTimePicker value={expiry ?? new Date()} mode="date" display="inline" onValueChange={(_e, d) => setExpiry(d)} />}
-          <View className="mt-4 flex-row items-stretch gap-2">
+          <View testID="edit-actions" className="mt-4 items-stretch gap-2" style={{ flexDirection: PixelRatio.getFontScale() > STACK_ACTIONS_FROM ? 'column' : 'row' }}>
             <Pressable accessibilityRole="button" accessibilityLabel={item.frozenDate ? 'Thaw' : 'Freeze'} disabled={busy} onPress={freeze} className={ACTION}>
               <Text className="text-center text-sm font-semibold text-fork-text">{item.frozenDate ? 'Thaw' : 'Freeze'}</Text>
             </Pressable>
@@ -208,8 +219,13 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
             </Pressable>
           </View>
         </ScrollView>
-        <View className="border-t border-fork-border p-4" style={Platform.OS === 'ios' ? { paddingBottom: 24 } : undefined}>
+        <View testID="save-bar" className="border-t border-fork-border p-4" style={Platform.OS === 'ios' ? { paddingBottom: keyboardUp ? keyboardHeight + 8 : 24 } : undefined}>
           {error !== null && <Text accessibilityRole="alert" className="mb-2 text-fork-danger-text">{error}</Text>}
+          {keyboardUp && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={() => Keyboard.dismiss()} className="mb-2 min-h-[44px] justify-center self-end">
+              <Text className="text-base font-semibold text-fork-accent-text">Done</Text>
+            </Pressable>
+          )}
           <SaveButton label={busy ? 'Saving…' : 'Save'} onPress={save} disabled={busy || !valid} />
         </View>
       </View>
