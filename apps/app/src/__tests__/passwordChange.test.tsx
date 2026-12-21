@@ -1,4 +1,3 @@
-import { ScrollView } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { PASSWORD_RULE_ERROR } from '@forkful/core/utils/password';
@@ -139,9 +138,12 @@ describe('profile password change', () => {
   it('keeps taps working with a field focused and lifts content above the keyboard', async () => {
     await render(<ProfileScreen />);
     await screen.findByLabelText('Current password');
-    const scroll = screen.UNSAFE_getByType(ScrollView);
-    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
-    expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
+    // Walk up from a field to the ScrollView that holds it.
+    let scroll = screen.getByLabelText('Current password').parent;
+    while (scroll && scroll.props.keyboardShouldPersistTaps === undefined) scroll = scroll.parent;
+    expect(scroll).toBeTruthy();
+    expect(scroll!.props.keyboardShouldPersistTaps).toBe('handled');
+    expect(scroll!.props.automaticallyAdjustKeyboardInsets).toBe(true);
   });
 
   it('never writes the passwords to the console', async () => {
