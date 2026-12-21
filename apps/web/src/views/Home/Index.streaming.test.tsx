@@ -27,7 +27,7 @@ function deferred<T>() {
 describe('Home streams its data sections (#625)', () => {
   it('signed out: shows the hero while the recipes are pending, then the recipes', async () => {
     const recipes = deferred<Recipe[]>()
-    render(<Home isAuthenticated={false} recipes={recipes.promise} />)
+    await act(async () => { render(<Home isAuthenticated={false} recipes={recipes.promise} />) })
 
     expect(screen.getByText('Your kitchen, organised.')).toBeInTheDocument()
     expect(screen.queryByText('Chocolate Milk')).not.toBeInTheDocument()
