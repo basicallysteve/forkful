@@ -432,8 +432,9 @@
 // Declared at the top level because the mask is portaled to <body> too.
 // `.log-food-mask-top` (the Log food dialog only) anchors the dialog to the top of the mask so it grows downward
 // when the over-amount prompt appears, instead of re-centring and jumping up.
+// !important because PrimeReact sets `align-items: center` inline on the mask.
 .p-dialog-mask.log-food-mask.log-food-mask-top {
-  align-items: flex-start;
+  align-items: flex-start !important;
 }
 
 .p-dialog-mask.log-food-mask {
