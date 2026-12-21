@@ -78,11 +78,6 @@ export async function getProductByBarcode(barcode: string): Promise<Product | nu
   return row ? mapProduct(row) : null
 }
 
-export async function getProductByExternalId(externalId: string): Promise<Product | null> {
-  const [row] = await db.select().from(products).where(and(eq(products.externalId, externalId), isNull(products.dateDeleted)))
-  return row ? mapProduct(row) : null
-}
-
 const SLUG_RETRIES = 5
 
 function isUniqueViolation(err: unknown): boolean {
