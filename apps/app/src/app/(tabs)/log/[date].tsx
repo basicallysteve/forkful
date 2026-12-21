@@ -61,7 +61,9 @@ function TotalsCarousel({ total, goal }: { total: Macros; goal: NutritionGoal | 
           const rawGoal = goal?.[m.key];
           // A goal of 0 (or anything not a positive number) means no goal.
           const goalValue = rawGoal != null && rawGoal > 0 ? rawGoal : null;
-          const value = total[m.key];
+          const raw = total[m.key];
+          // Calories show as whole numbers; the left/over text uses the shown value so the card adds up. The bar keeps the raw value.
+          const value = m.key === 'calories' ? Math.round(raw) : raw;
           const unit = m.unit || (m.key === 'calories' ? 'kcal' : '');
           const diff = goalValue == null ? 0 : round2(goalValue - value);
           const remaining = goalValue == null ? null : diff >= 0 ? `${diff}${m.unit} left` : `${-diff}${m.unit} over`;
@@ -69,7 +71,7 @@ function TotalsCarousel({ total, goal }: { total: Macros; goal: NutritionGoal | 
           const label = remaining === null ? base.trim() : `${base.trim()}, ${remaining}`;
           // Only Calories and Fat turn amber over goal; for the others a full bar is the aim.
           const warn = diff < 0 && (m.key === 'calories' || m.key === 'fat');
-          const pct = goalValue != null ? Math.min(value / goalValue, 1) * 100 : 100;
+          const pct = goalValue != null ? Math.min(raw / goalValue, 1) * 100 : 100;
           return (
             <View accessible accessibilityLabel={label} style={width > 0 ? { width } : undefined} className="items-center px-6 py-2">
               {goalValue != null && (
