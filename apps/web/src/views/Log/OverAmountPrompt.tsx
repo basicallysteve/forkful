@@ -39,23 +39,25 @@ export default function OverAmountPrompt({ amountLeft, unit, choice, value, onCh
         <input type="radio" name={name} checked={choice === 'all'} onChange={() => onChoice('all')} />
         <span>I used it all up</span>
       </label>
-      <div className="log-food-overdraw-option">
+      <div className="log-food-overdraw-option log-food-overdraw-some">
         <input id={`${name}-some`} type="radio" name={name} checked={choice === 'some'} onChange={() => onChoice('some')} />
-        <label htmlFor={`${name}-some`}>I still have some left:</label>
-        <span className="log-food-overdraw-field">
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={amountLeft}
-            step="any"
-            className="log-food-overdraw-input"
-            aria-label="Amount left"
-            value={value}
-            disabled={choice !== 'some'}
-            onChange={(e) => onValue(e.target.value)}
-          />
-          <span className="log-food-overdraw-unit">{unitWord}</span>
+        <span className="log-food-overdraw-text">
+          <label htmlFor={`${name}-some`}>I still have some left:</label>
+          <span className="log-food-overdraw-field">
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={amountLeft}
+              step="any"
+              className="log-food-overdraw-input"
+              aria-label="Amount left"
+              value={value}
+              disabled={choice !== 'some'}
+              onChange={(e) => onValue(e.target.value)}
+            />
+            <span className="log-food-overdraw-unit">{unitWord}</span>
+          </span>
         </span>
       </div>
       {invalid && <p className="log-food-overdraw-error" role="alert">{`Enter an amount from 0 to ${amountLeft}.`}</p>}

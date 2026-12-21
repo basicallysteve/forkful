@@ -409,7 +409,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
       header={`Log to ${slot}`}
       style={{ width: '560px', maxWidth: '100%' }}
       className="log-food-dialog"
-      maskClassName="log-food-mask"
+      maskClassName="log-food-mask log-food-mask-top"
       onShow={focusSearch}
     >
       {!selected && !preparedPick ? (
