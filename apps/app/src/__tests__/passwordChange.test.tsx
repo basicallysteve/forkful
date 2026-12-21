@@ -1,3 +1,4 @@
+import { ScrollView } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { PASSWORD_RULE_ERROR } from '@forkful/core/utils/password';
@@ -8,6 +9,9 @@ jest.mock('@/lib/auth', () => ({
   API_URL: 'https://eatforkful.test',
   useAuth: () => ({ signOut: jest.fn() }),
 }));
+
+let mockOnline = true;
+jest.mock('@/lib/online', () => ({ useOnline: () => mockOnline }));
 
 const fetchMock = jest.fn();
 
@@ -42,6 +46,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   resetApiClient();
   me = profile;
+  mockOnline = true;
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   patchReply = () => ({ status: 200, body: { ok: true } });
   fetchMock.mockImplementation(async (_url: string, init?: { method?: string; body?: string }) => {
@@ -122,6 +127,21 @@ describe('profile password change', () => {
   it('shows the section for users with a password', async () => {
     await render(<ProfileScreen />);
     expect(await screen.findByRole('header', { name: 'Password' })).toBeTruthy();
+  });
+
+  it('disables Update Password while offline even when the form is valid', async () => {
+    mockOnline = false;
+    await render(<ProfileScreen />);
+    await fill(CURRENT, STRONG, STRONG);
+    expect(screen.getByRole('button', { name: 'Update Password' })).toBeDisabled();
+  });
+
+  it('keeps taps working with a field focused and lifts content above the keyboard', async () => {
+    await render(<ProfileScreen />);
+    await screen.findByLabelText('Current password');
+    const scroll = screen.UNSAFE_getByType(ScrollView);
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+    expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
   });
 
   it('never writes the passwords to the console', async () => {
