@@ -460,7 +460,7 @@ describe('add food sheet: keyboard layout and taps', () => {
     await openSheet();
     await fireEvent.changeText(screen.getByPlaceholderText('Search foods…'), 'banana');
     await screen.findByText('Banana');
-    const persists = () => JSON.stringify(screen.toJSON()).includes('"keyboardShouldPersistTaps":"always"');
+    const persists = () => JSON.stringify(screen.toJSON(), (k, v) => (k === 'refreshControl' ? undefined : v)).includes('"keyboardShouldPersistTaps":"always"');
     expect(persists()).toBe(true);
     await fireEvent.press(screen.getByText('Banana'));
     expect(persists()).toBe(true);
