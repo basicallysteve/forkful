@@ -710,6 +710,13 @@
     }
   }
 
+  .log-food-overdraw-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
   .log-food-overdraw-input {
     width: 96px;
     min-width: 0;
@@ -721,7 +728,7 @@
     font: inherit;
 
     &:disabled {
-      opacity: 0.5;
+      opacity: 0.6;
     }
   }
 

@@ -70,7 +70,7 @@ flowchart TD
 
 ## Taking from the pantry
 
-`POST /api/log` also takes an optional `pantryItemId` (one source id plus an optional pantry link; ADR-0025 amendment, #301). The deduction and the insert run in one transaction. The entry stores `pantry_item_id` and `pantry_deducted_amount` (what was really taken, after the floor at 0; #565). Deleting the entry gives that amount back, see below.
+`POST /api/log` also takes an optional `pantryItemId` (one source id plus an optional pantry link; ADR-0025 amendment, #301). The deduction and the insert run in one transaction. The entry stores `pantry_item_id` and `pantry_deducted_amount` (what was really taken, after the floor at 0; #565). When the log is more than the item holds, the Log dialog asks "I used it all up" or "I still have some left: [amount]" (#565): the request then carries `pantryRemainingAmount` (0 up to the item's size, in its unit), the server sets the stock to it and stores the real difference as `pantry_deducted_amount`. Deleting the entry gives that amount back, see below.
 
 ```mermaid
 flowchart TD
