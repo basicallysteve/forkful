@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetFoodLogStore } from '@forkful/core/stores/foodLog';
 
+import type { DailyLog, FoodLogEntry } from '@forkful/core/types/FoodLogEntry';
 import DailyLogScreen from '../app/(tabs)/log/[date]';
 
 const mockPush = jest.fn();
@@ -269,6 +270,22 @@ describe('daily log screen', () => {
         await screen.findByText('Oatmeal');
         expect(screen.getByText('Protein · 0.3g left')).toBeTruthy();
         expect(screen.getByText('Fat · 4.5g over')).toBeTruthy();
+      });
+
+      it('shows calories as whole numbers, with the value, left text and label consistent, and an unrounded bar', async () => {
+        // Wire shape of GET /api/log: DailyLog with ISO string dates (core's RawDailyLog).
+        type Wire = Omit<DailyLog, 'entries'> & { entries: (Omit<FoodLogEntry, 'dateAdded'> & { dateAdded: string })[] };
+        const e = { ...entry(1, 'Feast', 'Breakfast', 1643.5), protein: 10.5 };
+        const body: Wire = { logDate: '2026-12-08', total: { calories: 1643.5, protein: 10.5, carbs: 20, fat: 5, fiber: 3 }, entries: [e as unknown as Wire['entries'][number]] };
+        route({ status: 200, body }, { status: 200, body: goalMe({ calories: 2000, protein: 20, carbs: null, fat: null, fiber: null }) });
+        await render(<DailyLogScreen />);
+        await screen.findByText('Feast');
+        expect(screen.getByText('1644 / 2000')).toBeTruthy();
+        expect(screen.getByText('Calories · 356 left')).toBeTruthy();
+        expect(screen.getByLabelText('Calories 1644 of 2000 kcal, 356 left')).toBeTruthy();
+        expect(fill('calories').props.style).toMatchObject({ width: `${(1643.5 / 2000) * 100}%` });
+        // Other macros keep their one-decimal grams.
+        expect(screen.getByText('Protein · 9.5g left')).toBeTruthy();
       });
 
       it('treats a goal of 0 as no goal: plain value, no bar, no left or over text', async () => {
