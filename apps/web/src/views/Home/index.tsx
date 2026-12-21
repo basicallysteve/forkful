@@ -176,28 +176,38 @@ export default function Home({ isAuthenticated, username, recipes, expiringItems
   return (
     <div className={styles.page}>
       <h1 className={styles.dashboardHeading}>Welcome back, {username}!</h1>
+      {/* One block with nothing after it, so its arrival moves no content (separate fixed-height fallbacks shifted the widgets). */}
+      <Suspense fallback={null}>
+        <DashboardBody recipes={recipes} expiringItems={expiringItems} />
+      </Suspense>
+    </div>
+  )
+}
 
+function DashboardBody({ recipes, expiringItems }: { recipes: Recipe[] | Promise<Recipe[]>; expiringItems: PantryItem[] | Promise<PantryItem[]> }) {
+  const list = recipes instanceof Promise ? use(recipes) : recipes
+  const items = expiringItems instanceof Promise ? use(expiringItems) : expiringItems
+  return (
+    <>
       <section className={styles.dashboardRecipes}>
         <h2 className={styles.sectionTitle}>Recently saved recipes</h2>
-        <Streamed value={recipes}>
-          {(list) => list.length === 0 ? (
-            <p className={styles.emptyText}>No saved recipes yet. <Link href="/recipes">Browse recipes</Link> and save the ones you love!</p>
-          ) : (
-            <div className={styles.recipeCards}>
-              {list.map((recipe) => (
-                <RecipeCard key={recipe.id} recipe={recipe} />
-              ))}
-            </div>
-          )}
-        </Streamed>
+        {list.length === 0 ? (
+          <p className={styles.emptyText}>No saved recipes yet. <Link href="/recipes">Browse recipes</Link> and save the ones you love!</p>
+        ) : (
+          <div className={styles.recipeCards}>
+            {list.map((recipe) => (
+              <RecipeCard key={recipe.id} recipe={recipe} />
+            ))}
+          </div>
+        )}
         <Link href="/recipes" className="ghost-button">Browse all recipes</Link>
       </section>
 
       <div className={styles.widgetGrid}>
-        <Streamed value={expiringItems}>{(items) => <PantryWidget items={items} />}</Streamed>
+        <PantryWidget items={items} />
         <FoodLogWidget />
         <ValueSavedWidget />
       </div>
-    </div>
+    </>
   )
 }
