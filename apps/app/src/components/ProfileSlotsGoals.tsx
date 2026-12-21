@@ -1,0 +1,175 @@
+import { useState, type ReactNode } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { apiUpdateMealSlots, apiUpdateNutritionGoal } from '@forkful/core/lib/api/users';
+import { errorMessageFor } from '@forkful/core/lib/api/errors';
+import type { NutritionGoal } from '@forkful/core/types/User';
+
+import { useOnline } from '@/lib/online';
+import { useAutoSave } from '@/lib/useAutoSave';
+import { useThemeColors } from '@/theme/ThemeProvider';
+import { SaveButton } from '@/components/SaveButton';
+
+// Same card as the Profile screen's Section; kept here so profile.tsx stays untouched by this change.
+function Card({ title, saved, error, children }: { title: string; saved: boolean; error: string | null; children: ReactNode }) {
+  return (
+    <View className="mb-5 rounded border border-fork-border bg-fork-panel p-4">
+      <View className="mb-3 flex-row items-center justify-between">
+        <Text accessibilityRole="header" className="text-base font-bold text-fork-text">{title}</Text>
+        {saved ? <Text className="text-sm text-fork-success-text">Saved ✓</Text> : null}
+      </View>
+      {children}
+      {error ? <Text accessibilityRole="alert" className="mt-2 text-sm text-fork-danger-text">{error}</Text> : null}
+    </View>
+  );
+}
+
+function IconButton({ label, text, disabled, onPress }: { label: string; text: string; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      className={`h-[44px] w-[44px] items-center justify-center ${disabled ? 'opacity-40' : ''}`}
+    >
+      <Text className="text-lg text-fork-text">{text}</Text>
+    </Pressable>
+  );
+}
+
+const inputClass = 'rounded border border-fork-border bg-fork-bg p-3 text-base text-fork-text';
+
+/** Meal Slots: add, reorder (up/down) and remove. Every change saves at once, like the neighbouring cards. */
+export function MealSlotsCard({ userId, initial }: { userId: string; initial: string[] }) {
+  const online = useOnline();
+  const colors = useThemeColors();
+  const slots = useAutoSave(initial, (names) => apiUpdateMealSlots(userId, names).then(() => undefined));
+  const [name, setName] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
+  const list = slots.value;
+  const last = list.length <= 1;
+
+  const add = () => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    if (list.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
+      setLocalError('That meal slot already exists');
+      return;
+    }
+    setLocalError(null);
+    setName('');
+    slots.change([...list, trimmed]);
+  };
+  const move = (from: number, to: number) => {
+    const next = [...list];
+    next.splice(to, 0, ...next.splice(from, 1));
+    setLocalError(null);
+    slots.change(next);
+  };
+
+  return (
+    <Card title="Meal Slots" saved={slots.saved} error={localError ?? slots.error}>
+      <Text className="mb-3 text-sm text-fork-muted">The buckets your daily food log groups into. Add a slot, remove one, or move them up and down.</Text>
+      <View className="mb-3 flex-row items-center gap-2">
+        <TextInput
+          accessibilityLabel="New meal slot name"
+          className={`${inputClass} flex-1`}
+          onChangeText={(t) => { setName(t); setLocalError(null); }}
+          onSubmitEditing={add}
+          placeholder="Add a meal slot…"
+          placeholderTextColor={colors['fork-muted']}
+          returnKeyType="done"
+          value={name}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add meal slot"
+          accessibilityState={{ disabled: !online || !name.trim() }}
+          disabled={!online || !name.trim()}
+          onPress={add}
+          className={`min-h-[44px] justify-center rounded border border-fork-border bg-fork-bg px-4 ${online && name.trim() ? '' : 'opacity-50'}`}
+        >
+          <Text className="text-base font-semibold text-fork-text">Add</Text>
+        </Pressable>
+      </View>
+      {list.map((slot, i) => (
+        <View key={slot} className="flex-row items-center border-t border-fork-border">
+          <Text testID="meal-slot-name" className="flex-1 text-base text-fork-text">{slot}</Text>
+          <IconButton label={`Move ${slot} up`} text="↑" disabled={!online || i === 0} onPress={() => move(i, i - 1)} />
+          <IconButton label={`Move ${slot} down`} text="↓" disabled={!online || i === list.length - 1} onPress={() => move(i, i + 1)} />
+          <IconButton label={`Remove ${slot}`} text="✕" disabled={!online || last} onPress={() => slots.change(list.filter((s) => s !== slot))} />
+        </View>
+      ))}
+      {last ? <Text className="mt-2 text-sm text-fork-muted">You need at least one meal slot.</Text> : null}
+    </Card>
+  );
+}
+
+const GOAL_FIELDS: { key: keyof NutritionGoal; label: string; unit: string }[] = [
+  { key: 'calories', label: 'Daily calories', unit: 'kcal' },
+  { key: 'protein', label: 'Protein', unit: 'g' },
+  { key: 'carbs', label: 'Carbs', unit: 'g' },
+  { key: 'fat', label: 'Fat', unit: 'g' },
+  { key: 'fiber', label: 'Fiber', unit: 'g' },
+];
+
+type GoalForm = Record<keyof NutritionGoal, string>;
+
+/** Nutrition Goals: five optional numbers, saved with the button. The server decides what values are valid. */
+export function NutritionGoalsCard({ userId, initial }: { userId: string; initial: NutritionGoal | null }) {
+  const colors = useThemeColors();
+  const [form, setForm] = useState<GoalForm>(() => Object.fromEntries(
+    GOAL_FIELDS.map(({ key }) => [key, initial?.[key] != null ? String(initial[key]) : '']),
+  ) as GoalForm);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const edit = (key: keyof NutritionGoal, value: string) => { setForm((f) => ({ ...f, [key]: value })); setSaved(false); setError(null); };
+
+  const save = async () => {
+    const goal = {} as NutritionGoal;
+    for (const { key, label } of GOAL_FIELDS) {
+      const raw = form[key].trim();
+      const n = raw === '' ? null : Number(raw);
+      if (n !== null && Number.isNaN(n)) {
+        setError(`${label.replace('Daily ', '')} must be a number, or blank for no goal.`);
+        return;
+      }
+      goal[key] = n;
+    }
+    setSaving(true);
+    setSaved(false);
+    setError(null);
+    try {
+      await apiUpdateNutritionGoal(userId, goal);
+      setSaved(true);
+    } catch (err) {
+      setError(errorMessageFor(err, 'save your nutrition goal'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card title="Nutrition Goals" saved={saved} error={error}>
+      {GOAL_FIELDS.map(({ key, label, unit }) => (
+        <View key={key} className="mb-3">
+          <Text className="mb-1 text-sm text-fork-muted">{label} ({unit})</Text>
+          <TextInput
+            accessibilityLabel={`${label} (${unit})`}
+            className={inputClass}
+            keyboardType="decimal-pad"
+            onChangeText={(t) => edit(key, t)}
+            placeholder="No goal"
+            placeholderTextColor={colors['fork-muted']}
+            value={form[key]}
+          />
+        </View>
+      ))}
+      <Text className="mb-3 text-sm text-fork-muted">Leave a field blank for no goal.</Text>
+      <SaveButton label={saving ? 'Saving…' : 'Save Nutrition Goal'} disabled={saving} onPress={save} />
+    </Card>
+  );
+}
