@@ -82,7 +82,7 @@ describe('meal slots card', () => {
     const first = await render(<ProfileScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Move Dinner up' }));
     await waitFor(() => expect(patches('mealSlots')).toHaveLength(1));
-    first.unmount();
+    await first.unmount();
     profile = { ...baseProfile, mealSlots: patches('mealSlots')[0].mealSlots };
     await render(<ProfileScreen />);
     await screen.findByText('Dinner');
