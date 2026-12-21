@@ -44,6 +44,10 @@ describe('Home streams its data sections (#625)', () => {
 
     expect(screen.getByText('Welcome back, steve!')).toBeInTheDocument()
     expect(screen.queryByText('Chocolate Milk')).not.toBeInTheDocument()
+    // The whole dashboard body streams as one block with nothing below it, so its arrival cannot
+    // shift content (a fixed-height fallback per section did, #625 QA).
+    expect(screen.queryByText('Recently saved recipes')).not.toBeInTheDocument()
+    expect(screen.queryByText('Food log')).not.toBeInTheDocument()
 
     await act(async () => { recipes.resolve([recipe]); items.resolve([]) })
     expect(await screen.findByText('Chocolate Milk')).toBeInTheDocument()
