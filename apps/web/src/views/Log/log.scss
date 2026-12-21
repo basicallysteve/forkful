@@ -430,6 +430,13 @@
 // The log dialog's backdrop. The 60px sticky toolbar sits under the dimmed mask, so pad the mask to
 // frame the dialog below the header (top) and above the floating "Report an issue" button (bottom).
 // Declared at the top level because the mask is portaled to <body> too.
+// `.log-food-mask-top` (the Log food dialog only) anchors the dialog to the top of the mask so it grows downward
+// when the over-amount prompt appears, instead of re-centring and jumping up.
+// !important because PrimeReact sets `align-items: center` inline on the mask.
+.p-dialog-mask.log-food-mask.log-food-mask-top {
+  align-items: flex-start !important;
+}
+
 .p-dialog-mask.log-food-mask {
   --log-dialog-top: 76px;
   --log-dialog-bottom: 72px;
@@ -670,6 +677,89 @@
     background: color-mix(in srgb, var(--fork-warning) 12%, transparent);
     color: var(--fork-text);
     font-size: 14px;
+  }
+
+  // Over-amount prompt (#565): used it all up, or how much is still left. Same warning edge as .log-food-warning.
+  .log-food-overdraw {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 0;
+    border-left: 3px solid var(--fork-warning);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--fork-warning) 12%, transparent);
+    color: var(--fork-text);
+    font-size: 14px;
+  }
+
+  .log-food-overdraw-title {
+    float: left;
+    width: 100%;
+    padding: 0;
+    font-weight: 600;
+  }
+
+  .log-food-overdraw-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    clear: both;
+
+    input[type='radio'] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      margin-top: 2px;
+      accent-color: var(--fork-accent);
+    }
+
+    // Centres the radio on the 28px input row (the label and field wrap beside it).
+    &.log-food-overdraw-some input[type='radio'] {
+      margin-top: 6px;
+    }
+  }
+
+  // Label and field share one column beside the radio, so a field that wraps (long unit) lines up under the label.
+  .log-food-overdraw-text {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+  }
+
+  .log-food-overdraw-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .log-food-overdraw-input {
+    width: 96px;
+    min-width: 0;
+    padding: 4px 8px;
+    border: 1px solid var(--fork-border);
+    border-radius: 6px;
+    background: var(--fork-surface);
+    color: var(--fork-text);
+    font: inherit;
+
+    // Not dimmed with opacity: on the dark panel that left the box and its value nearly invisible.
+    &:disabled {
+      border-color: var(--fork-muted);
+      background: var(--fork-panel-strong);
+      color: var(--fork-muted);
+    }
+  }
+
+  .log-food-overdraw-error {
+    margin: 0;
+    color: var(--fork-danger-text);
   }
 
   // Estimate nutrition (ADR-0025 amendment): the entry's own macros, typed when they cannot be computed.

@@ -18,6 +18,9 @@ export type CreateFoodLogEntryData = {
   productId?: number
   // Take from this Pantry Item (D2): the server deducts the converted amount, floored at 0.
   pantryItemId?: number
+  // When the amount is more than the Pantry Item holds: what the user still has, in the item's unit (#565).
+  // Omitted means they used it all up. Only valid together with pantryItemId.
+  pantryRemainingAmount?: number
   amount: number
   unit: string
   logDate: string

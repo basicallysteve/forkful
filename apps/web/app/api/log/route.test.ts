@@ -147,3 +147,49 @@ describe('POST /api/log prepared_meal with no servings made', () => {
     expect((await res.json()).error).toContain('servings made')
   })
 })
+
+describe('POST /api/log pantryRemainingAmount (#565 slice B)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (getSessionUser as Mock).mockResolvedValue({ userId: 7 });
+    (createFoodLogEntry as Mock).mockResolvedValue({ id: 1 });
+    (createPreparedMealLogEntry as Mock).mockResolvedValue({ id: 2 })
+  })
+
+  it.each([
+    ['negative', -1],
+    ['a string', '1'],
+    ['null-like text', 'abc'],
+    ['an object', {}],
+    ['very large', 1e12],
+    ['Infinity as a string', 'Infinity'],
+  ])('returns 400 for a remaining amount that is %s', async (_label, value) => {
+    const res = await post({ pantryItemId: 3, pantryRemainingAmount: value })
+    expect(res.status).toBe(400)
+    expect(createFoodLogEntry).not.toHaveBeenCalled()
+  })
+
+  it('returns 400 when a remaining amount is sent without a pantry item', async () => {
+    const res = await post({ pantryRemainingAmount: 1 })
+    expect(res.status).toBe(400)
+    expect(createFoodLogEntry).not.toHaveBeenCalled()
+  })
+
+  it('passes a valid remaining amount (including 0) to the Food log entry', async () => {
+    expect((await post({ pantryItemId: 3, pantryRemainingAmount: 0.5 })).status).toBe(201)
+    expect(createFoodLogEntry).toHaveBeenCalledWith(expect.objectContaining({ pantryItemId: 3, pantryRemainingAmount: 0.5 }))
+    expect((await post({ pantryItemId: 3, pantryRemainingAmount: 0 })).status).toBe(201)
+    expect(createFoodLogEntry).toHaveBeenLastCalledWith(expect.objectContaining({ pantryRemainingAmount: 0 }))
+  })
+
+  it('passes it to the Prepared Meal log entry', async () => {
+    const res = await post({ sourceType: 'prepared_meal', foodId: undefined, pantryItemId: 3, unit: 'serving', pantryRemainingAmount: 2 })
+    expect(res.status).toBe(201)
+    expect(createPreparedMealLogEntry).toHaveBeenCalledWith(expect.objectContaining({ pantryItemId: 3, pantryRemainingAmount: 2 }))
+  })
+
+  it('leaves it undefined when not sent', async () => {
+    await post({ pantryItemId: 3 })
+    expect(createFoodLogEntry).toHaveBeenCalledWith(expect.objectContaining({ pantryRemainingAmount: undefined }))
+  })
+})

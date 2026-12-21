@@ -23,6 +23,7 @@ import type { Product } from '@forkful/core/types/Product'
 import type { FoodLogEntry, LoggablePantryItem, LoggableSuggestion, Macros } from '@forkful/core/types/FoodLogEntry'
 import { estimateFromInputs, toInputs } from '@forkful/core/utils/estimatedMacros'
 import EstimateNutritionForm from './EstimateNutritionForm'
+import OverAmountPrompt, { parseRemaining, type RemainingChoice } from './OverAmountPrompt'
 import { formatClockTime, pickSlotForTime } from '@forkful/core/utils/mealSlots'
 
 interface LogFoodDialogProps {
@@ -54,9 +55,6 @@ function pantryUnitsFor(pick: LoggablePantryItem | null, source: Food | Product 
 
 // Touch devices open the keyboard on focus, which can push the dialog under the sticky header (#252),
 // so only pointer devices get the search input focused automatically.
-function overdrawText(row: LoggablePantryItem): string {
-  return `Only ${pantryLeftText(row.amountLeft, row.unit)}. Your pantry will go to 0.`
-}
 
 function canAutoFocus(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true
@@ -85,6 +83,9 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   // The pantry row the item was picked from (null when picked from Foods or Products), and whether to take from it.
   const [pantryPick, setPantryPick] = useState<LoggablePantryItem | null>(null)
   const [takeFromPantry, setTakeFromPantry] = useState(false)
+  // The over-amount prompt's answer (#565): used it all up, or still some left (typed in the pantry unit).
+  const [remainingChoice, setRemainingChoice] = useState<RemainingChoice>('all')
+  const [remainingText, setRemainingText] = useState('')
   // A Prepared Meal picked from In your pantry: logged in servings, always taken from the pantry (#133).
   const [preparedPick, setPreparedPick] = useState<LoggablePantryItem | null>(null)
   const [amount, setAmount] = useState<number | null>(1)
@@ -195,17 +196,34 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
   const needsEstimate = preparedPick ? preparedPick.preparedMeal?.nutritionStatus === 'incomplete' : !!selected && !unitHasWeight
   const estimate = estimating ? estimateFromInputs(estimateValues) : null
 
-  // Logging more than the pantry has left is allowed (it floors at 0), so only warn (#631). Skipped when the unit
-  // can't be converted, and for a Fill Level item (no amount is tracked).
-  const overdrawNote = (() => {
+  // Logging more than the pantry has left asks what happened to the rest (#565, was a heads-up in #631). Skipped
+  // when the unit can't be converted, and for a Fill Level item (no amount is tracked).
+  const overAmount = (() => {
     if (!(amount !== null && amount > 0)) return null
     if (preparedPick) {
-      return amount > preparedPick.amountLeft ? overdrawText(preparedPick) : null
+      return amount > preparedPick.amountLeft ? { amountLeft: preparedPick.amountLeft, unit: preparedPick.unit } : null
     }
     if (!pantryPick || !takeFromPantry || pantryPick.fillLevel || !selected || !pantryPick.unit) return null
     const inPantryUnit = convertFoodAmount(selected, amount, unit, pantryPick.unit)
-    return inPantryUnit !== null && inPantryUnit > pantryPick.amountLeft ? overdrawText(pantryPick) : null
+    return inPantryUnit !== null && inPantryUnit > pantryPick.amountLeft ? { amountLeft: pantryPick.amountLeft, unit: pantryPick.unit } : null
   })()
+  const isOverAmount = overAmount !== null
+  // When the amount no longer goes over what is left, the answer starts again.
+  useEffect(() => {
+    if (!isOverAmount) { setRemainingChoice('all'); setRemainingText('') }
+  }, [isOverAmount])
+  const stillLeft = overAmount && remainingChoice === 'some' ? parseRemaining(remainingText, overAmount.amountLeft) : null
+  const remainingBlocked = !!overAmount && remainingChoice === 'some' && stillLeft === null
+  const overAmountPrompt = overAmount && (
+    <OverAmountPrompt
+      amountLeft={overAmount.amountLeft}
+      unit={overAmount.unit}
+      choice={remainingChoice}
+      value={remainingText}
+      onChoice={setRemainingChoice}
+      onValue={setRemainingText}
+    />
+  )
 
   // A different pick, or a unit that computes after all, closes the form.
   useEffect(() => {
@@ -362,7 +380,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
       const taking = preparedPick
         ? { pantryItemId: preparedPick.pantryItemId }
         : pantryPick && takeFromPantry ? { pantryItemId: pantryPick.pantryItemId } : {}
-      const { clearedPantryItems, levelChanges, ...entry } = await apiCreateFoodLogEntry({ ...source, ...taking, amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot, ...(estimate ? { estimatedMacros: estimate } : {}) })
+      const { clearedPantryItems, levelChanges, ...entry } = await apiCreateFoodLogEntry({ ...source, ...taking, ...(stillLeft !== null ? { pantryRemainingAmount: stillLeft } : {}), amount, unit, logDate: logDate ?? getTodayDateString(), mealSlot: slot, ...(estimate ? { estimatedMacros: estimate } : {}) })
       onLogged(entry)
       if (clearedPantryItems.length > 0) onPantryItemsCleared?.(clearedPantryItems)
       if (levelChanges.length > 0) onLevelChanges?.(levelChanges)
@@ -391,7 +409,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
       header={`Log to ${slot}`}
       style={{ width: '560px', maxWidth: '100%' }}
       className="log-food-dialog"
-      maskClassName="log-food-mask"
+      maskClassName="log-food-mask log-food-mask-top"
       onShow={focusSearch}
     >
       {!selected && !preparedPick ? (
@@ -573,7 +591,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
             <>
               <p className="log-food-calories">{`${round2(preparedPick.preparedMeal.perServing.calories * (amount ?? 0))} kcal`}</p>
               <p className="log-food-take-note">{`${pantryLeftText(preparedPick.amountLeft, preparedPick.unit)} in your pantry`}</p>
-              {overdrawNote && <p className="log-food-warning" role="status">{overdrawNote}</p>}
+              {overAmountPrompt}
               {preparedPick.preparedMeal.nutritionStatus === 'incomplete' && (
                 <p className="log-food-warning" role="status">
                   Some ingredients have no calories, so this is a partial count.
@@ -591,9 +609,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
               <span>{`Take from pantry: ${pantryPick.name}, ${pantryLeftText(pantryPick.amountLeft, pantryPick.unit, pantryPick.fillLevel)}`}</span>
             </label>
           )}
-          {!preparedPick && overdrawNote && (
-            <p className="log-food-warning" role="status">{overdrawNote}</p>
-          )}
+          {!preparedPick && overAmountPrompt}
           {!unitHasWeight && (
             <p className="log-food-warning" role="status">
               We cannot calculate calories for this unit.
@@ -619,7 +635,7 @@ export default function LogFoodDialog({ visible, mealSlot, logDate, mealSlots, o
             <button type="button" className="log-food-cancel" onClick={onHide} disabled={saving}>
               Cancel
             </button>
-            <button type="button" className="log-food-submit" onClick={confirmLog} disabled={saving || (estimating && estimate === null)}>
+            <button type="button" className="log-food-submit" onClick={confirmLog} disabled={saving || remainingBlocked || (estimating && estimate === null)}>
               {saving ? 'Logging…' : `Log to ${slot}`}
             </button>
           </div>
