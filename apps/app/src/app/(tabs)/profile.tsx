@@ -159,7 +159,7 @@ export default function ProfileScreen() {
   const retry = () => { setLoadError(null); setAttempt((n) => n + 1); };
 
   return (
-    <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-6">
+    <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-6" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Text accessibilityRole="header" className="text-xl font-bold text-fork-text">Profile</Text>
       {me ? <Text className="mb-4 text-base text-fork-muted">{me.username}</Text> : <View className="mb-4" />}
       {me ? <Settings me={me} /> : loadError ? (
