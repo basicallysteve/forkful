@@ -37,12 +37,12 @@ export default async function RootLayout({
   children: React.ReactNode
 }) {
   // getSessionUser (not auth()) so a signed-in user without an Invite gets the signed-out nav (ADR-0032).
-  const session = await getSessionUser()
+  // Decided here, on the server, and handed down as a prop (no client-side flag fetch). The two reads
+  // are independent, so they run together instead of one round trip after the other (#625).
+  const [session, inviteOnly] = await Promise.all([getSessionUser(), isInviteOnly()])
   const isLoggedIn = !!session
   const username = session?.username ?? null
   const avatarUrl = session?.avatarUrl ?? null
-  // Decided here, on the server, and handed down as a prop (no client-side flag fetch).
-  const inviteOnly = await isInviteOnly()
 
   return (
     <html lang="en" suppressHydrationWarning>

@@ -10,10 +10,9 @@ export default async function HomePage() {
   if (session?.needsOnboarding) redirect('/welcome')
 
   if (session) {
-    const [recipes, expiringItems] = await Promise.all([
-      getSavedRecipes(session.userId, 3),
-      getExpiringPantryItems(session.userId),
-    ])
+    // Not awaited: Home streams these in behind Suspense so the heading (the LCP element) isn't held back (#625).
+    const recipes = getSavedRecipes(session.userId, 3)
+    const expiringItems = getExpiringPantryItems(session.userId)
     return (
       <Home
         isAuthenticated
@@ -24,6 +23,5 @@ export default async function HomePage() {
     )
   }
 
-  const recipes = await getTopRecipes(3)
-  return <Home isAuthenticated={false} recipes={recipes} />
+  return <Home isAuthenticated={false} recipes={getTopRecipes(3)} />
 }

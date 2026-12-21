@@ -308,3 +308,8 @@
   color: var(--text-color-secondary);
   margin: 0;
 }
+
+// Reserves the recipe cards' space while the data streams in, so the late section doesn't shift the page (#625).
+.dataFallback {
+  min-height: 16rem;
+}

@@ -1,3 +1,4 @@
+import { Suspense, use, type ReactNode } from 'react'
 import Link from 'next/link'
 import SignupCta from '@/components/SignupCta/SignupCta'
 import RecipeCard from '@/components/RecipeCard/RecipeCard'
@@ -5,11 +6,26 @@ import type { Recipe } from '@forkful/core/types/Recipe'
 import type { PantryItem } from '@forkful/core/types/PantryItem'
 import styles from './Home.module.scss'
 
+// The data props may be promises so the page can stream: the LCP element (hero or heading) renders
+// at once and only the data sections wait inside Suspense (#625).
 interface HomeProps {
   isAuthenticated: boolean
   username?: string
-  recipes: Recipe[]
-  expiringItems?: PantryItem[]
+  recipes: Recipe[] | Promise<Recipe[]>
+  expiringItems?: PantryItem[] | Promise<PantryItem[]>
+}
+
+function Resolved<T>({ value, children }: { value: Promise<T>; children: (resolved: T) => ReactNode }) {
+  return <>{children(use(value))}</>
+}
+
+function Streamed<T>({ value, children }: { value: T | Promise<T>; children: (resolved: T) => ReactNode }) {
+  if (!(value instanceof Promise)) return <>{children(value)}</>
+  return (
+    <Suspense fallback={<div className={styles.dataFallback} aria-busy="true" />}>
+      <Resolved value={value}>{children}</Resolved>
+    </Suspense>
+  )
 }
 
 function formatExpiry(date: Date | null): string {
@@ -137,18 +153,20 @@ export default function Home({ isAuthenticated, username, recipes, expiringItems
         <FeatureCallouts />
         <section className={styles.publicRecipes}>
           <h2 className={styles.sectionTitle}>Popular recipes</h2>
-          {recipes.length === 0 ? (
-            <p className={styles.emptyText}>No recipes available yet.</p>
-          ) : (
-            <div className={styles.recipeCards} data-count={recipes.length}>
-              {recipes.map((recipe, index) => (
-                <div key={recipe.id} className={styles.recipeCardWrapper}>
-                  {index === 0 && <span className={styles.topBadge}><i className="pi pi-sparkles" /> Most popular</span>}
-                  <RecipeCard recipe={recipe} />
-                </div>
-              ))}
-            </div>
-          )}
+          <Streamed value={recipes}>
+            {(list) => list.length === 0 ? (
+              <p className={styles.emptyText}>No recipes available yet.</p>
+            ) : (
+              <div className={styles.recipeCards} data-count={list.length}>
+                {list.map((recipe, index) => (
+                  <div key={recipe.id} className={styles.recipeCardWrapper}>
+                    {index === 0 && <span className={styles.topBadge}><i className="pi pi-sparkles" /> Most popular</span>}
+                    <RecipeCard recipe={recipe} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </Streamed>
           <Link href="/recipes" className="ghost-button">Browse all recipes</Link>
         </section>
       </div>
@@ -161,20 +179,22 @@ export default function Home({ isAuthenticated, username, recipes, expiringItems
 
       <section className={styles.dashboardRecipes}>
         <h2 className={styles.sectionTitle}>Recently saved recipes</h2>
-        {recipes.length === 0 ? (
-          <p className={styles.emptyText}>No saved recipes yet. <Link href="/recipes">Browse recipes</Link> and save the ones you love!</p>
-        ) : (
-          <div className={styles.recipeCards}>
-            {recipes.map((recipe) => (
-              <RecipeCard key={recipe.id} recipe={recipe} />
-            ))}
-          </div>
-        )}
+        <Streamed value={recipes}>
+          {(list) => list.length === 0 ? (
+            <p className={styles.emptyText}>No saved recipes yet. <Link href="/recipes">Browse recipes</Link> and save the ones you love!</p>
+          ) : (
+            <div className={styles.recipeCards}>
+              {list.map((recipe) => (
+                <RecipeCard key={recipe.id} recipe={recipe} />
+              ))}
+            </div>
+          )}
+        </Streamed>
         <Link href="/recipes" className="ghost-button">Browse all recipes</Link>
       </section>
 
       <div className={styles.widgetGrid}>
-        <PantryWidget items={expiringItems} />
+        <Streamed value={expiringItems}>{(items) => <PantryWidget items={items} />}</Streamed>
         <FoodLogWidget />
         <ValueSavedWidget />
       </div>
