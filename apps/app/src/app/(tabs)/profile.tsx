@@ -9,6 +9,7 @@ import { useOnline } from '@/lib/online';
 import { useAutoSave } from '@/lib/useAutoSave';
 import { useThemeColors } from '@/theme/ThemeProvider';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
+import { PasswordSection } from '@/components/PasswordSection';
 
 type SaveState = { saved: boolean; error: string | null };
 
@@ -164,6 +165,7 @@ export default function ProfileScreen() {
       {me ? <Settings me={me} /> : loadError ? (
         <LoadFailure title="Couldn't load your profile" message={loadError} onRetry={retry} />
       ) : <ActivityIndicator className="mb-4" />}
+      {me ? <PasswordSection me={me} /> : null}
       <Section title="Account" state={{ saved: false, error: closeError }}>
         <Pressable
           accessibilityRole="button"
