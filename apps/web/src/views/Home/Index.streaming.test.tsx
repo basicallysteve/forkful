@@ -40,7 +40,7 @@ describe('Home streams its data sections (#625)', () => {
   it('signed in: shows the heading while the data is pending, then recipes and pantry', async () => {
     const recipes = deferred<Recipe[]>()
     const items = deferred<PantryItem[]>()
-    render(<Home isAuthenticated username="steve" recipes={recipes.promise} expiringItems={items.promise} />)
+    await act(async () => { render(<Home isAuthenticated username="steve" recipes={recipes.promise} expiringItems={items.promise} />) })
 
     expect(screen.getByText('Welcome back, steve!')).toBeInTheDocument()
     expect(screen.queryByText('Chocolate Milk')).not.toBeInTheDocument()
