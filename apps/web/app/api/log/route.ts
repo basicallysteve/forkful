@@ -3,17 +3,22 @@ import { createFoodLogEntry, createPreparedMealLogEntry, getDailyLog } from '@/l
 import { getSessionUser } from '@/lib/auth'
 import { taskRunner } from '@/lib/TaskRunner'
 import { isPositiveInteger } from '@forkful/core/utils/number'
+import { isValidRemainingAmount } from '@forkful/core/utils/pantryRemaining'
 import { logInfo } from '@/lib/logger'
 import { errorResponse, readJson } from '@/lib/http/errors'
 import { isValidLogDate } from '@forkful/core/utils/dateHelpers'
 import { parseEstimatedMacros } from '@forkful/core/utils/estimatedMacros'
 import type { Macros } from '@forkful/core/types/FoodLogEntry'
 
+// numeric(10, 2) holds at most 99,999,999.99; anything larger cannot be a pantry size.
+const MAX_REMAINING = 99_999_999.99
+
 type CreateBody = {
   sourceType?: 'food' | 'product' | 'prepared_meal'
   foodId?: number
   productId?: number
   pantryItemId?: number
+  pantryRemainingAmount?: unknown
   amount?: number
   unit?: string
   logDate?: string
@@ -73,6 +78,13 @@ export async function POST(request: Request) {
   if (body.pantryItemId != null && !isPositiveInteger(body.pantryItemId)) {
     return NextResponse.json({ error: 'pantryItemId must be a positive integer' }, { status: 400 })
   }
+  // Optional "I still have some left" amount for an over-amount log: a finite number between 0 and the item's
+  // size (the item's size is checked in the transaction). Needs a pantry item to apply to.
+  const hasRemaining = body.pantryRemainingAmount != null
+  if (hasRemaining && (body.pantryItemId == null || !isValidRemainingAmount(body.pantryRemainingAmount, MAX_REMAINING))) {
+    return NextResponse.json({ error: 'pantryRemainingAmount must be a number from 0 up to the pantry item size, and needs a pantryItemId' }, { status: 400 })
+  }
+  const pantryRemainingAmount = hasRemaining ? (body.pantryRemainingAmount as number) : undefined
   if (typeof body.amount !== 'number' || !Number.isFinite(body.amount) || body.amount <= 0) {
     return NextResponse.json({ error: 'amount must be a positive number' }, { status: 400 })
   }
@@ -111,6 +123,7 @@ export async function POST(request: Request) {
       unit: body.unit!.trim(),
       logDate: body.logDate!,
       mealSlot,
+      pantryRemainingAmount,
       estimatedMacros,
     }) : createFoodLogEntry({
       userId: user.userId,
@@ -121,6 +134,7 @@ export async function POST(request: Request) {
       logDate: body.logDate!,
       mealSlot,
       pantryItemId: body.pantryItemId ?? undefined,
+      pantryRemainingAmount,
       estimatedMacros,
     }), 'foodLog.create')
     // Example: constant message, IDs as attributes, no personal data.

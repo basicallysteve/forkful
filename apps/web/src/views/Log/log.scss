@@ -672,6 +672,64 @@
     font-size: 14px;
   }
 
+  // Over-amount prompt (#565): used it all up, or how much is still left. Same warning edge as .log-food-warning.
+  .log-food-overdraw {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 0;
+    border-left: 3px solid var(--fork-warning);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--fork-warning) 12%, transparent);
+    color: var(--fork-text);
+    font-size: 14px;
+  }
+
+  .log-food-overdraw-title {
+    float: left;
+    width: 100%;
+    padding: 0;
+    font-weight: 600;
+  }
+
+  .log-food-overdraw-option {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    clear: both;
+
+    input[type='radio'] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--fork-accent);
+    }
+  }
+
+  .log-food-overdraw-input {
+    width: 96px;
+    min-width: 0;
+    padding: 4px 8px;
+    border: 1px solid var(--fork-border);
+    border-radius: 6px;
+    background: var(--fork-surface);
+    color: var(--fork-text);
+    font: inherit;
+
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+
+  .log-food-overdraw-error {
+    margin: 0;
+    color: var(--fork-danger-text);
+  }
+
   // Estimate nutrition (ADR-0025 amendment): the entry's own macros, typed when they cannot be computed.
   .log-food-estimate-button {
     align-self: flex-start;

@@ -15,6 +15,7 @@ import { buildWordAndCondition, buildRelevanceOrderBy } from '@/lib/foods'
 import { allowedUnitsForFood } from '@forkful/core/utils/unitConversion'
 import { convertFoodAmount, unitsForPantryItem } from '@forkful/core/utils/convertFoodAmount'
 import { macrosFor } from '@forkful/core/utils/foodNutrition'
+import { isValidRemainingAmount } from '@forkful/core/utils/pantryRemaining'
 import { planPantryChange, planPantryRestore, roundedMacrosFor } from '@forkful/core/utils/logEntryEdit'
 import { ZERO_MACROS, sumMacros } from '@forkful/core/utils/macros'
 import { round2 } from '@forkful/core/utils/number'
@@ -78,8 +79,23 @@ export type CreateFoodLogEntryData = {
   // Optional Pantry Item to take from (D2/D11, ADR-0025 amendment). The converted amount is deducted in
   // the same transaction as the insert; the amount really taken is stored on the entry so deleting it can give it back.
   pantryItemId?: number
+  // The user's answer to the over-amount prompt (#565): what is still left in the Pantry Item, in its unit.
+  // Only for a log that takes more than the item holds; omitted means they used it all up (floor at 0).
+  pantryRemainingAmount?: number
   // Estimated Nutrition typed for this entry only (D7/D9); valid only when the macros cannot be computed.
   estimatedMacros?: Macros
+}
+
+/**
+ * The stock a Pantry Item is set to after a log: the stated remaining amount (validated against what the item
+ * holds and that the log really is over it), or null to deduct as usual and floor at 0.
+ */
+function statedRemaining(remaining: number | undefined, current: number, taken: number, fillLevel: unknown): number | null {
+  if (remaining === undefined) return null
+  if (fillLevel != null) throw new DomainError('invalid', 'A level item has no amount to set', { message: 'Remaining amount not allowed' })
+  if (!(taken > current)) throw new DomainError('invalid', 'The amount left only applies when you log more than the pantry has', { message: 'Remaining amount not allowed' })
+  if (!isValidRemainingAmount(remaining, current)) throw new DomainError('invalid', 'The amount left must be from 0 up to what the pantry item holds', { message: 'Remaining amount out of range' })
+  return round2(remaining)
 }
 
 export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<FoodLogEntry & { clearedPantryItems: ClearedPantryItem[]; levelChanges: FillLevelChange[] }> {
@@ -144,10 +160,12 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
         : null
       if (converted === null) throw new DomainError('invalid', "That unit cannot be converted to the pantry item's unit", { message: 'Unit not convertible to pantry item' })
       const before = await readFillLevelItems(tx, data.userId, [item.id])
-      // Atomic floor at 0: a short pantry is allowed and is not recorded (ADR-0025 amendment).
+      const stated = statedRemaining(data.pantryRemainingAmount, Number(item.currentSizeAmount), converted, item.fillLevel)
+      // Atomic floor at 0 when the user said they used it all up; a stated remaining amount sets the stock and
+      // the entry keeps the real difference (ADR-0025 amendment, #565).
       const [after] = await tx
         .update(pantryItems)
-        .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(Math.round(converted * 1e6) / 1e6)})` })
+        .set({ currentSizeAmount: stated !== null ? String(stated) : sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(Math.round(converted * 1e6) / 1e6)})` })
         .where(eq(pantryItems.id, item.id))
         .returning({ current: pantryItems.currentSizeAmount })
       deducted = round2(Number(item.currentSizeAmount) - Number(after.current))
@@ -194,6 +212,8 @@ export type CreatePreparedMealLogEntryData = {
   unit: string
   logDate: string
   mealSlot: string
+  // Servings still left when more than the meal holds was logged (#565); omitted means used up.
+  pantryRemainingAmount?: number
   // Estimated Nutrition for the whole amount logged; valid only for a Recipe that is not Nutrition Complete.
   estimatedMacros?: Macros
 }
@@ -229,9 +249,10 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
     if (data.estimatedMacros && recipeTotal.nutritionComplete) throw new DomainError('invalid', 'Its nutrition is already computed, so it cannot be estimated', { message: 'Estimate not allowed' })
     const macros = data.estimatedMacros ?? preparedMealServingMacros(recipeTotal.total, Number(item.originalSizeAmount), data.amount)
 
+    const stated = statedRemaining(data.pantryRemainingAmount, Number(item.currentSizeAmount), data.amount, item.fillLevel)
     const [after] = await tx
       .update(pantryItems)
-      .set({ currentSizeAmount: sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(data.amount)})` })
+      .set({ currentSizeAmount: stated !== null ? String(stated) : sql`GREATEST(0, ${pantryItems.currentSizeAmount} - ${String(data.amount)})` })
       .where(eq(pantryItems.id, item.id))
       .returning({ current: pantryItems.currentSizeAmount })
     clearedPantryItems = await clearUsedUpPantryItems(tx, data.userId, [item.id])
