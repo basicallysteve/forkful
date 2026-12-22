@@ -28,22 +28,22 @@ beforeEach(() => {
 });
 
 describe('ProfileAvatar', () => {
-  it('shows the initial of the username until an image is set', () => {
-    render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
+  it('shows the initial of the username until an image is set', async () => {
+    await render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
     expect(screen.getByText('M')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Change profile photo' })).toBeTruthy();
   });
 
-  it('shows the image when avatarUrl is set', () => {
-    render(<ProfileAvatar userId="7" username="maya" avatarUrl="https://blob.test/a.png" />);
+  it('shows the image when avatarUrl is set', async () => {
+    await render(<ProfileAvatar userId="7" username="maya" avatarUrl="https://blob.test/a.png" />);
     expect(screen.queryByText('M')).toBeNull();
     expect(screen.getByLabelText('Profile photo of maya')).toBeTruthy();
   });
 
   it('a cancelled picker changes nothing: no upload, no error, still the initial', async () => {
     launch.mockResolvedValue({ canceled: true, assets: null });
-    render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Change profile photo' }));
+    await render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Change profile photo' }));
     await waitFor(() => expect(launch).toHaveBeenCalled());
     expect(uploads()).toHaveLength(0);
     expect(alertSpy).not.toHaveBeenCalled();
@@ -54,8 +54,9 @@ describe('ProfileAvatar', () => {
     launch.mockResolvedValue(picked);
     let finish: (r: unknown) => void = () => undefined;
     fetchMock.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
-    render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Change profile photo' }));
+    await render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
+    // Not awaited: the press handler stays pending until the upload finishes, which this test controls.
+    void fireEvent.press(screen.getByRole('button', { name: 'Change profile photo' }));
     expect(await screen.findByLabelText('Uploading profile photo')).toBeTruthy();
     const [url, init] = uploads()[0];
     expect(url).toBe('/api/users/7/avatar');
@@ -68,8 +69,8 @@ describe('ProfileAvatar', () => {
   it('shows the server message in an alert when the upload fails and keeps the old avatar', async () => {
     launch.mockResolvedValue(picked);
     fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: 'File must be under 2MB' }) });
-    render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Change profile photo' }));
+    await render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Change profile photo' }));
     await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("Couldn't update your photo", 'File must be under 2MB'));
     expect(screen.getByText('M')).toBeTruthy();
   });

@@ -39,7 +39,7 @@ function pngRequest(id: string) {
   }) as typeof file.slice
   const formData = new FormData()
   formData.append('file', file)
-  const request = Object.assign(new Request(`http://localhost/api/users/${id}/avatar`, { method: 'POST' }), { formData: async () => formData })
+  const request = Object.assign(new Request(`http://localhost/api/users/${id}/avatar`, { method: 'POST', headers: { authorization: 'Bearer abc.def.ghi' } }), { formData: async () => formData })
   return { request, params: Promise.resolve({ id }) }
 }
 
@@ -76,7 +76,7 @@ describe('avatar route with a bearer Access Token', () => {
   })
 
   it('removes the avatar for the token user without setting a session cookie', async () => {
-    const res = await DELETE(new Request('http://localhost/api/users/7/avatar', { method: 'DELETE' }), { params: Promise.resolve({ id: '7' }) })
+    const res = await DELETE(new Request('http://localhost/api/users/7/avatar', { method: 'DELETE', headers: { authorization: 'Bearer abc.def.ghi' } }), { params: Promise.resolve({ id: '7' }) })
     expect(res.status).toBe(200)
     expect(deleteUserAvatar).toHaveBeenCalledWith(7, null)
     expect(cookieSet).not.toHaveBeenCalled()
