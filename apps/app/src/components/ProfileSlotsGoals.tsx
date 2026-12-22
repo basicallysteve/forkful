@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { apiUpdateMealSlots, apiUpdateNutritionGoal } from '@forkful/core/lib/api/users';
 import { errorMessageFor } from '@forkful/core/lib/api/errors';
@@ -33,12 +33,14 @@ function IconButton({ label, text, disabled, onPress }: { label: string; text: s
       onPress={onPress}
       className={`h-[44px] w-[44px] items-center justify-center ${disabled ? 'opacity-40' : ''}`}
     >
-      <Text className="text-lg text-fork-text">{text}</Text>
+      <Text accessibilityElementsHidden importantForAccessibility="no" className="text-lg text-fork-text">{text}</Text>
     </Pressable>
   );
 }
 
-const inputClass = 'rounded border border-fork-border bg-fork-bg p-3 text-base text-fork-text';
+// Horizontal padding plus a minimum height (as the Pantry search box): fixed vertical padding clipped placeholders at large text sizes.
+const inputClass = 'rounded border border-fork-border bg-fork-bg px-3 text-base text-fork-text';
+const INPUT_HEIGHT = { minHeight: 44 };
 
 /** Meal Slots: add, reorder (up/down) and remove. Every change saves at once, like the neighbouring cards. */
 export function MealSlotsCard({ userId, initial }: { userId: string; initial: string[] }) {
@@ -47,8 +49,21 @@ export function MealSlotsCard({ userId, initial }: { userId: string; initial: st
   const slots = useAutoSave(initial, (names) => apiUpdateMealSlots(userId, names).then(() => undefined));
   const [name, setName] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
+  const attempted = useRef<string | null>(null);
   const list = slots.value;
   const last = list.length <= 1;
+
+  // A rejected add puts the typed name back so it isn't lost; the field clears at once on a good one.
+  useEffect(() => {
+    if (slots.error && attempted.current) {
+      const restore = attempted.current;
+      attempted.current = null;
+      setName((current) => current || restore);
+    }
+  }, [slots.error]);
+  useEffect(() => {
+    if (slots.saved) attempted.current = null;
+  }, [slots.saved]);
 
   const add = () => {
     const trimmed = name.trim();
@@ -58,6 +73,7 @@ export function MealSlotsCard({ userId, initial }: { userId: string; initial: st
       return;
     }
     setLocalError(null);
+    attempted.current = trimmed;
     setName('');
     slots.change([...list, trimmed]);
   };
@@ -65,6 +81,7 @@ export function MealSlotsCard({ userId, initial }: { userId: string; initial: st
     const next = [...list];
     next.splice(to, 0, ...next.splice(from, 1));
     setLocalError(null);
+    attempted.current = null;
     slots.change(next);
   };
 
@@ -75,6 +92,8 @@ export function MealSlotsCard({ userId, initial }: { userId: string; initial: st
         <TextInput
           accessibilityLabel="New meal slot name"
           className={`${inputClass} flex-1`}
+          maxLength={50}
+          style={INPUT_HEIGHT}
           onChangeText={(t) => { setName(t); setLocalError(null); }}
           onSubmitEditing={add}
           placeholder="Add a meal slot…"
@@ -98,7 +117,7 @@ export function MealSlotsCard({ userId, initial }: { userId: string; initial: st
           <Text testID="meal-slot-name" className="flex-1 text-base text-fork-text">{slot}</Text>
           <IconButton label={`Move ${slot} up`} text="↑" disabled={!online || i === 0} onPress={() => move(i, i - 1)} />
           <IconButton label={`Move ${slot} down`} text="↓" disabled={!online || i === list.length - 1} onPress={() => move(i, i + 1)} />
-          <IconButton label={`Remove ${slot}`} text="✕" disabled={!online || last} onPress={() => slots.change(list.filter((s) => s !== slot))} />
+          <IconButton label={`Remove ${slot}`} text="✕" disabled={!online || last} onPress={() => { attempted.current = null; slots.change(list.filter((s) => s !== slot)); }} />
         </View>
       ))}
       {last ? <Text className="mt-2 text-sm text-fork-muted">You need at least one meal slot.</Text> : null}
@@ -133,8 +152,8 @@ export function NutritionGoalsCard({ userId, initial }: { userId: string; initia
     for (const { key, label } of GOAL_FIELDS) {
       const raw = form[key].trim();
       const n = raw === '' ? null : Number(raw);
-      if (n !== null && Number.isNaN(n)) {
-        setError(`${label.replace('Daily ', '')} must be a number, or blank for no goal.`);
+      if (n !== null && !Number.isFinite(n)) {
+        setError(`${label} must be a number, or blank for no goal.`);
         return;
       }
       goal[key] = n;
@@ -160,6 +179,7 @@ export function NutritionGoalsCard({ userId, initial }: { userId: string; initia
           <TextInput
             accessibilityLabel={`${label} (${unit})`}
             className={inputClass}
+            style={INPUT_HEIGHT}
             keyboardType="decimal-pad"
             onChangeText={(t) => edit(key, t)}
             placeholder="No goal"
