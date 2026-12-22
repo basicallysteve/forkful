@@ -9,6 +9,7 @@ import { useOnline } from '@/lib/online';
 import { useAutoSave } from '@/lib/useAutoSave';
 import { useThemeColors } from '@/theme/ThemeProvider';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { PasswordSection } from '@/components/PasswordSection';
 
 type SaveState = { saved: boolean; error: string | null };
@@ -161,6 +162,7 @@ export default function ProfileScreen() {
   return (
     <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-6" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Text accessibilityRole="header" className="text-xl font-bold text-fork-text">Profile</Text>
+      {me ? <ProfileAvatar userId={me.id} username={me.username} avatarUrl={me.avatarUrl} /> : null}
       {me ? <Text className="mb-4 text-base text-fork-muted">{me.username}</Text> : <View className="mb-4" />}
       {me ? <Settings me={me} /> : loadError ? (
         <LoadFailure title="Couldn't load your profile" message={loadError} onRetry={retry} />

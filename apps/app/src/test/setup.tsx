@@ -34,3 +34,7 @@ jest.mock('@expo/ui', () => {
 // Screens refetch when their tab regains focus, which needs a navigator. Most tests render a screen alone, so the
 // hook is a no-op there; `refetchOnFocus.test.tsx` unmocks it.
 jest.mock('@/lib/refetchOnFocus', () => ({ useRefetchOnFocus: () => {} }));
+
+// expo-image-picker pulls in native modules that break other screens' renders in Jest. Screens that open the
+// photo library (Profile) never reach it in tests unless a test mocks it itself.
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
