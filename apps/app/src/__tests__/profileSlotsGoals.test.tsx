@@ -1,11 +1,20 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import NetInfo from '@react-native-community/netinfo';
+import { act } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
+
+import { OnlineProvider } from '@/lib/online';
 
 import ProfileScreen from '../app/(tabs)/profile';
 
 jest.mock('@/lib/auth', () => ({
   API_URL: 'https://eatforkful.test',
   useAuth: () => ({ signOut: jest.fn() }),
+}));
+
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: { addEventListener: jest.fn(), configure: jest.fn() },
 }));
 
 const fetchMock = jest.fn();
@@ -121,6 +130,51 @@ describe('meal slots card', () => {
   });
 });
 
+describe('meal slots card, failure and edge cases', () => {
+  it('limits the new slot name to 50 characters, the server limit', async () => {
+    await render(<ProfileScreen />);
+    expect((await screen.findByLabelText('New meal slot name')).props.maxLength).toBe(50);
+  });
+
+  it('keeps the typed name when adding fails, and clears it on success only', async () => {
+    patchReply = () => ({ status: 400, body: { error: 'You can have at most 20 meal slots' } });
+    await render(<ProfileScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('New meal slot name'), 'Snack');
+    await fireEvent.press(screen.getByRole('button', { name: 'Add meal slot' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('You can have at most 20 meal slots');
+    expect(screen.getByLabelText('New meal slot name').props.value).toBe('Snack');
+  });
+
+  it('hides the arrow and cross glyphs from accessibility, leaving the labelled buttons', async () => {
+    await render(<ProfileScreen />);
+    await screen.findByText('Breakfast');
+    expect(screen.queryByText('✕')).toBeNull();
+    expect(screen.queryByText('↑')).toBeNull();
+    expect(screen.queryByText('↓')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove Lunch' })).toBeTruthy();
+  });
+
+  it('rolls the list back when a reorder fails', async () => {
+    patchReply = () => ({ status: 500, body: { error: 'Server error' } });
+    await render(<ProfileScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Move Breakfast down' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getAllByTestId('meal-slot-name').map((n) => n.props.children)).toEqual(['Breakfast', 'Lunch', 'Dinner']);
+  });
+
+  it('applies rapid reorder taps in order and ends on the last order', async () => {
+    await render(<ProfileScreen />);
+    const down = await screen.findByRole('button', { name: 'Move Breakfast down' });
+    await fireEvent.press(down);
+    await fireEvent.press(screen.getByRole('button', { name: 'Move Breakfast down' }));
+    await waitFor(() => {
+      const sent = patches('mealSlots');
+      expect(sent[sent.length - 1].mealSlots).toEqual(['Lunch', 'Dinner', 'Breakfast']);
+    });
+    expect(screen.getAllByTestId('meal-slot-name').map((n) => n.props.children)).toEqual(['Lunch', 'Dinner', 'Breakfast']);
+  });
+});
+
 describe('nutrition goals card', () => {
   it('shows the saved goal with blanks for unset fields', async () => {
     await render(<ProfileScreen />);
@@ -158,6 +212,33 @@ describe('nutrition goals card', () => {
     await fireEvent.changeText(await screen.findByLabelText('Fat (g)'), 'abc');
     await fireEvent.press(screen.getByRole('button', { name: 'Save Nutrition Goal' }));
     expect(await screen.findByText('Fat must be a number, or blank for no goal.')).toBeTruthy();
+    expect(patches('nutritionGoal')).toEqual([]);
+  });
+
+  it('names the field in full when it is not a number', async () => {
+    await render(<ProfileScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Daily calories (kcal)'), 'abc');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Nutrition Goal' }));
+    expect(await screen.findByText('Daily calories must be a number, or blank for no goal.')).toBeTruthy();
+  });
+
+  it.each(['9'.repeat(400), 'Infinity'])('does not send a value that is not finite (%#)', async (huge) => {
+    await render(<ProfileScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Daily calories (kcal)'), huge);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Nutrition Goal' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Daily calories must be a number, or blank for no goal.');
+    expect(patches('nutritionGoal')).toEqual([]);
+    expect(screen.queryByText('Saved ✓')).toBeNull();
+  });
+
+  it('disables Save Nutrition Goal while offline', async () => {
+    let emit: (s: { isConnected: boolean; isInternetReachable: boolean }) => void = () => {};
+    (NetInfo.addEventListener as jest.Mock).mockImplementation((l: typeof emit) => { emit = (s) => act(() => l(s)); return jest.fn(); });
+    await render(<OnlineProvider><ProfileScreen /></OnlineProvider>);
+    expect(await screen.findByRole('button', { name: 'Save Nutrition Goal' })).toBeEnabled();
+    await emit({ isConnected: false, isInternetReachable: false });
+    expect(screen.getByRole('button', { name: 'Save Nutrition Goal' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Nutrition Goal' }));
     expect(patches('nutritionGoal')).toEqual([]);
   });
 });
