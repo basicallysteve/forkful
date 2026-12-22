@@ -10,6 +10,7 @@ import { useAutoSave } from '@/lib/useAutoSave';
 import { useThemeColors } from '@/theme/ThemeProvider';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
+import { MealSlotsCard, NutritionGoalsCard } from '@/components/ProfileSlotsGoals';
 import { PasswordSection } from '@/components/PasswordSection';
 
 type SaveState = { saved: boolean; error: string | null };
@@ -136,6 +137,8 @@ function Settings({ me }: { me: MeProfile }) {
           onChange={shopping.change}
         />
       </Section>
+      <MealSlotsCard userId={me.id} initial={me.mealSlots ?? []} />
+      <NutritionGoalsCard userId={me.id} initial={me.nutritionGoal} />
     </>
   );
 }
