@@ -179,6 +179,7 @@ export function NutritionGoalsCard({ userId, initial }: { userId: string; initia
           <TextInput
             accessibilityLabel={`${label} (${unit})`}
             className={inputClass}
+            maxLength={7}
             style={INPUT_HEIGHT}
             keyboardType="decimal-pad"
             onChangeText={(t) => edit(key, t)}
