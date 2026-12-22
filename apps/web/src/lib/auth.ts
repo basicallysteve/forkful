@@ -4,6 +4,7 @@ import { headers } from 'next/headers'
 import { auth } from '@/auth'
 import { hasAccess } from '@/lib/access'
 import { verifyAccessToken } from '@/lib/accessTokens'
+import { parseBearer } from '@/lib/bearer'
 
 export type SessionUser = {
   userId: number
@@ -19,9 +20,7 @@ export { isAdmin } from '@/lib/access'
 /** The token from an `Authorization: Bearer <token>` header, or null when there is none. */
 async function readBearerToken(): Promise<string | null> {
   try {
-    const value = (await headers()).get('authorization')
-    const match = value?.match(/^Bearer +(\S+)$/i)
-    return match ? match[1] : null
+    return parseBearer((await headers()).get('authorization'))
   } catch {
     // Outside a request scope (tests, scripts) there are no headers: fall back to the cookie.
     return null

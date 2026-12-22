@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { errorMessageFor } from '@forkful/core/lib/api/errors';
@@ -12,6 +12,12 @@ const EXT_BY_TYPE: Record<string, string> = { 'image/png': 'png', 'image/webp': 
 export function ProfileAvatar({ userId, username, avatarUrl }: Props) {
   const [url, setUrl] = useState(avatarUrl ?? null);
   const [uploading, setUploading] = useState(false);
+  const uploadingRef = useRef(false);
+
+  // Follow a later prop change (e.g. a profile refetch), but never replace the avatar mid-upload.
+  useEffect(() => {
+    if (!uploadingRef.current) setUrl(avatarUrl ?? null);
+  }, [avatarUrl]);
 
   const change = async () => {
     if (uploading) return;
@@ -20,6 +26,7 @@ export function ProfileAvatar({ userId, username, avatarUrl }: Props) {
     const asset = result.canceled ? null : result.assets?.[0];
     if (!asset) return;
     const type = asset.mimeType ?? 'image/jpeg';
+    uploadingRef.current = true;
     setUploading(true);
     try {
       const { url: next } = await apiUploadAvatar(userId, { uri: asset.uri, name: asset.fileName ?? `avatar.${EXT_BY_TYPE[type] ?? 'jpg'}`, type });
@@ -27,6 +34,7 @@ export function ProfileAvatar({ userId, username, avatarUrl }: Props) {
     } catch (err) {
       Alert.alert("Couldn't update your photo", errorMessageFor(err, 'Upload failed'));
     } finally {
+      uploadingRef.current = false;
       setUploading(false);
     }
   };
@@ -42,9 +50,9 @@ export function ProfileAvatar({ userId, username, avatarUrl }: Props) {
       >
         {url
           ? <Image accessibilityLabel={`Profile photo of ${username}`} source={{ uri: url }} className="h-24 w-24" />
-          : <Text className="text-4xl font-bold text-fork-on-solid">{username.charAt(0).toUpperCase()}</Text>}
+          : <Text maxFontSizeMultiplier={1} className="text-4xl font-bold text-fork-on-solid">{username.charAt(0).toUpperCase()}</Text>}
         {uploading ? (
-          <View accessibilityLabel="Uploading profile photo" className="absolute inset-0 items-center justify-center bg-fork-bg/70">
+          <View accessible accessibilityLabel="Uploading photo" accessibilityState={{ busy: true }} className="absolute inset-0 items-center justify-center bg-fork-bg/70">
             <ActivityIndicator />
           </View>
         ) : null}
