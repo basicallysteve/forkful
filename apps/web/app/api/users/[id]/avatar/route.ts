@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { getSessionUser } from '@/lib/auth'
 import { getUser, updateUserAvatar, deleteUserAvatar } from '@/lib/users'
 import { taskRunner } from '@/lib/TaskRunner'
+import { parseBearer } from '@/lib/bearer'
 import { encrypt, SESSION_DURATION_MS } from '@/lib/session'
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
@@ -25,6 +26,9 @@ async function validateMagicBytes(file: File): Promise<boolean> {
       buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) return true
   return false
 }
+
+// An App request carries an Access Token (ADR-0040) and has no cookie jar, so there is no session cookie to refresh.
+const usesBearer = (request: Request) => parseBearer(request.headers.get('authorization')) !== null
 
 async function reissueSession(sessionUser: { userId: number; username: string }, avatarUrl: string | null) {
   const secure = process.env.NODE_ENV === 'production'
@@ -73,12 +77,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const blob = await put(`avatars/${targetId}-${Date.now()}.${ext}`, file, { access: 'public', contentType: file.type })
 
   await taskRunner.run(() => updateUserAvatar({ userId: targetId, avatarUrl: blob.url, oldAvatarUrl }), 'user.update-avatar')
-  await reissueSession(sessionUser, blob.url)
+  if (!usesBearer(request)) await reissueSession(sessionUser, blob.url)
 
   return NextResponse.json({ url: blob.url })
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const sessionUser = await getSessionUser()
   if (!sessionUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -92,7 +96,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const oldAvatarUrl = user?.avatarUrl ?? null
 
   await taskRunner.run(() => deleteUserAvatar(targetId, oldAvatarUrl), 'user.delete-avatar')
-  await reissueSession(sessionUser, null)
+  if (!usesBearer(request)) await reissueSession(sessionUser, null)
 
   return NextResponse.json({ ok: true })
 }

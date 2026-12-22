@@ -143,9 +143,12 @@ export async function apiReactivateAccount(username: string, password: string): 
   await ensureOk(res, 'Reactivation failed')
 }
 
-export async function apiUploadAvatar(userId: string | number, file: File): Promise<{ url: string }> {
+/** A picked image in React Native: FormData reads the file from `uri` (there is no File object on native). */
+export type NativeUploadFile = { uri: string; name: string; type: string }
+
+export async function apiUploadAvatar(userId: string | number, file: File | NativeUploadFile): Promise<{ url: string }> {
   const formData = new FormData()
-  formData.append('file', file)
+  formData.append('file', file as Blob)
   const res = await apiFetch(`/api/users/${userId}/avatar`, {
     method: 'POST',
     body: formData,
