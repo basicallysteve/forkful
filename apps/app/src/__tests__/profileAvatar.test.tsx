@@ -57,13 +57,13 @@ describe('ProfileAvatar', () => {
     await render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
     // Not awaited: the press handler stays pending until the upload finishes, which this test controls.
     void fireEvent.press(screen.getByRole('button', { name: 'Change profile photo' }));
-    expect(await screen.findByLabelText('Uploading profile photo')).toBeTruthy();
+    expect(await screen.findByLabelText('Uploading photo')).toBeTruthy();
     const [url, init] = uploads()[0];
     expect(url).toBe('/api/users/7/avatar');
     expect(init.body).toBeInstanceOf(FormData);
     finish({ ok: true, status: 200, json: async () => ({ url: 'https://blob.test/new.jpg' }) });
     expect(await screen.findByLabelText('Profile photo of maya')).toBeTruthy();
-    expect(screen.queryByLabelText('Uploading profile photo')).toBeNull();
+    expect(screen.queryByLabelText('Uploading photo')).toBeNull();
   });
 
   it('shows the server message in an alert when the upload fails and keeps the old avatar', async () => {
