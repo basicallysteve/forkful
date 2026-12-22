@@ -1,6 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import NetInfo from '@react-native-community/netinfo';
-import { act } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 
 import { OnlineProvider } from '@/lib/online';
