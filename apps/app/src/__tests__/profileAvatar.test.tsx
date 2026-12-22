@@ -75,3 +75,40 @@ describe('ProfileAvatar', () => {
     expect(screen.getByText('M')).toBeTruthy();
   });
 });
+
+describe('ProfileAvatar accessibility, prop sync and font scaling', () => {
+  it('labels the button and marks it busy while uploading', async () => {
+    launch.mockResolvedValue(picked);
+    fetchMock.mockImplementation(() => new Promise(() => undefined));
+    await render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
+    void fireEvent.press(screen.getByRole('button', { name: 'Change profile photo' }));
+    const overlay = await screen.findByLabelText('Uploading photo');
+    expect(overlay).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change profile photo' })).toBeBusy();
+  });
+
+  it('follows a later avatarUrl prop change', async () => {
+    const view = await render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
+    await view.rerender(<ProfileAvatar userId="7" username="maya" avatarUrl="https://blob.test/b.png" />);
+    expect(screen.getByLabelText('Profile photo of maya')).toBeTruthy();
+  });
+
+  it('does not clobber an in-flight upload when the prop changes', async () => {
+    launch.mockResolvedValue(picked);
+    let finish: (r: unknown) => void = () => undefined;
+    fetchMock.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const view = await render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
+    void fireEvent.press(screen.getByRole('button', { name: 'Change profile photo' }));
+    await screen.findByLabelText('Uploading photo');
+    await view.rerender(<ProfileAvatar userId="7" username="maya" avatarUrl="https://blob.test/old.png" />);
+    expect(screen.queryByLabelText('Profile photo of maya')).toBeNull();
+    finish({ ok: true, status: 200, json: async () => ({ url: 'https://blob.test/new.jpg' }) });
+    const img = await screen.findByLabelText('Profile photo of maya');
+    expect(img.props.source).toEqual({ uri: 'https://blob.test/new.jpg' });
+  });
+
+  it('caps font scaling on the initial so it stays inside the circle', async () => {
+    await render(<ProfileAvatar userId="7" username="maya" avatarUrl={null} />);
+    expect(screen.getByText('M').props.maxFontSizeMultiplier).toBe(1);
+  });
+});

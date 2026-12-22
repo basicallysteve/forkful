@@ -8,7 +8,8 @@ const cookieSet = vi.fn()
 const put = vi.fn()
 let authorization: string | null = null
 
-vi.mock('@/auth', () => ({ auth: vi.fn().mockResolvedValue(null) }))
+const mockAuth = vi.fn()
+vi.mock('@/auth', () => ({ auth: () => mockAuth() }))
 vi.mock('@/lib/access', () => ({ hasAccess: (id: number) => mockHasAccess(id) }))
 vi.mock('@/lib/accessTokens', () => ({ verifyAccessToken: (t: string) => mockVerify(t) }))
 vi.mock('next/headers', () => ({
@@ -27,7 +28,7 @@ vi.mock('@vercel/blob', () => ({ put: (...args: unknown[]) => put(...args) }))
 import { POST, DELETE } from './route'
 import { updateUserAvatar, deleteUserAvatar } from '@/lib/users'
 
-function pngRequest(id: string) {
+function pngRequest(id: string, header = 'Bearer abc.def.ghi') {
   const bytes = new Uint8Array(100)
   bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
   const file = new File([bytes], 'avatar.png', { type: 'image/png' })
@@ -39,13 +40,14 @@ function pngRequest(id: string) {
   }) as typeof file.slice
   const formData = new FormData()
   formData.append('file', file)
-  const request = Object.assign(new Request(`http://localhost/api/users/${id}/avatar`, { method: 'POST', headers: { authorization: 'Bearer abc.def.ghi' } }), { formData: async () => formData })
+  const request = Object.assign(new Request(`http://localhost/api/users/${id}/avatar`, { method: 'POST', headers: { authorization: header } }), { formData: async () => formData })
   return { request, params: Promise.resolve({ id }) }
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   authorization = 'Bearer abc.def.ghi'
+  mockAuth.mockResolvedValue(null)
   mockVerify.mockResolvedValue({ userId: 7, username: 'sam', avatarUrl: null, needsOnboarding: false })
   mockHasAccess.mockResolvedValue(true)
   put.mockResolvedValue({ url: 'https://blob.test/avatars/7-1.png' })
@@ -80,5 +82,15 @@ describe('avatar route with a bearer Access Token', () => {
     expect(res.status).toBe(200)
     expect(deleteUserAvatar).toHaveBeenCalledWith(7, null)
     expect(cookieSet).not.toHaveBeenCalled()
+  })
+
+  it('treats a malformed Authorization header like auth does (cookie session), so the cookie is still reissued', async () => {
+    authorization = 'Bearer two words'
+    mockAuth.mockResolvedValue({ user: { id: '7', name: 'sam', image: null } })
+    const { request, params } = pngRequest('7', 'Bearer two words')
+    const res = await POST(request, { params })
+    expect(res.status).toBe(200)
+    expect(mockVerify).not.toHaveBeenCalled()
+    expect(cookieSet).toHaveBeenCalledTimes(1)
   })
 })
