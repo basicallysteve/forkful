@@ -185,6 +185,14 @@ describe('nutrition goals card', () => {
     expect(screen.getByText('Leave a field blank for no goal.')).toBeTruthy();
   });
 
+  it('caps every goal field at 7 characters so a long value cannot overflow the box', async () => {
+    await render(<ProfileScreen />);
+    await screen.findByLabelText('Daily calories (kcal)');
+    for (const label of ['Daily calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)', 'Fiber (g)']) {
+      expect(screen.getByLabelText(label)).toHaveProp('maxLength', 7);
+    }
+  });
+
   it('saves numbers, sending blank fields as null', async () => {
     await render(<ProfileScreen />);
     await fireEvent.changeText(await screen.findByLabelText('Protein (g)'), '120.5');
