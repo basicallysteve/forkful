@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, afterEach } from 'vitest'
 import { Pool } from 'pg'
-import { signUp, login, trackLoginAttempt, getUser, updateNutritionGoal, updateMealSlots } from './users'
+import { signUp, login, trackLoginAttempt, getUser, updateNutritionGoal, updateMealSlots, updateUserPassword } from './users'
 import { defaultMealSlots } from '@/constants/userPreferences'
 
 const connectionString = process.env.DATABASE_URL || `postgresql://${process.env.DATABASE_USER}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`
@@ -188,6 +188,20 @@ describe('users integration tests', () => {
         await signUp(user)
         const loggedIn = await login({ username: 'itestlogin', password: 'password123', ipAddress: '127.0.0.1' })
         expect(loggedIn.username).toBe('itestlogin')
+    })
+
+    it('should change the password when the new one is strong, and log in with it', async () => {
+        const created = await signUp({
+            username: 'itestpwchange',
+            email: 'itestpwchange@gmail.com',
+            password: 'password123',
+            cuisinePreferences: [],
+            dietaryRestrictions: [],
+        })
+        await updateUserPassword({ userId: Number(created.id), currentPassword: 'password123', newPassword: 'Str0ng-new-pass!' })
+        const loggedIn = await login({ username: 'itestpwchange', password: 'Str0ng-new-pass!', ipAddress: '127.0.0.1' })
+        expect(loggedIn.username).toBe('itestpwchange')
+        await expect(login({ username: 'itestpwchange', password: 'password123', ipAddress: '127.0.0.1' })).rejects.toThrow('Invalid username or password')
     })
 
     it('should reject login for non-existent user', async () => {
