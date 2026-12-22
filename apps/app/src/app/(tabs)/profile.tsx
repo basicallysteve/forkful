@@ -10,6 +10,7 @@ import { useAutoSave } from '@/lib/useAutoSave';
 import { useThemeColors } from '@/theme/ThemeProvider';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { MealSlotsCard, NutritionGoalsCard } from '@/components/ProfileSlotsGoals';
+import { PasswordSection } from '@/components/PasswordSection';
 
 type SaveState = { saved: boolean; error: string | null };
 
@@ -161,12 +162,13 @@ export default function ProfileScreen() {
   const retry = () => { setLoadError(null); setAttempt((n) => n + 1); };
 
   return (
-    <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-6">
+    <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-6" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Text accessibilityRole="header" className="text-xl font-bold text-fork-text">Profile</Text>
       {me ? <Text className="mb-4 text-base text-fork-muted">{me.username}</Text> : <View className="mb-4" />}
       {me ? <Settings me={me} /> : loadError ? (
         <LoadFailure title="Couldn't load your profile" message={loadError} onRetry={retry} />
       ) : <ActivityIndicator className="mb-4" />}
+      {me ? <PasswordSection me={me} /> : null}
       <Section title="Account" state={{ saved: false, error: closeError }}>
         <Pressable
           accessibilityRole="button"
