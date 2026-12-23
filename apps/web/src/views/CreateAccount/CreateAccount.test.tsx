@@ -408,7 +408,7 @@ describe('CreateAccount Page', () => {
       vi.mocked(signIn).mockResolvedValue({ error: undefined, ok: true, status: 200, url: null } as never)
       const mockPush = vi.fn()
       vi.mocked(useRouter).mockReturnValue({
-        push: mockPush, replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(),
+        push: mockPush, replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), bfcacheId: '',
       })
 
       const user = userEvent.setup()
