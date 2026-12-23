@@ -88,10 +88,8 @@ function OverAmountPrompt({ over, choice, value, onChoice, onValue, fieldProps }
           keyboardType="decimal-pad"
           maxFontSizeMultiplier={2}
           maxLength={REMAINING_MAX_LENGTH}
-          ref={amountLeft.ref}
-          onBlur={amountLeft.onBlur}
+          {...amountLeft}
           onChangeText={onValue}
-          onFocus={amountLeft.onFocus}
           value={value}
         />
         <Text className="text-base text-fork-warning-text">{unitWord}</Text>
