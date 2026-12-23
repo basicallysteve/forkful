@@ -1,3 +1,4 @@
+import { ScrollView } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetFoodLogStore } from '@forkful/core/stores/foodLog';
@@ -208,6 +209,30 @@ describe('add food sheet: In your pantry', () => {
     walk(screen.toJSON());
     expect(order.indexOf('message')).toBeGreaterThan(-1);
     expect(order.indexOf('message')).toBeLessThan(order.indexOf('I used it all up'));
+  });
+
+  it('scrolls the Amount left field into view above the keyboard when it is focused', async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    const prompt = screen.getByTestId('over-amount-prompt');
+    await fireEvent(prompt, 'layout', { nativeEvent: { layout: { x: 0, y: 320, width: 300, height: 180 } } });
+    scrollTo.mockClear();
+    await fireEvent(screen.getByLabelText('Amount left'), 'focus');
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 320 - 16, animated: true });
+    scrollTo.mockRestore();
+  });
+
+  it('scrolls the Amount field into view when it is focused', async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    await openAndPick('Oats');
+    await fireEvent(screen.getByLabelText('Amount'), 'layout', { nativeEvent: { layout: { x: 0, y: 90, width: 300, height: 48 } } });
+    scrollTo.mockClear();
+    await fireEvent(screen.getByLabelText('Amount'), 'focus');
+    expect(scrollTo).toHaveBeenCalledWith({ y: 90 - 16, animated: true });
+    scrollTo.mockRestore();
   });
 
   it('forgets the answer when the amount no longer goes over', async () => {
