@@ -191,6 +191,25 @@ describe('add food sheet: In your pantry', () => {
     expect(posted).toHaveLength(0);
   });
 
+  it('puts the message above the radios so the keyboard cannot cover it', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount left'), '-1');
+    const order: string[] = [];
+    const walk = (node: unknown) => {
+      if (!node || typeof node === 'string') return;
+      if (Array.isArray(node)) return node.forEach(walk);
+      const n = node as { props?: Record<string, unknown>; children?: unknown };
+      if (Array.isArray(n.children) && n.children[0] === 'Enter an amount from 0 to 500.') order.push('message');
+      if (n.props?.accessibilityRole === 'radio') order.push(String(n.props.accessibilityLabel));
+      walk(n.children);
+    };
+    walk(screen.toJSON());
+    expect(order.indexOf('message')).toBeGreaterThan(-1);
+    expect(order.indexOf('message')).toBeLessThan(order.indexOf('I used it all up'));
+  });
+
   it('forgets the answer when the amount no longer goes over', async () => {
     await openAndPick('Oats');
     await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
