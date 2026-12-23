@@ -1,7 +1,7 @@
 # ADR 0006 — Password reset flow and 90-day enforcement
 
 ## Status
-Accepted
+Accepted; the 90-day enforcement is superseded by [ADR-0043 A reset-required flag replaces 90-day rotation](0043-reset-required-flag-replaces-90-day-rotation.md). The reset-token design stays current.
 
 ## Context
 Credential Users need a way to reset a forgotten password, and the app must enforce a 90-day password rotation policy. OAuth Users have no password and must be told to sign in with their provider instead.
