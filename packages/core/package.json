@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "convert-units": "^2.3.4",
-    "moment": "^2.30.1",
+    "moment": "2.31.0",
     "pluralize": "^8.0.0",
     "zustand": "^5.0.9"
   },
