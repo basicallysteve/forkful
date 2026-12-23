@@ -161,7 +161,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (!body.newPassword || typeof body.newPassword !== 'string' || !isPasswordStrong(body.newPassword)) {
         return NextResponse.json({ error: PASSWORD_RULE_ERROR }, { status: 400 })
       }
-      await taskRunner.run(() => updateUserPassword({ userId: targetId, currentPassword: body.currentPassword, newPassword: body.newPassword }), 'user.update-password')
+      await taskRunner.run(() => updateUserPassword({ userId: targetId, currentPassword: body.currentPassword, newPassword: body.newPassword, exceptTokenId: sessionUser.accessTokenId }), 'user.update-password')
       return NextResponse.json({ ok: true })
     }
 

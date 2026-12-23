@@ -1,7 +1,7 @@
 import { eq, and, gt, gte, isNull, isNotNull, lt, lte, or, sql } from 'drizzle-orm'
 import { db } from '@/db'
-import { users, login_attempts, passwordResetTokens, oauthAccounts, accountFeedback, recipes, accessTokens } from '@/db/schema'
-import { taskRunner } from '@/lib/TaskRunner'
+import { users, login_attempts, passwordResetTokens, oauthAccounts, accountFeedback, recipes } from '@/db/schema'
+import { revokeAccessTokens } from '@/lib/accessTokenRevoke'
 import type { User, RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@forkful/core/types/User'
 import bcrypt from 'bcrypt'
 import crypto from 'crypto'
@@ -208,6 +208,8 @@ export async function redeemPasswordResetToken(rawToken: string, newPassword: st
         await tx.update(users)
             .set({ password: hashedPassword, passwordChangedAt: now })
             .where(eq(users.id, claimed.userId))
+        // A reset ends every App session (ADR-0040); ADR-0006 reset flow is otherwise unchanged.
+        await revokeAccessTokens(claimed.userId, { tx })
     })
 }
 
@@ -279,13 +281,17 @@ export async function updateUserEmail(userId: number, newEmail: string): Promise
     await db.update(users).set({ email: newEmail }).where(eq(users.id, userId))
 }
 
-export async function updateUserPassword({ userId, currentPassword, newPassword }: { userId: number; currentPassword: string; newPassword: string }): Promise<void> {
+export async function updateUserPassword({ userId, currentPassword, newPassword, exceptTokenId }: { userId: number; currentPassword: string; newPassword: string; exceptTokenId?: string }): Promise<void> {
     const [user] = await db.select().from(users).where(eq(users.id, userId))
     if (!user || !user.password) throw new Error('User not found')
     const match = await bcrypt.compare(currentPassword, user.password)
     if (!match) throw new Error('Current password is incorrect')
     const hashed = await hashPassword(newPassword)
-    await db.update(users).set({ password: hashed, passwordChangedAt: new Date() }).where(eq(users.id, userId))
+    await db.transaction(async (tx) => {
+        await tx.update(users).set({ password: hashed, passwordChangedAt: new Date() }).where(eq(users.id, userId))
+        // Other devices sign out; the one that made the change keeps its token (ADR-0040).
+        await revokeAccessTokens(userId, { exceptTokenId, tx })
+    })
 }
 
 export async function forceResetPassword(userId: number, newPassword: string): Promise<void> {
@@ -298,9 +304,12 @@ export async function forceResetPassword(userId: number, newPassword: string): P
     }
 
     const hashed = await hashPassword(newPassword)
-    await db.update(users)
-        .set({ password: hashed, passwordChangedAt: new Date() })
-        .where(eq(users.id, userId))
+    await db.transaction(async (tx) => {
+        await tx.update(users)
+            .set({ password: hashed, passwordChangedAt: new Date() })
+            .where(eq(users.id, userId))
+        await revokeAccessTokens(userId, { tx })
+    })
 }
 
 export async function updateUsername(userId: number, newUsername: string): Promise<void> {
@@ -342,12 +351,7 @@ export async function deactivateAccount(userId: number): Promise<void> {
         .from(users).where(eq(users.id, userId))
     await db.update(users).set({ dateDeleted: new Date() }).where(eq(users.id, userId))
     // App sessions end with the account (ADR-0040); reactivation needs a fresh sign-in.
-    // Inline (not via accessTokens.ts, which is server-only and would break unrelated test files).
-    await taskRunner.run(
-        () => db.update(accessTokens).set({ revokedAt: new Date() })
-            .where(and(eq(accessTokens.userId, userId), isNull(accessTokens.revokedAt))),
-        'auth.token_revoke_all',
-    )
+    await revokeAccessTokens(userId)
     if (user) {
         sendGoodbyeEmail({ to: user.email, username: user.username, action: 'deactivated' }).catch(() => null)
     }
