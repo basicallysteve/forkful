@@ -167,6 +167,9 @@ _Avoid_: password expiry, password timestamp
 A session state (`needsPasswordReset: true`) applied to a Credential User whose Password Age exceeds 90 days. Detected in the Auth.js JWT callback and enforced by middleware, which redirects all routes to the Reset Password Page until the user completes a reset.
 _Avoid_: password expiry, password timeout, mandatory reset
 
+## Password Reset Required
+A flag on a User that limits every session to the reset screen until a new password is saved. Set at sign-in when the password is known to be unsafe, or by an admin. Never shown to the user as a breach.
+
 ## Reset Password Page
 A single page (`/reset-password`) that handles two modes: (1) token mode — an unauthenticated user arriving via a Password Reset Token link; (2) forced mode — an authenticated user in a Forced Password Reset state. The form is identical in both modes; the backend call differs.
 _Avoid_: forgot password page, change password page
@@ -217,6 +220,9 @@ _Avoid_: generic food, base food, group food. "Parent food" means only a Parent 
 ## Product
 A specific branded, purchasable food item (e.g. "Tyson Boneless Skinless Chicken Breast"). Has a barcode, an optional Density, and a Measurements list. Sourced from Open Food Facts or USDA Branded Foods, or created manually. Optionally linked to a Linked Food (a Child or Standalone Food, never a Parent Food) — the link is not required at the schema level, but the Barcode Creation Modal requires it so the product participates in Meal Preparation Deduction matching. A Product is never used directly as a Recipe Ingredient; only its Linked Food (if any) participates in recipes.
 _Avoid_: branded food, food product
+
+## Product Group
+Products that share a name, shown once in search with a variant count; the variant a User has stocked or logged represents the group (#574).
 
 ## Barcode Creation Modal
 A modal dialog shown when a barcode scan returns no matching Product. Lets the user create a new Product inline without leaving the pantry item form. The scanned barcode is pre-attached to the new product silently. Contains a single form with: product name, a Food link field (required — labelled "What type of food is this?", gates saving), a "Scan nutrition label" button that invokes Tesseract.js OCR to populate all nutrition fields (calories, protein, carbs, fat, fiber, saturatedFat, sugar, sodium, servingSize, servingUnit) from a photo of the nutrition facts label, and editable nutrition fields the user reviews and corrects before saving. On save, the new product is auto-selected in the ProductSearch and the pantry item form continues normally. The OCR step is optional — the user may enter nutrition fields manually.
