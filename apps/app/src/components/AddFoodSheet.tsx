@@ -56,11 +56,11 @@ const REMAINING_MAX_LENGTH = 12;
 function Radio({ label, checked, onPress, children }: { label: string; checked: boolean; onPress: () => void; children?: React.ReactNode }) {
   return (
     <View className="min-h-[44px] flex-row flex-wrap items-center gap-2">
-      <Pressable accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onPress} className="min-h-[44px] flex-row items-center gap-2 py-1">
+      <Pressable accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onPress} className="min-h-[44px] shrink flex-row items-center gap-2 py-1">
         <View className="h-5 w-5 items-center justify-center rounded-full border-2 border-fork-warning-text">
           {checked && <View className="h-2.5 w-2.5 rounded-full bg-fork-warning-text" />}
         </View>
-        <Text className="text-base text-fork-warning-text">{label}</Text>
+        <Text className="shrink text-base text-fork-warning-text">{label}</Text>
       </Pressable>
       {children}
     </View>
@@ -74,6 +74,9 @@ function OverAmountPrompt({ over, choice, value, onChoice, onValue }: { over: Ov
   return (
     <View className="mt-2 rounded border border-fork-warning-border bg-fork-warning-bg p-3" accessibilityRole="alert">
       <Text className="text-base font-semibold text-fork-warning-text">{`Only ${pantryLeftText(over.amountLeft, over.unit).replace(/ left$/, '')} left.`}</Text>
+      {some && value.trim() !== '' && parseRemaining(value, over.amountLeft) === null && (
+        <Text accessibilityRole="alert" className="mt-1 text-sm text-fork-warning-text">{`Enter an amount from 0 to ${over.amountLeft}.`}</Text>
+      )}
       <Radio label="I used it all up" checked={!some} onPress={() => onChoice('all')} />
       <Radio label="I still have some left:" checked={some} onPress={() => onChoice('some')}>
         <TextInput
@@ -88,9 +91,6 @@ function OverAmountPrompt({ over, choice, value, onChoice, onValue }: { over: Ov
         />
         <Text className="text-base text-fork-warning-text">{unitWord}</Text>
       </Radio>
-      {some && value.trim() !== '' && parseRemaining(value, over.amountLeft) === null && (
-        <Text accessibilityRole="alert" className="mt-1 text-sm text-fork-warning-text">{`Enter an amount from 0 to ${over.amountLeft}.`}</Text>
-      )}
     </View>
   );
 }
