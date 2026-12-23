@@ -127,9 +127,71 @@ describe('add food sheet: In your pantry', () => {
   it('warns above Save when the amount is more than is left', async () => {
     await openAndPick('Oats');
     await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
-    expect(screen.getByText('Only 500 grams left. Your pantry will go to 0.')).toBeTruthy();
+    expect(screen.getByText('Only 500 grams left.')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
-    expect(screen.queryByText(/Your pantry will go to 0/)).toBeNull();
+    expect(screen.queryByText(/^Only /)).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('defaults to "I used it all up" and sends no pantryRemainingAmount', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    expect(screen.getByRole('radio', { name: 'I used it all up' }).props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByRole('radio', { name: 'I still have some left:' }).props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.getByLabelText('Amount left').props.editable).toBe(false);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).not.toHaveProperty('pantryRemainingAmount');
+  });
+
+  it('sends pantryRemainingAmount when "still have some left" is chosen with an amount', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    expect(screen.getByLabelText('Amount left').props.editable).toBe(true);
+    expect(screen.getByLabelText('Amount left').props.maxLength).toBeGreaterThan(0);
+    await fireEvent.changeText(screen.getByLabelText('Amount left'), '12.5');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ pantryItemId: 31, amount: 600, pantryRemainingAmount: 12.5 });
+  });
+
+  it('accepts 0 and the full amount left', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    for (const v of ['0', '500']) {
+      await fireEvent.changeText(screen.getByLabelText('Amount left'), v);
+      expect(screen.queryByText('Enter an amount from 0 to 500.')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState?.disabled).toBeFalsy();
+    }
+  });
+
+  it.each([['blank', ''], ['negative', '-1'], ['more than is left', '501'], ['not a number', 'abc'], ['huge', '1e21'], ['infinite', 'Infinity']])(
+    'blocks Save with a message when the amount left is %s',
+    async (_label, value) => {
+      await openAndPick('Oats');
+      await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+      await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+      await fireEvent.changeText(screen.getByLabelText('Amount left'), value);
+      expect(screen.getByText('Enter an amount from 0 to 500.').props.accessibilityRole).toBe('alert');
+      expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState?.disabled).toBe(true);
+      await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+      expect(posted).toHaveLength(0);
+    },
+  );
+
+  it('forgets the answer when the amount no longer goes over', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount left'), '5');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '100');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    expect(screen.getByRole('radio', { name: 'I used it all up' }).props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).not.toHaveProperty('pantryRemainingAmount');
   });
 
   it('shows the server message when the save is rejected', async () => {
@@ -145,7 +207,8 @@ describe('add food sheet: In your pantry', () => {
     await openAndPick('Oats');
     expect(takeSwitch('Take from pantry: Oats, Partially used').props.value).toBe(true);
     await fireEvent.changeText(screen.getByLabelText('Amount'), '900');
-    expect(screen.queryByText(/Your pantry will go to 0/)).toBeNull();
+    expect(screen.queryByText(/^Only /)).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({ pantryItemId: 32, amount: 900 });
@@ -171,7 +234,20 @@ describe('add food sheet: Prepared Meal from the pantry', () => {
     await openAndPick('Chili');
     expect(screen.getByTestId('calorie-line').props.children).toBe('400 kcal');
     await fireEvent.changeText(screen.getByLabelText('Amount'), '4');
-    expect(screen.getByText('Only 3 servings left. Your pantry will go to 0.')).toBeTruthy();
+    expect(screen.getByText('Only 3 servings left.')).toBeTruthy();
+  });
+
+  it('asks the same question and sends pantryRemainingAmount for a Prepared Meal', async () => {
+    await openAndPick('Chili');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '4');
+    expect(screen.getByRole('radio', { name: 'I used it all up' }).props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount left'), '4');
+    expect(screen.getByText('Enter an amount from 0 to 3.')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Amount left'), '1');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ sourceType: 'prepared_meal', pantryItemId: 40, amount: 4, pantryRemainingAmount: 1 });
   });
 });
 
