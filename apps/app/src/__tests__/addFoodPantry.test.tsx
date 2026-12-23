@@ -167,7 +167,7 @@ describe('add food sheet: In your pantry', () => {
     }
   });
 
-  it.each([['blank', ''], ['negative', '-1'], ['more than is left', '501'], ['not a number', 'abc'], ['huge', '1e21'], ['infinite', 'Infinity']])(
+  it.each([['negative', '-1'], ['more than is left', '501'], ['not a number', 'abc'], ['huge', '1e21'], ['infinite', 'Infinity']])(
     'blocks Save with a message when the amount left is %s',
     async (_label, value) => {
       await openAndPick('Oats');
@@ -180,6 +180,16 @@ describe('add food sheet: In your pantry', () => {
       expect(posted).toHaveLength(0);
     },
   );
+
+  it('blocks Save while the amount left is blank, without showing the message (as on web)', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    expect(screen.queryByText('Enter an amount from 0 to 500.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(posted).toHaveLength(0);
+  });
 
   it('forgets the answer when the amount no longer goes over', async () => {
     await openAndPick('Oats');
