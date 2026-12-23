@@ -70,10 +70,11 @@ function Radio({ label, checked, onPress, children }: { label: string; checked: 
 
 /** Shown when a log takes more than the Pantry Item holds: used it all up, or how much is still left (web: OverAmountPrompt). */
 function OverAmountPrompt({ over, choice, value, onChoice, onValue, fieldProps }: { over: OverAmount; choice: 'all' | 'some'; value: string; onChoice: (c: 'all' | 'some') => void; onValue: (v: string) => void; fieldProps: ReturnType<typeof useScrollInputIntoView>['fieldProps'] }) {
+  const amountLeft = fieldProps('amountLeft', { layoutOf: 'prompt' });
   const unitWord = formatAmountWithUnit(2, over.unit).split(' ').slice(1).join(' ');
   const some = choice === 'some';
   return (
-    <View testID="over-amount-prompt" {...fieldProps('prompt')} className="mt-2 rounded border border-fork-warning-border bg-fork-warning-bg p-3" accessibilityRole="alert">
+    <View testID="over-amount-prompt" onLayout={fieldProps('prompt').onLayout} className="mt-2 rounded border border-fork-warning-border bg-fork-warning-bg p-3" accessibilityRole="alert">
       <Text className="text-base font-semibold text-fork-warning-text">{`Only ${pantryLeftText(over.amountLeft, over.unit).replace(/ left$/, '')} left.`}</Text>
       {some && value.trim() !== '' && parseRemaining(value, over.amountLeft) === null && (
         <Text accessibilityRole="alert" className="mt-1 text-sm text-fork-warning-text">{`Enter an amount from 0 to ${over.amountLeft}.`}</Text>
@@ -87,9 +88,10 @@ function OverAmountPrompt({ over, choice, value, onChoice, onValue, fieldProps }
           keyboardType="decimal-pad"
           maxFontSizeMultiplier={2}
           maxLength={REMAINING_MAX_LENGTH}
-          onBlur={() => fieldProps('prompt').onBlur()}
+          ref={amountLeft.ref}
+          onBlur={amountLeft.onBlur}
           onChangeText={onValue}
-          onFocus={() => fieldProps('prompt').onFocus()}
+          onFocus={amountLeft.onFocus}
           value={value}
         />
         <Text className="text-base text-fork-warning-text">{unitWord}</Text>
@@ -282,7 +284,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   })();
   const isOver = overAmount !== null;
   // Focused amount fields scroll above the keyboard and Done bar; also when the keyboard opens or the prompt appears.
-  const { scrollRef, fieldProps } = useScrollInputIntoView({ keyboardHeight, layoutKey: isOver });
+  const { scrollRef, fieldProps, scrollViewProps } = useScrollInputIntoView({ keyboardHeight, layoutKey: isOver });
   const amountField = fieldProps('amount');
   // When the amount no longer goes over what is left, the answer starts again.
   useEffect(() => {
@@ -387,7 +389,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
           </View>
         ) : (
           <>
-            <ScrollView ref={scrollRef} className="flex-1" contentContainerClassName="p-4" keyboardShouldPersistTaps="always">
+            <ScrollView ref={scrollRef} {...scrollViewProps} className="flex-1" contentContainerClassName="p-4" keyboardShouldPersistTaps="always">
               <Pressable accessibilityRole="button" onPress={backToSearch} className="mb-2 min-h-[44px] justify-center self-start">
                 <Text className="text-base text-fork-accent-text">← Back to search</Text>
               </Pressable>
