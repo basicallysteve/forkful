@@ -3,8 +3,9 @@
 import { useId } from 'react'
 import { pantryLeftText } from '@forkful/core/utils/pantryLogNote'
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion'
-import { isValidRemainingAmount } from '@forkful/core/utils/pantryRemaining'
+import { parseRemaining } from '@forkful/core/utils/pantryRemaining'
 
+export { parseRemaining }
 export type RemainingChoice = 'all' | 'some'
 
 type Props = {
@@ -14,13 +15,6 @@ type Props = {
   value: string
   onChoice: (choice: RemainingChoice) => void
   onValue: (value: string) => void
-}
-
-/** The amount the user typed for "I still have some left", or null when it is blank or not a usable number. */
-export function parseRemaining(value: string, amountLeft: number): number | null {
-  if (value.trim() === '') return null
-  const n = Number(value)
-  return isValidRemainingAmount(n, amountLeft) ? n : null
 }
 
 /**

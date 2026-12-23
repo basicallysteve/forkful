@@ -11,7 +11,8 @@ import { DISPLAY_RESULTS, MIN_CATALOG_SEARCH_LENGTH } from '@forkful/core/utils/
 import { round2 } from '@forkful/core/utils/number';
 import { convertFoodAmount, unitsForPantryItem, unitsForProduct } from '@forkful/core/utils/convertFoodAmount';
 import { lastEnteredNote, pantryExpiryNote, pantryLeftText } from '@forkful/core/utils/pantryLogNote';
-import { allowedUnitsForFood, getUnitLabel } from '@forkful/core/utils/unitConversion';
+import { parseRemaining } from '@forkful/core/utils/pantryRemaining';
+import { allowedUnitsForFood, formatAmountWithUnit, getUnitLabel } from '@forkful/core/utils/unitConversion';
 import { getTodayDateString } from '@forkful/core/utils/dateHelpers';
 
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
@@ -40,13 +41,58 @@ function unitsFor(pick: Pick): string[] {
 }
 
 const DEBOUNCE_MS = 300;
-const overdrawText = (row: LoggablePantryItem) => `Only ${pantryLeftText(row.amountLeft, row.unit)}. Your pantry will go to 0.`;
 const nameOf = (p: Pick) => (p.food ?? p.product).name;
 
 // While taking from the pantry: the pantry unit's whole family plus the source's own units that convert to it.
 function pantryUnitsFor(row: LoggablePantryItem | null, pick: Pick | null): string[] {
   const source = pick?.food ?? pick?.product;
   return row?.unit && source ? unitsForPantryItem(source, row.unit) : [];
+}
+
+type OverAmount = { amountLeft: number; unit: string | null };
+const REMAINING_MAX_LENGTH = 12;
+
+/** Radio row: at least 44pt tall, wraps at large text sizes. */
+function Radio({ label, checked, onPress, children }: { label: string; checked: boolean; onPress: () => void; children?: React.ReactNode }) {
+  return (
+    <View className="min-h-[44px] flex-row flex-wrap items-center gap-2">
+      <Pressable accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onPress} className="min-h-[44px] flex-row items-center gap-2 py-1">
+        <View className="h-5 w-5 items-center justify-center rounded-full border-2 border-fork-warning-text">
+          {checked && <View className="h-2.5 w-2.5 rounded-full bg-fork-warning-text" />}
+        </View>
+        <Text className="text-base text-fork-warning-text">{label}</Text>
+      </Pressable>
+      {children}
+    </View>
+  );
+}
+
+/** Shown when a log takes more than the Pantry Item holds: used it all up, or how much is still left (web: OverAmountPrompt). */
+function OverAmountPrompt({ over, choice, value, onChoice, onValue }: { over: OverAmount; choice: 'all' | 'some'; value: string; onChoice: (c: 'all' | 'some') => void; onValue: (v: string) => void }) {
+  const unitWord = formatAmountWithUnit(2, over.unit).split(' ').slice(1).join(' ');
+  const some = choice === 'some';
+  return (
+    <View className="mt-2 rounded border border-fork-warning-border bg-fork-warning-bg p-3" accessibilityRole="alert">
+      <Text className="text-base font-semibold text-fork-warning-text">{`Only ${pantryLeftText(over.amountLeft, over.unit).replace(/ left$/, '')} left.`}</Text>
+      <Radio label="I used it all up" checked={!some} onPress={() => onChoice('all')} />
+      <Radio label="I still have some left:" checked={some} onPress={() => onChoice('some')}>
+        <TextInput
+          accessibilityLabel="Amount left"
+          className="min-h-[44px] min-w-[72px] rounded border border-fork-border bg-fork-panel px-3 text-base text-fork-text"
+          editable={some}
+          keyboardType="decimal-pad"
+          maxFontSizeMultiplier={2}
+          maxLength={REMAINING_MAX_LENGTH}
+          onChangeText={onValue}
+          value={value}
+        />
+        <Text className="text-base text-fork-warning-text">{unitWord}</Text>
+      </Radio>
+      {some && parseRemaining(value, over.amountLeft) === null && (
+        <Text accessibilityRole="alert" className="mt-1 text-sm text-fork-warning-text">{`Enter an amount from 0 to ${over.amountLeft}.`}</Text>
+      )}
+    </View>
+  );
 }
 
 function Row({ name, note, onPress }: { name: string; note?: string | null; onPress: () => void }) {
@@ -85,6 +131,9 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   const [slot, setSlot] = useState(launchSlot);
   const [estimating, setEstimating] = useState(false);
   const [estimateText, setEstimateText] = useState<Record<keyof Macros, string>>(toInputs(null));
+  // The over-amount prompt's answer: used it all up (default), or how much is still left.
+  const [remainingChoice, setRemainingChoice] = useState<'all' | 'some'>('all');
+  const [remainingText, setRemainingText] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openWheel, setOpenWheel] = useState<'unit' | 'slot' | null>(null);
@@ -220,20 +269,27 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   const qty = amount.trim() === '' ? NaN : Number(amount);
   const validAmount = Number.isFinite(qty) && qty > 0;
   const calories = meal?.preparedMeal ? (validAmount ? meal.preparedMeal.perServing.calories * qty : null) : source && validAmount ? macrosFor(source, qty, unit)?.calories ?? null : null;
-  // Logging more than is left is allowed (it floors at 0), so only warn. Not for a Fill Level item or an unconvertible unit.
-  const overdrawNote = (() => {
+  // Taking more than the item holds asks how much is left. Not for a Fill Level item or an unconvertible unit.
+  const overAmount: OverAmount | null = (() => {
     if (!validAmount) return null;
-    if (meal) return qty > meal.amountLeft ? overdrawText(meal) : null;
+    if (meal) return qty > meal.amountLeft ? { amountLeft: meal.amountLeft, unit: meal.unit } : null;
     if (!pantryPick || !taking || pantryPick.fillLevel || !source || !pantryPick.unit) return null;
     const inPantryUnit = convertFoodAmount(source, qty, unit, pantryPick.unit);
-    return inPantryUnit !== null && inPantryUnit > pantryPick.amountLeft ? overdrawText(pantryPick) : null;
+    return inPantryUnit !== null && inPantryUnit > pantryPick.amountLeft ? { amountLeft: pantryPick.amountLeft, unit: pantryPick.unit } : null;
   })();
+  const isOver = overAmount !== null;
+  // When the amount no longer goes over what is left, the answer starts again.
+  useEffect(() => {
+    if (!isOver) { setRemainingChoice('all'); setRemainingText(''); }
+  }, [isOver]);
+  const stillLeft = overAmount && remainingChoice === 'some' ? parseRemaining(remainingText, overAmount.amountLeft) : null;
+  const remainingBlocked = overAmount !== null && remainingChoice === 'some' && stillLeft === null;
   // Nutrition that cannot be computed: this unit has no weight or volume for the Food.
   const needsEstimate = meal ? meal.preparedMeal?.nutritionStatus === 'incomplete' : source !== null && !unitResolvesForFood(source, unit);
   const estimate = estimating && needsEstimate ? estimateFromInputs(estimateText) : null;
 
   async function save() {
-    if ((!pick && !meal) || !validAmount || !unit || inFlight.current) return;
+    if ((!pick && !meal) || !validAmount || !unit || remainingBlocked || inFlight.current) return;
     inFlight.current = true;
     setOpenWheel(null);
     setSaving(true);
@@ -243,6 +299,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
         ...(meal ? { sourceType: 'prepared_meal' as const, pantryItemId: meal.pantryItemId }
           : pick!.product ? { sourceType: 'product' as const, productId: pick!.product.id } : { foodId: pick!.food!.id }),
         ...(pantryPick && takeFromPantry ? { pantryItemId: pantryPick.pantryItemId } : {}),
+        ...(stillLeft !== null ? { pantryRemainingAmount: stillLeft } : {}),
         amount: qty, unit, logDate, mealSlot: slot, ...(estimate ? { estimatedMacros: estimate } : {}),
       });
       onLogged(entry);
@@ -389,7 +446,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
                   />
                 </View>
               )}
-              {overdrawNote !== null && <Text accessibilityRole="alert" className="mt-2 text-fork-warning-text">{overdrawNote}</Text>}
+              {overAmount !== null && <OverAmountPrompt over={overAmount} choice={remainingChoice} value={remainingText} onChoice={setRemainingChoice} onValue={setRemainingText} />}
             </ScrollView>
             <View testID="save-bar" className="border-t border-fork-border p-4" style={Platform.OS === 'ios' && keyboardUp ? { paddingBottom: keyboardHeight + 8 } : undefined}>
               {error !== null && <Text accessibilityRole="alert" className="mb-2 text-fork-danger-text">{error}</Text>}
@@ -398,7 +455,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
                   <Text className="text-base font-semibold text-fork-accent-text">Done</Text>
                 </Pressable>
               )}
-              <SaveButton label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !validAmount || !unit || (needsEstimate && estimating && estimate === null)} />
+              <SaveButton label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !validAmount || !unit || remainingBlocked || (needsEstimate && estimating && estimate === null)} />
             </View>
           </>
         )}
