@@ -88,7 +88,7 @@ function OverAmountPrompt({ over, choice, value, onChoice, onValue }: { over: Ov
         />
         <Text className="text-base text-fork-warning-text">{unitWord}</Text>
       </Radio>
-      {some && parseRemaining(value, over.amountLeft) === null && (
+      {some && value.trim() !== '' && parseRemaining(value, over.amountLeft) === null && (
         <Text accessibilityRole="alert" className="mt-1 text-sm text-fork-warning-text">{`Enter an amount from 0 to ${over.amountLeft}.`}</Text>
       )}
     </View>
