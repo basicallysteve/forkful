@@ -42,9 +42,11 @@ export function useScrollInputIntoView({ margin = DEFAULT_MARGIN, keyboardHeight
   const reveal = useCallback((top: number, height: number) => {
     let y = offset.current;
     if (visibleHeight.current > 0) {
-      const bottom = top + height + margin;
+      // A field too tall to keep the full margin on both sides splits the spare room evenly, so neither side is flush.
+      const gap = height >= visibleHeight.current ? margin : Math.min(margin, (visibleHeight.current - height) / 2);
+      const bottom = top + height + gap;
       if (bottom > offset.current + visibleHeight.current) y = bottom - visibleHeight.current;
-      if (top - margin < y) y = top - margin;
+      if (top - gap < y) y = top - gap;
     } else {
       y = top - margin;
     }
@@ -60,6 +62,8 @@ export function useScrollInputIntoView({ margin = DEFAULT_MARGIN, keyboardHeight
     const node = scrollRef.current?.getInnerViewRef?.();
     const field = nodes.current[current.name];
     if (!node || !field?.measureLayout) return fallback();
+    // On the new architecture measureLayout never calls onFail; that is safe here because both nodes are mounted
+    // (the field is focused, the inner view is its ancestor), so the measure succeeds or the fallback above applies.
     field.measureLayout(node as never, (_x, y, _w, h) => reveal(y, h), fallback);
   }, [reveal]);
 
@@ -78,6 +82,8 @@ export function useScrollInputIntoView({ margin = DEFAULT_MARGIN, keyboardHeight
     // The keyboard resizes the ScrollView, so the visible height is read from here and the focused field revealed again.
     onLayout: (e: LayoutChangeEvent) => { visibleHeight.current = e.nativeEvent.layout.height; revealFocused(); },
     onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => { offset.current = e.nativeEvent.contentOffset.y; },
+    // Content above the field growing or shrinking (an error line appearing) moves the field: reveal it again.
+    onContentSizeChange: () => { revealFocused(); },
     scrollEventThrottle: 16,
   };
 
