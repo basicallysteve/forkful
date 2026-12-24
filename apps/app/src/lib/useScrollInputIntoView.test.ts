@@ -114,3 +114,45 @@ describe('useScrollInputIntoView: reveal the field, not its block', () => {
     expect(scrollTo).toHaveBeenCalledWith({ y: 100 - 16, animated: true });
   });
 });
+
+// Round 6 (#843): a tall field in a short area keeps margin on both sides, and content growth re-reveals the field.
+describe('useScrollInputIntoView: round 6', () => {
+  async function setup6(visibleHeight: number, field: { y: number; height: number }) {
+    const scrollTo = jest.fn();
+    const hook = await renderHook(() => useScrollInputIntoView({}));
+    const inner = {};
+    (hook.result.current.scrollRef as { current: unknown }).current = { scrollTo, getInnerViewRef: () => inner };
+    const props = hook.result.current.fieldProps('amount');
+    const current = { ...field };
+    const measureLayout = jest.fn((_n: unknown, ok: (x: number, y: number, w: number, h: number) => void) => ok(0, current.y, 200, current.height));
+    (props as unknown as { ref: (n: unknown) => void }).ref({ measureLayout });
+    await act(async () => {
+      hook.result.current.scrollViewProps.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height: visibleHeight } } } as never);
+    });
+    return { hook, props, scrollTo, current };
+  }
+
+  it('splits the spare room evenly above and below a field that cannot keep the full margin on both sides', async () => {
+    // 112pt visible, 96pt field: 16pt spare, so 8pt above and 8pt below (not 16 above and flush below).
+    const { props, scrollTo } = await setup6(112, { y: 500, height: 96 });
+    await act(async () => { props.onFocus(); });
+    expect(scrollTo).toHaveBeenCalledWith({ y: 500 - 8, animated: true });
+  });
+
+  it('reveals the focused field again when the content height changes (a line appearing above it)', async () => {
+    const { hook, props, scrollTo, current } = await setup6(300, { y: 100, height: 48 });
+    await act(async () => { props.onFocus(); });
+    expect(scrollTo).not.toHaveBeenCalled();
+    current.y = 400; // an error line above pushed the field below the visible area
+    await act(async () => { hook.result.current.scrollViewProps.onContentSizeChange(300, 900); });
+    expect(scrollTo).toHaveBeenCalledWith({ y: 400 + 48 + 16 - 300, animated: true });
+  });
+
+  it('does not scroll on a content height change when no field is focused or the field is visible', async () => {
+    const { hook, props, scrollTo } = await setup6(300, { y: 100, height: 48 });
+    await act(async () => { hook.result.current.scrollViewProps.onContentSizeChange(300, 900); });
+    expect(scrollTo).not.toHaveBeenCalled();
+    await act(async () => { props.onFocus(); hook.result.current.scrollViewProps.onContentSizeChange(300, 950); });
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
