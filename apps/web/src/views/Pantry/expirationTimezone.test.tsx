@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import PantryList from './Index'
 import PantryStore from './Store'
@@ -54,9 +54,16 @@ describe('Pantry expiration date in a timezone behind UTC (#315)', () => {
   useTimezone('America/New_York')
 
   beforeEach(() => {
+    // Pin "today" to the day the bug bit (#863); only Date is faked so findBy polling still works.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-24T15:00:00.000Z'))
     resetPantryStore()
     resetFoodStore()
     vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('sanity: the process timezone is behind UTC', () => {
