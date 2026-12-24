@@ -2,6 +2,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { SignJWT } from 'jose'
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { accessTokenKey } from '@/lib/accessTokenSecret'
 
 const mockGetToken = vi.fn()
@@ -120,6 +122,15 @@ describe('proxy pages: password_reset_required (ADR-0043)', () => {
     }
   })
 
+  it('does not exempt look-alike paths: only whole path segments match', async () => {
+    for (const p of ['/login-evil', '/logout-x', '/forgot-password-x']) {
+      expect(pathOf(await proxy(req(p))).pathname, p).toBe('/reset-password')
+    }
+    for (const p of ['/login/', '/login/x', '/reset-password/', '/forgot-password/']) {
+      expect(passedThrough(await proxy(req(p))), p).toBe(true)
+    }
+  })
+
   it('takes the flag from the account lookup, not the cookie', async () => {
     mockGetToken.mockResolvedValue({ userId: 7, needsPasswordReset: true, sessionStartedAt: Date.now() })
     mockGate.mockResolvedValue(open)
@@ -226,6 +237,25 @@ describe('proxy API gate: password_reset_required (ADR-0043)', () => {
   it('is part of the matcher, next to the page matcher that still skips static files', () => {
     expect(config.matcher).toContain('/api/:path*')
     expect(config.matcher.some((m) => m.includes('_next/static'))).toBe(true)
+  })
+
+  it('does not exempt look-alike API paths such as /api/authx', async () => {
+    mockGate.mockResolvedValue(flagged)
+    for (const p of ['/api/authx', '/api/auth-x/session']) {
+      expect((await proxy(req(p))).status, p).toBe(403)
+    }
+    expect(passedThrough(await proxy(req('/api/auth')))).toBe(true)
+  })
+
+  it('page matcher skips every static file extension present in public/', () => {
+    const publicDir = join(__dirname, 'public')
+    const exts = new Set(readdirSync(publicDir, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile() && e.name.includes('.'))
+      .map((e) => e.name.split('.').pop()!.toLowerCase()))
+    expect(exts.size).toBeGreaterThan(0)
+    const pageMatcher = config.matcher.find((m) => m.includes('_next/static'))!
+    const group = /\\\.\(\?:([^)]*)\)\$/.exec(pageMatcher)![1].split('|')
+    for (const ext of exts) expect(group, ext).toContain(ext)
   })
 
   it('answers a flagged cookie on GET /api/pantry with 403 password_reset_required', async () => {
