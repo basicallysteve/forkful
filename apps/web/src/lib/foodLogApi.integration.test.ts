@@ -47,7 +47,7 @@ describe('POST /api/log (integration)', () => {
       dietaryRestrictions: [],
     })
     const userId = Number(user.id)
-    vi.mocked(getSessionUser).mockResolvedValue({ userId, username: 'itestlogapia', avatarUrl: null, needsOnboarding: false, needsPasswordReset: false })
+    vi.mocked(getSessionUser).mockResolvedValue({ userId, username: 'itestlogapia', avatarUrl: null, needsOnboarding: false, passwordResetRequired: false })
 
     const res = await POST(postRequest({ foodId: 2147483000, amount: 1, unit: 'g', logDate: '2026-11-16' }))
 
@@ -64,7 +64,7 @@ describe('POST /api/log (integration)', () => {
       dietaryRestrictions: [],
     })
     const userId = Number(user.id)
-    vi.mocked(getSessionUser).mockResolvedValue({ userId, username: `itestlogapi${suffix}`, avatarUrl: null, needsOnboarding: false, needsPasswordReset: false })
+    vi.mocked(getSessionUser).mockResolvedValue({ userId, username: `itestlogapi${suffix}`, avatarUrl: null, needsOnboarding: false, passwordResetRequired: false })
     return userId
   }
 

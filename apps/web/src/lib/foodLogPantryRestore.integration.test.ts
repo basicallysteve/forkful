@@ -34,7 +34,7 @@ async function signedInUser(suffix: string) {
     dietaryRestrictions: [],
   })
   const userId = Number(user.id)
-  vi.mocked(getSessionUser).mockResolvedValue({ userId, username: `itestrestore${suffix}`, avatarUrl: null, needsOnboarding: false, needsPasswordReset: false })
+  vi.mocked(getSessionUser).mockResolvedValue({ userId, username: `itestrestore${suffix}`, avatarUrl: null, needsOnboarding: false, passwordResetRequired: false })
   return userId
 }
 

@@ -75,7 +75,7 @@ describe('product slugs are unique across same-named products (integration)', ()
   })
 
   it('barcode lookup returns 201 when the OFF product name clashes with an existing product', async () => {
-    vi.mocked(getSessionUser).mockResolvedValue({ userId: 1, username: 'agent', avatarUrl: null, needsOnboarding: false, needsPasswordReset: false })
+    vi.mocked(getSessionUser).mockResolvedValue({ userId: 1, username: 'agent', avatarUrl: null, needsOnboarding: false, passwordResetRequired: false })
     await createProduct({ ...base, name: 'ITest Slug Granola' } as never)
     vi.mocked(getOpenFoodFactsProduct).mockResolvedValue({
       code: '9990000557001',
