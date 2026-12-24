@@ -1,3 +1,4 @@
+import { ScrollView } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetFoodLogStore } from '@forkful/core/stores/foodLog';
@@ -127,9 +128,124 @@ describe('add food sheet: In your pantry', () => {
   it('warns above Save when the amount is more than is left', async () => {
     await openAndPick('Oats');
     await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
-    expect(screen.getByText('Only 500 grams left. Your pantry will go to 0.')).toBeTruthy();
+    expect(screen.getByText('Only 500 grams left.')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Amount'), '500');
-    expect(screen.queryByText(/Your pantry will go to 0/)).toBeNull();
+    expect(screen.queryByText(/^Only /)).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('defaults to "I used it all up" and sends no pantryRemainingAmount', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    expect(screen.getByRole('radio', { name: 'I used it all up' }).props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByRole('radio', { name: 'I still have some left:' }).props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.getByLabelText('Amount left').props.editable).toBe(false);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).not.toHaveProperty('pantryRemainingAmount');
+  });
+
+  it('sends pantryRemainingAmount when "still have some left" is chosen with an amount', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    expect(screen.getByLabelText('Amount left').props.editable).toBe(true);
+    expect(screen.getByLabelText('Amount left').props.maxLength).toBeGreaterThan(0);
+    await fireEvent.changeText(screen.getByLabelText('Amount left'), '12.5');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ pantryItemId: 31, amount: 600, pantryRemainingAmount: 12.5 });
+  });
+
+  it('accepts 0 and the full amount left', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    for (const v of ['0', '500']) {
+      await fireEvent.changeText(screen.getByLabelText('Amount left'), v);
+      expect(screen.queryByText('Enter an amount from 0 to 500.')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState?.disabled).toBeFalsy();
+    }
+  });
+
+  it.each([['negative', '-1'], ['more than is left', '501'], ['not a number', 'abc'], ['huge', '1e21'], ['infinite', 'Infinity']])(
+    'blocks Save with a message when the amount left is %s',
+    async (_label, value) => {
+      await openAndPick('Oats');
+      await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+      await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+      await fireEvent.changeText(screen.getByLabelText('Amount left'), value);
+      expect(screen.getByText('Enter an amount from 0 to 500.').props.accessibilityRole).toBe('alert');
+      expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState?.disabled).toBe(true);
+      await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+      expect(posted).toHaveLength(0);
+    },
+  );
+
+  it('blocks Save while the amount left is blank, without showing the message (as on web)', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    expect(screen.queryByText('Enter an amount from 0 to 500.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(posted).toHaveLength(0);
+  });
+
+  it('puts the message above the radios so the keyboard cannot cover it', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount left'), '-1');
+    const order: string[] = [];
+    const walk = (node: unknown) => {
+      if (!node || typeof node === 'string') return;
+      if (Array.isArray(node)) return node.forEach(walk);
+      const n = node as { props?: Record<string, unknown>; children?: unknown };
+      if (Array.isArray(n.children) && n.children[0] === 'Enter an amount from 0 to 500.') order.push('message');
+      if (n.props?.accessibilityRole === 'radio') order.push(String(n.props.accessibilityLabel));
+      walk(n.children);
+    };
+    walk(screen.toJSON());
+    expect(order.indexOf('message')).toBeGreaterThan(-1);
+    expect(order.indexOf('message')).toBeLessThan(order.indexOf('I used it all up'));
+  });
+
+  it('scrolls the Amount left field into view above the keyboard when it is focused', async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    const prompt = screen.getByTestId('over-amount-prompt');
+    await fireEvent(prompt, 'layout', { nativeEvent: { layout: { x: 0, y: 320, width: 300, height: 180 } } });
+    scrollTo.mockClear();
+    await fireEvent(screen.getByLabelText('Amount left'), 'focus');
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 320 - 16, animated: true });
+    scrollTo.mockRestore();
+  });
+
+  it('scrolls the Amount field into view when it is focused', async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    await openAndPick('Oats');
+    await fireEvent(screen.getByLabelText('Amount'), 'layout', { nativeEvent: { layout: { x: 0, y: 90, width: 300, height: 48 } } });
+    scrollTo.mockClear();
+    await fireEvent(screen.getByLabelText('Amount'), 'focus');
+    expect(scrollTo).toHaveBeenCalledWith({ y: 90 - 16, animated: true });
+    scrollTo.mockRestore();
+  });
+
+  it('forgets the answer when the amount no longer goes over', async () => {
+    await openAndPick('Oats');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount left'), '5');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '100');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '600');
+    expect(screen.getByRole('radio', { name: 'I used it all up' }).props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).not.toHaveProperty('pantryRemainingAmount');
   });
 
   it('shows the server message when the save is rejected', async () => {
@@ -145,7 +261,8 @@ describe('add food sheet: In your pantry', () => {
     await openAndPick('Oats');
     expect(takeSwitch('Take from pantry: Oats, Partially used').props.value).toBe(true);
     await fireEvent.changeText(screen.getByLabelText('Amount'), '900');
-    expect(screen.queryByText(/Your pantry will go to 0/)).toBeNull();
+    expect(screen.queryByText(/^Only /)).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({ pantryItemId: 32, amount: 900 });
@@ -171,7 +288,20 @@ describe('add food sheet: Prepared Meal from the pantry', () => {
     await openAndPick('Chili');
     expect(screen.getByTestId('calorie-line').props.children).toBe('400 kcal');
     await fireEvent.changeText(screen.getByLabelText('Amount'), '4');
-    expect(screen.getByText('Only 3 servings left. Your pantry will go to 0.')).toBeTruthy();
+    expect(screen.getByText('Only 3 servings left.')).toBeTruthy();
+  });
+
+  it('asks the same question and sends pantryRemainingAmount for a Prepared Meal', async () => {
+    await openAndPick('Chili');
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '4');
+    expect(screen.getByRole('radio', { name: 'I used it all up' }).props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByRole('radio', { name: 'I still have some left:' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount left'), '4');
+    expect(screen.getByText('Enter an amount from 0 to 3.')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Amount left'), '1');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ sourceType: 'prepared_meal', pantryItemId: 40, amount: 4, pantryRemainingAmount: 1 });
   });
 });
 
