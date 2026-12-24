@@ -92,7 +92,7 @@ describe('cookie session revocation (integration)', () => {
     const id = await makeUser('itestgatenorefresh')
     expect(await canRefreshSession(id, await createRefreshProof(id))).toBe(false)
     await revokeSessions(id)
-    const proof = await createRefreshProof(id)
+    const proof = (await createRefreshProof(id))!
     await pool.query(`UPDATE users SET sessions_revoked_at = now() - interval '1 day' WHERE id = $1`, [id])
     expect(await canRefreshSession(id, await createRefreshProof(id))).toBe(false)
     expect(proof).toBeTruthy()
@@ -102,7 +102,7 @@ describe('cookie session revocation (integration)', () => {
     it('refuses no proof and a wrong proof, accepts the right one', async () => {
       const id = await makeUser('itestgateproof')
       await revokeSessions(id)
-      const proof = await createRefreshProof(id)
+      const proof = (await createRefreshProof(id))!
       expect(await canRefreshSession(id)).toBe(false)
       expect(await canRefreshSession(id, undefined)).toBe(false)
       expect(await canRefreshSession(id, '')).toBe(false)
