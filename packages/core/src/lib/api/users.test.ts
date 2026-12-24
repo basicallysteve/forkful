@@ -211,6 +211,16 @@ describe('apiUpdateEmail', () => {
 })
 
 describe('apiUpdatePassword', () => {
+  it('returns the refreshProof the server sent, so the browser can keep its session', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, refreshProof: 'proof-1' }) } as Response)
+    expect(await apiUpdatePassword({ userId: 42, currentPassword: 'OldPass1!', newPassword: 'NewPass1!' })).toEqual({ refreshProof: 'proof-1' })
+  })
+
+  it('returns no proof for a bearer caller (the server sends none)', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) } as Response)
+    expect(await apiUpdatePassword({ userId: 42, currentPassword: 'OldPass1!', newPassword: 'NewPass1!' })).toEqual({ refreshProof: undefined })
+  })
+
   it('sends PATCH with password action', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) } as Response)
 

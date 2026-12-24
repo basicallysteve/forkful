@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vites
 import { Pool } from 'pg'
 import { signUp, deactivateAccount, createPasswordResetToken, redeemPasswordResetToken, forceResetPassword, updateUserPassword } from './users'
 import { getSessionUser } from './auth'
-import { canRefreshSession } from './sessionRevoke'
+import { canRefreshSession, createRefreshProof, revokeSessions } from './sessionRevoke'
 import { auth } from '@/auth'
 
 // Only the Auth.js cookie session is faked; getSessionUser and the real DB gate run.
@@ -37,6 +37,7 @@ async function sessionOk(userId: number, startedAt?: number) {
 describe('cookie session revocation (integration)', () => {
   beforeEach(() => {
     vi.stubEnv('INVITE_ONLY_ACCESS', 'true')
+    vi.stubEnv('AUTH_SECRET', 'itest-secret')
     vi.mocked(auth).mockReset()
   })
   afterEach(async () => {
@@ -80,17 +81,69 @@ describe('cookie session revocation (integration)', () => {
     await updateUserPassword({ userId: id, currentPassword: 'password123', newPassword: 'Newpassword456!' })
     expect(await sessionOk(id, s1)).toBe(false)
     expect(await sessionOk(id, s2)).toBe(false)
-    // The browser's update() call refreshes session 1's claim through the jwt callback.
-    expect(await canRefreshSession(id)).toBe(true)
+    // The browser's update() call refreshes session 1's claim through the jwt callback, carrying
+    // the proof the change response gave it.
+    expect(await canRefreshSession(id, await createRefreshProof(id))).toBe(true)
     expect(await sessionOk(id, Date.now())).toBe(true)
     expect(await sessionOk(id, s2)).toBe(false)
   })
 
   it('does not let a session refresh itself when no revocation just happened', async () => {
     const id = await makeUser('itestgatenorefresh')
-    expect(await canRefreshSession(id)).toBe(false)
+    expect(await canRefreshSession(id, await createRefreshProof(id))).toBe(false)
+    await revokeSessions(id)
+    const proof = await createRefreshProof(id)
     await pool.query(`UPDATE users SET sessions_revoked_at = now() - interval '1 day' WHERE id = $1`, [id])
-    expect(await canRefreshSession(id)).toBe(false)
+    expect(await canRefreshSession(id, await createRefreshProof(id))).toBe(false)
+    expect(proof).toBeTruthy()
+  })
+
+  describe('refresh proof (a cut-off cookie cannot re-stamp itself)', () => {
+    it('refuses no proof and a wrong proof, accepts the right one', async () => {
+      const id = await makeUser('itestgateproof')
+      await revokeSessions(id)
+      const proof = await createRefreshProof(id)
+      expect(await canRefreshSession(id)).toBe(false)
+      expect(await canRefreshSession(id, undefined)).toBe(false)
+      expect(await canRefreshSession(id, '')).toBe(false)
+      expect(await canRefreshSession(id, 'x')).toBe(false)
+      expect(await canRefreshSession(id, 42)).toBe(false)
+      expect(await canRefreshSession(id, proof.slice(0, -1) + (proof.endsWith('A') ? 'B' : 'A'))).toBe(false)
+      expect(await canRefreshSession(id, proof)).toBe(true)
+    })
+
+    it('refuses a proof made for another user', async () => {
+      const a = await makeUser('itestgateproofa')
+      const b = await makeUser('itestgateproofb')
+      await revokeSessions(a)
+      await revokeSessions(b)
+      expect(await canRefreshSession(b, await createRefreshProof(a))).toBe(false)
+    })
+
+    it('refuses a proof for an older sessions_revoked_at', async () => {
+      const id = await makeUser('itestgateproofold')
+      await revokeSessions(id)
+      const old = await createRefreshProof(id)
+      await new Promise((r) => setTimeout(r, 10))
+      await revokeSessions(id)
+      expect(await canRefreshSession(id, old)).toBe(false)
+      expect(await canRefreshSession(id, await createRefreshProof(id))).toBe(true)
+    })
+
+    it('still needs the revocation to be within 2 minutes, whatever the proof', async () => {
+      const id = await makeUser('itestgateproofwin')
+      await revokeSessions(id)
+      await pool.query(`UPDATE users SET sessions_revoked_at = now() - interval '3 minutes' WHERE id = $1`, [id])
+      expect(await canRefreshSession(id, await createRefreshProof(id))).toBe(false)
+    })
+
+    it('cannot be made without AUTH_SECRET', async () => {
+      const id = await makeUser('itestgateproofsec')
+      await revokeSessions(id)
+      vi.stubEnv('AUTH_SECRET', '')
+      await expect(createRefreshProof(id)).rejects.toThrow()
+      expect(await canRefreshSession(id, 'anything')).toBe(false)
+    })
   })
 
   it('keeps a legacy cookie (no claim) until a revocation, then rejects it', async () => {

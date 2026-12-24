@@ -223,7 +223,7 @@ describe('ResetPassword', () => {
 
     it('calls session update after a successful forced reset', async () => {
       vi.mocked(fetch).mockImplementation(() =>
-        successResponse({ passwordChangedAt: '2026-06-11T00:00:00.000Z' }),
+        successResponse({ passwordChangedAt: '2026-06-11T00:00:00.000Z', refreshProof: 'proof-1' }),
       )
 
       const user = userEvent.setup()
@@ -234,7 +234,7 @@ describe('ResetPassword', () => {
       await user.click(screen.getByRole('button', { name: /set new password/i }))
 
       await waitFor(() => {
-        expect(mockUpdate).toHaveBeenCalledWith({ passwordChangedAt: '2026-06-11T00:00:00.000Z' })
+        expect(mockUpdate).toHaveBeenCalledWith({ passwordChangedAt: '2026-06-11T00:00:00.000Z', refreshProof: 'proof-1' })
       })
     })
   })

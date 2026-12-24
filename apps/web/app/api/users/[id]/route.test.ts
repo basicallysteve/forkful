@@ -24,6 +24,8 @@ import {
 } from '@/lib/users'
 
 vi.mock('@/lib/auth', () => ({ getSessionUser: vi.fn() }))
+const createRefreshProof = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/sessionRevoke', () => ({ createRefreshProof: (...a: unknown[]) => createRefreshProof(...a) }))
 vi.mock('@/lib/users', () => ({
   updateUserPreferences: vi.fn(),
   updateMealSlots: vi.fn(),
@@ -291,8 +293,9 @@ describe('PATCH /api/users/[id] — password', () => {
     (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice' })
   })
 
-  it('updates password and returns ok', async () => {
+  it('updates password and returns ok with a refreshProof for the cookie caller', async () => {
     (updateUserPassword as Mock).mockResolvedValue(undefined)
+    createRefreshProof.mockResolvedValue('proof-42')
     const { request, params } = makeRequest('42', {
       action: 'password',
       currentPassword: 'OldPass1!',
@@ -302,7 +305,8 @@ describe('PATCH /api/users/[id] — password', () => {
     const res = await PATCH(request, { params })
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ ok: true })
+    expect(await res.json()).toEqual({ ok: true, refreshProof: 'proof-42' })
+    expect(createRefreshProof).toHaveBeenCalledWith(42)
     expect(updateUserPassword).toHaveBeenCalledWith({ userId: 42, currentPassword: 'OldPass1!', newPassword: 'NewPass1!' })
   })
 
@@ -311,9 +315,12 @@ describe('PATCH /api/users/[id] — password', () => {
     (updateUserPassword as Mock).mockResolvedValue(undefined)
     const { request, params } = makeRequest('42', { action: 'password', currentPassword: 'OldPass1!', newPassword: 'NewPass1!' })
 
-    await PATCH(request, { params })
+    const res = await PATCH(request, { params })
 
     expect(updateUserPassword).toHaveBeenCalledWith({ userId: 42, currentPassword: 'OldPass1!', newPassword: 'NewPass1!', exceptTokenId: 'jti-1' })
+    // A bearer caller has no cookie to keep: no proof is issued.
+    expect(await res.json()).toEqual({ ok: true })
+    expect(createRefreshProof).not.toHaveBeenCalled()
   })
 
   it('returns 400 when newPassword is too short', async () => {

@@ -45,8 +45,9 @@ describe('apiResetPassword', () => {
   })
 
   it('sends only the new password in forced mode and returns passwordChangedAt', async () => {
-    respond(200, { passwordChangedAt: '2026-01-01' })
+    respond(200, { passwordChangedAt: '2026-01-01', refreshProof: 'proof-1' })
     const data = await apiResetPassword({ newPassword: 'pw' })
+    expect(data.refreshProof).toBe('proof-1')
     expect(JSON.parse(lastCall().init.body as string)).toEqual({ newPassword: 'pw' })
     expect(data.passwordChangedAt).toBe('2026-01-01')
   })
