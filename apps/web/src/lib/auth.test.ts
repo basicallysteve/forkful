@@ -94,3 +94,36 @@ describe('getSessionUser cookie session revocation (sessions_revoked_at)', () =>
     expect(await getSessionUser()).toBeNull()
   })
 })
+
+describe('getSessionUser: password_reset_required (ADR-0043, second line of defence)', () => {
+  it('returns null for a flagged cookie user', async () => {
+    mockAuth.mockResolvedValue(session(NOW))
+    mockGate.mockResolvedValue({ ...gate, passwordResetRequired: true })
+    expect(await getSessionUser()).toBeNull()
+  })
+
+  it('returns the flagged user only when called with allowPasswordResetRequired, with the flag exposed', async () => {
+    mockAuth.mockResolvedValue(session(NOW))
+    mockGate.mockResolvedValue({ ...gate, passwordResetRequired: true })
+    expect(await getSessionUser({ allowPasswordResetRequired: true })).toMatchObject({ userId: 7, passwordResetRequired: true })
+  })
+
+  it('exposes passwordResetRequired: false for an unflagged user, from the database and not the cookie', async () => {
+    mockAuth.mockResolvedValue({ user: { id: '7', name: 'sam', image: null, sessionStartedAt: NOW, needsPasswordReset: true } })
+    mockGate.mockResolvedValue(gate)
+    const user = await getSessionUser()
+    expect(user).toMatchObject({ userId: 7, passwordResetRequired: false })
+    expect(user).not.toHaveProperty('needsPasswordReset')
+  })
+
+  it('still applies the other checks for a flagged user with the option set', async () => {
+    mockAuth.mockResolvedValue(session(NOW - 1))
+    mockGate.mockResolvedValue({ ...gate, passwordResetRequired: true, sessionsRevokedAt: new Date(NOW) })
+    expect(await getSessionUser({ allowPasswordResetRequired: true })).toBeNull()
+    mockAuth.mockResolvedValue(session(NOW))
+    mockGate.mockResolvedValue({ ...gate, passwordResetRequired: true, invited: false })
+    expect(await getSessionUser({ allowPasswordResetRequired: true })).toBeNull()
+    mockGate.mockResolvedValue({ ...gate, passwordResetRequired: true, active: false })
+    expect(await getSessionUser({ allowPasswordResetRequired: true })).toBeNull()
+  })
+})

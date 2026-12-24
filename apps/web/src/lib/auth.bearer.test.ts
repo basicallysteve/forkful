@@ -77,3 +77,29 @@ describe('getSessionUser with a bearer Access Token', () => {
     expect(mockVerify).not.toHaveBeenCalled()
   })
 })
+
+describe('getSessionUser with a bearer: password_reset_required (ADR-0043)', () => {
+  beforeEach(() => {
+    authorization = 'Bearer abc.def.ghi'
+    mockVerify.mockResolvedValue({ ...tokenUser, accessTokenId: 'jti-1' })
+  })
+
+  it('returns null for a flagged bearer user', async () => {
+    mockGate.mockResolvedValue({ ...gate, passwordResetRequired: true })
+    expect(await getSessionUser()).toBeNull()
+  })
+
+  it('returns the flagged bearer user with the option set, keeping the token id for the reset', async () => {
+    mockGate.mockResolvedValue({ ...gate, passwordResetRequired: true })
+    expect(await getSessionUser({ allowPasswordResetRequired: true })).toMatchObject({
+      userId: 7, passwordResetRequired: true, accessTokenId: 'jti-1',
+    })
+  })
+
+  it('exposes passwordResetRequired: false for an unflagged bearer user', async () => {
+    mockGate.mockResolvedValue(gate)
+    const user = await getSessionUser()
+    expect(user).toMatchObject({ userId: 7, passwordResetRequired: false })
+    expect(user).not.toHaveProperty('needsPasswordReset')
+  })
+})

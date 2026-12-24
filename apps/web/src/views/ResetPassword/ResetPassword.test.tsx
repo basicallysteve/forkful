@@ -42,14 +42,18 @@ beforeEach(() => {
 
 describe('ResetPassword', () => {
   describe('forced mode (no token in URL)', () => {
-    it('shows the forced reset heading', () => {
+    it('shows the exact reset copy: title, body and button', () => {
       render(<ResetPassword />)
-      expect(screen.getByText('Password Reset Required')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Time to reset your password' })).toBeInTheDocument()
+      expect(screen.getByText("For your security, it's time to reset your password. Choose a new password to continue to Forkful.")).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Save new password' })).toBeInTheDocument()
     })
 
-    it('shows the 90-day explanation', () => {
+    it('no longer mentions the 90-day rule, the old title or the old button', () => {
       render(<ResetPassword />)
-      expect(screen.getByText(/90 days old/i)).toBeInTheDocument()
+      expect(screen.queryByText(/90 days/i)).not.toBeInTheDocument()
+      expect(screen.queryByText('Password Reset Required')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /set new password/i })).not.toBeInTheDocument()
     })
 
     it('does not show a Cancel link', () => {
@@ -65,9 +69,12 @@ describe('ResetPassword', () => {
       )
     })
 
-    it('shows the token mode heading', () => {
+    it('keeps its own copy: heading, body and button', () => {
       render(<ResetPassword />)
       expect(screen.getByText('Set a New Password')).toBeInTheDocument()
+      expect(screen.getByText('Choose a strong password for your account.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Set New Password' })).toBeInTheDocument()
+      expect(screen.queryByText('Time to reset your password')).not.toBeInTheDocument()
     })
 
     it('shows a Cancel link back to login', () => {
@@ -84,9 +91,9 @@ describe('ResetPassword', () => {
       expect(screen.getByPlaceholderText('Confirm your new password')).toBeInTheDocument()
     })
 
-    it('renders the Set New Password button', () => {
+    it('renders the Save new password button in forced mode', () => {
       render(<ResetPassword />)
-      expect(screen.getByRole('button', { name: /set new password/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /save new password/i })).toBeInTheDocument()
     })
 
     it('shows all six password requirements', () => {
@@ -103,7 +110,7 @@ describe('ResetPassword', () => {
   describe('form validation', () => {
     it('disables submit when passwords are empty', () => {
       render(<ResetPassword />)
-      expect(screen.getByRole('button', { name: /set new password/i })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /save new password/i })).toBeDisabled()
     })
 
     it('disables submit when new password does not meet requirements', async () => {
@@ -113,7 +120,7 @@ describe('ResetPassword', () => {
       await user.type(screen.getByPlaceholderText('Create a strong password'), 'weak')
       await user.type(screen.getByPlaceholderText('Confirm your new password'), 'weak')
 
-      expect(screen.getByRole('button', { name: /set new password/i })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /save new password/i })).toBeDisabled()
     })
 
     it('disables submit when passwords do not match', async () => {
@@ -123,7 +130,7 @@ describe('ResetPassword', () => {
       await user.type(screen.getByPlaceholderText('Create a strong password'), STRONG_PASSWORD)
       await user.type(screen.getByPlaceholderText('Confirm your new password'), 'Different1!')
 
-      expect(screen.getByRole('button', { name: /set new password/i })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /save new password/i })).toBeDisabled()
     })
 
     it('enables submit when a valid password is entered and confirmed', async () => {
@@ -133,7 +140,7 @@ describe('ResetPassword', () => {
       await user.type(screen.getByPlaceholderText('Create a strong password'), STRONG_PASSWORD)
       await user.type(screen.getByPlaceholderText('Confirm your new password'), STRONG_PASSWORD)
 
-      expect(screen.getByRole('button', { name: /set new password/i })).not.toBeDisabled()
+      expect(screen.getByRole('button', { name: /save new password/i })).not.toBeDisabled()
     })
 
     it('shows passwords do not match error when confirm field differs', async () => {
@@ -212,7 +219,7 @@ describe('ResetPassword', () => {
 
       await user.type(screen.getByPlaceholderText('Create a strong password'), STRONG_PASSWORD)
       await user.type(screen.getByPlaceholderText('Confirm your new password'), STRONG_PASSWORD)
-      await user.click(screen.getByRole('button', { name: /set new password/i }))
+      await user.click(screen.getByRole('button', { name: /save new password/i }))
 
       await waitFor(() => {
         const body = JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body)
@@ -231,7 +238,7 @@ describe('ResetPassword', () => {
 
       await user.type(screen.getByPlaceholderText('Create a strong password'), STRONG_PASSWORD)
       await user.type(screen.getByPlaceholderText('Confirm your new password'), STRONG_PASSWORD)
-      await user.click(screen.getByRole('button', { name: /set new password/i }))
+      await user.click(screen.getByRole('button', { name: /save new password/i }))
 
       await waitFor(() => {
         expect(mockUpdate).toHaveBeenCalledWith({ passwordChangedAt: '2026-06-11T00:00:00.000Z', refreshProof: 'proof-1' })

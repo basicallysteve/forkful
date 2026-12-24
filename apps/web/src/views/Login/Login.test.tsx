@@ -25,6 +25,25 @@ describe('Login Page existing-account note', () => {
   })
 })
 
+describe('Login Page signed-out note (a session cut off by a password change or reset)', () => {
+  it('shows exactly "You\'ve been signed out. Sign in again to continue." when arriving with signedOut', () => {
+    render(<Login signedOut />)
+    expect(screen.getByRole('status')).toHaveTextContent("You've been signed out. Sign in again to continue.")
+    expect(screen.getByText("You've been signed out. Sign in again to continue.")).toBeInTheDocument()
+  })
+
+  it('shows no signed-out note by default', () => {
+    render(<Login />)
+    expect(screen.queryByText(/signed out/i)).not.toBeInTheDocument()
+  })
+
+  it('shows only one note when both flags are set: the signed-out one wins', () => {
+    render(<Login signedOut existingAccount />)
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+    expect(screen.getByText("You've been signed out. Sign in again to continue.")).toBeInTheDocument()
+  })
+})
+
 describe('Login Page', () => {
   describe('Form Rendering', () => {
     it('renders the login form with required fields', () => {

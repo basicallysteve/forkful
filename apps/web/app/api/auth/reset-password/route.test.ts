@@ -113,8 +113,8 @@ describe('POST /api/auth/reset-password', () => {
       expect(forceResetPassword).not.toHaveBeenCalled()
     })
 
-    it('returns 401 when session does not have needsPasswordReset', async () => {
-      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', needsPasswordReset: false })
+    it('returns 401 when the session user is not flagged', async () => {
+      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', passwordResetRequired: false })
 
       const res = await POST(makeRequest({ newPassword: STRONG_PASSWORD }))
 
@@ -123,7 +123,7 @@ describe('POST /api/auth/reset-password', () => {
     })
 
     it('resets the password for the session user and returns passwordChangedAt', async () => {
-      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', needsPasswordReset: true });
+      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', passwordResetRequired: true });
       (forceResetPassword as Mock).mockResolvedValue(undefined)
 
       const res = await POST(makeRequest({ newPassword: STRONG_PASSWORD }))
@@ -132,12 +132,62 @@ describe('POST /api/auth/reset-password', () => {
       const body = await res.json()
       expect(body.type).toBe('success')
       expect(body.passwordChangedAt).toBeDefined()
-      expect(forceResetPassword).toHaveBeenCalledWith(42, STRONG_PASSWORD)
+      expect(forceResetPassword).toHaveBeenCalledWith(42, STRONG_PASSWORD, { keepTokenId: undefined })
       expect(redeemPasswordResetToken).not.toHaveBeenCalled()
     })
 
+    it('asks for the flagged session explicitly: only this route may see a flagged user', async () => {
+      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', passwordResetRequired: true });
+      (forceResetPassword as Mock).mockResolvedValue(undefined)
+
+      await POST(makeRequest({ newPassword: STRONG_PASSWORD }))
+
+      expect(getSessionUser).toHaveBeenCalledWith({ allowPasswordResetRequired: true })
+    })
+
+    it('finds a flagged user through the flag-aware lookup that the default lookup hides', async () => {
+      (getSessionUser as Mock).mockImplementation(async (opts?: { allowPasswordResetRequired?: boolean }) =>
+        opts?.allowPasswordResetRequired ? { userId: 42, username: 'alice', passwordResetRequired: true } : null)
+      ;(forceResetPassword as Mock).mockResolvedValue(undefined)
+
+      expect((await POST(makeRequest({ newPassword: STRONG_PASSWORD }))).status).toBe(200)
+    })
+
+    it('a flagged bearer resets too: the current token is kept and no cookie proof is returned', async () => {
+      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', passwordResetRequired: true, accessTokenId: 'jti-9' });
+      (forceResetPassword as Mock).mockResolvedValue(undefined)
+
+      const res = await POST(makeRequest({ newPassword: STRONG_PASSWORD }))
+      const body = await res.json()
+
+      expect(res.status).toBe(200)
+      expect(forceResetPassword).toHaveBeenCalledWith(42, STRONG_PASSWORD, { keepTokenId: 'jti-9' })
+      expect(body.refreshProof).toBeUndefined()
+      expect(createRefreshProof).not.toHaveBeenCalled()
+    })
+
+    it('reusing the current password answers 400 and returns no proof', async () => {
+      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', passwordResetRequired: true });
+      (forceResetPassword as Mock).mockRejectedValue(new Error('New password must be different from your current password'))
+
+      const res = await POST(makeRequest({ newPassword: STRONG_PASSWORD }))
+
+      expect(res.status).toBe(400)
+      expect((await res.json()).error).toBe('New password must be different from your current password')
+      expect(createRefreshProof).not.toHaveBeenCalled()
+    })
+
+    it('a weak password answers 400 before any lookup or write', async () => {
+      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', passwordResetRequired: true })
+
+      const res = await POST(makeRequest({ newPassword: 'weakpass' }))
+
+      expect(res.status).toBe(400)
+      expect(forceResetPassword).not.toHaveBeenCalled()
+    })
+
     it('returns the refreshProof for the session user, only after the reset succeeded', async () => {
-      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', needsPasswordReset: true });
+      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', passwordResetRequired: true });
       (forceResetPassword as Mock).mockResolvedValue(undefined)
       createRefreshProof.mockResolvedValue('proof-42')
 
@@ -148,7 +198,7 @@ describe('POST /api/auth/reset-password', () => {
     })
 
     it('returns no proof when the reset fails', async () => {
-      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', needsPasswordReset: true });
+      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', passwordResetRequired: true });
       (forceResetPassword as Mock).mockRejectedValue(new Error('New password must be different from your current password'))
 
       const res = await POST(makeRequest({ newPassword: STRONG_PASSWORD }))
@@ -168,7 +218,7 @@ describe('POST /api/auth/reset-password', () => {
     })
 
     it('returns a valid ISO timestamp for passwordChangedAt', async () => {
-      (getSessionUser as Mock).mockResolvedValue({ userId: 1, username: 'bob', needsPasswordReset: true });
+      (getSessionUser as Mock).mockResolvedValue({ userId: 1, username: 'bob', passwordResetRequired: true });
       (forceResetPassword as Mock).mockResolvedValue(undefined)
 
       const res = await POST(makeRequest({ newPassword: STRONG_PASSWORD }))
