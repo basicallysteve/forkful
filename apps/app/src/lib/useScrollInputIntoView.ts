@@ -83,7 +83,7 @@ export function useScrollInputIntoView({ margin = DEFAULT_MARGIN, keyboardHeight
     onLayout: (e: LayoutChangeEvent) => { visibleHeight.current = e.nativeEvent.layout.height; revealFocused(); },
     onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => { offset.current = e.nativeEvent.contentOffset.y; },
     // Content above the field growing or shrinking (an error line appearing) moves the field: reveal it again.
-    onContentSizeChange: () => { revealFocused(); },
+    onContentSizeChange: (_width?: number, _height?: number) => { revealFocused(); },
     scrollEventThrottle: 16,
   };
 
