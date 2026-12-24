@@ -8,7 +8,7 @@ const PROD = 'postgres://u:p@aws-0.pooler.supabase.com:6543/postgres?options=pro
 
 describe('seed-qa-reset-user (dev-only QA user for the forced reset screen)', () => {
   it('uses a clearly named Test user', () => {
-    expect(QA_RESET_USERNAME.startsWith('Test')).toBe(true)
+    expect(QA_RESET_USERNAME.toLowerCase().startsWith('test')).toBe(true)
     expect(QA_RESET_USERNAME).toBe('testpw3qa')
   })
 
