@@ -43,7 +43,7 @@ function item(overrides: Partial<PantryItem> = {}): PantryItem {
     originalSize: { size: 1, unit: 'oz' },
     currentSize: { size: 1, unit: 'oz' },
     expirationDate: STORED_EXPIRY,
-    addedDate: new Date(),
+    addedDate: new Date('2026-06-15T12:00:00.000Z'), // fixed so it can never match the asserted dates
     status: 'good',
     frozenDate: null,
     ...overrides,
