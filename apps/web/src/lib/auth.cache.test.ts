@@ -16,32 +16,34 @@ vi.mock('react', async (importOriginal) => {
 })
 
 const mockAuth = vi.fn()
-const mockHasAccess = vi.fn()
+const mockGate = vi.fn()
 vi.mock('@/auth', () => ({ auth: () => mockAuth() }))
-vi.mock('@/lib/access', () => ({ hasAccess: (id: number) => mockHasAccess(id) }))
+vi.mock('@/lib/access', () => ({ getAccountGate: (id: number) => mockGate(id) }))
 
 import { getSessionUser } from './auth'
+
+const openGate = { active: true, invited: true, passwordResetRequired: false, sessionsRevokedAt: null }
 
 beforeEach(() => {
   requestStore = new Map()
   mockAuth.mockReset()
-  mockHasAccess.mockReset()
+  mockGate.mockReset()
   mockAuth.mockResolvedValue({ user: { id: '7', name: 'sam', image: null } })
-  mockHasAccess.mockResolvedValue(true)
+  mockGate.mockResolvedValue(openGate)
 })
 
 describe('getSessionUser per-request sharing', () => {
   it('runs the access query once when the layout and the page both call it in one request', async () => {
     await getSessionUser()
     await getSessionUser()
-    expect(mockHasAccess).toHaveBeenCalledTimes(1)
+    expect(mockGate).toHaveBeenCalledTimes(1)
   })
 
   it('does not share across requests, so a revoked Invite applies on the next request', async () => {
-    mockHasAccess.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    mockGate.mockResolvedValueOnce(openGate).mockResolvedValueOnce({ ...openGate, invited: false })
     expect(await getSessionUser()).not.toBeNull()
     requestStore = new Map() // next request
     expect(await getSessionUser()).toBeNull()
-    expect(mockHasAccess).toHaveBeenCalledTimes(2)
+    expect(mockGate).toHaveBeenCalledTimes(2)
   })
 })

@@ -3,14 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // The real getSessionUser runs here (only its inputs are mocked), so this proves the App's Access Token
 // (ADR-0040) is accepted by the avatar route end to end, without touching Blob or the database.
 const mockVerify = vi.fn()
-const mockHasAccess = vi.fn()
+const mockGate = vi.fn()
 const cookieSet = vi.fn()
 const put = vi.fn()
 let authorization: string | null = null
 
 const mockAuth = vi.fn()
 vi.mock('@/auth', () => ({ auth: () => mockAuth() }))
-vi.mock('@/lib/access', () => ({ hasAccess: (id: number) => mockHasAccess(id) }))
+vi.mock('@/lib/access', () => ({ getAccountGate: (id: number) => mockGate(id) }))
 vi.mock('@/lib/accessTokens', () => ({ verifyAccessToken: (t: string) => mockVerify(t) }))
 vi.mock('next/headers', () => ({
   headers: async () => ({ get: (n: string) => (n.toLowerCase() === 'authorization' ? authorization : null) }),
@@ -49,7 +49,7 @@ beforeEach(() => {
   authorization = 'Bearer abc.def.ghi'
   mockAuth.mockResolvedValue(null)
   mockVerify.mockResolvedValue({ userId: 7, username: 'sam', avatarUrl: null, needsOnboarding: false })
-  mockHasAccess.mockResolvedValue(true)
+  mockGate.mockResolvedValue({ active: true, invited: true, passwordResetRequired: false, sessionsRevokedAt: null })
   put.mockResolvedValue({ url: 'https://blob.test/avatars/7-1.png' })
 })
 

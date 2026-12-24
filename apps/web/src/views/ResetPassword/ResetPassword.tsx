@@ -43,7 +43,7 @@ function ResetPassword() {
 
       if (!isTokenMode && data.passwordChangedAt) {
         // Forced mode: refresh the session to clear needsPasswordReset
-        await update({ passwordChangedAt: data.passwordChangedAt })
+        await update({ passwordChangedAt: data.passwordChangedAt, refreshProof: data.refreshProof })
         router.push('/')
         return
       }

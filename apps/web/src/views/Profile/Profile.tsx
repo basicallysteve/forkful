@@ -339,7 +339,9 @@ export default function Profile({ user }: ProfileProps) {
     setPwError(null)
     setPwSuccess(false)
     try {
-      await apiUpdatePassword({ userId: user.id!, currentPassword, newPassword })
+      const { refreshProof } = await apiUpdatePassword({ userId: user.id!, currentPassword, newPassword })
+      // Other devices were signed out; re-stamp this browser's session so it stays signed in.
+      await updateSession({ passwordChangedAt: new Date().toISOString(), refreshProof })
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')

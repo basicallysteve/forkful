@@ -41,7 +41,7 @@ flowchart TD
     Sig -->|"Yes"| Row{"access_tokens row exists for the jti,<br/>belongs to sub, revoked_at null,<br/>expires_at in the future, user not deactivated?"}
     Row -->|"No"| R401
     Row -->|"Yes"| Touch["Set last_used_at if null or older than 1 minute"]
-    Touch --> Lock{"hasAccess(user)? (ADR-0032, every request)"}
+    Touch --> Lock{"getAccountGate(user): active and invited? (ADR-0032, every request)"}
     Cookie --> Lock
     Lock -->|"No"| R401
     Lock -->|"Yes"| Next(["Session user returned: the route runs unchanged"])

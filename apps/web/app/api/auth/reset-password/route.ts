@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { redeemPasswordResetToken, forceResetPassword } from '@/lib/users'
 import { getSessionUser } from '@/lib/auth'
+import { createRefreshProof } from '@/lib/sessionRevoke'
 import { taskRunner } from '@/lib/TaskRunner'
 import { isPasswordStrong, PASSWORD_RULE_ERROR } from '@forkful/core/utils/password'
 
@@ -31,7 +32,8 @@ export async function POST(request: Request) {
     }
 
     await taskRunner.run(() => forceResetPassword(session.userId, body.newPassword!), 'auth.force-reset-password')
-    return NextResponse.json({ type: 'success', passwordChangedAt: new Date().toISOString() })
+    const refreshProof = await createRefreshProof(session.userId)
+    return NextResponse.json({ type: 'success', passwordChangedAt: new Date().toISOString(), ...(refreshProof ? { refreshProof } : {}) })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Something went wrong'
     return NextResponse.json({ error: message }, { status: 400 })

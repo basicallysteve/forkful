@@ -24,7 +24,7 @@ export async function apiForgotPassword(email: string): Promise<ForgotPasswordRe
 }
 
 /** Sets a new password: with a reset `token`, or (no token) for a signed-in user whose password is too old. */
-export async function apiResetPassword(input: { token?: string; newPassword: string }): Promise<{ passwordChangedAt?: string }> {
+export async function apiResetPassword(input: { token?: string; newPassword: string }): Promise<{ passwordChangedAt?: string; refreshProof?: string }> {
   return jsonOrThrow(await postJson('/api/auth/reset-password', input))
 }
 

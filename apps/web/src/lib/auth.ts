@@ -2,7 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { headers } from 'next/headers'
 import { auth } from '@/auth'
-import { hasAccess } from '@/lib/access'
+import { getAccountGate } from '@/lib/access'
 import { verifyAccessToken } from '@/lib/accessTokens'
 import { parseBearer } from '@/lib/bearer'
 
@@ -37,16 +37,26 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     // A bearer header never falls back to the cookie: a bad token is a 401 (ADR-0040).
     const tokenUser = await verifyAccessToken(bearer)
     if (!tokenUser) return null
-    if (!(await hasAccess(tokenUser.userId))) return null
+    // Tokens are revoked by row (ADR-0040), so sessionsRevokedAt does not apply to them.
+    const gate = await getAccountGate(tokenUser.userId)
+    if (!gate || !gate.active || !gate.invited) return null
     return { ...tokenUser, needsPasswordReset: false }
   }
 
   const session = await auth()
   if (!session?.user?.id) return null
   const userId = Number(session.user.id)
-  // Invite-only lock (ADR-0032): a signed-in user without an Invite has no session user, so
-  // every API route answers 401 and pages treat them as signed out. Checked on every request.
-  if (!(await hasAccess(userId))) return null
+  // One lookup per request. A deactivated or uninvited user (ADR-0032) has no session user, so
+  // every API route answers 401 and pages treat them as signed out.
+  const gate = await getAccountGate(userId)
+  if (!gate || !gate.active || !gate.invited) return null
+  // A cookie that started before the last revocation is signed out. A legacy cookie with no
+  // claim (signed in before #814) counts as started before any revocation: it stays valid until
+  // sessionsRevokedAt is first set, so the deploy signs nobody out.
+  if (gate.sessionsRevokedAt) {
+    const startedAt = (session.user as { sessionStartedAt?: number }).sessionStartedAt
+    if (startedAt === undefined || startedAt < gate.sessionsRevokedAt.getTime()) return null
+  }
   return {
     userId,
     username: session.user.name ?? '',

@@ -18,6 +18,7 @@ import { taskRunner } from '@/lib/TaskRunner'
 import type { RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@forkful/core/types/User'
 import { isValidGoalValue } from '@forkful/core/types/User'
 import { isPasswordStrong, PASSWORD_RULE_ERROR } from '@forkful/core/utils/password'
+import { createRefreshProof } from '@/lib/sessionRevoke'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const USERNAME_REGEX = /^[a-zA-Z0-9_-]{3,30}$/
@@ -162,7 +163,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         return NextResponse.json({ error: PASSWORD_RULE_ERROR }, { status: 400 })
       }
       await taskRunner.run(() => updateUserPassword({ userId: targetId, currentPassword: body.currentPassword, newPassword: body.newPassword, exceptTokenId: sessionUser.accessTokenId }), 'user.update-password')
-      return NextResponse.json({ ok: true })
+      // Only a cookie caller that just proved the current password gets the proof that lets its
+      // browser stay signed in (see canRefreshSession). A bearer caller keeps its token instead.
+      const refreshProof = sessionUser.accessTokenId ? undefined : await createRefreshProof(targetId)
+      return NextResponse.json({ ok: true, ...(refreshProof ? { refreshProof } : {}) })
     }
 
     if (body.action === 'deactivate') {

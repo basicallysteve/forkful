@@ -12,6 +12,9 @@ vi.mock('@/lib/auth', () => ({
   getSessionUser: vi.fn(),
 }))
 
+const createRefreshProof = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/sessionRevoke', () => ({ createRefreshProof: (...a: unknown[]) => createRefreshProof(...a) }))
+
 const STRONG_PASSWORD = 'Str0ng!Pass'
 
 function makeRequest(body: Record<string, unknown>) {
@@ -131,6 +134,37 @@ describe('POST /api/auth/reset-password', () => {
       expect(body.passwordChangedAt).toBeDefined()
       expect(forceResetPassword).toHaveBeenCalledWith(42, STRONG_PASSWORD)
       expect(redeemPasswordResetToken).not.toHaveBeenCalled()
+    })
+
+    it('returns the refreshProof for the session user, only after the reset succeeded', async () => {
+      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', needsPasswordReset: true });
+      (forceResetPassword as Mock).mockResolvedValue(undefined)
+      createRefreshProof.mockResolvedValue('proof-42')
+
+      const body = await (await POST(makeRequest({ newPassword: STRONG_PASSWORD }))).json()
+
+      expect(createRefreshProof).toHaveBeenCalledWith(42)
+      expect(body.refreshProof).toBe('proof-42')
+    })
+
+    it('returns no proof when the reset fails', async () => {
+      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', needsPasswordReset: true });
+      (forceResetPassword as Mock).mockRejectedValue(new Error('New password must be different from your current password'))
+
+      const res = await POST(makeRequest({ newPassword: STRONG_PASSWORD }))
+
+      expect(res.status).toBe(400)
+      expect(JSON.stringify(await res.json())).not.toContain('refreshProof')
+      expect(createRefreshProof).not.toHaveBeenCalled()
+    })
+
+    it('a reset by email token returns no proof (no browser to keep signed in)', async () => {
+      (redeemPasswordResetToken as Mock).mockResolvedValue(undefined)
+
+      const body = await (await POST(makeRequest({ token: 'abc', newPassword: STRONG_PASSWORD }))).json()
+
+      expect(body.refreshProof).toBeUndefined()
+      expect(createRefreshProof).not.toHaveBeenCalled()
     })
 
     it('returns a valid ISO timestamp for passwordChangedAt', async () => {
