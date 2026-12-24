@@ -44,7 +44,7 @@ function readSessionToken(request: NextRequest) {
 }
 
 function isResetExempt(pathname: string): boolean {
-  return RESET_EXEMPT_PREFIXES.some((p) => pathname.startsWith(p))
+  return RESET_EXEMPT_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))
 }
 
 type WebSession = { userId: number; gate: AccountGate }
@@ -262,5 +262,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Pages (everything but static files and /api) and, for the API gate only, /api/*.
-  matcher: ['/api/:path*', '/((?!api|_next/static|_next/image|.*\\.(?:png|svg|jpg|ico|webp)$).*)'],
+  matcher: ['/api/:path*', '/((?!api|_next/static|_next/image|.*\\.(?:png|svg|jpg|ico|webp|webm)$).*)'],
 }
