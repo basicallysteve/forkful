@@ -20,13 +20,6 @@ class WaitlistedError extends CredentialsSignin {
   code = 'WAITLISTED' as const
 }
 
-const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000
-
-function isPasswordExpired(passwordChangedAt: Date | null | undefined): boolean {
-  if (!passwordChangedAt) return false
-  return passwordChangedAt.getTime() < Date.now() - NINETY_DAYS_MS
-}
-
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     Google({
@@ -95,10 +88,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         return token
       }
 
-      // After a password reset, refresh passwordChangedAt and clear the forced-reset flag
+      // After a password change or reset, record passwordChangedAt (a record only: nothing is driven by its age)
       if (trigger === 'update' && session?.passwordChangedAt) {
         token.passwordChangedAt = session.passwordChangedAt
-        token.needsPasswordReset = false
         // The browser that just changed the password stays signed in (revokeSessions cut the
         // others). Needs the proof the change response gave this browser (a cut-off cookie never sees it).
         if (token.userId && (await canRefreshSession(Number(token.userId), session.refreshProof))) token.sessionStartedAt = Date.now()
@@ -165,7 +157,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           token.username = row.username
           token.avatarUrl = row.avatarUrl ?? null
           token.passwordChangedAt = row.passwordChangedAt?.toISOString() ?? null
-          token.needsPasswordReset = isPasswordExpired(row.passwordChangedAt)
         }
       }
 
@@ -178,7 +169,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       session.user.image = (token.avatarUrl as string | null) ?? session.user.image
       ;(session.user as { needsOnboarding?: boolean }).needsOnboarding = (token.needsOnboarding as boolean | undefined) ?? false
       ;(session.user as { sessionStartedAt?: number }).sessionStartedAt = token.sessionStartedAt as number | undefined
-      ;(session.user as { needsPasswordReset?: boolean }).needsPasswordReset = (token.needsPasswordReset as boolean | undefined) ?? false
       return session
     },
   },

@@ -5,13 +5,15 @@ import { auth } from '@/auth'
 import { getAccountGate } from '@/lib/access'
 import { verifyAccessToken } from '@/lib/accessTokens'
 import { parseBearer } from '@/lib/bearer'
+import { isSessionCutOff } from '@/lib/sessionCutoff'
 
 export type SessionUser = {
   userId: number
   username: string
   avatarUrl: string | null
   needsOnboarding: boolean
-  needsPasswordReset: boolean
+  /** ADR-0043: from the database on every request, for cookie and bearer alike. */
+  passwordResetRequired: boolean
   /** Set only on bearer requests: the jti of the Access Token that sent this one. */
   accessTokenId?: string
 }
@@ -31,7 +33,12 @@ async function readBearerToken(): Promise<string | null> {
 
 // Wrapped in React cache() so the layout and the page share one lookup per server request. The
 // memo lives only for that request, so a revoked Invite still applies on the next one.
-export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+//
+// A user with password_reset_required set (ADR-0043) gets no session user: the proxy already
+// redirects or answers 403, and this is the second line of defence. Only the forced reset route
+// passes `allowPasswordResetRequired` to see them.
+export const getSessionUser = cache(async (options?: { allowPasswordResetRequired?: boolean }): Promise<SessionUser | null> => {
+  const allowFlagged = options?.allowPasswordResetRequired === true
   const bearer = await readBearerToken()
   if (bearer) {
     // A bearer header never falls back to the cookie: a bad token is a 401 (ADR-0040).
@@ -40,7 +47,8 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     // Tokens are revoked by row (ADR-0040), so sessionsRevokedAt does not apply to them.
     const gate = await getAccountGate(tokenUser.userId)
     if (!gate || !gate.active || !gate.invited) return null
-    return { ...tokenUser, needsPasswordReset: false }
+    if (gate.passwordResetRequired && !allowFlagged) return null
+    return { ...tokenUser, passwordResetRequired: gate.passwordResetRequired }
   }
 
   const session = await auth()
@@ -50,18 +58,14 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   // every API route answers 401 and pages treat them as signed out.
   const gate = await getAccountGate(userId)
   if (!gate || !gate.active || !gate.invited) return null
-  // A cookie that started before the last revocation is signed out. A legacy cookie with no
-  // claim (signed in before #814) counts as started before any revocation: it stays valid until
-  // sessionsRevokedAt is first set, so the deploy signs nobody out.
-  if (gate.sessionsRevokedAt) {
-    const startedAt = (session.user as { sessionStartedAt?: number }).sessionStartedAt
-    if (startedAt === undefined || startedAt < gate.sessionsRevokedAt.getTime()) return null
-  }
+  if (gate.passwordResetRequired && !allowFlagged) return null
+  // A cookie that started before the last revocation is signed out (see isSessionCutOff).
+  if (isSessionCutOff((session.user as { sessionStartedAt?: number }).sessionStartedAt, gate.sessionsRevokedAt)) return null
   return {
     userId,
     username: session.user.name ?? '',
     avatarUrl: session.user.image ?? null,
     needsOnboarding: (session.user as { needsOnboarding?: boolean }).needsOnboarding ?? false,
-    needsPasswordReset: (session.user as { needsPasswordReset?: boolean }).needsPasswordReset ?? false,
+    passwordResetRequired: gate.passwordResetRequired,
   }
 })

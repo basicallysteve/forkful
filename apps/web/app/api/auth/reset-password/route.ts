@@ -25,14 +25,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ type: 'success' })
     }
 
-    // Forced mode: authenticated user whose password is 90 days old
-    const session = await getSessionUser()
-    if (!session || !session.needsPasswordReset) {
+    // Forced mode (ADR-0043): a signed-in user with password_reset_required set, by cookie or by
+    // Access Token. The only route that may see a flagged user.
+    const session = await getSessionUser({ allowPasswordResetRequired: true })
+    if (!session || !session.passwordResetRequired) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    await taskRunner.run(() => forceResetPassword(session.userId, body.newPassword!), 'auth.force-reset-password')
-    const refreshProof = await createRefreshProof(session.userId)
+    await taskRunner.run(() => forceResetPassword(session.userId, body.newPassword!, { keepTokenId: session.accessTokenId }), 'auth.force-reset-password')
+    // A bearer keeps its own token; only a cookie session needs the proof to re-stamp itself.
+    const refreshProof = session.accessTokenId ? undefined : await createRefreshProof(session.userId)
     return NextResponse.json({ type: 'success', passwordChangedAt: new Date().toISOString(), ...(refreshProof ? { refreshProof } : {}) })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Something went wrong'

@@ -1,11 +1,11 @@
-/** Allowlist guard for the dev Invite seed: every database URL must be forkful-dev (as in dev_drizzle.py). */
+/** Allowlist guard for the dev-only seed scripts (Invite, QA reset user): every database URL must be forkful-dev (as in dev_drizzle.py). */
 const DEV_REF = 'gifu'
 const PROD_REF = 'zhjf'
 const DB_VARS = ['DATABASE_URL', 'POSTGRES_URL', 'DATABASE_POSTGRES_URL'] as const
 
 export function assertDevDatabase(env: Record<string, string | undefined>): void {
   const refuse = (why: string): never => {
-    throw new Error(`Refusing to seed an Invite: ${why}. This script only runs against the forkful-dev database.`)
+    throw new Error(`Refusing to run: ${why}. This dev-only script only runs against the forkful-dev database.`)
   }
   if (env.VERCEL || env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production') {
     refuse('this looks like a production runtime')

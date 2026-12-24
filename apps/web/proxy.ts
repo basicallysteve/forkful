@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { isbot } from 'isbot'
-import { hasAccess } from '@/lib/access'
+import { getAccountGate, type AccountGate } from '@/lib/access'
+import { readAccessTokenClaims } from '@/lib/accessTokenClaims'
+import { parseBearer } from '@/lib/bearer'
+import { isSessionCutOff } from '@/lib/sessionCutoff'
 import { hasUnlimitedRecipeAccess } from '@/lib/entitlements'
 import { decideMeter } from '@/lib/recipeMeter'
 import { readMeter, signMeter, RECIPE_METER_COOKIE } from '@/lib/recipeMeterCookie'
@@ -14,7 +17,9 @@ const RECIPE_DETAIL_RE = /^\/recipes\/([^/]+)\/([^/]+)\/?$/
 // Public browsing (/recipes, /foods, /foods/[slug]) stays accessible to all.
 const PROTECTED_ROUTES = ['/pantry', '/profile', '/recipes/new', '/foods', '/foods/[slug]', '/foods/new', '/foods/[slug]/edit']
 
-// Routes exempt from the 90-day password reset redirect.
+// Routes a user with password_reset_required set (ADR-0043) can still reach: the reset screen and
+// what it needs to sign in, reset and sign out. /api/auth covers Auth.js, POST /api/auth/reset-password
+// and DELETE /api/auth/token.
 const RESET_EXEMPT_PREFIXES = ['/reset-password', '/forgot-password', '/login', '/api/auth', '/logout']
 
 /** True when the incoming request carries any recognised session cookie. */
@@ -38,10 +43,38 @@ function readSessionToken(request: NextRequest) {
   })
 }
 
+function isResetExempt(pathname: string): boolean {
+  return RESET_EXEMPT_PREFIXES.some((p) => pathname.startsWith(p))
+}
+
+type WebSession = { userId: number; gate: AccountGate }
+
+/**
+ * The signed-in web session for this request, or null. One account lookup (getAccountGate), done
+ * once per request and shared by every check below. "Signed in" means what getSessionUser means:
+ * the cookie decodes, the account exists and is active, and the cookie was not cut off by
+ * `sessions_revoked_at`. A password_reset_required user IS a session here (the flag is read from
+ * the gate, never from the cookie).
+ */
+async function loadWebSession(request: NextRequest): Promise<WebSession | null> {
+  const token = await readSessionToken(request)
+  const userId = Number(token?.userId)
+  if (!token || !Number.isFinite(userId)) return null
+  const gate = await getAccountGate(userId, request)
+  if (!gate || !gate.active) return null
+  if (isSessionCutOff(token.sessionStartedAt as number | undefined, gate.sessionsRevokedAt)) return null
+  return { userId, gate }
+}
+
+/** A cookie that no longer makes a session (cut off, deactivated, undecodable): sign in again, with a note. */
+function signedOutRedirect(request: NextRequest): NextResponse {
+  return NextResponse.redirect(new URL('/login?signedOut=1', request.nextUrl))
+}
+
 /**
  * Gate for /reset-password:
  * - A valid ?token= query param (email-link flow) is always allowed through.
- * - Otherwise the session must carry needsPasswordReset: true (90-day forced flow).
+ * - Otherwise the user must be signed in with password_reset_required set (ADR-0043).
  * Returns a redirect response when access should be denied, null when it's fine.
  */
 async function checkResetPasswordAccess(
@@ -54,8 +87,9 @@ async function checkResetPasswordAccess(
     return NextResponse.redirect(new URL('/login', request.nextUrl))
   }
 
-  const token = await readSessionToken(request)
-  if (!token?.needsPasswordReset) {
+  const session = await loadWebSession(request)
+  if (!session) return signedOutRedirect(request)
+  if (!session.gate.passwordResetRequired) {
     return NextResponse.redirect(new URL('/login', request.nextUrl))
   }
 
@@ -63,28 +97,17 @@ async function checkResetPasswordAccess(
 }
 
 /**
- * If the authenticated user's password has expired (needsPasswordReset: true),
- * redirect them to /reset-password — unless they are already on an exempt path.
- * Returns a redirect response, or null if no redirect is needed.
+ * ADR-0043: a signed-in user with password_reset_required set is sent to /reset-password from every
+ * page that is not exempt. A Waitlisted User can't use the app, so a reset would be pointless: skip
+ * it and let the access lock send account pages to /waitlist.
  */
-async function checkPasswordExpiryRedirect(
-  request: NextRequest,
-  pathname: string,
-  hasSessionCookie: boolean,
-): Promise<NextResponse | null> {
-  const isExempt = RESET_EXEMPT_PREFIXES.some((p) => pathname.startsWith(p))
-  if (isExempt || !hasSessionCookie) return null
+function checkResetRequiredRedirect(request: NextRequest, session: WebSession): NextResponse | null {
+  if (!session.gate.passwordResetRequired || !session.gate.invited) return null
+  return NextResponse.redirect(new URL('/reset-password', request.nextUrl))
+}
 
-  const token = await readSessionToken(request)
-  if (token?.needsPasswordReset) {
-    // A Waitlisted User can't use the app, so a reset would be pointless: skip it and let the
-    // access lock send account pages to /waitlist.
-    const userId = Number(token.userId)
-    if (Number.isFinite(userId) && !(await hasAccess(userId, request))) return null
-    return NextResponse.redirect(new URL('/reset-password', request.nextUrl))
-  }
-
-  return null
+function isProtectedRoute(pathname: string): boolean {
+  return PROTECTED_ROUTES.some((route) => pathname.startsWith(route))
 }
 
 /**
@@ -97,8 +120,7 @@ function checkProtectedRoute(
   pathname: string,
   hasSessionCookie: boolean,
 ): NextResponse | null {
-  const isProtected = PROTECTED_ROUTES.some((route) => pathname.startsWith(route))
-  if (isProtected && !hasSessionCookie) {
+  if (isProtectedRoute(pathname) && !hasSessionCookie) {
     return NextResponse.redirect(new URL('/login', request.nextUrl))
   }
   return null
@@ -114,19 +136,11 @@ function isLockedRoute(pathname: string): boolean {
 
 /**
  * Invite-only lock: a signed-in user without an Invite (and who is not the admin) is sent to
- * /waitlist. Checked against the database on every request so a revoked Invite takes effect
- * on the next click. Returns a redirect, or null when allowed or not applicable.
+ * /waitlist. Checked against the database on every request (the gate lookup) so a revoked Invite
+ * takes effect on the next click. Returns a redirect, or null when allowed or not applicable.
  */
-async function checkAccessLock(
-  request: NextRequest,
-  pathname: string,
-  hasSessionCookie: boolean,
-): Promise<NextResponse | null> {
-  if (!hasSessionCookie || !isLockedRoute(pathname)) return null
-  const token = await readSessionToken(request)
-  const userId = Number(token?.userId)
-  if (!token || !Number.isFinite(userId)) return null
-  if (await hasAccess(userId, request)) return null
+function checkAccessLock(request: NextRequest, pathname: string, session: WebSession): NextResponse | null {
+  if (!isLockedRoute(pathname) || session.gate.invited) return null
   return NextResponse.redirect(new URL('/waitlist', request.nextUrl))
 }
 
@@ -143,7 +157,7 @@ async function checkAccessLock(
 async function meterRecipeView(
   request: NextRequest,
   pathname: string,
-  hasSessionCookie: boolean,
+  isAuthenticated: boolean,
 ): Promise<NextResponse | null> {
   if (request.method !== 'GET') return null
 
@@ -154,9 +168,6 @@ async function meterRecipeView(
   // Entitlement is decided against a *verified* session, not mere cookie
   // presence — a stale or forged session cookie must not grant Unlimited
   // Recipe Access and silently bypass the meter.
-  const isAuthenticated = hasSessionCookie
-    ? (await readSessionToken(request)) !== null
-    : false
   if (hasUnlimitedRecipeAccess({ isAuthenticated })) return null
   if (isbot(request.headers.get('user-agent') ?? '')) return null
 
@@ -183,8 +194,40 @@ async function meterRecipeView(
   return response
 }
 
+/**
+ * The API gate (ADR-0043). Only this runs on /api/*: it acts only when a session cookie or a Bearer
+ * header is present, and answers 403 {"error":"password_reset_required"} for a flagged user. It
+ * mirrors getSessionUser: a Bearer header never falls back to the cookie. For a bearer the user id
+ * comes from the verified JWT (no database); revocation is still checked in getSessionUser, which
+ * is also the second line of defence if this lookup fails. Never throws.
+ */
+async function checkApiGate(request: NextRequest, pathname: string): Promise<NextResponse> {
+  if (isResetExempt(pathname)) return NextResponse.next()
+  try {
+    const bearer = parseBearer(request.headers.get('authorization'))
+    let userId: number | null = null
+    if (bearer) {
+      userId = (await readAccessTokenClaims(bearer))?.userId ?? null
+    } else if (detectSessionCookie(request)) {
+      const token = await readSessionToken(request)
+      const id = Number(token?.userId)
+      userId = token && Number.isFinite(id) ? id : null
+    }
+    if (userId === null) return NextResponse.next()
+    const gate = await getAccountGate(userId, request)
+    if (gate?.passwordResetRequired) {
+      return NextResponse.json({ error: 'password_reset_required' }, { status: 403 })
+    }
+  } catch {
+    // Fail open: the route's getSessionUser applies the same flag.
+  }
+  return NextResponse.next()
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
+  if (pathname.startsWith('/api/')) return checkApiGate(request, pathname)
+
   const hasSessionCookie = detectSessionCookie(request)
 
   if (pathname.startsWith('/reset-password')) {
@@ -192,21 +235,32 @@ export async function proxy(request: NextRequest) {
     return redirect ?? NextResponse.next()
   }
 
-  const expiryRedirect = await checkPasswordExpiryRedirect(request, pathname, hasSessionCookie)
-  if (expiryRedirect) return expiryRedirect
+  // One account lookup for a signed-in request (not for the exempt pages, which never depend on it).
+  const session = hasSessionCookie && !isResetExempt(pathname) ? await loadWebSession(request) : null
+
+  if (session) {
+    const resetRedirect = checkResetRequiredRedirect(request, session)
+    if (resetRedirect) return resetRedirect
+  } else if (hasSessionCookie && !isResetExempt(pathname) && (isLockedRoute(pathname) || isProtectedRoute(pathname))) {
+    // A cookie that no longer makes a session (cut off by a password change or reset): tell the user.
+    return signedOutRedirect(request)
+  }
 
   const protectedRedirect = checkProtectedRoute(request, pathname, hasSessionCookie)
   if (protectedRedirect) return protectedRedirect
 
-  const lockRedirect = await checkAccessLock(request, pathname, hasSessionCookie)
-  if (lockRedirect) return lockRedirect
+  if (session) {
+    const lockRedirect = checkAccessLock(request, pathname, session)
+    if (lockRedirect) return lockRedirect
+  }
 
-  const meteredResponse = await meterRecipeView(request, pathname, hasSessionCookie)
+  const meteredResponse = await meterRecipeView(request, pathname, session !== null)
   if (meteredResponse) return meteredResponse
 
   return NextResponse.next()
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|.*\\.(?:png|svg|jpg|ico|webp)$).*)'],
+  // Pages (everything but static files and /api) and, for the API gate only, /api/*.
+  matcher: ['/api/:path*', '/((?!api|_next/static|_next/image|.*\\.(?:png|svg|jpg|ico|webp)$).*)'],
 }
