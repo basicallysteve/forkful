@@ -16,7 +16,8 @@ vi.mock('next-auth', () => ({
 vi.mock('next-auth/providers/google', () => ({ default: () => ({}) }))
 vi.mock('next-auth/providers/apple', () => ({ default: () => ({}) }))
 vi.mock('next-auth/providers/credentials', () => ({ default: (o: unknown) => o }))
-vi.mock('@/db', () => ({ db: {} }))
+const dbRow = vi.hoisted(() => ({ row: undefined as Record<string, unknown> | undefined }))
+vi.mock('@/db', () => ({ db: { select: () => ({ from: () => ({ where: async () => (dbRow.row ? [dbRow.row] : []) }) }) } }))
 vi.mock('@/lib/users', () => ({ login: vi.fn(), trackLoginAttempt: vi.fn(), reactivateAccount: vi.fn() }))
 vi.mock('@/lib/access', () => ({ hasAccess: vi.fn() }))
 vi.mock('@/lib/sessionRevoke', () => ({ canRefreshSession: (...a: unknown[]) => canRefreshSession(...a) }))
@@ -39,7 +40,7 @@ describe('jwt callback: the session update() trigger (#814)', () => {
     expect(canRefreshSession).toHaveBeenCalledWith(7, 'p1')
     expect(token.sessionStartedAt as number).toBeGreaterThanOrEqual(before)
     expect(token.passwordChangedAt).toBe('2026-12-24T00:00:00.000Z')
-    expect(token.needsPasswordReset).toBe(false)
+    expect(token).not.toHaveProperty('needsPasswordReset')
   })
 
   it('leaves sessionStartedAt alone when the proof is refused', async () => {
@@ -78,5 +79,17 @@ describe('jwt and session callbacks: sign-in stamp (#814)', () => {
   it('exposes the claim on session.user for getSessionUser', async () => {
     const out = await (held.config as Config).callbacks.session({ session: { user: {} }, token: { userId: 7, username: 'sam', sessionStartedAt: 1234 } })
     expect(out.user.sessionStartedAt).toBe(1234)
+  })
+})
+
+describe('jwt callback: the 90-day timer is gone', () => {
+  it('does not derive a reset flag from an old passwordChangedAt on credential sign-in', async () => {
+    const old = new Date(Date.now() - 200 * 24 * 60 * 60 * 1000)
+    dbRow.row = { username: 'sam', avatarUrl: null, passwordChangedAt: old }
+    const token = await jwt({ token: {}, account: { provider: 'credentials' }, user: { id: '7' } })
+    expect(token.username).toBe('sam')
+    expect(token).not.toHaveProperty('needsPasswordReset')
+    const out = await (held.config as Config).callbacks.session({ session: { user: {} }, token })
+    expect(out.user).not.toHaveProperty('needsPasswordReset')
   })
 })

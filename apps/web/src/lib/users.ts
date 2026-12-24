@@ -295,7 +295,12 @@ export async function updateUserPassword({ userId, currentPassword, newPassword,
     })
 }
 
-export async function forceResetPassword(userId: number, newPassword: string): Promise<void> {
+/**
+ * The forced reset (ADR-0043): sets the new password, clears `password_reset_required` and cuts
+ * off every other session. `keepTokenId` is the App device that made the request, which stays
+ * signed in; a web browser keeps its cookie through the session `update()` proof instead.
+ */
+export async function forceResetPassword(userId: number, newPassword: string, { keepTokenId }: { keepTokenId?: string } = {}): Promise<void> {
     const [user] = await db.select({ password: users.password }).from(users).where(eq(users.id, userId))
     if (!user) throw new Error('User not found')
 
@@ -307,9 +312,9 @@ export async function forceResetPassword(userId: number, newPassword: string): P
     const hashed = await hashPassword(newPassword)
     await db.transaction(async (tx) => {
         await tx.update(users)
-            .set({ password: hashed, passwordChangedAt: new Date() })
+            .set({ password: hashed, passwordChangedAt: new Date(), passwordResetRequired: false })
             .where(eq(users.id, userId))
-        await revokeSessions(userId, { tx })
+        await revokeSessions(userId, { keepTokenId, tx })
     })
 }
 

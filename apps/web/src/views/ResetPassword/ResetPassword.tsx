@@ -42,7 +42,7 @@ function ResetPassword() {
       const data = await apiResetPassword(isTokenMode ? { token, newPassword } : { newPassword })
 
       if (!isTokenMode && data.passwordChangedAt) {
-        // Forced mode: refresh the session to clear needsPasswordReset
+        // Forced mode: this browser stays signed in (the change signed the others out); the proof says it is this one
         await update({ passwordChangedAt: data.passwordChangedAt, refreshProof: data.refreshProof })
         router.push('/')
         return
@@ -54,10 +54,12 @@ function ResetPassword() {
     }
   }
 
-  const heading = isTokenMode ? 'Set a New Password' : 'Password Reset Required'
+  // Forced mode (ADR-0043): users never see breach wording, only this.
+  const heading = isTokenMode ? 'Set a New Password' : 'Time to reset your password'
   const subheading = isTokenMode
     ? 'Choose a strong password for your account.'
-    : 'Your password is over 90 days old. Please set a new one to continue.'
+    : "For your security, it's time to reset your password. Choose a new password to continue to Forkful."
+  const submitLabel = isTokenMode ? 'Set New Password' : 'Save new password'
 
   return (
     <div className="login">
@@ -142,7 +144,7 @@ function ResetPassword() {
                       <Link href="/login" className="ghost-button">Cancel</Link>
                     )}
                     <button type="submit" className="primary-button" disabled={!canSubmit}>
-                      {state.phase === 'loading' ? 'Saving…' : 'Set New Password'}
+                      {state.phase === 'loading' ? 'Saving…' : submitLabel}
                     </button>
                   </div>
                 </div>

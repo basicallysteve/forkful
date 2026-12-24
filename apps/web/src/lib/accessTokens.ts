@@ -6,6 +6,7 @@ import { accessTokens, users } from '@/db/schema'
 import { taskRunner } from '@/lib/TaskRunner'
 import { revokeAccessTokenById } from '@/lib/accessTokenRevoke'
 import { accessTokenKey } from '@/lib/accessTokenSecret'
+import { ACCESS_TOKEN_AUDIENCE as AUDIENCE, ACCESS_TOKEN_ISSUER as ISSUER, readAccessTokenClaims } from '@/lib/accessTokenClaims'
 
 /**
  * Access Tokens (ADR-0040): signed JWTs for the native App, each backed by an `access_tokens` row
@@ -14,8 +15,6 @@ import { accessTokenKey } from '@/lib/accessTokenSecret'
  * audience, so an Auth.js cookie or any other AUTH_SECRET-derived value is never accepted as a
  * bearer token (and the reverse).
  */
-const ISSUER = 'forkful'
-const AUDIENCE = 'forkful-access-token'
 const TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000
 const LAST_USED_THROTTLE_MS = 60 * 1000
 
@@ -52,17 +51,9 @@ export async function issueAccessToken(userId: number): Promise<{ token: string;
  * state says no. The Access Lock (ADR-0032) is the caller's job (`getSessionUser`).
  */
 export async function verifyAccessToken(token: string): Promise<AccessTokenUser | null> {
-  let tokenId: string
-  let userId: number
-  try {
-    const { payload } = await jwtVerify(token, accessTokenKey(), { issuer: ISSUER, audience: AUDIENCE, algorithms: ['HS256'] })
-    if (!payload.jti || !payload.sub) return null
-    tokenId = payload.jti
-    userId = Number(payload.sub)
-  } catch {
-    return null
-  }
-  if (!Number.isInteger(userId)) return null
+  const claims = await readAccessTokenClaims(token)
+  if (!claims) return null
+  const { tokenId, userId } = claims
 
   const [row] = await db
     .select({

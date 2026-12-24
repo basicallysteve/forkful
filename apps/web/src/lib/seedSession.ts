@@ -18,7 +18,6 @@ export function toSeedSession(user: SessionUser | null): Session | null {
       name: user.username,
       image: user.avatarUrl,
       needsOnboarding: user.needsOnboarding,
-      needsPasswordReset: user.needsPasswordReset,
     },
     expires: new Date(Date.now() + THIRTY_DAYS_MS).toISOString(),
   } as Session

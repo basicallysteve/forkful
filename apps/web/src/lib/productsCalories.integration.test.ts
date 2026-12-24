@@ -13,7 +13,7 @@ const pool = new Pool({
     `postgresql://${process.env.DATABASE_USER}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`,
 })
 
-const signedIn = { userId: 1, username: 'agent', avatarUrl: null, needsOnboarding: false, needsPasswordReset: false }
+const signedIn = { userId: 1, username: 'agent', avatarUrl: null, needsOnboarding: false, passwordResetRequired: false }
 const params = (slug: string) => ({ params: Promise.resolve({ slug }) })
 const json = (method: string, body: unknown) =>
   new Request('http://localhost/api/products', {

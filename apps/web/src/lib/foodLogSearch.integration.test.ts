@@ -284,7 +284,7 @@ describe('searchLoggables and GET /api/log/search (integration)', () => {
     const food = await makeFood('ITestLogSrch Route food')
     await makeProduct('ITestLogSrch Route product')
     await stock(userId, { foodId: food.id })
-    vi.mocked(getSessionUser).mockResolvedValue({ userId, username: 'itestlogsrchh', avatarUrl: null, needsOnboarding: false, needsPasswordReset: false })
+    vi.mocked(getSessionUser).mockResolvedValue({ userId, username: 'itestlogsrchh', avatarUrl: null, needsOnboarding: false, passwordResetRequired: false })
 
     const res = await GET(new Request('http://localhost/api/log/search?q=ITestLogSrch%20Route'))
 

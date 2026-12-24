@@ -66,7 +66,7 @@ describe('logged days (integration)', () => {
     const me = await createTestUser('d')
     const food = await createTestFood()
     await createFoodLogEntry({ userId: me.id, foodId: food.id, amount: 100, unit: 'g', logDate: '2026-12-09', mealSlot: 'Breakfast' })
-    vi.mocked(getSessionUser).mockResolvedValue({ userId: me.id, username: 'itestlogdaysd', avatarUrl: null, needsOnboarding: false, needsPasswordReset: false })
+    vi.mocked(getSessionUser).mockResolvedValue({ userId: me.id, username: 'itestlogdaysd', avatarUrl: null, needsOnboarding: false, passwordResetRequired: false })
 
     const res = await GET(new Request('http://localhost/api/log/days?from=2026-12-01&to=2026-12-31'))
     expect(res.status).toBe(200)
