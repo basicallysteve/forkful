@@ -5,12 +5,14 @@ import { db } from '@/db'
 import { accessTokens, users } from '@/db/schema'
 import { taskRunner } from '@/lib/TaskRunner'
 import { revokeAccessTokenById } from '@/lib/accessTokenRevoke'
+import { accessTokenKey } from '@/lib/accessTokenSecret'
 
 /**
  * Access Tokens (ADR-0040): signed JWTs for the native App, each backed by an `access_tokens` row
- * so a token can be revoked. The token is HS256 signed with `AUTH_SECRET` and pinned to its own
- * issuer and audience, so an Auth.js cookie or any other AUTH_SECRET-derived value is never
- * accepted as a bearer token (and the reverse).
+ * so a token can be revoked. The token is HS256 signed with `ACCESS_TOKEN_SECRET` (falling back to
+ * `AUTH_SECRET` while that is unset; see accessTokenSecret.ts) and pinned to its own issuer and
+ * audience, so an Auth.js cookie or any other AUTH_SECRET-derived value is never accepted as a
+ * bearer token (and the reverse).
  */
 const ISSUER = 'forkful'
 const AUDIENCE = 'forkful-access-token'
@@ -24,12 +26,6 @@ export type AccessTokenUser = {
   needsOnboarding: boolean
   /** The `jti` of the bearer token that authenticated this request. */
   accessTokenId: string
-}
-
-function signingKey(): Uint8Array {
-  const secret = process.env.AUTH_SECRET
-  if (!secret) throw new Error('AUTH_SECRET is not set')
-  return new TextEncoder().encode(secret)
 }
 
 /** Inserts the token row and returns the signed JWT. Never log the result: it is a credential. */
@@ -47,7 +43,7 @@ export async function issueAccessToken(userId: number): Promise<{ token: string;
     .setAudience(AUDIENCE)
     .setIssuedAt()
     .setExpirationTime(Math.floor(expiresAt.getTime() / 1000))
-    .sign(signingKey())
+    .sign(accessTokenKey())
   return { token, expiresAt }
 }
 
@@ -59,7 +55,7 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenUser 
   let tokenId: string
   let userId: number
   try {
-    const { payload } = await jwtVerify(token, signingKey(), { issuer: ISSUER, audience: AUDIENCE, algorithms: ['HS256'] })
+    const { payload } = await jwtVerify(token, accessTokenKey(), { issuer: ISSUER, audience: AUDIENCE, algorithms: ['HS256'] })
     if (!payload.jti || !payload.sub) return null
     tokenId = payload.jti
     userId = Number(payload.sub)
@@ -110,7 +106,7 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenUser 
 export async function revokeAccessToken(token: string): Promise<void> {
   let tokenId: string
   try {
-    const { payload } = await jwtVerify(token, signingKey(), {
+    const { payload } = await jwtVerify(token, accessTokenKey(), {
       issuer: ISSUER, audience: AUDIENCE, algorithms: ['HS256'], clockTolerance: TOKEN_LIFETIME_MS / 1000,
     })
     if (!payload.jti) return

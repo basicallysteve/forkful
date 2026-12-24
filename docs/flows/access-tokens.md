@@ -6,7 +6,7 @@ Last verified: 2026-12-09, against the #655 branch.
 
 Key code: `app/api/auth/token/route.ts`, `src/lib/accessTokens.ts` (`issueAccessToken`, `verifyAccessToken`), `src/lib/auth.ts` (`getSessionUser`), `src/lib/users.ts` (`login`, `trackLoginAttempt`), `src/lib/access.ts` (`hasAccess`).
 
-Signing: HS256 with `AUTH_SECRET`, issuer `forkful`, audience `forkful-access-token`. The audience keeps these tokens apart from every other use of the secret. Claims: `sub` = user id, `jti` = `access_tokens.id`, `exp` = 30 days. No token secret is stored.
+Signing: HS256 with `ACCESS_TOKEN_SECRET` (falls back to `AUTH_SECRET` while unset or empty; one helper, `accessTokenSecret.ts`, picks it for signing and verifying), issuer `forkful`, audience `forkful-access-token`. The audience keeps these tokens apart from every other use of the secret. Claims: `sub` = user id, `jti` = `access_tokens.id`, `exp` = 30 days. No token secret is stored.
 
 ## Issue a token
 
