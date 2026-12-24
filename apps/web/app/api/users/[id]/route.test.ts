@@ -306,6 +306,16 @@ describe('PATCH /api/users/[id] — password', () => {
     expect(updateUserPassword).toHaveBeenCalledWith({ userId: 42, currentPassword: 'OldPass1!', newPassword: 'NewPass1!' })
   })
 
+  it('passes the bearer token id so the current device keeps its token', async () => {
+    (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', accessTokenId: 'jti-1' });
+    (updateUserPassword as Mock).mockResolvedValue(undefined)
+    const { request, params } = makeRequest('42', { action: 'password', currentPassword: 'OldPass1!', newPassword: 'NewPass1!' })
+
+    await PATCH(request, { params })
+
+    expect(updateUserPassword).toHaveBeenCalledWith({ userId: 42, currentPassword: 'OldPass1!', newPassword: 'NewPass1!', exceptTokenId: 'jti-1' })
+  })
+
   it('returns 400 when newPassword is too short', async () => {
     const { request, params } = makeRequest('42', {
       action: 'password',

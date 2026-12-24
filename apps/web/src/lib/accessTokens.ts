@@ -4,6 +4,7 @@ import { jwtVerify, SignJWT } from 'jose'
 import { db } from '@/db'
 import { accessTokens, users } from '@/db/schema'
 import { taskRunner } from '@/lib/TaskRunner'
+import { revokeAccessTokenById } from '@/lib/accessTokenRevoke'
 
 /**
  * Access Tokens (ADR-0040): signed JWTs for the native App, each backed by an `access_tokens` row
@@ -21,6 +22,8 @@ export type AccessTokenUser = {
   username: string
   avatarUrl: string | null
   needsOnboarding: boolean
+  /** The `jti` of the bearer token that authenticated this request. */
+  accessTokenId: string
 }
 
 function signingKey(): Uint8Array {
@@ -95,6 +98,7 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenUser 
     avatarUrl: row.avatarUrl ?? null,
     // Same rule as the Auth.js jwt callback: only OAuth-only accounts are sent through onboarding.
     needsOnboarding: !row.password && !row.onboardingCompletedAt,
+    accessTokenId: tokenId,
   }
 }
 
@@ -114,9 +118,5 @@ export async function revokeAccessToken(token: string): Promise<void> {
   } catch {
     return
   }
-  await taskRunner.run(
-    () => db.update(accessTokens).set({ revokedAt: new Date() })
-      .where(and(eq(accessTokens.id, tokenId), isNull(accessTokens.revokedAt))),
-    'auth.token_revoke',
-  )
+  await revokeAccessTokenById(tokenId)
 }

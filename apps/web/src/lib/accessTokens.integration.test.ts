@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterAll, afterEach } from 'vites
 import { Pool } from 'pg'
 import { POST } from '../../app/api/auth/token/route'
 import { GET as getPantry } from '../../app/api/pantry/route'
-import { signUp, deactivateAccount } from './users'
+import { signUp, deactivateAccount, createPasswordResetToken, redeemPasswordResetToken, forceResetPassword, updateUserPassword } from './users'
+import { PATCH as patchUser } from '../../app/api/users/[id]/route'
 import { DELETE } from '../../app/api/auth/token/route'
 import { auth } from '@/auth'
 
@@ -147,5 +148,56 @@ describe('Access Tokens (integration)', () => {
     expect(mine.rows.every((r) => r.revoked_at !== null)).toBe(true)
     const theirs = await pool.query(`SELECT revoked_at FROM access_tokens WHERE user_id = $1`, [other.id])
     expect(theirs.rows[0].revoked_at).toBeNull()
+  })
+  // PW1 (#813, ADR-0040): a password change ends the App sessions; ADR-0006 reset flows stay intact.
+  async function twoTokens(name: string, ip: string) {
+    const user = await makeUser(name)
+    await pool.query(`INSERT INTO invites (email, code_hash) VALUES ($1, $2)`, [`${name}@test.com`, `${name}-hash`])
+    const a = (await (await POST(tokenReq(name, 'password123', ip))).json()).token as string
+    const b = (await (await POST(tokenReq(name, 'password123', ip))).json()).token as string
+    return { user, a, b }
+  }
+  async function pantryStatus(token: string) {
+    authorization = `Bearer ${token}`
+    return (await getPantry(pantryReq())).status
+  }
+
+  it('redeeming an email reset revokes every token of the User', async () => {
+    const { a, b } = await twoTokens('itesttokreset', '10.254.0.9')
+    expect(await pantryStatus(a)).toBe(200)
+    const created = await createPasswordResetToken('itesttokreset@test.com')
+    await redeemPasswordResetToken(created!.token, 'newpassword456')
+    expect(await pantryStatus(a)).toBe(401)
+    expect(await pantryStatus(b)).toBe(401)
+  })
+
+  it('a forced reset revokes every token of the User', async () => {
+    const { user, a, b } = await twoTokens('itesttokforce', '10.254.0.10')
+    await forceResetPassword(Number(user.id), 'newpassword456')
+    expect(await pantryStatus(a)).toBe(401)
+    expect(await pantryStatus(b)).toBe(401)
+  })
+
+  it('changing the password with bearer A revokes B and keeps A', async () => {
+    const { user, a, b } = await twoTokens('itesttokchange', '10.254.0.11')
+    authorization = `Bearer ${a}`
+    const res = await patchUser(
+      new Request(`http://localhost/api/users/${user.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'password', currentPassword: 'password123', newPassword: 'Newpassword456!' }),
+      }),
+      { params: Promise.resolve({ id: String(user.id) }) },
+    )
+    expect(res.status).toBe(200)
+    expect(await pantryStatus(a)).toBe(200)
+    expect(await pantryStatus(b)).toBe(401)
+  })
+
+  it('changing the password with no current token (cookie) revokes every token', async () => {
+    const { user, a, b } = await twoTokens('itesttokcookie', '10.254.0.12')
+    await updateUserPassword({ userId: Number(user.id), currentPassword: 'password123', newPassword: 'Newpassword456!' })
+    expect(await pantryStatus(a)).toBe(401)
+    expect(await pantryStatus(b)).toBe(401)
   })
 })

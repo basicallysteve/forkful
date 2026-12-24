@@ -12,6 +12,8 @@ export type SessionUser = {
   avatarUrl: string | null
   needsOnboarding: boolean
   needsPasswordReset: boolean
+  /** Set only on bearer requests: the jti of the Access Token that sent this one. */
+  accessTokenId?: string
 }
 
 // The one definition lives in access.ts (which must not import auth.ts); re-exported for callers.
