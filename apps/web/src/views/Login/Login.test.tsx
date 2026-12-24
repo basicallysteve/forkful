@@ -211,7 +211,7 @@ describe('Login Page', () => {
 
     it('redirects to home after successful login', async () => {
       const mockPush = vi.fn()
-      vi.mocked(useRouter).mockReturnValue({ push: mockPush, replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() })
+      vi.mocked(useRouter).mockReturnValue({ push: mockPush, replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), bfcacheId: '' })
 
       const user = userEvent.setup()
       renderWithProviders(<Login />)
@@ -261,7 +261,7 @@ describe('Login Page', () => {
 
     it('reactivates and redirects on confirmation', async () => {
       const mockPush = vi.fn()
-      vi.mocked(useRouter).mockReturnValue({ push: mockPush, replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() })
+      vi.mocked(useRouter).mockReturnValue({ push: mockPush, replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), bfcacheId: '' })
       vi.mocked(signIn).mockResolvedValueOnce(deactivatedResult).mockResolvedValueOnce(successResult)
 
       const user = await triggerDeactivatedLogin()
