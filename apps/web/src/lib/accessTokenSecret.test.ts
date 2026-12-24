@@ -62,7 +62,7 @@ describe('secret rotation', () => {
     vi.stubEnv('ACCESS_TOKEN_SECRET', 'dedicated-secret')
     const { jwtVerify } = await import('jose')
     const { db } = await import('@/db')
-    ;(db as Record<string, unknown>).insert = () => ({ values: () => ({ returning: async () => [{ id: '22222222-2222-2222-2222-222222222222' }] }) })
+    ;(db as unknown as Record<string, unknown>).insert = () => ({ values: () => ({ returning: async () => [{ id: '22222222-2222-2222-2222-222222222222' }] }) })
     const { token } = await issueAccessToken(7)
     await expect(jwtVerify(token, accessTokenKey(), { issuer: 'forkful', audience: 'forkful-access-token' })).resolves.toBeTruthy()
     await expect(jwtVerify(token, enc('auth-secret-for-test'))).rejects.toThrow()
