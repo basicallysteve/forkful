@@ -144,6 +144,10 @@ export const users = pgTable('users', {
   avatarUrl: varchar('avatar_url', { length: 500 }),
   onboardingCompletedAt: timestamp('onboarding_completed_at'),
   passwordChangedAt: timestamp('password_changed_at'),
+  // ADR-0043: the only reason to force a password reset. PW2 stores and exposes it; PW3 enforces it.
+  passwordResetRequired: boolean('password_reset_required').notNull().default(false),
+  // Cookie sessions that started before this instant are signed out (set by revokeSessions).
+  sessionsRevokedAt: timestamp('sessions_revoked_at'),
   marketingEmailOptIn: boolean('marketing_email_opt_in').notNull().default(false),
   recipeSuggestionFrequency: recipeSuggestionFrequencyEnum('recipe_suggestion_frequency').notNull().default('weekly'),
   pantryExpirationFrequency: pantryExpirationFrequencyEnum('pantry_expiration_frequency').notNull().default('weekly'),

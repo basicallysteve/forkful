@@ -1,7 +1,7 @@
 import { eq, and, gt, gte, isNull, isNotNull, lt, lte, or, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { users, login_attempts, passwordResetTokens, oauthAccounts, accountFeedback, recipes } from '@/db/schema'
-import { revokeAccessTokens } from '@/lib/accessTokenRevoke'
+import { revokeSessions } from '@/lib/sessionRevoke'
 import type { User, RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@forkful/core/types/User'
 import bcrypt from 'bcrypt'
 import crypto from 'crypto'
@@ -209,7 +209,7 @@ export async function redeemPasswordResetToken(rawToken: string, newPassword: st
             .set({ password: hashedPassword, passwordChangedAt: now })
             .where(eq(users.id, claimed.userId))
         // A reset ends every App session (ADR-0040); ADR-0006 reset flow is otherwise unchanged.
-        await revokeAccessTokens(claimed.userId, { tx })
+        await revokeSessions(claimed.userId, { tx })
     })
 }
 
@@ -289,8 +289,9 @@ export async function updateUserPassword({ userId, currentPassword, newPassword,
     const hashed = await hashPassword(newPassword)
     await db.transaction(async (tx) => {
         await tx.update(users).set({ password: hashed, passwordChangedAt: new Date() }).where(eq(users.id, userId))
-        // Other devices sign out; the one that made the change keeps its token (ADR-0040).
-        await revokeAccessTokens(userId, { exceptTokenId, tx })
+        // Other devices sign out; the one that made the change keeps its token (ADR-0040) or, for a
+        // cookie, refreshes its session via update() (see canRefreshSession).
+        await revokeSessions(userId, { keepTokenId: exceptTokenId, tx })
     })
 }
 
@@ -308,7 +309,7 @@ export async function forceResetPassword(userId: number, newPassword: string): P
         await tx.update(users)
             .set({ password: hashed, passwordChangedAt: new Date() })
             .where(eq(users.id, userId))
-        await revokeAccessTokens(userId, { tx })
+        await revokeSessions(userId, { tx })
     })
 }
 
@@ -351,7 +352,7 @@ export async function deactivateAccount(userId: number): Promise<void> {
         .from(users).where(eq(users.id, userId))
     await db.update(users).set({ dateDeleted: new Date() }).where(eq(users.id, userId))
     // App sessions end with the account (ADR-0040); reactivation needs a fresh sign-in.
-    await revokeAccessTokens(userId)
+    await revokeSessions(userId)
     if (user) {
         sendGoodbyeEmail({ to: user.email, username: user.username, action: 'deactivated' }).catch(() => null)
     }

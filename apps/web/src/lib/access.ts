@@ -33,6 +33,46 @@ export async function hasAccess(userId: number, request?: { headers: Headers }):
   return rows.length > 0
 }
 
+export type AccountGate = {
+  /** False once the account is deactivated (`dateDeleted` set). */
+  active: boolean
+  /** The invite-only lock (ADR-0032): admin, an Invite, or open sign-up mode. */
+  invited: boolean
+  /** ADR-0043: exposed here, enforced elsewhere (PW3). */
+  passwordResetRequired: boolean
+  /** Cookie sessions that started before this are signed out. */
+  sessionsRevokedAt: Date | null
+}
+
+/**
+ * Everything `getSessionUser()` needs to know about an account in ONE indexed lookup (users by
+ * primary key, left-joined to the unique `lower(invites.email)` index), for cookie and bearer
+ * requests alike. Nothing is cached. Returns null when there is no such user. The invite-only
+ * flag and the admin bypass (ADR-0032) are applied here; `dateDeleted` is only the "active"
+ * signal, never the lock.
+ */
+export async function getAccountGate(userId: number, request?: { headers: Headers }): Promise<AccountGate | null> {
+  const inviteOnly = await isInviteOnly(request)
+  const [row] = await db
+    .select({
+      dateDeleted: users.dateDeleted,
+      passwordResetRequired: users.passwordResetRequired,
+      sessionsRevokedAt: users.sessionsRevokedAt,
+      inviteId: invites.id,
+    })
+    .from(users)
+    .leftJoin(invites, sql`lower(${invites.email}) = lower(${users.email})`)
+    .where(eq(users.id, userId))
+    .limit(1)
+  if (!row) return null
+  return {
+    active: row.dateDeleted === null,
+    invited: !inviteOnly || isAdmin(userId) || row.inviteId !== null,
+    passwordResetRequired: row.passwordResetRequired,
+    sessionsRevokedAt: row.sessionsRevokedAt,
+  }
+}
+
 /**
  * Whether an email has an Invite, for a sign-in that has no `users` row yet (OAuth, #380).
  * Where an account exists, use `hasAccess` instead. True for everyone when the `invite-only-access`

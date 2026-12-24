@@ -84,6 +84,8 @@ erDiagram
         varchar avatar_url "(500), Nullable"
         timestamp onboarding_completed_at "Nullable"
         timestamp password_changed_at "Nullable"
+        boolean password_reset_required "Default false; ADR-0043, enforced by PW3"
+        timestamp sessions_revoked_at "Nullable; cookie sessions started before it are signed out"
         boolean marketing_email_opt_in "default false"
         enum recipe_suggestion_frequency "never, weekly, monthly. Default weekly"
         enum pantry_expiration_frequency "never, daily, weekly. Default weekly"

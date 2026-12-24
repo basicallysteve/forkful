@@ -8,6 +8,7 @@ import { users, oauthAccounts } from '@/db/schema'
 import { login, trackLoginAttempt } from '@/lib/users'
 import { resolveOAuthSignIn } from '@/lib/oauthSignIn'
 import { hasAccess } from '@/lib/access'
+import { canRefreshSession } from '@/lib/sessionRevoke'
 import { logInfo } from '@/lib/logger'
 
 class AccountDeactivatedError extends CredentialsSignin {
@@ -98,6 +99,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (trigger === 'update' && session?.passwordChangedAt) {
         token.passwordChangedAt = session.passwordChangedAt
         token.needsPasswordReset = false
+        // The browser that just changed the password stays signed in (revokeSessions cut the
+        // others). Only honoured right after a revocation, so a cut-off session cannot refresh.
+        if (token.userId && (await canRefreshSession(Number(token.userId)))) token.sessionStartedAt = Date.now()
         return token
       }
 
@@ -106,6 +110,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.username = session.username
         return token
       }
+
+      // A fresh sign-in starts a new cookie session (compared with users.sessions_revoked_at)
+      if (account) token.sessionStartedAt = Date.now()
 
       // On credential sign-in, user.id is already set
       if (user?.id) {
@@ -170,6 +177,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       session.user.name = token.username as string
       session.user.image = (token.avatarUrl as string | null) ?? session.user.image
       ;(session.user as { needsOnboarding?: boolean }).needsOnboarding = (token.needsOnboarding as boolean | undefined) ?? false
+      ;(session.user as { sessionStartedAt?: number }).sessionStartedAt = token.sessionStartedAt as number | undefined
       ;(session.user as { needsPasswordReset?: boolean }).needsPasswordReset = (token.needsPasswordReset as boolean | undefined) ?? false
       return session
     },
