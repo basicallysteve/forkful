@@ -86,10 +86,10 @@ describe('cookie session revocation (integration)', () => {
     expect(await sessionOk(id, s2)).toBe(false)
   })
 
-  it('does not let a session refresh itself when no password change just happened', async () => {
+  it('does not let a session refresh itself when no revocation just happened', async () => {
     const id = await makeUser('itestgatenorefresh')
     expect(await canRefreshSession(id)).toBe(false)
-    await pool.query(`UPDATE users SET password_changed_at = now() - interval '1 day' WHERE id = $1`, [id])
+    await pool.query(`UPDATE users SET sessions_revoked_at = now() - interval '1 day' WHERE id = $1`, [id])
     expect(await canRefreshSession(id)).toBe(false)
   })
 
