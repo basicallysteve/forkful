@@ -107,8 +107,10 @@ export async function apiUpdateEmail(userId: string | number, email: string): Pr
   await patchUser(userId, { action: 'email', email })
 }
 
-export async function apiUpdatePassword({ userId, currentPassword, newPassword }: { userId: string | number; currentPassword: string; newPassword: string }): Promise<void> {
-  await patchUser(userId, { action: 'password', currentPassword, newPassword })
+export async function apiUpdatePassword({ userId, currentPassword, newPassword }: { userId: string | number; currentPassword: string; newPassword: string }): Promise<{ refreshProof?: string }> {
+  const data = await patchUser(userId, { action: 'password', currentPassword, newPassword })
+  // Cookie callers get a proof for the session update() call that keeps this browser signed in.
+  return { refreshProof: typeof data.refreshProof === 'string' ? data.refreshProof : undefined }
 }
 
 export async function apiDeactivateAccount(userId: string | number): Promise<void> {

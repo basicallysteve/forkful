@@ -33,9 +33,10 @@ flowchart TD
     Rev --> Col["users.sessions_revoked_at = now"]
     Rev --> Tok["revokeAccessTokens: every live token except keepTokenId"]
     Col --> Cur{"Web change from a signed-in browser?"}
-    Cur -->|"Yes"| Upd["Client calls session update()"]
-    Upd --> Can{"canRefreshSession: revoked within 2 minutes?"}
+    Cur -->|"Yes"| Proof["Success response to THAT caller only carries refreshProof =<br/>HMAC(AUTH_SECRET, context:userId:sessions_revoked_at), never logged"]
+    Proof --> Upd["Client calls session update with passwordChangedAt and refreshProof"]
+    Upd --> Can{"canRefreshSession: proof matches the current<br/>sessions_revoked_at (constant time) AND revoked within 2 minutes?"}
     Can -->|"Yes"| Stamp["jwt callback sets sessionStartedAt = now:<br/>this browser stays signed in"]
-    Can -->|"No"| Stay["Claim unchanged: stays signed out"]
-    Cur -->|"No (email link)"| Out["Every cookie session is signed out on its next request"]
+    Can -->|"No (a cut-off cookie has no proof)"| Stay["Claim unchanged: stays signed out"]
+    Cur -->|"No (email link)"| Out["No proof is issued: every cookie session is signed out on its next request"]
 ```

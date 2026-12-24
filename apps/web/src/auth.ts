@@ -100,8 +100,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.passwordChangedAt = session.passwordChangedAt
         token.needsPasswordReset = false
         // The browser that just changed the password stays signed in (revokeSessions cut the
-        // others). Only honoured right after a revocation, so a cut-off session cannot refresh.
-        if (token.userId && (await canRefreshSession(Number(token.userId)))) token.sessionStartedAt = Date.now()
+        // others). Needs the proof the change response gave this browser (a cut-off cookie never sees it).
+        if (token.userId && (await canRefreshSession(Number(token.userId), session.refreshProof))) token.sessionStartedAt = Date.now()
         return token
       }
 
