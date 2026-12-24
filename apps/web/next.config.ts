@@ -2,6 +2,9 @@ import type { NextConfig } from 'next'
 import { withSentryConfig } from '@sentry/nextjs'
 
 const nextConfig: NextConfig = {
+  // Next 16.5 `next dev` writes agent instructions into apps/web/AGENTS.md; we keep our own in CLAUDE.md.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // @forkful/core ships TypeScript source (no build step), so Next compiles it (#652).
   transpilePackages: ['@forkful/core'],
   // /sitemap.xml is the sitemap index. A route handler can't live at that path (it collides with
