@@ -32,6 +32,16 @@ describe('/login page', () => {
     expect(el.props.existingAccount).toBe(false)
   })
 
+  it('passes the signed-out flag from ?signedOut=1 (a web session cut off by a password change or reset)', async () => {
+    const el = await LoginPage({ searchParams: Promise.resolve({ signedOut: '1' }) })
+    expect(el.props.signedOut).toBe(true)
+  })
+
+  it('does not set the signed-out flag otherwise, or for another value', async () => {
+    expect((await LoginPage({ searchParams: Promise.resolve({}) })).props.signedOut).toBe(false)
+    expect((await LoginPage({ searchParams: Promise.resolve({ signedOut: '0' }) })).props.signedOut).toBe(false)
+  })
+
   it('redirects a signed-in user to the home page', async () => {
     getSessionUser.mockResolvedValue({ id: 1 })
     await expect(LoginPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_REDIRECT:/')
