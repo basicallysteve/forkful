@@ -228,3 +228,56 @@ describe('useScreenLoad refetch on reconnect', () => {
     expect(requests).toHaveLength(1);
   });
 });
+
+describe('useScreenLoad key round trips and robustness', () => {
+  it('shows an error, with a working retry, when a key that loaded before fails after another key failed', async () => {
+    const { result, rerender } = await setup('a');
+    await act(async () => last().resolve());
+    await rerender({ k: 'b' });
+    await act(async () => last().reject(new Error('b failed')));
+    await rerender({ k: 'a' });
+    const failure = new TypeError('Network request failed');
+    await act(async () => last().reject(failure));
+    expect(result.current.status).toBe('error');
+    expect(result.current.error).toBe(failure);
+    expect(result.current.refreshError).toBe(false);
+
+    await act(async () => result.current.retry());
+    expect(result.current.status).toBe('loading');
+    await act(async () => last().resolve());
+    expect(result.current.status).toBe('ready');
+  });
+
+  it('shows an error when the key goes a to b to a before b settles and a then fails', async () => {
+    const { result, rerender } = await setup('a');
+    await act(async () => last().resolve());
+    await rerender({ k: 'b' });
+    await rerender({ k: 'a' });
+    await act(async () => last().reject(new Error('a failed')));
+    expect(result.current.status).toBe('error');
+    await act(async () => result.current.retry());
+    await act(async () => last().resolve());
+    expect(result.current.status).toBe('ready');
+  });
+
+  it('clears a stale refreshError and refreshing when the key changes', async () => {
+    const { result, rerender } = await setup('a');
+    await act(async () => last().resolve());
+    await act(async () => result.current.refresh());
+    await act(async () => last().reject(new Error('boom')));
+    expect(result.current.refreshError).toBe(true);
+    await act(async () => result.current.refresh());
+    expect(result.current.refreshing).toBe(true);
+    await rerender({ k: 'b' });
+    expect(result.current).toMatchObject({ status: 'loading', refreshing: false, refreshError: false });
+  });
+
+  it('turns a synchronous throw from load into a first-load error', async () => {
+    const failure = new Error('sync');
+    load.mockImplementationOnce(() => { throw failure; });
+    const { result } = await setup();
+    await act(async () => {});
+    expect(result.current.status).toBe('error');
+    expect(result.current.error).toBe(failure);
+  });
+});
