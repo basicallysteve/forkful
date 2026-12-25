@@ -34,6 +34,17 @@ export class ForbiddenError extends ApiError {
   }
 }
 
+/** The server's 403 body that means "signed in, but the password must be reset first" (the web gate answers it too). */
+export const PASSWORD_RESET_REQUIRED_CODE = 'password_reset_required'
+
+/** Thrown for a 403 `password_reset_required`. Not a ForbiddenError: screens must not show it as "not allowed"; the App routes to the reset screen instead. */
+export class PasswordResetRequiredError extends ApiError {
+  constructor(message = 'Password reset required') {
+    super({ status: 403, kind: 'forbidden', message })
+    this.name = 'PasswordResetRequiredError'
+  }
+}
+
 /** An Error that remembers the HTTP status that caused it. */
 export class HttpError extends Error {
   readonly status: number

@@ -8,6 +8,7 @@ import { InputText } from 'primereact/inputtext'
 import { Password } from 'primereact/password'
 import { apiReactivateAccount } from '@forkful/core/lib/api/users'
 import { getCallbackUrl } from '@forkful/core/utils/callbackUrl'
+import { PASSWORD_RESET_COPY } from '@forkful/core/utils/passwordResetCopy'
 
 function Login({ existingAccount = false, signedOut = false }: { existingAccount?: boolean; signedOut?: boolean } = {}) {
   const router = useRouter()
@@ -142,7 +143,7 @@ function Login({ existingAccount = false, signedOut = false }: { existingAccount
 
           <div className="panel-content">
             {signedOut ? (
-              <p className="login-note" role="status">You've been signed out. Sign in again to continue.</p>
+              <p className="login-note" role="status">{PASSWORD_RESET_COPY.signedOut}</p>
             ) : existingAccount && (
               <p className="login-note" role="status">You already have an account. Sign in.</p>
             )}

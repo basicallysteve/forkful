@@ -10,8 +10,8 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 initSentry(process.env.EXPO_PUBLIC_SENTRY_DSN);
 configureDevReachability();
 
-function RootStack() {
-  const { status } = useAuth();
+export function RootStack() {
+  const { status, passwordResetRequired } = useAuth();
   if (status === 'loading') return null;
   const signedIn = status === 'signedIn';
   return (
@@ -19,8 +19,11 @@ function RootStack() {
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="index" />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn}>
+      <Stack.Protected guard={signedIn && !passwordResetRequired}>
         <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && passwordResetRequired}>
+        <Stack.Screen name="reset-password" />
       </Stack.Protected>
     </Stack>
   );

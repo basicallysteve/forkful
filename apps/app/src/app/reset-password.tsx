@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { apiResetPassword, serverMessageOrGeneric } from '@forkful/core/lib/api/auth';
+import { isPasswordStrong } from '@forkful/core/utils/password';
+import { PASSWORD_RESET_COPY } from '@forkful/core/utils/passwordResetCopy';
+
+import { SaveButton } from '@/components/SaveButton';
+import { useAuth } from '@/lib/auth';
+import { useScrollInputIntoView } from '@/lib/useScrollInputIntoView';
+import { useThemeColors } from '@/theme/ThemeProvider';
+
+// The server's own limit for a password; the field refuses more so a paste cannot send a huge body.
+const PASSWORD_MAX_LENGTH = 128;
+
+/** Shown outside the tabs when the server says the password must be reset (ADR-0043). Matches the web forced-reset screen. */
+export default function ResetPasswordScreen() {
+  const { completePasswordReset } = useAuth();
+  const colors = useThemeColors();
+  const { scrollRef, fieldProps, scrollViewProps } = useScrollInputIntoView();
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const mismatch = confirm.length > 0 && next !== confirm;
+  const valid = isPasswordStrong(next) && next === confirm;
+
+  async function submit() {
+    if (!valid || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await apiResetPassword({ newPassword: next });
+      completePasswordReset();
+    } catch (err) {
+      setError(serverMessageOrGeneric(err));
+      setSaving(false);
+    }
+  }
+
+  const inputClass = 'mt-1 min-h-[44px] rounded border border-fork-border bg-fork-panel px-3 text-base text-fork-text';
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-fork-bg">
+      <ScrollView
+        ref={scrollRef}
+        testID="reset-scroll"
+        {...scrollViewProps}
+        keyboardShouldPersistTaps="handled"
+        contentContainerClassName="flex-grow justify-center p-6"
+      >
+        <Text className="text-sm font-semibold uppercase text-fork-accent-text">Account Security</Text>
+        <Text accessibilityRole="header" className="text-3xl font-bold text-fork-text">
+          {PASSWORD_RESET_COPY.title}
+        </Text>
+        <Text className="mt-2 text-base text-fork-muted">{PASSWORD_RESET_COPY.body}</Text>
+        <View className="mt-6">
+          <Text className="text-sm text-fork-muted">New password</Text>
+          <TextInput
+            {...fieldProps('new')}
+            accessibilityLabel="New password"
+            autoCapitalize="none"
+            autoComplete="new-password"
+            autoCorrect={false}
+            autoFocus
+            className={inputClass}
+            maxLength={PASSWORD_MAX_LENGTH}
+            onChangeText={setNext}
+            placeholder="Create a strong password"
+            placeholderTextColor={colors['fork-muted']}
+            secureTextEntry
+            value={next}
+          />
+        </View>
+        <View className="mt-3">
+          <Text className="text-sm text-fork-muted">Confirm password</Text>
+          <TextInput
+            {...fieldProps('confirm')}
+            accessibilityLabel="Confirm password"
+            autoCapitalize="none"
+            autoComplete="new-password"
+            autoCorrect={false}
+            className={inputClass}
+            maxLength={PASSWORD_MAX_LENGTH}
+            onChangeText={setConfirm}
+            onSubmitEditing={submit}
+            placeholder="Confirm your new password"
+            placeholderTextColor={colors['fork-muted']}
+            secureTextEntry
+            value={confirm}
+          />
+          {mismatch ? (
+            <Text accessibilityRole="alert" className="mt-1 text-sm text-fork-danger-text">Passwords do not match.</Text>
+          ) : null}
+        </View>
+        {error ? <Text accessibilityRole="alert" className="mt-3 text-sm text-fork-danger-text">{error}</Text> : null}
+        <View className="mt-6">
+          <SaveButton label={saving ? 'Saving…' : PASSWORD_RESET_COPY.button} disabled={!valid || saving} onPress={submit} />
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

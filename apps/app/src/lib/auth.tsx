@@ -21,6 +21,12 @@ type AuthContextValue = {
   /** Throws an ApiError with the server's message when sign-in is refused. */
   signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** The server answered 403 password_reset_required: the root layout shows the reset screen until it is saved. */
+  passwordResetRequired: boolean;
+  /** Called when the forced reset was saved: lifts the gate so the tabs show. */
+  completePasswordReset: () => void;
+  /** True after the server revoked or expired the token (not after the user's own sign-out): the sign-in screen says so. */
+  signedOutNotice: boolean;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -33,6 +39,8 @@ export function useAuth(): AuthContextValue {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
+  const [passwordResetRequired, setPasswordResetRequired] = useState(false);
+  const [signedOutNotice, setSignedOutNotice] = useState(false);
   const tokenRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -45,9 +53,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // A late 401 for an old token must not sign out a newer session.
         if (tokenRef.current !== sentToken) return;
         tokenRef.current = null;
+        setPasswordResetRequired(false);
+        setSignedOutNotice(true);
         setStatus('signedOut');
         clearToken().catch(reportKeychainError);
       },
+      onPasswordResetRequired: () => setPasswordResetRequired(true),
     });
     let cancelled = false;
     getStoredToken().then((token) => {
@@ -71,6 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       tokenRef.current = null;
       throw err;
     }
+    setSignedOutNotice(false);
     setStatus('signedIn');
   }, []);
 
@@ -88,10 +100,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       // Always end signed out locally, even if the keychain throws.
       tokenRef.current = null;
+      setPasswordResetRequired(false);
       setStatus('signedOut');
     }
   }, []);
 
-  const value = useMemo(() => ({ status, signIn, signOut }), [status, signIn, signOut]);
+  const completePasswordReset = useCallback(() => setPasswordResetRequired(false), []);
+
+  const value = useMemo(
+    () => ({ status, signIn, signOut, passwordResetRequired, completePasswordReset, signedOutNotice }),
+    [status, signIn, signOut, passwordResetRequired, completePasswordReset, signedOutNotice],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

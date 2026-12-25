@@ -1,4 +1,4 @@
-import { ApiError } from './errors'
+import { ApiError, PASSWORD_RESET_REQUIRED_CODE, PasswordResetRequiredError } from './errors'
 // The single place that decides where API requests go and how they are authenticated.
 // The web app never configures it (relative URLs, cookie session); the Expo App points it at the
 // deployed origin with a bearer Access Token (ADR-0039, ADR-0040). No browser globals here: core stays portable.
@@ -12,6 +12,11 @@ export type ApiClientOptions = {
    * it and returns to sign-in. A 401 without a token (a wrong password at sign-in) never calls it.
    */
   onUnauthorized?: (sentToken: string) => void
+  /**
+   * Called once per 403 whose body is `{"error":"password_reset_required"}` (the password is too old or breached):
+   * the App shows its reset screen. The request also throws PasswordResetRequiredError. Other 403s are unchanged.
+   */
+  onPasswordResetRequired?: () => void
 }
 
 let options: ApiClientOptions | null = null
@@ -79,5 +84,19 @@ export async function apiRequest(...args: Parameters<typeof fetch>): Promise<Res
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const res = await fetchWithTimeout(url, { ...init, headers })
   if (res.status === 401 && token) options.onUnauthorized?.(token)
+  if (res.status === 403 && (await isPasswordResetRequired(res))) {
+    options.onPasswordResetRequired?.()
+    throw new PasswordResetRequiredError()
+  }
   return res
+}
+
+/** Reads a copy of the body, so the caller can still read the original. An unreadable body is not the reset gate. */
+async function isPasswordResetRequired(res: Response): Promise<boolean> {
+  try {
+    const body = await res.clone().json()
+    return body?.error === PASSWORD_RESET_REQUIRED_CODE
+  } catch {
+    return false
+  }
 }

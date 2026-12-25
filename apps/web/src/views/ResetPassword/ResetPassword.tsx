@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { Password } from 'primereact/password'
 import { apiResetPassword, serverMessageOrGeneric } from '@forkful/core/lib/api/auth'
+import { PASSWORD_RESET_COPY } from '@forkful/core/utils/passwordResetCopy'
 import { validatePassword, isPasswordStrong } from '@forkful/core/utils/password'
 
 type State =
@@ -55,11 +56,11 @@ function ResetPassword() {
   }
 
   // Forced mode (ADR-0043): users never see breach wording, only this.
-  const heading = isTokenMode ? 'Set a New Password' : 'Time to reset your password'
+  const heading = isTokenMode ? 'Set a New Password' : PASSWORD_RESET_COPY.title
   const subheading = isTokenMode
     ? 'Choose a strong password for your account.'
-    : "For your security, it's time to reset your password. Choose a new password to continue to Forkful."
-  const submitLabel = isTokenMode ? 'Set New Password' : 'Save new password'
+    : PASSWORD_RESET_COPY.body
+  const submitLabel = isTokenMode ? 'Set New Password' : PASSWORD_RESET_COPY.button
 
   return (
     <div className="login">
