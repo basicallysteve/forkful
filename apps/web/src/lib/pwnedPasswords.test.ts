@@ -12,7 +12,7 @@ function rangeBody(lines: string[]) {
 }
 
 function respond(body: string, status = 200) {
-  return vi.fn(async (..._args: Parameters<typeof fetch>) => new Response(body, { status }))
+  return vi.fn<typeof fetch>(async () => new Response(body, { status }))
 }
 
 describe('httpAdapter', () => {
