@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { NUMBER_MAX_LENGTH } from '@/lib/inputLimits';
 import { Keyboard, Modal, PixelRatio, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { ApiError } from '@forkful/core/lib/api/errors';
@@ -184,13 +185,13 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
           {byLevel ? (
             <>
               <Text className="mt-4 text-sm text-fork-muted">Original size</Text>
-              <TextInput accessibilityLabel="Original size" className="mt-1 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text" keyboardType="decimal-pad" onChangeText={setOriginal} onFocus={() => setOpenWheel(null)} value={original} />
+              <TextInput accessibilityLabel="Original size" maxLength={NUMBER_MAX_LENGTH} className="mt-1 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text" keyboardType="decimal-pad" onChangeText={setOriginal} onFocus={() => setOpenWheel(null)} value={original} />
               <PickerField label="Level" value={level} open={openWheel === 'level'} onToggle={() => toggleWheel('level')} onChange={(v) => setLevel(v as FillLevel)} options={LEVELS.map((l) => ({ label: fillLevelLabel(l), value: l }))} />
             </>
           ) : (
             <>
               <Text className="mt-4 text-sm text-fork-muted">Amount</Text>
-              <TextInput accessibilityLabel="Amount" className="mt-1 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text" keyboardType="decimal-pad" onChangeText={setAmount} onFocus={() => setOpenWheel(null)} value={amount} />
+              <TextInput accessibilityLabel="Amount" maxLength={NUMBER_MAX_LENGTH} className="mt-1 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text" keyboardType="decimal-pad" onChangeText={setAmount} onFocus={() => setOpenWheel(null)} value={amount} />
               {units.length > 1 && <PickerField label="Unit" value={unit} open={openWheel === 'unit'} onToggle={() => toggleWheel('unit')} onChange={setUnit} options={units.map((u) => ({ label: getUnitLabel(u), value: u }))} />}
             </>
           )}

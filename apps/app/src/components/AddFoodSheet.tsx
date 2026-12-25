@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { NUMBER_MAX_LENGTH, SEARCH_MAX_LENGTH } from '@/lib/inputLimits';
 import { Keyboard, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { ApiError, isUnauthorizedError } from '@forkful/core/lib/api/errors';
 import { apiCreateFoodLogEntry, apiSearchLoggables } from '@forkful/core/lib/api/foodLog';
@@ -338,6 +339,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
           <View className="flex-1 p-4">
             <TextInput
               accessibilityLabel="Search foods"
+              maxLength={SEARCH_MAX_LENGTH}
               autoCorrect={false}
               className="rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text"
               onChangeText={setQuery}
@@ -395,6 +397,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
               <Text className="mt-4 text-sm text-fork-muted">Amount</Text>
               <TextInput
                 accessibilityLabel="Amount"
+                maxLength={NUMBER_MAX_LENGTH}
                 className="mt-1 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text"
                 keyboardType="decimal-pad"
                 onChangeText={setAmount}
@@ -424,6 +427,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
                           <Text className="text-sm text-fork-muted">{label}</Text>
                           <TextInput
                             accessibilityLabel={label}
+                            maxLength={NUMBER_MAX_LENGTH}
                             className="rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text"
                             keyboardType="decimal-pad"
                             onChangeText={(v) => setEstimateText((prev) => ({ ...prev, [key]: v }))}

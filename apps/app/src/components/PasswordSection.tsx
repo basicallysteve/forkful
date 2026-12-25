@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PASSWORD_MAX_LENGTH } from '@/lib/inputLimits';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { errorMessageFor } from '@forkful/core/lib/api/errors';
 import { apiUpdatePassword } from '@forkful/core/lib/api/users';
@@ -16,6 +17,7 @@ function PasswordField({ label, value, onChange, autoComplete }: { label: string
       <View className="min-h-[44px] flex-row items-center rounded border border-fork-border bg-fork-bg">
         <TextInput
           accessibilityLabel={label}
+          maxLength={PASSWORD_MAX_LENGTH}
           value={value}
           onChangeText={onChange}
           secureTextEntry={!shown}
