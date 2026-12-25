@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SEARCH_MAX_LENGTH } from '@/lib/inputLimits';
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { apiFetchPantryItems, apiRestorePantryItem, apiUpdatePantryItem } from '@forkful/core/lib/api/pantry';
 import { usePantryStore } from '@forkful/core/stores/pantry';
@@ -213,6 +214,7 @@ export default function PantryScreen() {
         <>
           <TextInput
             accessibilityLabel="Search pantry"
+            maxLength={SEARCH_MAX_LENGTH}
             placeholder="Search pantry"
             placeholderTextColor={colors['fork-muted']}
             value={search}

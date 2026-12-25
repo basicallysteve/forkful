@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { NUMBER_MAX_LENGTH, SEARCH_MAX_LENGTH } from '@/lib/inputLimits';
 import { Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { apiSearchLoggables } from '@forkful/core/lib/api/foodLog';
@@ -163,6 +164,7 @@ export function PantryAddSheet({ visible, onClose, onAdded }: Props) {
           <View className="flex-1 p-4">
             <TextInput
               accessibilityLabel="Search foods"
+              maxLength={SEARCH_MAX_LENGTH}
               autoCorrect={false}
               className="rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text"
               onChangeText={setQuery}
@@ -198,6 +200,7 @@ export function PantryAddSheet({ visible, onClose, onAdded }: Props) {
               <Text className="mt-4 text-sm text-fork-muted">{byLevel ? 'Original size' : 'Amount'}</Text>
               <TextInput
                 accessibilityLabel={byLevel ? 'Original size' : 'Amount'}
+                maxLength={NUMBER_MAX_LENGTH}
                 className="mt-1 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text"
                 keyboardType="decimal-pad"
                 onChangeText={setAmount}

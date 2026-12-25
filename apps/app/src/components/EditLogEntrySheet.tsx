@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { NUMBER_MAX_LENGTH } from '@/lib/inputLimits';
 import { Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { ApiError, isUnauthorizedError } from '@forkful/core/lib/api/errors';
 import { apiUpdateFoodLogEntry } from '@forkful/core/lib/api/foodLog';
@@ -144,6 +145,7 @@ function EditForm({ entry, slots, onClose, onSaved, onDelete }: Props & { entry:
         <Text className="mt-4 text-sm text-fork-muted">Amount</Text>
         <TextInput
           accessibilityLabel="Amount"
+          maxLength={NUMBER_MAX_LENGTH}
           className="mt-1 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text"
           keyboardType="decimal-pad"
           onChangeText={setAmount}
