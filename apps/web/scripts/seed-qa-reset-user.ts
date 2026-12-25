@@ -6,6 +6,7 @@
  *
  *   bun seed:qa-reset-user -- --flag          # flagged: every page lands on /reset-password
  *   bun seed:qa-reset-user -- --clear-flag    # unflagged (also the default with no flag)
+ *   bun seed:qa-reset-user -- --pwned         # unflagged, password on the fake Pwned Passwords list: signing in flags it (#816)
  *   add --credentials-file <path>             # where to write the password (default: the OS temp dir)
  *
  * Refuses unless every database URL is forkful-dev (assertDevDatabase, as the dev Invite seed).
@@ -27,7 +28,7 @@ const [{ eq }, { db }, { users }, { hashPassword }, { createInvite }] = await Pr
   import('drizzle-orm'), import('@/db'), import('@/db/schema'), import('@/lib/users'), import('@/lib/invites'),
 ])
 
-const password = generateQaPassword()
+const password = generateQaPassword({ pwned: args.pwned })
 const hashed = await hashPassword(password)
 const now = new Date()
 const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.username, QA_RESET_USERNAME))
