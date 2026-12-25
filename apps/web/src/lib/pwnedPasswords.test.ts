@@ -100,8 +100,7 @@ describe('selectAdapter', () => {
     expect(selectAdapter({ NODE_ENV: 'production' })).not.toBe(fakeAdapter)
   })
 
-  it('PWNED_PASSWORDS overrides NODE_ENV in both directions', () => {
-    expect(selectAdapter({ NODE_ENV: 'production', PWNED_PASSWORDS: 'fake' })).toBe(fakeAdapter)
+  it('PWNED_PASSWORDS=real overrides the fake default outside production', () => {
     expect(selectAdapter({ NODE_ENV: 'test', PWNED_PASSWORDS: 'real' })).not.toBe(fakeAdapter)
   })
 
