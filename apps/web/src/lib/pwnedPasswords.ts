@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { FAKE_PWNED_PASSWORDS } from '@/lib/pwnedPasswords.fake'
 
 /**
@@ -10,6 +9,15 @@ export type PwnedResult = boolean | 'unknown'
 
 export interface PwnedPasswordsAdapter {
   check(password: string): Promise<PwnedResult>
+}
+
+/**
+ * SHA-1 hex (upper case) of the password. SHA-1 is what the range API is keyed by; it is a lookup key
+ * here, never how a password is stored (that is bcrypt, `hashPassword`).
+ */
+async function sha1Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text))
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase()
 }
 
 const RANGE_URL = 'https://api.pwnedpasswords.com/range/'
@@ -25,7 +33,7 @@ const USER_AGENT = 'forkful-password-check (https://eatforkful.com)'
 export function createHttpAdapter(fetchImpl: typeof fetch = (...args) => fetch(...args)): PwnedPasswordsAdapter {
   return {
     async check(password) {
-      const hash = createHash('sha1').update(password).digest('hex').toUpperCase()
+      const hash = await sha1Hex(password)
       const prefix = hash.slice(0, 5)
       const suffix = hash.slice(5)
       try {
