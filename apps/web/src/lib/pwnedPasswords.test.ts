@@ -100,8 +100,7 @@ describe('selectAdapter', () => {
     expect(selectAdapter({ NODE_ENV: 'production' })).not.toBe(fakeAdapter)
   })
 
-  it('PWNED_PASSWORDS overrides NODE_ENV in both directions', () => {
-    expect(selectAdapter({ NODE_ENV: 'production', PWNED_PASSWORDS: 'fake' })).toBe(fakeAdapter)
+  it('PWNED_PASSWORDS=real overrides the fake default outside production', () => {
     expect(selectAdapter({ NODE_ENV: 'test', PWNED_PASSWORDS: 'real' })).not.toBe(fakeAdapter)
   })
 
@@ -114,5 +113,40 @@ describe('selectAdapter', () => {
 describe('unit test setup', () => {
   it('fails any real fetch to api.pwnedpasswords.com so CI never calls it', async () => {
     await expect(fetch(`${HOST}ABCDE`)).rejects.toThrow(/pwnedpasswords/i)
+  })
+})
+
+describe('selectAdapter production guard', () => {
+  async function load() {
+    vi.resetModules()
+    const logWarn = vi.fn()
+    vi.doMock('@/lib/logger', () => ({ logWarn }))
+    const mod = await import('./pwnedPasswords')
+    return { ...mod, logWarn }
+  }
+
+  it('ignores PWNED_PASSWORDS=fake in production, uses the real adapter and warns once per process', async () => {
+    const { selectAdapter: select, fakeAdapter: fake, logWarn } = await load()
+    const env = { NODE_ENV: 'production', PWNED_PASSWORDS: 'fake' }
+    expect(select(env)).not.toBe(fake)
+    expect(select(env)).not.toBe(fake)
+    expect(select(env)).not.toBe(fake)
+    expect(logWarn).toHaveBeenCalledTimes(1)
+    expect(String(logWarn.mock.calls[0][0])).toContain('PWNED_PASSWORDS')
+  })
+
+  it('does not warn in production without the override', async () => {
+    const { selectAdapter: select, fakeAdapter: fake, logWarn } = await load()
+    expect(select({ NODE_ENV: 'production' })).not.toBe(fake)
+    expect(select({ NODE_ENV: 'production', PWNED_PASSWORDS: 'real' })).not.toBe(fake)
+    expect(logWarn).not.toHaveBeenCalled()
+  })
+
+  it('keeps the override behaviour outside production without warning', async () => {
+    const { selectAdapter: select, fakeAdapter: fake, logWarn } = await load()
+    expect(select({ NODE_ENV: 'test', PWNED_PASSWORDS: 'fake' })).toBe(fake)
+    expect(select({ NODE_ENV: 'test', PWNED_PASSWORDS: 'real' })).not.toBe(fake)
+    expect(select({ NODE_ENV: 'development' })).toBe(fake)
+    expect(logWarn).not.toHaveBeenCalled()
   })
 })
