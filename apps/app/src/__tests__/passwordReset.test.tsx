@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
-import { PixelRatio, ScrollView, StyleSheet, Text } from 'react-native';
+import { PixelRatio, StyleSheet, Text } from 'react-native';
 import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { PASSWORD_RESET_COPY } from '@forkful/core/utils/passwordResetCopy';
@@ -116,7 +116,7 @@ describe('reset-password screen', () => {
     await renderScreen();
     expect(screen.getByLabelText('New password')).toHaveProp('maxLength', 128);
     expect(screen.getByLabelText('Confirm password')).toHaveProp('maxLength', 128);
-    expect(screen.UNSAFE_getByType(ScrollView)).toHaveProp('keyboardShouldPersistTaps', 'handled');
+    expect(screen.getByTestId('reset-scroll')).toHaveProp('keyboardShouldPersistTaps', 'handled');
   });
 
   it('at font scale 2.5 the Save button sits in a scroller and has no fixed height, so it cannot clip', async () => {
@@ -125,7 +125,7 @@ describe('reset-password screen', () => {
     const style = StyleSheet.flatten(screen.getByRole('button', { name: 'Save new password' }).props.style) ?? {};
     expect(style.height).toBeUndefined();
     expect(style.maxHeight).toBeUndefined();
-    expect(screen.UNSAFE_getByType(ScrollView)).toBeTruthy();
+    expect(screen.getByTestId('reset-scroll')).toBeTruthy();
     jest.restoreAllMocks();
   });
 });
