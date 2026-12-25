@@ -23,9 +23,9 @@ jest.mock('../../global.css', () => ({}), { virtual: true });
 // Stack.Protected hides screens whose guard is false, as expo-router does; each visible screen shows its name.
 jest.mock('expo-router', () => {
   const { Text, View } = jest.requireActual('react-native');
-  const Stack = ({ children }: { children: React.ReactNode }) => <View>{children}</View>;
-  Stack.Protected = ({ guard, children }: { guard: boolean; children: React.ReactNode }) => (guard ? children : null);
-  Stack.Screen = ({ name }: { name: string }) => <Text>{`screen:${name}`}</Text>;
+  function Stack({ children }: { children: React.ReactNode }) { return <View>{children}</View>; }
+  Stack.Protected = function Protected({ guard, children }: { guard: boolean; children: React.ReactNode }) { return guard ? children : null; };
+  Stack.Screen = function Screen({ name }: { name: string }) { return <Text>{`screen:${name}`}</Text>; };
   return { Stack };
 });
 
