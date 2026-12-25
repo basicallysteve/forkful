@@ -34,6 +34,7 @@ export function useScreenLoad(key: string, load: (signal: AbortSignal) => Promis
   const [reloads, setReloads] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
+  // The key whose data is on screen; a different key is a first load, so a refresh failure never applies to it.
   const loadedKey = useRef<string | null>(null);
   const latest = useRef(load);
   useEffect(() => {
@@ -47,8 +48,19 @@ export function useScreenLoad(key: string, load: (signal: AbortSignal) => Promis
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    latest
-      .current(signal)
+    if (loadedKey.current !== null && loadedKey.current !== key) {
+      loadedKey.current = null;
+      setSettled(null);
+      setRefreshing(false);
+      setRefreshError(false);
+    }
+    let request: Promise<unknown>;
+    try {
+      request = Promise.resolve(latest.current(signal));
+    } catch (err) {
+      request = Promise.reject(err);
+    }
+    request
       .then(() => {
         if (signal.aborted) return;
         loadedKey.current = key;
