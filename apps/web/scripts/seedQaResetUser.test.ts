@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { FAKE_PWNED_PASSWORDS } from '@/lib/pwnedPasswords.fake'
 import { parseQaResetArgs, QA_RESET_USERNAME, generateQaPassword } from './seedQaResetUser'
 import { assertDevDatabase } from './devInviteSeed'
 import { isPasswordStrong } from '@forkful/core/utils/password'
@@ -16,6 +17,17 @@ describe('seed-qa-reset-user (dev-only QA user for the forced reset screen)', ()
     expect(parseQaResetArgs(['--flag'])).toMatchObject({ flag: true })
     expect(parseQaResetArgs(['--clear-flag'])).toMatchObject({ flag: false })
     expect(parseQaResetArgs([])).toMatchObject({ flag: false })
+  })
+
+  it('--pwned gives the user a password on the fake Pwned Passwords list, so the next sign-in trips the check (#816)', () => {
+    expect(parseQaResetArgs(['--pwned'])).toMatchObject({ pwned: true, flag: false })
+    expect(parseQaResetArgs([])).toMatchObject({ pwned: false })
+    expect(FAKE_PWNED_PASSWORDS).toContain(generateQaPassword({ pwned: true }))
+    expect(FAKE_PWNED_PASSWORDS).not.toContain(generateQaPassword())
+  })
+
+  it('refuses --pwned together with --flag (a flagged user is not checked again)', () => {
+    expect(() => parseQaResetArgs(['--pwned', '--flag'])).toThrow(/pwned/i)
   })
 
   it('refuses --flag together with --clear-flag', () => {
