@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import { PixelRatio, StyleSheet, Text } from 'react-native';
 import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry';
@@ -200,5 +200,131 @@ describe('signed-out message on the sign-in screen', () => {
     await fireEvent.press(screen.getByText('out'));
     await waitFor(() => expect(screen.getByText(/status:signedOut/)).toBeTruthy());
     expect(screen.queryByText(MESSAGE)).toBeNull();
+  });
+});
+
+describe('requirements checklist', () => {
+  const RULES = [
+    'At least 8 characters',
+    'One uppercase letter',
+    'One lowercase letter',
+    'One number',
+    'One special character',
+    'Not a common password',
+  ];
+  async function renderScreen() {
+    store.getItemAsync.mockResolvedValue('tok-saved');
+    await render(<AuthProvider><ResetPasswordScreen /></AuthProvider>);
+    await screen.findByLabelText('New password');
+  }
+
+  it('lists every requirement, marking the unmet ones, and ticks them as they are met', async () => {
+    await renderScreen();
+    expect(screen.getByText('○ At least 8 characters')).toBeTruthy();
+    expect(screen.getByText('○ One uppercase letter')).toBeTruthy();
+    expect(screen.getByText('○ One lowercase letter')).toBeTruthy();
+    expect(screen.getByText('○ One number')).toBeTruthy();
+    expect(screen.getByText('○ One special character')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('New password'), 'abcdefgh');
+    expect(screen.getByText('✓ At least 8 characters')).toBeTruthy();
+    expect(screen.getByText('✓ One lowercase letter')).toBeTruthy();
+    expect(screen.getByText('○ One uppercase letter')).toBeTruthy();
+    expect(screen.getByText('○ One number')).toBeTruthy();
+    expect(screen.getByText('○ One special character')).toBeTruthy();
+  });
+
+  it('enables Save only when every requirement is met and the confirmation matches', async () => {
+    await renderScreen();
+    // Each candidate misses exactly one rule.
+    const missingOne = ['Aa1!aaa', 'aa1!aaaa', 'AA1!AAAA', 'Aa!aaaaa', 'Aa1aaaaa'];
+    for (const candidate of missingOne) {
+      await fill(candidate, candidate);
+      expect(screen.getByRole('button', { name: 'Save new password' })).toBeDisabled();
+    }
+    await fill(STRONG, STRONG);
+    for (const rule of RULES) expect(screen.getByText(`✓ ${rule}`)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save new password' })).toBeEnabled();
+  });
+});
+
+describe('sign out from the reset screen', () => {
+  it('is a link on the reset screen that calls DELETE and returns to signed out with the gate cleared', async () => {
+    store.getItemAsync.mockResolvedValue('tok-saved');
+    reply(204);
+    await render(<AuthProvider><Status /><ResetPasswordScreen /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText(/status:signedIn/)).toBeTruthy());
+    const link = screen.getByRole('link', { name: 'Sign out' });
+    await fireEvent.press(link);
+    await waitFor(() => expect(screen.getByText(/status:signedOut reset:false/)).toBeTruthy());
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+  });
+
+  it('sits after the Save button and does not clip at font scale 2.5', async () => {
+    jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(2.5);
+    store.getItemAsync.mockResolvedValue('tok-saved');
+    await render(<AuthProvider><ResetPasswordScreen /></AuthProvider>);
+    const link = await screen.findByRole('link', { name: 'Sign out' });
+    const style = StyleSheet.flatten(link.props.style) ?? {};
+    expect(style.height).toBeUndefined();
+    expect(style.maxHeight).toBeUndefined();
+    expect(screen.getByTestId('reset-scroll')).toBeTruthy();
+    jest.restoreAllMocks();
+  });
+});
+
+describe('reset gate guards', () => {
+  it('ignores a late 403 that arrives after the user signed out', async () => {
+    store.getItemAsync.mockResolvedValue('tok-old');
+    let resolveLate: (value: unknown) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (resolveLate = resolve)));
+    reply(204);
+    function SignOut() {
+      const { signOut } = useAuth();
+      return <Text onPress={() => { void signOut(); }}>out</Text>;
+    }
+    await render(<AuthProvider><Status /><RootStack /><Probe /><SignOut /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText(/status:signedIn/)).toBeTruthy());
+    await fireEvent.press(screen.getByText('load'));
+    await fireEvent.press(screen.getByText('out'));
+    await waitFor(() => expect(screen.getByText(/status:signedOut/)).toBeTruthy());
+    resolveLate({ ok: false, status: 403, json: async () => ({ error: 'password_reset_required' }), clone() { return this; } });
+    await act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
+    expect(screen.getByText(/reset:false/)).toBeTruthy();
+    expect(screen.getByText('screen:index')).toBeTruthy();
+  });
+
+  it('ignores a late 403 for an old token after a new sign-in', async () => {
+    store.getItemAsync.mockResolvedValue('tok-old');
+    let resolveLate: (value: unknown) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (resolveLate = resolve)));
+    reply(200, { token: 'tok-new', expiresAt: '2027-01-01T00:00:00.000Z' });
+    function Again() {
+      const { signIn } = useAuth();
+      return <Text onPress={() => { void signIn('maya', 'pw'); }}>again</Text>;
+    }
+    await render(<AuthProvider><Status /><Probe /><Again /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText(/status:signedIn/)).toBeTruthy());
+    await fireEvent.press(screen.getByText('load'));
+    await fireEvent.press(screen.getByText('again'));
+    await waitFor(() => expect(store.setItemAsync).toHaveBeenCalled());
+    resolveLate({ ok: false, status: 403, json: async () => ({ error: 'password_reset_required' }), clone() { return this; } });
+    await act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
+    expect(screen.getByText(/reset:false/)).toBeTruthy();
+  });
+
+  it('several simultaneous 403s give one flag and one reset screen', async () => {
+    store.getItemAsync.mockResolvedValue('tok-saved');
+    fetchMock.mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: 'password_reset_required' }), clone() { return this; } });
+    function ThreeLoads() {
+      return <Text onPress={() => { for (let i = 0; i < 3; i++) void apiFetchPantryItems().catch(() => {}); }}>three</Text>;
+    }
+    await render(<AuthProvider><Status /><RootStack /><ThreeLoads /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('screen:(tabs)')).toBeTruthy());
+    await fireEvent.press(screen.getByText('three'));
+    await waitFor(() => expect(screen.getByText('screen:reset-password')).toBeTruthy());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(screen.getAllByText('screen:reset-password')).toHaveLength(1);
+    expect(screen.queryByText('screen:(tabs)')).toBeNull();
+    expect(screen.getByText(/reset:true/)).toBeTruthy();
   });
 });

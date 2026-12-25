@@ -28,6 +28,14 @@ describe('onPasswordResetRequired', () => {
     expect(onPasswordResetRequired).toHaveBeenCalledTimes(1)
   })
 
+  it('passes the token that was sent, so a caller can ignore a late 403 for an old session', async () => {
+    const onPasswordResetRequired = vi.fn()
+    fetchMock.mockResolvedValue(reply(403, { error: 'password_reset_required' }))
+    configureApiClient({ baseUrl: 'https://x', getToken: () => 'abc', onPasswordResetRequired })
+    await apiRequest('/api/pantry').catch(() => {})
+    expect(onPasswordResetRequired).toHaveBeenCalledWith('abc')
+  })
+
   it('throws the typed error even when no callback is configured', async () => {
     fetchMock.mockResolvedValue(reply(403, { error: 'password_reset_required' }))
     configureApiClient({ baseUrl: 'https://x', getToken: () => 'abc' })
