@@ -57,6 +57,41 @@ flowchart TD
     Refresh --> Normal
 ```
 
+## Password check at sign-in (ADR-0043)
+
+`login()` in `src/lib/users.ts` is the one function the web Credentials provider and `POST /api/auth/token` both use. After the password verifies it looks the password up in Pwned Passwords (`src/lib/pwnedPasswords.ts`). A hit flags the user and cuts off every other session; the sign-in itself always completes. OAuth sign-ins never reach `login()`, so they are never checked.
+
+```mermaid
+flowchart TD
+    Start(["login(username, password)"]) --> Rate{"Rate limit, user found,<br/>password verifies, not deactivated?"}
+    Rate -->|"No"| Fail["Throw as before; the check never runs"]
+    Rate -->|"Yes"| Flagged{"Already password_reset_required?"}
+    Flagged -->|"Yes"| Done(["Sign-in completes (no lookup, no second cutoff)"])
+    Flagged -->|"No"| Check["isPasswordPwned(password)<br/>production: HTTP adapter, else fake list"]
+    Check --> Result{"Result"}
+    Result -->|"false"| Done
+    Result -->|"unknown (network error, timeout 2 s, non-200)"| Warn["logWarn area auth, check pwned, status unknown"]
+    Warn --> Done
+    Result -->|"true"| Flag["UPDATE users SET password_reset_required = true"]
+    Flag --> Revoke["revokeSessions(userId): sessions_revoked_at = now,<br/>revoke every Access Token that exists now"]
+    Revoke --> Done
+    Done --> Issue["Then this sign-in gets its cookie (sessionStartedAt = now)<br/>or its Access Token: both are newer than the cutoff"]
+    Issue --> Gate["Flag set: web pages redirect to /reset-password,<br/>API answers 403 password_reset_required"]
+```
+
+```mermaid
+sequenceDiagram
+    participant App as login()
+    participant Adapter as httpAdapter
+    participant HIBP as api.pwnedpasswords.com
+    App->>Adapter: check(password)
+    Note over Adapter: SHA-1 the password locally
+    Adapter->>HIBP: GET /range/{first 5 hex chars}<br/>Add-Padding: true, 2 s timeout
+    HIBP-->>Adapter: lines SUFFIX:COUNT (padding lines have COUNT 0)
+    Note over Adapter: match the remaining 35 chars locally, COUNT above 0 only
+    Adapter-->>App: true, false, or unknown on any failure
+```
+
 ## Notes
 
 - ADR-0006 says tokens are marked used rather than deleted. That holds at redemption, but the next reset request for the same user deletes that user's used and expired tokens. Unused, unexpired tokens from earlier requests stay valid until they expire or are used.

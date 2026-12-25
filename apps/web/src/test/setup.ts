@@ -26,7 +26,17 @@ const fetchMock = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
   )
 })
 
-global.fetch = fetchMock
+// CI must never call the real Pwned Passwords service (#816): tests inject their own fetch.
+const PWNED_HOST = 'api.pwnedpasswords.com'
+const guardedFetch: typeof fetch = (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  if (new URL(url, 'http://localhost').hostname === PWNED_HOST) {
+    return Promise.reject(new Error(`Unit tests must not call ${PWNED_HOST}: pass a fetch stub to createHttpAdapter`))
+  }
+  return fetchMock(input, init)
+}
+
+global.fetch = guardedFetch
 
 beforeEach(() => {
   fetchMock.mockClear()
