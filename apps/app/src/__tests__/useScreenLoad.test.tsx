@@ -37,7 +37,7 @@ const load = jest.fn((signal: AbortSignal) => new Promise<void>((resolve, reject
   signal.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')));
 }));
 const wrapper = ({ children }: { children: ReactNode }) => <OnlineProvider>{children}</OnlineProvider>;
-const setup = (initialKey = 'a') => renderHook(({ k }: { k: string }) => useScreenLoad(k, load), { wrapper, initialProps: { k: initialKey } });
+const setup = async (initialKey = 'a') => await renderHook(({ k }: { k: string }) => useScreenLoad(k, load), { wrapper, initialProps: { k: initialKey } });
 const last = () => requests[requests.length - 1];
 const refocus = () => act(() => { mockFocus?.(); });
 
@@ -57,7 +57,7 @@ beforeEach(() => {
 
 describe('useScreenLoad first load', () => {
   it('is loading until the first load resolves, then ready', async () => {
-    const { result } = setup();
+    const { result } = await setup();
     expect(result.current.status).toBe('loading');
     expect(requests).toHaveLength(1);
     await act(async () => last().resolve());
@@ -65,13 +65,13 @@ describe('useScreenLoad first load', () => {
   });
 
   it('surfaces a first-load failure as error, and retry loads again with the loading state', async () => {
-    const { result } = setup();
+    const { result } = await setup();
     const failure = new TypeError('Network request failed');
     await act(async () => last().reject(failure));
     expect(result.current.status).toBe('error');
     expect(result.current.error).toBe(failure);
 
-    act(() => result.current.retry());
+    await act(() => result.current.retry());
     expect(result.current.status).toBe('loading');
     expect(result.current.error).toBeNull();
     expect(requests).toHaveLength(2);
@@ -82,12 +82,12 @@ describe('useScreenLoad first load', () => {
 
 describe('useScreenLoad key changes', () => {
   it('counts a key change as a first load and aborts the request for the old key', async () => {
-    const { result, rerender } = setup('a');
+    const { result, rerender } = await setup('a');
     await act(async () => last().resolve());
     expect(result.current.status).toBe('ready');
     const [first] = requests;
 
-    rerender({ k: 'b' });
+    await rerender({ k: 'b' });
     expect(result.current.status).toBe('loading');
     expect(result.current.refreshing).toBe(false);
     expect(requests).toHaveLength(2);
@@ -95,11 +95,11 @@ describe('useScreenLoad key changes', () => {
   });
 
   it('aborts the in-flight load on a key change and the aborted one sets no error', async () => {
-    const { result, rerender } = setup('a');
+    const { result, rerender } = await setup('a');
     const [first] = requests;
     expect(first.signal.aborted).toBe(false);
 
-    rerender({ k: 'b' });
+    await rerender({ k: 'b' });
     await act(async () => {});
     expect(first.signal.aborted).toBe(true);
     expect(result.current.status).toBe('loading');
@@ -107,9 +107,9 @@ describe('useScreenLoad key changes', () => {
   });
 
   it('never lets a stale response overwrite the newer key', async () => {
-    const { result, rerender } = setup('a');
+    const { result, rerender } = await setup('a');
     const [stale] = requests;
-    rerender({ k: 'b' });
+    await rerender({ k: 'b' });
     await act(async () => stale.resolve());
     expect(result.current.status).toBe('loading');
     await act(async () => last().resolve());
@@ -117,27 +117,27 @@ describe('useScreenLoad key changes', () => {
   });
 
   it('shows a failure of the new key as error, not as a refresh error, even after the old key loaded', async () => {
-    const { result, rerender } = setup('a');
+    const { result, rerender } = await setup('a');
     await act(async () => last().resolve());
-    rerender({ k: 'b' });
+    await rerender({ k: 'b' });
     await act(async () => last().reject(new Error('boom')));
     expect(result.current.status).toBe('error');
     expect(result.current.refreshError).toBe(false);
   });
 
-  it('aborts the in-flight load on unmount', () => {
-    const { unmount } = setup();
+  it('aborts the in-flight load on unmount', async () => {
+    const { unmount } = await setup();
     const [first] = requests;
-    unmount();
+    await unmount();
     expect(first.signal.aborted).toBe(true);
   });
 });
 
 describe('useScreenLoad refresh', () => {
   it('keeps ready while refreshing, and refreshing is true until the refresh settles', async () => {
-    const { result } = setup();
+    const { result } = await setup();
     await act(async () => last().resolve());
-    act(() => result.current.refresh());
+    await act(() => result.current.refresh());
     expect(result.current).toMatchObject({ status: 'ready', refreshing: true });
     expect(requests).toHaveLength(2);
     await act(async () => last().resolve());
@@ -145,23 +145,23 @@ describe('useScreenLoad refresh', () => {
   });
 
   it('keeps the data (ready) and sets refreshError when a refresh fails, then clears it on success', async () => {
-    const { result } = setup();
+    const { result } = await setup();
     await act(async () => last().resolve());
-    act(() => result.current.refresh());
+    await act(() => result.current.refresh());
     await act(async () => last().reject(new TypeError('Network request failed')));
     expect(result.current).toMatchObject({ status: 'ready', error: null, refreshing: false, refreshError: true });
 
-    act(() => result.current.refresh());
+    await act(() => result.current.refresh());
     await act(async () => last().resolve());
     expect(result.current.refreshError).toBe(false);
   });
 
   it('aborts the previous request when a newer refresh starts, and the aborted one sets no error', async () => {
-    const { result } = setup();
+    const { result } = await setup();
     await act(async () => last().resolve());
-    act(() => result.current.refresh());
+    await act(() => result.current.refresh());
     const older = last();
-    act(() => result.current.refresh());
+    await act(() => result.current.refresh());
     expect(older.signal.aborted).toBe(true);
     await act(async () => {});
     expect(result.current.refreshError).toBe(false);
@@ -170,11 +170,11 @@ describe('useScreenLoad refresh', () => {
   });
 
   it('never lets a stale refresh response overwrite a newer failure', async () => {
-    const { result } = setup();
+    const { result } = await setup();
     await act(async () => last().resolve());
-    act(() => result.current.refresh());
+    await act(() => result.current.refresh());
     const older = last();
-    act(() => result.current.refresh());
+    await act(() => result.current.refresh());
     await act(async () => last().reject(new Error('boom')));
     await act(async () => older.resolve());
     expect(result.current.refreshError).toBe(true);
@@ -183,13 +183,13 @@ describe('useScreenLoad refresh', () => {
 
 describe('useScreenLoad refetch on focus', () => {
   it('does not load a second time on the first focus', async () => {
-    setup();
+    await setup();
     await act(async () => {});
     expect(requests).toHaveLength(1);
   });
 
   it('reloads when the tab regains focus without showing the loading state', async () => {
-    const { result } = setup();
+    const { result } = await setup();
     await act(async () => last().resolve());
     await refocus();
     expect(requests).toHaveLength(2);
@@ -199,7 +199,7 @@ describe('useScreenLoad refetch on focus', () => {
   });
 
   it('keeps the data and sets refreshError when a focus reload fails, then clears it on the next focus', async () => {
-    const { result } = setup();
+    const { result } = await setup();
     await act(async () => last().resolve());
     await refocus();
     await act(async () => last().reject(new TypeError('Network request failed')));
@@ -212,7 +212,7 @@ describe('useScreenLoad refetch on focus', () => {
 
 describe('useScreenLoad refetch on reconnect', () => {
   it('reloads once when the network returns after a failed first load', async () => {
-    const { result } = setup();
+    const { result } = await setup();
     await emit(offline);
     await act(async () => last().reject(new TypeError('Network request failed')));
     expect(result.current.status).toBe('error');
@@ -223,7 +223,7 @@ describe('useScreenLoad refetch on reconnect', () => {
   });
 
   it('does not reload on the first load', async () => {
-    setup();
+    await setup();
     await act(async () => {});
     expect(requests).toHaveLength(1);
   });
