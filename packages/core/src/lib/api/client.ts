@@ -14,9 +14,9 @@ export type ApiClientOptions = {
   onUnauthorized?: (sentToken: string) => void
   /**
    * Called once per 403 whose body is `{"error":"password_reset_required"}` (the password is too old or breached):
-   * the App shows its reset screen. The request also throws PasswordResetRequiredError. Other 403s are unchanged.
+   * the App shows its reset screen. It gets the token that was sent, so a late 403 for an old session can be ignored. The request also throws PasswordResetRequiredError. Other 403s are unchanged.
    */
-  onPasswordResetRequired?: () => void
+  onPasswordResetRequired?: (sentToken: string | null | undefined) => void
 }
 
 let options: ApiClientOptions | null = null
@@ -85,7 +85,7 @@ export async function apiRequest(...args: Parameters<typeof fetch>): Promise<Res
   const res = await fetchWithTimeout(url, { ...init, headers })
   if (res.status === 401 && token) options.onUnauthorized?.(token)
   if (res.status === 403 && (await isPasswordResetRequired(res))) {
-    options.onPasswordResetRequired?.()
+    options.onPasswordResetRequired?.(token)
     throw new PasswordResetRequiredError()
   }
   return res

@@ -45,6 +45,8 @@ export class PasswordResetRequiredError extends ApiError {
   }
 }
 
+const RESET_REQUIRED_MESSAGE = 'Your password needs to be reset before you can continue.'
+
 /** An Error that remembers the HTTP status that caused it. */
 export class HttpError extends Error {
   readonly status: number
@@ -57,6 +59,7 @@ export class HttpError extends Error {
 
 /** User-facing explanation for a failed save, chosen by what actually went wrong. */
 export function describeSaveFailure(err: unknown): string {
+  if (err instanceof PasswordResetRequiredError) return RESET_REQUIRED_MESSAGE
   if (err instanceof UnauthorizedError) return 'Please sign in again to save your changes.'
   if (err instanceof ForbiddenError) return 'You do not have permission to change this.'
   const status = (err as { status?: unknown } | null)?.status
@@ -125,6 +128,7 @@ export function apiErrorFor(status: number, message: string): ApiError {
 /** Toast text for a failed action such as "save this recipe", chosen by what went wrong. */
 export function errorMessageFor(err: unknown, action: string): string {
   const apiErr = err instanceof ApiError ? err : isNetworkFailure(err) ? networkError(err.message) : null
+  if (err instanceof PasswordResetRequiredError) return RESET_REQUIRED_MESSAGE
   switch (apiErr?.kind) {
     case 'unauthorized':
       return `Please sign in to ${action}.`

@@ -58,7 +58,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setStatus('signedOut');
         clearToken().catch(reportKeychainError);
       },
-      onPasswordResetRequired: () => setPasswordResetRequired(true),
+      onPasswordResetRequired: (sentToken) => {
+        // A late 403 for a signed-out or replaced session must not send the next user to the reset screen.
+        if (!sentToken || tokenRef.current !== sentToken) return;
+        setPasswordResetRequired(true);
+      },
     });
     let cancelled = false;
     getStoredToken().then((token) => {
@@ -83,6 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw err;
     }
     setSignedOutNotice(false);
+    setPasswordResetRequired(false);
     setStatus('signedIn');
   }, []);
 
