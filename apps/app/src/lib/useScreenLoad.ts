@@ -32,8 +32,8 @@ type Settled = { key: string; error: unknown } | null;
 export function useScreenLoad(key: string, load: (signal: AbortSignal) => Promise<unknown>): ScreenLoad {
   const [settled, setSettled] = useState<Settled>(null);
   const [reloads, setReloads] = useState(0);
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState(false);
+  // Keyed, so a refresh flag from another key is ignored without resetting state inside an effect.
+  const [refreshState, setRefresh] = useState<{ key: string; refreshing: boolean; failed: boolean } | null>(null);
   // The key whose data is on screen; a different key is a first load, so a refresh failure never applies to it.
   const loadedKey = useRef<string | null>(null);
   const latest = useRef(load);
@@ -50,9 +50,6 @@ export function useScreenLoad(key: string, load: (signal: AbortSignal) => Promis
     const { signal } = controller;
     if (loadedKey.current !== null && loadedKey.current !== key) {
       loadedKey.current = null;
-      setSettled(null);
-      setRefreshing(false);
-      setRefreshError(false);
     }
     let request: Promise<unknown>;
     try {
@@ -65,28 +62,27 @@ export function useScreenLoad(key: string, load: (signal: AbortSignal) => Promis
         if (signal.aborted) return;
         loadedKey.current = key;
         setSettled({ key, error: null });
-        setRefreshError(false);
-        setRefreshing(false);
+        setRefresh({ key, refreshing: false, failed: false });
       })
       .catch((err: unknown) => {
         if (signal.aborted) return;
-        setRefreshing(false);
-        if (loadedKey.current === key) setRefreshError(true);
+        if (loadedKey.current === key) setRefresh({ key, refreshing: false, failed: true });
         else setSettled({ key, error: err ?? new Error('Load failed') });
       });
     return () => controller.abort();
   }, [key, reloads]);
 
   const refresh = useCallback(() => {
-    setRefreshing(true);
+    setRefresh({ key, refreshing: true, failed: false });
     reload();
-  }, [reload]);
+  }, [key, reload]);
   const retry = useCallback(() => {
     setSettled(null);
     reload();
   }, [reload]);
 
   const current = settled?.key === key ? settled : null;
+  const mine = refreshState?.key === key ? refreshState : null;
   const status = current === null ? 'loading' : current.error === null ? 'ready' : 'error';
-  return { status, error: current?.error ?? null, refreshing, refreshError, refresh, retry };
+  return { status, error: current?.error ?? null, refreshing: mine?.refreshing ?? false, refreshError: mine?.failed ?? false, refresh, retry };
 }
