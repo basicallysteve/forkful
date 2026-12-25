@@ -12,7 +12,14 @@ vi.mock('next-auth/react', () => ({
 
 // Global fetch mock for unit tests – mutations return the request body so Zustand
 // stores are updated with the same data sent to the API.
-const fetchMock = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+// CI must never call the real Pwned Passwords service (#816): tests inject their own fetch.
+const PWNED_HOST = 'api.pwnedpasswords.com'
+
+const fetchMock = vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
+  const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url
+  if (new URL(href, 'http://localhost').hostname === PWNED_HOST) {
+    return Promise.reject(new Error(`Unit tests must not call ${PWNED_HOST}: pass a fetch stub to createHttpAdapter`))
+  }
   const method = init?.method?.toUpperCase() ?? 'GET'
   const bodyStr = init?.body as string | undefined
   const body = bodyStr ? JSON.parse(bodyStr) : null
@@ -26,17 +33,7 @@ const fetchMock = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
   )
 })
 
-// CI must never call the real Pwned Passwords service (#816): tests inject their own fetch.
-const PWNED_HOST = 'api.pwnedpasswords.com'
-const guardedFetch: typeof fetch = (input, init) => {
-  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-  if (new URL(url, 'http://localhost').hostname === PWNED_HOST) {
-    return Promise.reject(new Error(`Unit tests must not call ${PWNED_HOST}: pass a fetch stub to createHttpAdapter`))
-  }
-  return fetchMock(input, init)
-}
-
-global.fetch = guardedFetch
+global.fetch = fetchMock
 
 beforeEach(() => {
   fetchMock.mockClear()
