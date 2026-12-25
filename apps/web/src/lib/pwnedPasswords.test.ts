@@ -1,9 +1,11 @@
-import { describe, it, expect, vi } from 'vitest'
-import { createHash } from 'node:crypto'
+import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { createHttpAdapter, selectAdapter, isPasswordPwned, fakeAdapter } from './pwnedPasswords'
 import { FAKE_PWNED_PASSWORDS } from './pwnedPasswords.fake'
 
-const sha1 = (s: string) => createHash('sha1').update(s).digest('hex').toUpperCase()
+async function sha1(text: string) {
+  const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text))
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase()
+}
 const HOST = 'https://api.pwnedpasswords.com/range/'
 
 /** The range API answers `SUFFIX:COUNT` lines; with Add-Padding, fake lines carry a count of 0. */
@@ -17,9 +19,12 @@ function respond(body: string, status = 200) {
 
 describe('httpAdapter', () => {
   const password = 'Correct-Horse-9!'
-  const hash = sha1(password)
-  const prefix = hash.slice(0, 5)
-  const suffix = hash.slice(5)
+  let hash: string, prefix: string, suffix: string
+  beforeAll(async () => {
+    hash = await sha1(password)
+    prefix = hash.slice(0, 5)
+    suffix = hash.slice(5)
+  })
 
   it('puts only the 5 character prefix in the URL, and nothing else about the password anywhere in the request', async () => {
     const fetchMock = respond(rangeBody([`${'0'.repeat(35)}:3`]))
