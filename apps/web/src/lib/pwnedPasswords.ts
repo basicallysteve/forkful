@@ -1,3 +1,4 @@
+import { logWarn } from '@/lib/logger'
 import { FAKE_PWNED_PASSWORDS } from '@/lib/pwnedPasswords.fake'
 
 /**
@@ -61,12 +62,23 @@ export const fakeAdapter: PwnedPasswordsAdapter = {
   },
 }
 
-/** Real in production, fake otherwise; `PWNED_PASSWORDS=real|fake` overrides. No secret is involved. */
+let warnedFakeOverride = false
+
+/**
+ * Always real in production (`PWNED_PASSWORDS=fake` is ignored there, with one warning per process, so
+ * the breach check cannot be switched off). Elsewhere fake, unless `PWNED_PASSWORDS=real`.
+ */
 export function selectAdapter(env: Record<string, string | undefined>): PwnedPasswordsAdapter {
   const override = env.PWNED_PASSWORDS
+  if (env.NODE_ENV === 'production') {
+    if (override === 'fake' && !warnedFakeOverride) {
+      warnedFakeOverride = true
+      logWarn('PWNED_PASSWORDS=fake ignored in production; using the real breach check')
+    }
+    return createHttpAdapter()
+  }
   if (override === 'real') return createHttpAdapter()
-  if (override === 'fake') return fakeAdapter
-  return env.NODE_ENV === 'production' ? createHttpAdapter() : fakeAdapter
+  return fakeAdapter
 }
 
 export function isPasswordPwned(password: string): Promise<PwnedResult> {
