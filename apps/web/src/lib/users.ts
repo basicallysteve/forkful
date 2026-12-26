@@ -2,6 +2,9 @@ import { eq, and, gt, gte, isNull, isNotNull, lt, lte, or, sql } from 'drizzle-o
 import { db } from '@/db'
 import { users, login_attempts, passwordResetTokens, oauthAccounts, accountFeedback, recipes } from '@/db/schema'
 import { revokeSessions } from '@/lib/sessionRevoke'
+import { isPasswordPwned } from '@/lib/pwnedPasswords'
+import { logWarn, captureError } from '@/lib/logger'
+import { taskRunner } from '@/lib/TaskRunner'
 import type { User, RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@forkful/core/types/User'
 import bcrypt from 'bcrypt'
 import crypto from 'crypto'
@@ -117,7 +120,37 @@ export async function login({ username, password, ipAddress }: { username: strin
         throw new Error('ACCOUNT_DEACTIVATED')
     }
 
+    if (!user.passwordResetRequired) await flagIfPasswordPwned(user.id, password)
+
     return mapUser(user)
+}
+
+/**
+ * ADR-0043: after the password verified, look it up in Pwned Passwords. A hit sets
+ * `password_reset_required` and cuts off every other session. Ordering: the flag and cutoff are
+ * written before this sign-in returns, so the cookie (`sessionStartedAt`, stamped after authorize)
+ * and the Access Token (issued after login) of THIS sign-in both start after `sessions_revoked_at`
+ * and survive; the flag then sends them to the reset screen (web) or answers 403 (App). An
+ * already flagged user is skipped (nothing to set, and their sessions were cut when it was set).
+ * Never blocks the sign-in: 'unknown' or any failure lets it through. Not called for OAuth
+ * sign-ins, which never reach login(). Logs carry neither the password nor its hash.
+ */
+async function flagIfPasswordPwned(userId: number, password: string): Promise<void> {
+    try {
+        const result = await isPasswordPwned(password)
+        if (result === 'unknown') {
+            logWarn('Password check unavailable at sign-in', { area: 'auth', check: 'pwned', status: result })
+            return
+        }
+        if (result !== true) return
+        await taskRunner.run(
+            () => db.update(users).set({ passwordResetRequired: true }).where(eq(users.id, userId)),
+            'auth.password_reset_required_set',
+        )
+        await revokeSessions(userId)
+    } catch (error) {
+        captureError(error, { area: 'auth' })
+    }
 }
 
 export async function trackLoginAttempt({ userId, successful, ipAddress }: { userId?: number; successful: boolean; ipAddress: string }) {
