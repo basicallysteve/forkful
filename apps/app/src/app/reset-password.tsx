@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiResetPassword, serverMessageOrGeneric } from '@forkful/core/lib/api/auth';
 import { isPasswordStrong, validatePassword } from '@forkful/core/utils/password';
 import { PASSWORD_RESET_COPY } from '@forkful/core/utils/passwordResetCopy';
@@ -49,6 +50,7 @@ export default function ResetPasswordScreen() {
   ] as const;
   const inputClass = 'mt-1 min-h-[44px] rounded border border-fork-border bg-fork-panel px-3 text-base text-fork-text';
   return (
+    <SafeAreaView edges={['top']} className="flex-1 bg-fork-bg">
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-fork-bg">
       <ScrollView
         ref={scrollRef}
@@ -120,5 +122,6 @@ export default function ResetPasswordScreen() {
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
