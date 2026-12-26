@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { USERNAME_MAX_LENGTH, PASSWORD_MAX_LENGTH } from '@/lib/inputLimits';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { serverMessageOrGeneric } from '@forkful/core/lib/api/auth';
 import { PASSWORD_RESET_COPY } from '@forkful/core/utils/passwordResetCopy';
@@ -41,6 +42,7 @@ export default function SignInScreen() {
       ) : null}
       <TextInput
         accessibilityLabel="Username"
+        maxLength={USERNAME_MAX_LENGTH}
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="username"
@@ -52,6 +54,7 @@ export default function SignInScreen() {
       />
       <TextInput
         accessibilityLabel="Password"
+        maxLength={PASSWORD_MAX_LENGTH}
         autoCapitalize="none"
         autoComplete="current-password"
         className="mt-3 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text"
