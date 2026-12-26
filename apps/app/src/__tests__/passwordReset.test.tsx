@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import { PixelRatio, StyleSheet, Text } from 'react-native';
 import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry';
@@ -27,6 +27,18 @@ jest.mock('expo-router', () => {
   Stack.Protected = function Protected({ guard, children }: { guard: boolean; children: React.ReactNode }) { return guard ? children : null; };
   Stack.Screen = function Screen({ name }: { name: string }) { return <Text>{`screen:${name}`}</Text>; };
   return { Stack };
+});
+
+// Records the edges the screen asks for, so a test can check that scrolled content stays below the status bar.
+const mockSafeAreaEdges: string[][] = [];
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    SafeAreaView: ({ edges, children }: { edges: string[]; children: React.ReactNode }) => {
+      mockSafeAreaEdges.push(edges);
+      return <View testID="safe-area">{children}</View>;
+    },
+  };
 });
 
 const store = SecureStore as jest.Mocked<typeof SecureStore>;
@@ -326,5 +338,17 @@ describe('reset gate guards', () => {
     expect(screen.getAllByText('screen:reset-password')).toHaveLength(1);
     expect(screen.queryByText('screen:(tabs)')).toBeNull();
     expect(screen.getByText(/reset:true/)).toBeTruthy();
+  });
+});
+
+describe('status bar inset', () => {
+  it('keeps the whole screen, scroller included, inside a top safe area so scrolled content never draws under the status bar', async () => {
+    mockSafeAreaEdges.length = 0;
+    store.getItemAsync.mockResolvedValue('tok-saved');
+    await render(<AuthProvider><ResetPasswordScreen /></AuthProvider>);
+    const area = await screen.findByTestId('safe-area');
+    expect(mockSafeAreaEdges[0]).toEqual(['top']);
+    expect(within(area).getByTestId('reset-scroll')).toBeTruthy();
+    expect(within(area).getByRole('link', { name: 'Sign out' })).toBeTruthy();
   });
 });
