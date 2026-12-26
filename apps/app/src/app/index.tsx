@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { USERNAME_MAX_LENGTH, PASSWORD_MAX_LENGTH } from '@/lib/inputLimits';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { serverMessageOrGeneric } from '@forkful/core/lib/api/auth';
+import { PASSWORD_RESET_COPY } from '@forkful/core/utils/passwordResetCopy';
 
 import { useAuth } from '@/lib/auth';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
 export default function SignInScreen() {
-  const { signIn } = useAuth();
+  const { signIn, signedOutNotice } = useAuth();
   const colors = useThemeColors();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -34,6 +35,11 @@ export default function SignInScreen() {
         EatForkful
       </Text>
       <Text className="mt-2 text-base text-fork-muted">Sign in to see your log and pantry.</Text>
+      {signedOutNotice ? (
+        <Text accessibilityRole="alert" className="mt-4 text-sm text-fork-muted">
+          {PASSWORD_RESET_COPY.signedOut}
+        </Text>
+      ) : null}
       <TextInput
         accessibilityLabel="Username"
         maxLength={USERNAME_MAX_LENGTH}

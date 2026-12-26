@@ -6,6 +6,7 @@ import {
   ensureOk,
   errorMessageFor,
   ForbiddenError,
+  PasswordResetRequiredError,
   isUnauthorizedError,
   UnauthorizedError,
   type ApiErrorKind,
@@ -160,5 +161,18 @@ describe('describeSaveFailure', () => {
   })
   it('suggests retrying for unknown errors', () => {
     expect(describeSaveFailure('boom')).toBe(retry)
+  })
+})
+
+describe('PasswordResetRequiredError messages', () => {
+  it('describeSaveFailure does not blame the connection or permissions', () => {
+    const msg = describeSaveFailure(new PasswordResetRequiredError())
+    expect(msg).toMatch(/reset/i)
+    expect(msg).not.toMatch(/connection|permission/i)
+  })
+  it('errorMessageFor does not say "no permission" for it', () => {
+    const msg = errorMessageFor(new PasswordResetRequiredError(), 'save this recipe')
+    expect(msg).toMatch(/reset/i)
+    expect(msg).not.toMatch(/permission/i)
   })
 })

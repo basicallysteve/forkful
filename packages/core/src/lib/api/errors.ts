@@ -34,6 +34,19 @@ export class ForbiddenError extends ApiError {
   }
 }
 
+/** The server's 403 body that means "signed in, but the password must be reset first" (the web gate answers it too). */
+export const PASSWORD_RESET_REQUIRED_CODE = 'password_reset_required'
+
+/** Thrown for a 403 `password_reset_required`. Not a ForbiddenError: screens must not show it as "not allowed"; the App routes to the reset screen instead. */
+export class PasswordResetRequiredError extends ApiError {
+  constructor(message = 'Password reset required') {
+    super({ status: 403, kind: 'forbidden', message })
+    this.name = 'PasswordResetRequiredError'
+  }
+}
+
+const RESET_REQUIRED_MESSAGE = 'Your password needs to be reset before you can continue.'
+
 /** An Error that remembers the HTTP status that caused it. */
 export class HttpError extends Error {
   readonly status: number
@@ -46,6 +59,7 @@ export class HttpError extends Error {
 
 /** User-facing explanation for a failed save, chosen by what actually went wrong. */
 export function describeSaveFailure(err: unknown): string {
+  if (err instanceof PasswordResetRequiredError) return RESET_REQUIRED_MESSAGE
   if (err instanceof UnauthorizedError) return 'Please sign in again to save your changes.'
   if (err instanceof ForbiddenError) return 'You do not have permission to change this.'
   const status = (err as { status?: unknown } | null)?.status
@@ -114,6 +128,7 @@ export function apiErrorFor(status: number, message: string): ApiError {
 /** Toast text for a failed action such as "save this recipe", chosen by what went wrong. */
 export function errorMessageFor(err: unknown, action: string): string {
   const apiErr = err instanceof ApiError ? err : isNetworkFailure(err) ? networkError(err.message) : null
+  if (err instanceof PasswordResetRequiredError) return RESET_REQUIRED_MESSAGE
   switch (apiErr?.kind) {
     case 'unauthorized':
       return `Please sign in to ${action}.`
