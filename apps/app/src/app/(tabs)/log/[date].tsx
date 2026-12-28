@@ -277,7 +277,7 @@ export default function DailyLogScreen() {
     <ScrollView
       testID="daily-log-scroll"
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors['fork-muted']} onRefresh={refresh} />}
-      className="flex-1" onTouchStart={() => setOpenId(null)} onScrollBeginDrag={() => setOpenId(null)} contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined}>
+      className="flex-1" onTouchStart={() => setOpenId(null)} onScrollBeginDrag={() => setOpenId(null)} contentContainerClassName="p-4" contentContainerStyle={failure !== null || status === 'loading' ? { flexGrow: 1 } : undefined}>
       <Text className="text-sm text-fork-muted">Food Logging</Text>
       <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">{isToday ? "Today's Log" : 'Daily Log'}</Text>
       <View className="my-3 flex-row items-center justify-between">
@@ -296,7 +296,11 @@ export default function DailyLogScreen() {
       )}
 
       {ready && refreshError && <Text accessibilityRole="alert" className="mb-3 text-fork-danger-text">{REFRESH_FAILED}</Text>}
-      {status === 'loading' && <Text className="text-fork-muted">{`Loading ${isToday ? 'today’s' : 'this day’s'} log…`}</Text>}
+      {status === 'loading' && (
+        <View testID="screen-loading" className="flex-1 items-center justify-center py-8">
+          <Text className="text-fork-muted">{`Loading ${isToday ? 'today’s' : 'this day’s'} log…`}</Text>
+        </View>
+      )}
       {failure !== null && <LoadFailure title={`Couldn't load ${isToday ? "today's" : "this day's"} log`} message={failure} onRetry={retry} />}
       {ready && (
         <>

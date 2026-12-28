@@ -168,7 +168,7 @@ export default function PantryScreen() {
     <ScrollView
       testID="pantry-scroll"
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors['fork-muted']} onRefresh={refresh} />}
-      className="flex-1 bg-fork-bg" contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined} keyboardShouldPersistTaps="handled">
+      className="flex-1 bg-fork-bg" contentContainerClassName="p-4" contentContainerStyle={failure !== null || loadStatus === 'loading' ? { flexGrow: 1 } : undefined} keyboardShouldPersistTaps="handled">
       <View className="flex-row items-center justify-between">
         <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">Pantry</Text>
         {failure === null && loadStatus === 'ready' && (
@@ -181,7 +181,7 @@ export default function PantryScreen() {
       {failure !== null ? (
         <LoadFailure title="Could not load your pantry" message={failure} onRetry={retry} />
       ) : loadStatus === 'loading' ? (
-        <Text className="mt-4 text-fork-muted">Loading your pantry…</Text>
+        <View testID="screen-loading" className="flex-1 items-center justify-center py-8"><Text className="text-fork-muted">Loading your pantry…</Text></View>
       ) : items.length === 0 ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Add your first item" onPress={() => setAdding(true)} style={TARGET} className="mt-6 items-center justify-center">
           <Text className="text-lg text-fork-accent-text">Add your first item</Text>
