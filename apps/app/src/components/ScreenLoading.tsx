@@ -12,19 +12,22 @@ type Props = {
 };
 
 const LOOP_MS = 1500;
-const FORK_BOX = { width: 16, height: 48 };
+const FORK_BOX = { width: 10, height: 48 };
 
-/** A fork drawn from rounded Views, tines down, with the bite of food that sits on its tines. */
+/**
+ * A fork in three-quarter view: one thin handle line, and at the tip a short narrow comb of three tines that mostly
+ * overlap (a hint of the prongs, never the full trident), with the bite of food sitting on the tip.
+ */
 function Fork({ color, bite, biteColor }: { color: string; bite: Animated.AnimatedInterpolation<number> | number; biteColor: string }) {
-  const bar = { position: 'absolute', borderRadius: 2, backgroundColor: color } as const;
+  const bar = { position: 'absolute', backgroundColor: color } as const;
   return (
     <>
-      <View style={{ ...bar, top: 0, left: 6, width: 4, height: 34 }} />
-      <View style={{ ...bar, top: 30, left: 0, width: 16, height: 5 }} />
-      {[0, 6, 12].map((left) => (
-        <View key={left} style={{ ...bar, top: 34, left, width: 4, height: 14 }} />
+      <View style={{ ...bar, top: 0, left: 3.5, width: 3, height: 38, borderRadius: 1.5 }} />
+      <View style={{ ...bar, top: 34, left: 1, width: 8, height: 5, borderRadius: 2.5 }} />
+      {[{ left: 1, height: 9 }, { left: 3.5, height: 10 }, { left: 6, height: 8 }].map((tine) => (
+        <View key={tine.left} style={{ ...bar, top: 38, left: tine.left, width: 3, height: tine.height, borderRadius: 1.5 }} />
       ))}
-      <Animated.View testID="loader-bite" style={{ position: 'absolute', top: 34, left: 0, width: 16, height: 12, borderRadius: 6, backgroundColor: biteColor, opacity: bite }} />
+      <Animated.View testID="loader-bite" style={{ position: 'absolute', top: 37, left: -1, width: 12, height: 11, borderRadius: 6, backgroundColor: biteColor, opacity: bite }} />
     </>
   );
 }
@@ -82,7 +85,7 @@ export function ScreenLoading({ label, delayMs = 300 }: Props) {
         <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={{ width: 96, height: 100, alignItems: 'center' }}>
           {/* Back to front: the heap, the fork (its tines go into the heap), the heap's front edge, the bowl. */}
           <Animated.View style={[{ position: 'absolute', top: SURFACE_Y, left: 24, width: 48, height: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: food }, heapStyle]} />
-          <Animated.View testID="loader-fork" style={[{ position: 'absolute', top: 0, left: 40, ...FORK_BOX }, forkStyle]}>
+          <Animated.View testID="loader-fork" style={[{ position: 'absolute', top: 0, left: 43, ...FORK_BOX }, forkStyle]}>
             <Fork color={colors['fork-text']} biteColor={food} bite={animated ? channel(BITE_OPACITY) : BITE_OPACITY[still]} />
           </Animated.View>
           <View style={{ position: 'absolute', top: 64, left: 28, width: 40, height: 6, backgroundColor: food }} />
