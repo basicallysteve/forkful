@@ -9,6 +9,17 @@
 export const SURFACE_Y = 52; // top of the food heap
 export const HEAP_HALF_WIDTH = 24;
 export const FORK_HALF_LENGTH = 24;
+/** The heap's front edge: it hides the tines a few dp above the bowl's rim, so they read as buried in food. */
+export const RIM_Y = 66;
+export const FRONT_EDGE_Y = 62;
+export const HEAP_TOKEN = 'fork-accent-solid';
+/** The bite is a warmer food colour than the heap so it stands out when it fades in and on the tines. */
+export const BITE_TOKEN = 'fork-warning';
+/** Fork head, in dp: a three-quarter view, so the tines are a narrow comb with hairline gaps, not spread prongs. */
+export const FORK_HEAD = (() => {
+  const tineCount = 3, tineWidth = 3, tineGap = 1;
+  return { tineCount, tineWidth, tineGap, tineLength: 13, combWidth: tineCount * tineWidth + (tineCount - 1) * tineGap, shoulderWidth: 7, handleWidth: 3 };
+})();
 
 const HALF_SPAN = 40;
 const DIP_Y = SURFACE_Y + 15; // the tip's lowest point: clearly buried, hidden by the heap's front edge
@@ -17,6 +28,11 @@ const STEPS = 10; // 11 sampled poses, the dip at the middle one
 const ENTRY_DEG = 40;
 const DIP_DEG = 70;
 const EXIT_DEG = -35;
+
+// The fork is on screen from ENTER_KEY to EXIT_KEY of the loop; the rest is the short pause at the ends.
+const ENTER_KEY = 0.02;
+const EXIT_KEY = 0.93;
+const FADE_KEY = 0.97;
 
 const rad = (d: number) => (d * Math.PI) / 180;
 /** Axis angle below horizontal at u in [-1, 1] along the path: steepening into the dip, then easing out to the exit. */
@@ -28,14 +44,14 @@ const poses = Array.from({ length: STEPS + 1 }, (_, n) => {
   const tipX = u * HALF_SPAN;
   const tipY = DIP_Y - DEPTH * u * u;
   // The fork rotates about its centre: tilt 0 points the tines straight down, and the tip is the centre plus half a fork along the axis.
-  return { x: tipX - FORK_HALF_LENGTH * Math.cos(rad(phi)), y: tipY - FORK_HALF_LENGTH * Math.sin(rad(phi)), tilt: phi - 90, key: 0.05 + (n * 0.85) / STEPS };
+  return { x: tipX - FORK_HALF_LENGTH * Math.cos(rad(phi)), y: tipY - FORK_HALF_LENGTH * Math.sin(rad(phi)), tilt: phi - 90, key: ENTER_KEY + (n * (EXIT_KEY - ENTER_KEY)) / STEPS };
 });
 const LOWEST = STEPS / 2;
 const first = poses[0];
 const last = poses[STEPS];
 
-// Keys: 0 (waiting off-screen), the 11 poses, 0.95 (faded out at the exit), 1 (back at the start, still faded out).
-export const KEYS = [0, ...poses.map((p) => p.key), 0.95, 1];
+// Keys: 0 (waiting off-screen), the 11 poses, FADE_KEY (faded out at the exit), 1 (back at the start, still faded out).
+export const KEYS = [0, ...poses.map((p) => p.key), FADE_KEY, 1];
 export const FORK_X = [first.x, ...poses.map((p) => p.x), last.x, first.x];
 export const FORK_Y = [first.y, ...poses.map((p) => p.y), last.y, first.y];
 export const FORK_TILT_DEG = [first.tilt, ...poses.map((p) => p.tilt), last.tilt, first.tilt];
