@@ -12,8 +12,8 @@ import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { PantryAddSheet } from '@/components/PantryAddSheet';
 import { PantryEditSheet } from '@/components/PantryEditSheet';
-import { useRefetchOnReconnect } from '@/lib/online';
-import { REFRESH_FAILED, useRefetchOnFocus } from '@/lib/refetchOnFocus';
+import { REFRESH_FAILED } from '@/lib/refetchOnFocus';
+import { useScreenLoad } from '@/lib/useScreenLoad';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
 type StatusFilter = 'all' | PantryItemStatus;
@@ -113,8 +113,6 @@ export default function PantryScreen() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
   const [sort, setSort] = useState<Sort>('expiration');
-  const [loaded, setLoaded] = useState<{ error?: string } | null>(null);
-  const [reloads, setReloads] = useState(0);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<PantryItem | null>(null);
   // Items just removed or used up, each offered for Undo until its own window passes.
@@ -122,34 +120,12 @@ export default function PantryScreen() {
   const [actionError, setActionError] = useState<string | null>(null);
   const undoTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   useEffect(() => { const timers = undoTimers.current; return () => timers.forEach(clearTimeout); }, []);
-  // A refresh (focus or pull-down) keeps the list on screen: no loading text, and a failure shows a line, not the card.
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState(false);
-  const hasLoaded = useRef(false);
-  useRefetchOnReconnect(() => setReloads((n) => n + 1));
-  useRefetchOnFocus(() => setReloads((n) => n + 1));
+  // A refresh (focus, reconnect or pull-down) keeps the list on screen: no loading text, and a failure shows a line, not the card.
+  const { status: loadStatus, error: loadError, refreshing, refreshError, reload, refresh, retry } = useScreenLoad('pantry', async (signal) => {
+    const list = await apiFetchPantryItems({}, signal);
+    if (!signal.aborted) setItems(list);
+  });
 
-  useEffect(() => {
-    // Unmounting or a reload aborts the request still running, so an aborted one never reaches the state setters.
-    const controller = new AbortController();
-    apiFetchPantryItems({}, controller.signal)
-      .then((list) => {
-        setItems(list);
-        setLoaded({});
-        hasLoaded.current = true;
-        setRefreshError(false);
-        setRefreshing(false);
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        setRefreshing(false);
-        if (hasLoaded.current) setRefreshError(true);
-        else setLoaded({ error: loadFailureMessage(err, 'load your pantry', { serverMessage: true }) });
-      });
-    return () => controller.abort();
-  }, [setItems, reloads]);
-
-  const reload = () => setReloads((n) => n + 1);
   const dismissUndo = (id: number) => {
     clearTimeout(undoTimers.current.get(id));
     undoTimers.current.delete(id);
@@ -186,16 +162,16 @@ export default function PantryScreen() {
     return sortItems(items.filter((i) => (status === 'all' || i.status === status) && itemDisplayName(i).toLowerCase().includes(term)), sort);
   }, [items, search, status, sort]);
 
-  const failure = loaded?.error ?? null;
+  const failure = loadStatus === 'error' ? loadFailureMessage(loadError, 'load your pantry', { serverMessage: true }) : null;
   return (
     <View className="flex-1 bg-fork-bg">
     <ScrollView
       testID="pantry-scroll"
-      refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors['fork-muted']} onRefresh={() => { setRefreshing(true); reload(); }} />}
-      className="flex-1 bg-fork-bg" contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined} keyboardShouldPersistTaps="handled">
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors['fork-muted']} onRefresh={refresh} />}
+      className="flex-1 bg-fork-bg" contentContainerClassName="p-4" contentContainerStyle={failure !== null || loadStatus === 'loading' ? { flexGrow: 1 } : undefined} keyboardShouldPersistTaps="handled">
       <View className="flex-row items-center justify-between">
         <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">Pantry</Text>
-        {failure === null && loaded !== null && (
+        {failure === null && loadStatus === 'ready' && (
           <Pressable accessibilityRole="button" accessibilityLabel="Add pantry item" onPress={() => setAdding(true)} style={TARGET} className="justify-center rounded-full bg-fork-accent-solid px-5">
             <Text className="text-base font-semibold text-fork-on-solid">Add</Text>
           </Pressable>
@@ -203,9 +179,9 @@ export default function PantryScreen() {
       </View>
       {refreshError && <Text accessibilityRole="alert" className="mt-2 text-fork-danger-text">{REFRESH_FAILED}</Text>}
       {failure !== null ? (
-        <LoadFailure title="Could not load your pantry" message={failure} onRetry={() => { setLoaded(null); setReloads((n) => n + 1); }} />
-      ) : loaded === null ? (
-        <Text className="mt-4 text-fork-muted">Loading your pantry…</Text>
+        <LoadFailure title="Could not load your pantry" message={failure} onRetry={retry} />
+      ) : loadStatus === 'loading' ? (
+        <View testID="screen-loading" className="flex-1 items-center justify-center py-8"><Text className="text-fork-muted">Loading your pantry…</Text></View>
       ) : items.length === 0 ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Add your first item" onPress={() => setAdding(true)} style={TARGET} className="mt-6 items-center justify-center">
           <Text className="text-lg text-fork-accent-text">Add your first item</Text>
