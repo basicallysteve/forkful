@@ -13,7 +13,10 @@ const tip = (i: number) => ({
   y: FORK_Y[i] + Math.cos(rad(FORK_TILT_DEG[i])) * FORK_HALF_LENGTH,
 });
 const visible = KEYS.map((_, i) => i).filter((i) => FORK_OPACITY[i] === 1);
-const lowest = visible.reduce((best, i) => (FORK_Y[i] > FORK_Y[best] ? i : best), visible[0]);
+/** The fork's axis, handle to tip, in degrees below horizontal (90 = tip straight down, negative = tip up-right). */
+const axis = (i: number) => FORK_TILT_DEG[i] + 90;
+const lowest = visible.reduce((best, i) => (tip(i).y > tip(best).y ? i : best), visible[0]);
+const exit = visible.filter((i) => i > lowest);
 
 describe('the scoop path', () => {
   it('samples every channel at the same keys, from 0 to 1, with enough keys for a smooth curve', () => {
@@ -24,41 +27,37 @@ describe('the scoop path', () => {
     KEYS.slice(1).forEach((k, i) => expect(k).toBeGreaterThan(KEYS[i]));
   });
 
-  it('is a parabola: enters upper left, dips to one lowest point, leaves upper right', () => {
-    const xs = visible.map((i) => FORK_X[i]);
+  it('moves the tip on a parabola: in from the upper left, one lowest point near t=0.45, out to the upper right', () => {
+    const xs = visible.map((i) => tip(i).x);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
-    expect(FORK_X[visible[0]]).toBeLessThan(FORK_X[lowest]);
-    expect(FORK_X[visible[visible.length - 1]]).toBeGreaterThan(FORK_X[lowest]);
-    const ys = visible.map((i) => FORK_Y[i]);
+    expect(tip(visible[0]).x).toBeLessThan(tip(lowest).x);
+    expect(tip(visible[visible.length - 1]).x).toBeGreaterThan(tip(lowest).x);
     const at = visible.indexOf(lowest);
-    ys.slice(0, at + 1).forEach((y, i, a) => i > 0 && expect(y).toBeGreaterThan(a[i - 1]));
-    ys.slice(at).forEach((y, i, a) => i > 0 && expect(y).toBeLessThan(a[i - 1]));
-    // Symmetric about the vertex: the same height a step either side.
-    expect(FORK_Y[visible[at - 1]]).toBeCloseTo(FORK_Y[visible[at + 1]], 0);
+    visible.slice(0, at + 1).forEach((i, n, a) => n > 0 && expect(tip(i).y).toBeGreaterThan(tip(a[n - 1]).y));
+    visible.slice(at).forEach((i, n, a) => n > 0 && expect(tip(i).y).toBeLessThan(tip(a[n - 1]).y));
+    expect(KEYS[lowest]).toBeGreaterThan(0.4);
+    expect(KEYS[lowest]).toBeLessThan(0.5);
   });
 
-  it('puts the tines inside the food at the lowest point, below its surface and over the heap', () => {
-    expect(tip(lowest).y).toBeGreaterThan(SURFACE_Y + 6);
+  it('buries the tines about 15 dp below the food surface, over the heap, and starts and ends clear of it', () => {
+    expect(tip(lowest).y).toBeGreaterThanOrEqual(SURFACE_Y + 14);
     expect(Math.abs(tip(lowest).x)).toBeLessThan(HEAP_HALF_WIDTH);
-    // ... and starts and ends clear of it.
     expect(tip(visible[0]).y).toBeLessThan(SURFACE_Y);
     expect(tip(visible[visible.length - 1]).y).toBeLessThan(SURFACE_Y);
   });
 
-  it('tilts along the path: forward as it dives, further up as it scoops out', () => {
-    const tilts = visible.map((i) => FORK_TILT_DEG[i]);
-    tilts.slice(1).forEach((t, i) => expect(t).toBeLessThanOrEqual(tilts[i]));
-    expect(tilts[0]).toBeLessThan(0);
-    expect(tilts[0]).toBeGreaterThan(-60);
-    expect(FORK_TILT_DEG[lowest]).toBeLessThan(-60);
-    expect(tilts[tilts.length - 1]).toBeLessThan(FORK_TILT_DEG[lowest]);
-    // The tines lead the motion: tilt matches the path tangent (until the clamp that keeps the fork from flipping).
-    for (const i of visible.slice(1, -1)) {
-      const dx = FORK_X[i + 1] - FORK_X[i - 1];
-      const dy = FORK_Y[i + 1] - FORK_Y[i - 1];
-      const tangent = Math.max((Math.atan2(-dx, dy) * 180) / Math.PI, -115);
-      expect(Math.abs(FORK_TILT_DEG[i] - tangent)).toBeLessThan(15);
-    }
+  it('keeps the fork steep at the dip (about 70 degrees below horizontal) rather than laid across the heap', () => {
+    expect(axis(visible[0])).toBeGreaterThan(35);
+    expect(axis(visible[0])).toBeLessThan(45);
+    expect(axis(lowest)).toBeGreaterThan(65);
+    expect(axis(lowest)).toBeLessThan(75);
+    visible.filter((i) => i <= lowest).forEach((i, n, a) => n > 0 && expect(axis(i)).toBeGreaterThanOrEqual(axis(a[n - 1])));
+  });
+
+  it('swings the tip up and out as it scoops, ending about 35 degrees above horizontal', () => {
+    exit.forEach((i, n) => expect(axis(i)).toBeLessThan(n === 0 ? axis(lowest) : axis(exit[n - 1])));
+    expect(axis(exit[exit.length - 1])).toBeLessThan(-30);
+    expect(axis(exit[exit.length - 1])).toBeGreaterThan(-40);
   });
 
   it('fades the fork in and out at the ends so the reset is not seen', () => {
@@ -67,22 +66,29 @@ describe('the scoop path', () => {
     expect(visible.length).toBeGreaterThanOrEqual(8);
   });
 
-  it('shows the bite on the tines for the whole exit, and not before the dip', () => {
-    visible.forEach((i, n) => {
-      if (i <= lowest) expect(BITE_OPACITY[i]).toBe(0);
-      else if (n < visible.length) expect(BITE_OPACITY[i]).toBe(1);
+  it('picks the bite up gradually, then keeps it on the tip until the fork has left', () => {
+    visible.filter((i) => i <= lowest).forEach((i) => expect(BITE_OPACITY[i]).toBe(0));
+    expect(BITE_OPACITY[exit[0]]).toBeGreaterThan(0);
+    expect(BITE_OPACITY[exit[0]]).toBeLessThan(1);
+    expect(BITE_OPACITY[exit[exit.length - 1]]).toBe(1);
+    exit.forEach((i, n) => n > 0 && expect(BITE_OPACITY[i]).toBeGreaterThanOrEqual(BITE_OPACITY[exit[n - 1]]));
+  });
+
+  it('thins the heap when the bite leaves and eases it back to full over the end of the loop, not in a snap', () => {
+    expect(HEAP_SCALE[0]).toBe(1);
+    expect(HEAP_SCALE[lowest]).toBe(1);
+    expect(Math.min(...HEAP_SCALE)).toBeLessThan(0.95);
+    expect(HEAP_SCALE[KEYS.length - 1]).toBe(1);
+    const lastVisible = visible[visible.length - 1];
+    const after = HEAP_SCALE.slice(lastVisible + 1, KEYS.length - 1);
+    expect(after.length).toBeGreaterThanOrEqual(1);
+    after.forEach((v) => {
+      expect(v).toBeGreaterThan(HEAP_SCALE[lastVisible]);
+      expect(v).toBeLessThan(1);
     });
   });
 
-  it('shrinks the heap while the bite is out, and restores it once the fork has left', () => {
-    expect(HEAP_SCALE[0]).toBe(1);
-    expect(HEAP_SCALE[KEYS.length - 1]).toBe(1);
-    expect(Math.min(...HEAP_SCALE)).toBeLessThan(0.95);
-    expect(HEAP_SCALE[lowest]).toBe(1);
-    expect(HEAP_SCALE[visible[visible.length - 1]]).toBeLessThan(1);
-  });
-
-  it('has a still frame mid-scoop: after the dip, with the bite on', () => {
+  it('has a still frame mid-scoop: after the dip, with the bite fully on', () => {
     expect(STILL_INDEX).toBeGreaterThan(lowest);
     expect(FORK_OPACITY[STILL_INDEX]).toBe(1);
     expect(BITE_OPACITY[STILL_INDEX]).toBe(1);
