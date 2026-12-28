@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { USERNAME_MAX_LENGTH, PASSWORD_MAX_LENGTH } from '@/lib/inputLimits';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { serverMessageOrGeneric } from '@forkful/core/lib/api/auth';
 import { PASSWORD_RESET_COPY } from '@forkful/core/utils/passwordResetCopy';
 
+import { ForkfulLogo } from '@/components/ForkfulLogo';
 import { useAuth } from '@/lib/auth';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
@@ -29,7 +30,15 @@ export default function SignInScreen() {
   }
 
   return (
-    <View className="flex-1 justify-center bg-fork-bg p-6">
+    <ScrollView
+      className="flex-1 bg-fork-bg"
+      contentContainerClassName="flex-grow justify-center p-6"
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
+      <View className="mb-4 items-start">
+        <ForkfulLogo />
+      </View>
       <Text className="text-sm font-semibold uppercase text-fork-accent-text">Welcome Back</Text>
       <Text accessibilityRole="header" className="text-3xl font-bold text-fork-text">
         EatForkful
@@ -79,6 +88,6 @@ export default function SignInScreen() {
       >
         <Text className="text-base font-semibold text-fork-on-solid">{loading ? 'Signing in…' : 'Sign in'}</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
