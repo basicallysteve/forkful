@@ -45,7 +45,7 @@ describe('ForkfulLogo', () => {
     expect(screen.getByRole('image', { name: 'Forkful logo' }).props.source).toBe(logoSource('light'));
     mockScheme = 'dark';
     await render(<ForkfulLogo />);
-    expect(screen.getAllByRole('image', { name: 'Forkful logo' })[1].props.source).toBe(logoSource('dark'));
+    expect(screen.getByRole('image', { name: 'Forkful logo' }).props.source).toBe(logoSource('dark'));
   });
 
   it('falls back to the light icon when the scheme is unknown', () => {
