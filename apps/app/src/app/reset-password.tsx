@@ -17,6 +17,9 @@ const PASSWORD_MAX_LENGTH = 128;
 // Long enough for the push transition (about 350 ms on iOS) to finish.
 const FOCUS_DELAY_MS = 400;
 
+// "password" in the bold 30 pt title must fit a 320 pt iPhone SE (272 pt of content) at the largest text size: 1.5 x 30 pt is about 216 pt.
+const TITLE_MAX_FONT_SCALE = 1.5;
+
 /** Shown outside the tabs when the server says the password must be reset (ADR-0043). Matches the web forced-reset screen. */
 export default function ResetPasswordScreen() {
   const { completePasswordReset, signOut } = useAuth();
@@ -61,7 +64,7 @@ export default function ResetPasswordScreen() {
     [validation.hasSpecialChar, 'One special character'],
     [validation.isNotCommon, 'Not a common password'],
   ] as const;
-  const inputClass = 'mt-1 min-h-[44px] rounded border border-fork-border bg-fork-panel px-3 py-3 text-base text-fork-text';
+  const inputClass = 'mt-1 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text';
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-fork-bg">
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-fork-bg">
@@ -76,7 +79,7 @@ export default function ResetPasswordScreen() {
           <ForkfulLogo />
         </View>
         <Text className="text-sm font-semibold uppercase text-fork-accent-text">Account Security</Text>
-        <Text accessibilityRole="header" className="text-3xl font-bold text-fork-text">
+        <Text accessibilityRole="header" className="text-3xl font-bold text-fork-text" maxFontSizeMultiplier={TITLE_MAX_FONT_SCALE}>
           {PASSWORD_RESET_COPY.title}
         </Text>
         <Text className="mt-2 text-base text-fork-muted">{PASSWORD_RESET_COPY.body}</Text>
@@ -98,7 +101,6 @@ export default function ResetPasswordScreen() {
             placeholder="Create a strong password"
             placeholderTextColor={colors['fork-muted']}
             secureTextEntry
-            textAlignVertical="center"
             value={next}
           />
           <View className="mt-2">
@@ -122,7 +124,6 @@ export default function ResetPasswordScreen() {
             placeholder="Confirm your new password"
             placeholderTextColor={colors['fork-muted']}
             secureTextEntry
-            textAlignVertical="center"
             value={confirm}
           />
           {mismatch ? (
