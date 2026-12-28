@@ -99,6 +99,20 @@ describe('offline cold start for a flagged user', () => {
     expect(flagDeletes()).toHaveLength(0);
   });
 
+  it('a probe answer that arrives after the user signed out changes nothing', async () => {
+    keychain({ 'forkful.accessToken': 'tok-saved', [FLAG_KEY]: '1' });
+    let answer: (res: unknown) => void = () => {};
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    await render(<AuthProvider><RootStack /><Actions /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('screen:reset-password')).toBeTruthy());
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}), clone() { return this; } });
+    await fireEvent.press(screen.getByText('sign-out'));
+    await waitFor(() => expect(screen.getByText('screen:index')).toBeTruthy());
+    answer({ ok: true, status: 200, json: async () => [], clone() { return this; } });
+    await waitFor(() => expect(screen.getByText('screen:index')).toBeTruthy());
+    expect(screen.queryByText('screen:(tabs)')).toBeNull();
+  });
+
   it('ignores a flag with no token (nothing to reset)', async () => {
     keychain({ [FLAG_KEY]: '1' });
     await render(<AuthProvider><RootStack /></AuthProvider>);
