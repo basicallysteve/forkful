@@ -62,7 +62,7 @@ beforeEach(() => {
   store.getItemAsync.mockResolvedValue(null);
 });
 
-describe('offline cold start for a flagged user (#873)', () => {
+describe('offline cold start for a flagged user', () => {
   it('shows the reset screen straight away, before any request answers', async () => {
     keychain({ 'forkful.accessToken': 'tok-saved', [FLAG_KEY]: '1' });
     fetchMock.mockReturnValue(new Promise(() => {})); // the server never answers
@@ -114,7 +114,7 @@ describe('offline cold start for a flagged user (#873)', () => {
   });
 });
 
-describe('the persisted flag follows the reset gate (#873)', () => {
+describe('the persisted flag follows the reset gate', () => {
   it('is saved when the server says the password must be reset', async () => {
     keychain({ 'forkful.accessToken': 'tok-saved' });
     reply(403, { error: 'password_reset_required' });
@@ -154,19 +154,33 @@ describe('the persisted flag follows the reset gate (#873)', () => {
     expect(flagDeletes().length).toBeGreaterThan(0);
   });
 
-  it('is cleared on a fresh sign-in', async () => {
-    keychain({});
+  it('is retried on the next sign-in when the keychain refused to delete it', async () => {
+    keychain({ 'forkful.accessToken': 'tok-saved', [FLAG_KEY]: '1' });
+    store.deleteItemAsync.mockImplementation(async (key: string) => { if (key === FLAG_KEY && store.deleteItemAsync.mock.calls.length === 1) throw new Error('keychain'); });
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    const ctx: { current?: ReturnType<typeof useAuth> } = {};
+    function Grab() { Object.assign(ctx, { current: useAuth() }); return null; }
+    await render(<AuthProvider><RootStack /><Grab /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('screen:reset-password')).toBeTruthy());
+    ctx.current!.completePasswordReset();
+    await waitFor(() => expect(flagDeletes()).toHaveLength(1));
     reply(200, { token: 'tok-new', expiresAt: '2030-01-01' });
-    let ctx: ReturnType<typeof useAuth> | undefined;
-    function Grab() { ctx = useAuth(); return null; }
-    await render(<AuthProvider><Grab /></AuthProvider>);
-    await waitFor(() => expect(ctx?.status).toBe('signedOut'));
-    await ctx!.signIn('maya', 'a-placeholder');
-    expect(flagDeletes().length).toBeGreaterThan(0);
+    await ctx.current!.signIn('maya', 'a-placeholder');
+    await waitFor(() => expect(flagDeletes()).toHaveLength(2));
+  });
+
+  it('is not touched when it was never set (a plain sign-out does not write to the keychain for it)', async () => {
+    keychain({ 'forkful.accessToken': 'tok-saved' });
+    reply(200, {});
+    await render(<AuthProvider><RootStack /><Actions /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('screen:(tabs)')).toBeTruthy());
+    await fireEvent.press(screen.getByText('sign-out'));
+    await waitFor(() => expect(screen.getByText('screen:index')).toBeTruthy());
+    expect(flagDeletes()).toHaveLength(0);
   });
 });
 
-describe('sign-in heading at the largest text size (#873)', () => {
+describe('sign-in heading at the largest text size', () => {
   it('stays on one line and shrinks to fit instead of breaking mid-word', async () => {
     keychain({});
     await render(<AuthProvider><SignInScreen /></AuthProvider>);
