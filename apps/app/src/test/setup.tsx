@@ -38,3 +38,14 @@ jest.mock('@/lib/refetchOnFocus', () => ({ useRefetchOnFocus: () => {} }));
 // expo-image-picker pulls in native modules that break other screens' renders in Jest. Screens that open the
 // photo library (Profile) never reach it in tests unless a test mocks it itself.
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
+
+// React Native's jest AccessibilityInfo returns undefined from `isReduceMotionEnabled` and `addEventListener`. Give
+// every test the real shapes (a promise of false, a subscription). Plain functions, not jest.fn, so a test's
+// resetAllMocks cannot blank them; tests that care spy on top of this.
+jest.mock('react-native/Libraries/Components/AccessibilityInfo/AccessibilityInfo', () => ({
+  __esModule: true,
+  default: {
+    isReduceMotionEnabled: () => Promise.resolve(false),
+    addEventListener: () => ({ remove: () => {} }),
+  },
+}));
