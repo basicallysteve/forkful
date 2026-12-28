@@ -15,6 +15,7 @@ import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
 import { AddFoodSheet } from '@/components/AddFoodSheet';
 import { EditLogEntrySheet } from '@/components/EditLogEntrySheet';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
+import { ScreenLoading } from '@/components/ScreenLoading';
 import { REFRESH_FAILED } from '@/lib/refetchOnFocus';
 import { useScreenLoad } from '@/lib/useScreenLoad';
 import { useThemeColors } from '@/theme/ThemeProvider';
@@ -296,11 +297,7 @@ export default function DailyLogScreen() {
       )}
 
       {ready && refreshError && <Text accessibilityRole="alert" className="mb-3 text-fork-danger-text">{REFRESH_FAILED}</Text>}
-      {status === 'loading' && (
-        <View testID="screen-loading" className="flex-1 items-center justify-center py-8">
-          <Text className="text-fork-muted">{`Loading ${isToday ? 'today’s' : 'this day’s'} log…`}</Text>
-        </View>
-      )}
+      {status === 'loading' && <ScreenLoading label={`Loading ${isToday ? 'today’s' : 'this day’s'} log`} />}
       {failure !== null && <LoadFailure title={`Couldn't load ${isToday ? "today's" : "this day's"} log`} message={failure} onRetry={retry} />}
       {ready && (
         <>

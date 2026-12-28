@@ -10,6 +10,7 @@ import { itemDisplayName } from '@forkful/core/utils/pantryItemName';
 import { round2 } from '@forkful/core/utils/number';
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
+import { ScreenLoading } from '@/components/ScreenLoading';
 import { PantryAddSheet } from '@/components/PantryAddSheet';
 import { PantryEditSheet } from '@/components/PantryEditSheet';
 import { REFRESH_FAILED } from '@/lib/refetchOnFocus';
@@ -181,7 +182,7 @@ export default function PantryScreen() {
       {failure !== null ? (
         <LoadFailure title="Could not load your pantry" message={failure} onRetry={retry} />
       ) : loadStatus === 'loading' ? (
-        <View testID="screen-loading" className="flex-1 items-center justify-center py-8"><Text className="text-fork-muted">Loading your pantry…</Text></View>
+        <ScreenLoading label="Loading your pantry" />
       ) : items.length === 0 ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Add your first item" onPress={() => setAdding(true)} style={TARGET} className="mt-6 items-center justify-center">
           <Text className="text-lg text-fork-accent-text">Add your first item</Text>
