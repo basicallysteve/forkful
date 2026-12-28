@@ -15,8 +15,8 @@ import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
 import { AddFoodSheet } from '@/components/AddFoodSheet';
 import { EditLogEntrySheet } from '@/components/EditLogEntrySheet';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
-import { useRefetchOnReconnect } from '@/lib/online';
-import { REFRESH_FAILED, useRefetchOnFocus } from '@/lib/refetchOnFocus';
+import { REFRESH_FAILED } from '@/lib/refetchOnFocus';
+import { useScreenLoad } from '@/lib/useScreenLoad';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
 // Same five stats, order and units as the web Daily Log.
@@ -106,7 +106,6 @@ function TotalsCarousel({ total, goal }: { total: Macros; goal: NutritionGoal | 
   );
 }
 
-type Loaded = { day: string; error?: string };
 type Profile = { mealSlots: string[]; goal: NutritionGoal | null };
 
 const entryName = (e: FoodLogEntry) => e.nameSnapshot ?? e.food?.name ?? e.product?.name ?? 'Deleted food';
@@ -246,78 +245,30 @@ export default function DailyLogScreen() {
   const saved = (entry: FoodLogEntry) => (entry.logDate === viewed ? updateEntry(entry) : removeEntry(entry.id));
   // The Meal Slot whose Add food sheet is open, or null when closed.
   const [adding, setAdding] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Meal Slots and the goal come once per screen, not per day. If this fails the day still shows, with no
-  // user slots (everything under "Other") and plain totals.
+  // user slots (everything under "Other") and plain totals; the next load tries the profile again.
   const [profile, setProfile] = useState<Profile>({ mealSlots: [], goal: null });
-  const [profileFailed, setProfileFailed] = useState(false);
-  // Bumped when the network comes back, so the day (and a profile that failed) load again.
-  const [reloads, setReloads] = useState(0);
-  const [profileReloads, setProfileReloads] = useState(0);
-  useRefetchOnReconnect(() => {
-    setReloads((n) => n + 1);
-    // A profile that loaded is not fetched again.
-    if (profileFailed) setProfileReloads((n) => n + 1);
+  const profileLoaded = useRef(false);
+  // A new day is a first load (loading text); a refocus, reconnect or pull-down keeps the day on screen and a failure shows a line.
+  const { status, error, refreshing, refreshError, refresh, retry } = useScreenLoad(viewed, async (signal) => {
+    if (!profileLoaded.current) {
+      // Not awaited, and its failure is swallowed here: a profile problem must not fail or delay the day.
+      apiFetchMe(signal)
+        .then((me) => {
+          if (signal.aborted) return;
+          profileLoaded.current = true;
+          setProfile({ mealSlots: me.mealSlots ?? [], goal: me.nutritionGoal });
+        })
+        .catch(() => {});
+    }
+    const log = await apiFetchDailyLog(viewed, signal);
+    if (!signal.aborted) setDailyLog(log);
   });
 
-  // A refresh (focus or pull-down) keeps the day on screen: no loading text, and a failure shows a line, not the card.
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState(false);
-  const loadedDay = useRef<string | null>(null);
-  useRefetchOnFocus(() => setReloads((n) => n + 1));
-
-  useEffect(() => {
-    // Unmounting aborts the request, so an aborted one never reaches the state setters.
-    const controller = new AbortController();
-    apiFetchMe(controller.signal)
-      .then((me) => {
-        setProfile({ mealSlots: me.mealSlots ?? [], goal: me.nutritionGoal });
-        setProfileFailed(false);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setProfileFailed(true);
-      });
-    return () => controller.abort();
-  }, [profileReloads]);
-
-  useEffect(() => {
-    // A new day, a reconnect or unmount aborts the request still running for the old one.
-    const controller = new AbortController();
-    const action = `load ${viewed === getTodayDateString() ? 'today\u2019s' : 'this day\u2019s'} log`;
-    apiFetchDailyLog(viewed, controller.signal)
-      .then((log) => {
-        setDailyLog(log);
-        setLoaded({ day: viewed });
-        loadedDay.current = viewed;
-        setRefreshError(false);
-        setRefreshing(false);
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        setRefreshing(false);
-        if (loadedDay.current === viewed) {
-          setRefreshError(true);
-          return;
-        }
-        // A 401 signs the App out through the API client. HTTP errors show the server's own message; a
-        // request that never got a response (offline, no connection) gets the shared network wording.
-        const message = loadFailureMessage(err, action, { serverMessage: true });
-        setLoaded({ day: viewed, error: message });
-      });
-    return () => controller.abort();
-  }, [viewed, setDailyLog, reloads]);
-
-  // Try again shows the loading text and loads the day once more; it shares the reconnect counter, so a
-  // reconnect at the same moment still makes one request.
-  const retry = () => {
-    setLoaded(null);
-    setReloads((n) => n + 1);
-    if (profileFailed) setProfileReloads((n) => n + 1);
-  };
-
-  const state = loaded?.day === viewed ? loaded : null;
-  const failure = state?.error ?? null;
-  const ready = state !== null && failure === null;
+  // A 401 signs the App out through the API client. HTTP errors show the server's own message; a request that
+  // never got a response (offline, no connection) gets the shared network wording.
+  const failure = status === 'error' ? loadFailureMessage(error, `load ${isToday ? 'today\u2019s' : 'this day\u2019s'} log`, { serverMessage: true }) : null;
+  const ready = status === 'ready';
   const total = useMemo(() => sumMacros(entries), [entries]);
   const groups = useMemo(() => groupEntriesBySlot(entries, profile.mealSlots), [entries, profile.mealSlots]);
 
@@ -325,7 +276,7 @@ export default function DailyLogScreen() {
     <View className="flex-1 bg-fork-bg">
     <ScrollView
       testID="daily-log-scroll"
-      refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors['fork-muted']} onRefresh={() => { setRefreshing(true); setReloads((n) => n + 1); }} />}
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors['fork-muted']} onRefresh={refresh} />}
       className="flex-1" onTouchStart={() => setOpenId(null)} onScrollBeginDrag={() => setOpenId(null)} contentContainerClassName="p-4" contentContainerStyle={failure !== null ? { flexGrow: 1 } : undefined}>
       <Text className="text-sm text-fork-muted">Food Logging</Text>
       <Text accessibilityRole="header" className="text-2xl font-bold text-fork-text">{isToday ? "Today's Log" : 'Daily Log'}</Text>
@@ -345,7 +296,7 @@ export default function DailyLogScreen() {
       )}
 
       {ready && refreshError && <Text accessibilityRole="alert" className="mb-3 text-fork-danger-text">{REFRESH_FAILED}</Text>}
-      {state === null && <Text className="text-fork-muted">{`Loading ${isToday ? 'today’s' : 'this day’s'} log…`}</Text>}
+      {status === 'loading' && <Text className="text-fork-muted">{`Loading ${isToday ? 'today’s' : 'this day’s'} log…`}</Text>}
       {failure !== null && <LoadFailure title={`Couldn't load ${isToday ? "today's" : "this day's"} log`} message={failure} onRetry={retry} />}
       {ready && (
         <>

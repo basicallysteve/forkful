@@ -12,6 +12,8 @@ export type ScreenLoad = {
   refreshing: boolean;
   /** A reload after the first load failed. The old data stays on screen; show a line, not the failure card. */
   refreshError: boolean;
+  /** Reload in the background after a write (no spinner, data and status kept; a failure sets `refreshError`). */
+  reload: () => void;
   /** Pull-to-refresh: reloads, keeping the data and the ready status. */
   refresh: () => void;
   /** Try again after a failed first load: shows the loading state and loads once more. */
@@ -84,5 +86,5 @@ export function useScreenLoad(key: string, load: (signal: AbortSignal) => Promis
   const current = settled?.key === key ? settled : null;
   const mine = refreshState?.key === key ? refreshState : null;
   const status = current === null ? 'loading' : current.error === null ? 'ready' : 'error';
-  return { status, error: current?.error ?? null, refreshing: mine?.refreshing ?? false, refreshError: mine?.failed ?? false, refresh, retry };
+  return { status, error: current?.error ?? null, refreshing: mine?.refreshing ?? false, refreshError: mine?.failed ?? false, reload, refresh, retry };
 }
