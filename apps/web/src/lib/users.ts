@@ -495,3 +495,7 @@ export async function processDeactivatedAccounts(): Promise<{ warned: number; de
 
     return { warned, deleted }
 }
+
+export async function requirePasswordReset(_username: string): Promise<'ok' | 'not_found' | 'no_password'> {
+    throw new Error('Not implemented')
+}
