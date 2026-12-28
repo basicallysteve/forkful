@@ -57,3 +57,21 @@ describe('a response that arrives after its request was aborted', () => {
     expect(useFoodLogStore.getState().logDate).toBe('2026-12-09');
   });
 });
+
+describe('the loading text is centered like the load failure card', () => {
+  const centered = (el: { props: { className?: string } }) => {
+    expect(el.props.className).toContain('flex-1');
+    expect(el.props.className).toContain('items-center');
+    expect(el.props.className).toContain('justify-center');
+  };
+
+  it('Pantry', async () => {
+    const { findByTestId } = await render(<OnlineProvider><PantryScreen /></OnlineProvider>);
+    centered(await findByTestId('screen-loading'));
+  });
+
+  it('Log', async () => {
+    const { findByTestId } = await render(<DailyLogScreen />);
+    centered(await findByTestId('screen-loading'));
+  });
+});
