@@ -5,6 +5,7 @@ import { apiResetPassword, serverMessageOrGeneric } from '@forkful/core/lib/api/
 import { isPasswordStrong, validatePassword } from '@forkful/core/utils/password';
 import { PASSWORD_RESET_COPY } from '@forkful/core/utils/passwordResetCopy';
 
+import { ForkfulLogo } from '@/components/ForkfulLogo';
 import { SaveButton } from '@/components/SaveButton';
 import { useAuth } from '@/lib/auth';
 import { useScrollInputIntoView } from '@/lib/useScrollInputIntoView';
@@ -59,6 +60,9 @@ export default function ResetPasswordScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="flex-grow justify-center p-6"
       >
+        <View className="mb-4 items-start">
+          <ForkfulLogo />
+        </View>
         <Text className="text-sm font-semibold uppercase text-fork-accent-text">Account Security</Text>
         <Text accessibilityRole="header" className="text-3xl font-bold text-fork-text">
           {PASSWORD_RESET_COPY.title}
