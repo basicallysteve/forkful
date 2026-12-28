@@ -2,8 +2,9 @@ import { act, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import { ScreenLoading } from '@/components/ScreenLoading';
+import { tokens } from '@/theme/tokens.generated';
 import {
-  BITE_OPACITY, FORK_HALF_LENGTH, FORK_OPACITY, FORK_TILT_DEG, FORK_X, FORK_Y, HEAP_HALF_WIDTH, HEAP_SCALE, KEYS, STILL_INDEX, SURFACE_Y,
+  BITE_OPACITY, BITE_TOKEN, FORK_HALF_LENGTH, FORK_HEAD, FRONT_EDGE_Y, HEAP_TOKEN, RIM_Y, FORK_OPACITY, FORK_TILT_DEG, FORK_X, FORK_Y, HEAP_HALF_WIDTH, HEAP_SCALE, KEYS, STILL_INDEX, SURFACE_Y,
 } from '@/components/screenLoadingPath';
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -92,6 +93,46 @@ describe('the scoop path', () => {
     expect(STILL_INDEX).toBeGreaterThan(lowest);
     expect(FORK_OPACITY[STILL_INDEX]).toBe(1);
     expect(BITE_OPACITY[STILL_INDEX]).toBe(1);
+  });
+});
+
+describe('the fork head and the food', () => {
+  it('draws three tines separated by a hairline gap, 12 to 14 dp long, in a comb 10 to 12 dp wide', () => {
+    expect(FORK_HEAD.tineCount).toBe(3);
+    expect(FORK_HEAD.tineGap).toBeGreaterThan(0);
+    expect(FORK_HEAD.tineGap).toBeLessThanOrEqual(1.5);
+    expect(FORK_HEAD.tineLength).toBeGreaterThanOrEqual(12);
+    expect(FORK_HEAD.tineLength).toBeLessThanOrEqual(14);
+    expect(FORK_HEAD.combWidth).toBe(FORK_HEAD.tineCount * FORK_HEAD.tineWidth + (FORK_HEAD.tineCount - 1) * FORK_HEAD.tineGap);
+    expect(FORK_HEAD.combWidth).toBeGreaterThanOrEqual(10);
+    expect(FORK_HEAD.combWidth).toBeLessThanOrEqual(12);
+  });
+
+  it('widens from the handle into the comb through a shoulder: handle < shoulder < comb', () => {
+    expect(FORK_HEAD.handleWidth).toBeLessThan(FORK_HEAD.shoulderWidth);
+    expect(FORK_HEAD.shoulderWidth).toBeLessThan(FORK_HEAD.combWidth);
+  });
+
+  it('colours the bite differently from the heap, in light and dark', () => {
+    expect(BITE_TOKEN).not.toBe(HEAP_TOKEN);
+    for (const mode of ['light', 'dark'] as const) {
+      expect(tokens[mode][BITE_TOKEN]).toBeTruthy();
+      expect(tokens[mode][BITE_TOKEN]).not.toBe(tokens[mode][HEAP_TOKEN]);
+    }
+  });
+
+  it("buries the tip in the heap: the heap's front edge, a few dp above the rim, hides it", () => {
+    expect(RIM_Y - FRONT_EDGE_Y).toBeGreaterThanOrEqual(3);
+    expect(FRONT_EDGE_Y).toBeGreaterThan(SURFACE_Y);
+    expect(tip(lowest).y).toBeGreaterThan(FRONT_EDGE_Y);
+    // The tines still show above the edge: their base is higher than it is.
+    const base = tip(lowest).y - FORK_HEAD.tineLength * Math.sin(rad(axis(lowest)));
+    expect(base).toBeLessThan(FRONT_EDGE_Y - 3);
+  });
+
+  it('keeps the pause with the heap at rest and no fork short: entry soon after the previous exit', () => {
+    const rest = KEYS[visible[0]] + (1 - KEYS[visible[visible.length - 1]]);
+    expect(rest).toBeLessThanOrEqual(0.1);
   });
 });
 
