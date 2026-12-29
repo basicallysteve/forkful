@@ -81,4 +81,23 @@ describe('AdminRequirePasswordReset', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
   })
+
+  it('says the username is too long instead of "Enter a username" for over-limit input', async () => {
+    render(<AdminRequirePasswordReset />)
+    await userEvent.click(screen.getByLabelText('Username'))
+    await userEvent.paste('x'.repeat(300))
+    await userEvent.click(button())
+    expect(screen.getByRole('alert')).toHaveTextContent('Username is too long')
+    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+    expect(api.apiRequirePasswordReset).not.toHaveBeenCalled()
+  })
+
+  it('moves focus to Confirm when the confirm step opens, with Cancel still reachable', async () => {
+    render(<AdminRequirePasswordReset />)
+    await typeName('pat')
+    await userEvent.click(button())
+    expect(screen.getByRole('button', { name: 'Confirm' })).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+  })
 })

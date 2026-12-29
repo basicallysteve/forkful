@@ -66,6 +66,12 @@ describe('POST /api/admin/users/require-password-reset', () => {
     expect(mockRequire).not.toHaveBeenCalled()
   })
 
+  it('says the username is too long for an over-limit username', async () => {
+    const res = await call({ username: 'x'.repeat(300) })
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toBe('Username is too long')
+  })
+
   it('returns 500 with a generic message when the write fails', async () => {
     mockRequire.mockRejectedValue(new Error('db down'))
     const res = await call({ username: 'pat' })

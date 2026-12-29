@@ -3,6 +3,7 @@ import { Pool } from 'pg'
 import { signUp, requirePasswordReset } from './users'
 import { getSessionUser } from './auth'
 import { issueAccessToken } from './accessTokens'
+import { GET as getMe } from '../../app/api/users/me/route'
 import { auth } from '@/auth'
 
 // Only the Auth.js cookie session is faked; getSessionUser, the real gate and the DB run.
@@ -72,6 +73,14 @@ describe('requirePasswordReset (integration, ADR-0043)', () => {
     expect(await getSessionUser({ allowPasswordResetRequired: true })).toBeNull()
     const { rows } = await pool.query(`SELECT count(*)::int AS n FROM access_tokens WHERE user_id = $1 AND revoked_at IS NULL`, [id])
     expect(rows[0].n).toBe(0)
+  })
+
+  it('a bearer that worked before gets 401 from the data route after the flag (same token, real handler)', async () => {
+    const id = await makeUser('itestreqpwbearer')
+    authorization = `Bearer ${(await issueAccessToken(id)).token}`
+    expect((await getMe()).status).toBe(200)
+    await requirePasswordReset('itestreqpwbearer')
+    expect((await getMe()).status).toBe(401)
   })
 
   it('a fresh sign-in after it is allowed, but lands gated on the reset screen', async () => {
