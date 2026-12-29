@@ -10,7 +10,7 @@ jest.mock('@/lib/auth', () => ({
 }));
 
 let mockOnline = true;
-jest.mock('@/lib/online', () => ({ useOnline: () => mockOnline }));
+jest.mock('@/lib/online', () => ({ ...jest.requireActual('@/lib/online'), useOnline: () => mockOnline }));
 
 const fetchMock = jest.fn();
 
