@@ -40,7 +40,13 @@ export default function SignInScreen() {
         <ForkfulLogo />
       </View>
       <Text className="text-sm font-semibold uppercase text-fork-accent-text">Welcome Back</Text>
-      <Text accessibilityRole="header" className="text-3xl font-bold text-fork-text">
+      <Text
+        accessibilityRole="header"
+        adjustsFontSizeToFit
+        className="text-3xl font-bold text-fork-text"
+        minimumFontScale={0.5}
+        numberOfLines={1}
+      >
         EatForkful
       </Text>
       <Text className="mt-2 text-base text-fork-muted">Sign in to see your log and pantry.</Text>
@@ -56,6 +62,7 @@ export default function SignInScreen() {
         autoCorrect={false}
         autoComplete="username"
         className="mt-6 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text"
+        textAlignVertical="center"
         onChangeText={setUsername}
         placeholder="Username"
         placeholderTextColor={colors['fork-muted']}
@@ -67,6 +74,7 @@ export default function SignInScreen() {
         autoCapitalize="none"
         autoComplete="current-password"
         className="mt-3 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text"
+        textAlignVertical="center"
         onChangeText={setPassword}
         onSubmitEditing={handleSubmit}
         placeholder="Password"

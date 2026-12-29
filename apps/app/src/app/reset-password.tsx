@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiResetPassword, serverMessageOrGeneric } from '@forkful/core/lib/api/auth';
@@ -14,15 +14,30 @@ import { useThemeColors } from '@/theme/ThemeProvider';
 // The server's own limit for a password; the field refuses more so a paste cannot send a huge body.
 const PASSWORD_MAX_LENGTH = 128;
 
+// Long enough for the push transition (about 350 ms on iOS) to finish.
+const FOCUS_DELAY_MS = 400;
+
+// "password" in the bold 30 pt title must fit a 320 pt iPhone SE (272 pt of content) at the largest text size: 1.5 x 30 pt is about 216 pt.
+const TITLE_MAX_FONT_SCALE = 1.5;
+
 /** Shown outside the tabs when the server says the password must be reset (ADR-0043). Matches the web forced-reset screen. */
 export default function ResetPasswordScreen() {
   const { completePasswordReset, signOut } = useAuth();
   const colors = useThemeColors();
   const { scrollRef, fieldProps, scrollViewProps } = useScrollInputIntoView();
+  const newFieldProps = fieldProps('new');
+  const newRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // autoFocus runs while the screen is still sliding in, when iOS often drops the keyboard (or the Save Password
+  // sheet closes it). Focus once the transition has settled instead.
+  useEffect(() => {
+    const timer = setTimeout(() => newRef.current?.focus(), FOCUS_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const mismatch = confirm.length > 0 && next !== confirm;
   const validation = validatePassword(next);
@@ -49,7 +64,7 @@ export default function ResetPasswordScreen() {
     [validation.hasSpecialChar, 'One special character'],
     [validation.isNotCommon, 'Not a common password'],
   ] as const;
-  const inputClass = 'mt-1 min-h-[44px] rounded border border-fork-border bg-fork-panel px-3 text-base text-fork-text';
+  const inputClass = 'mt-1 rounded border border-fork-border bg-fork-panel p-3 text-base text-fork-text';
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-fork-bg">
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-fork-bg">
@@ -64,19 +79,22 @@ export default function ResetPasswordScreen() {
           <ForkfulLogo />
         </View>
         <Text className="text-sm font-semibold uppercase text-fork-accent-text">Account Security</Text>
-        <Text accessibilityRole="header" className="text-3xl font-bold text-fork-text">
+        <Text accessibilityRole="header" className="text-3xl font-bold text-fork-text" maxFontSizeMultiplier={TITLE_MAX_FONT_SCALE}>
           {PASSWORD_RESET_COPY.title}
         </Text>
         <Text className="mt-2 text-base text-fork-muted">{PASSWORD_RESET_COPY.body}</Text>
         <View className="mt-6">
           <Text className="text-sm text-fork-muted">New password</Text>
           <TextInput
-            {...fieldProps('new')}
+            {...newFieldProps}
+            ref={(node) => {
+              newRef.current = node;
+              newFieldProps.ref(node);
+            }}
             accessibilityLabel="New password"
             autoCapitalize="none"
             autoComplete="new-password"
             autoCorrect={false}
-            autoFocus
             className={inputClass}
             maxLength={PASSWORD_MAX_LENGTH}
             onChangeText={setNext}
