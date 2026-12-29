@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NUMBER_MAX_LENGTH, SEARCH_MAX_LENGTH } from '@/lib/inputLimits';
-import { Keyboard, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { Keyboard, Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { ApiError, isUnauthorizedError } from '@forkful/core/lib/api/errors';
 import { apiCreateFoodLogEntry, apiSearchLoggables } from '@forkful/core/lib/api/foodLog';
 import type { Food } from '@forkful/core/types/Food';
@@ -16,10 +16,13 @@ import { parseRemaining } from '@forkful/core/utils/pantryRemaining';
 import { allowedUnitsForFood, formatAmountWithUnit, getUnitLabel } from '@forkful/core/utils/unitConversion';
 import { getTodayDateString } from '@forkful/core/utils/dateHelpers';
 
+import { KeyboardSaveBar } from '@/components/KeyboardSaveBar';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { SaveButton } from '@/components/SaveButton';
+import { SheetHeader } from '@/components/SheetHeader';
 import { PickerField } from '@/components/PickerField';
+import { useKeyboardInset } from '@/lib/useKeyboardInset';
 import { useScrollInputIntoView } from '@/lib/useScrollInputIntoView';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
@@ -141,20 +144,11 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openWheel, setOpenWheel] = useState<'unit' | 'slot' | null>(null);
-  // The keyboard's height on iOS. A pageSheet Modal is not full height, so KeyboardAvoidingView miscounts it;
-  // padding the Save bar by the real height keeps Save above the keyboard.
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const keyboardUp = keyboardHeight > 0;
+  const keyboardHeight = useKeyboardInset();
   // Set synchronously so a double tap cannot send two requests before `saving` re-renders.
   const inFlight = useRef(false);
   const searchAbort = useRef<AbortController | null>(null);
 
-  // Show a Done button above the keyboard: the decimal pad has no Done key of its own.
-  useEffect(() => {
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboardHeight(e.endCoordinates.height));
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardHeight(0));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
 
   function toggleWheel(which: 'unit' | 'slot') {
     Keyboard.dismiss();
@@ -329,12 +323,7 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View className="flex-1 bg-fork-bg">
         <OfflineBanner />
-        <View className="flex-row items-center justify-between border-b border-fork-border px-4 py-3">
-          <Text accessibilityRole="header" className="text-lg font-bold text-fork-text">{`Add to ${slot}`}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={onClose} className="min-h-[44px] justify-center px-2">
-            <Text className="text-base text-fork-accent-text">Cancel</Text>
-          </Pressable>
-        </View>
+        <SheetHeader title={`Add to ${slot}`} onCancel={onClose} />
         {pick === null && meal === null ? (
           <View className="flex-1 p-4">
             <TextInput
@@ -459,15 +448,9 @@ export function AddFoodSheet({ visible, slot: launchSlot, slots, logDate, onClos
               )}
               {overAmount !== null && <OverAmountPrompt over={overAmount} choice={remainingChoice} value={remainingText} onChoice={setRemainingChoice} onValue={setRemainingText} fieldProps={fieldProps} />}
             </ScrollView>
-            <View testID="save-bar" className="border-t border-fork-border p-4" style={Platform.OS === 'ios' && keyboardUp ? { paddingBottom: keyboardHeight + 8 } : undefined}>
-              {error !== null && <Text accessibilityRole="alert" className="mb-2 text-fork-danger-text">{error}</Text>}
-              {keyboardUp && (
-                <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={Keyboard.dismiss} className="mb-2 min-h-[44px] justify-center self-end">
-                  <Text className="text-base font-semibold text-fork-accent-text">Done</Text>
-                </Pressable>
-              )}
+            <KeyboardSaveBar keyboardHeight={keyboardHeight} error={error}>
               <SaveButton label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !validAmount || !unit || remainingBlocked || (needsEstimate && estimating && estimate === null)} />
-            </View>
+            </KeyboardSaveBar>
           </>
         )}
       </View>

@@ -9,6 +9,7 @@ import { fillLevelLabel } from '@forkful/core/utils/fillLevel';
 import { itemDisplayName } from '@forkful/core/utils/pantryItemName';
 import { round2 } from '@forkful/core/utils/number';
 import { formatAmountWithUnit } from '@forkful/core/utils/unitConversion';
+import { Choice } from '@/components/Choice';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { ScreenLoading } from '@/components/ScreenLoading';
 import { PantryAddSheet } from '@/components/PantryAddSheet';
@@ -42,8 +43,6 @@ const TARGET = { minHeight: 44 };
 const UNDO_WINDOW_MS = 6000;
 // `restored` is set once the restore call succeeded, so a retry redoes only the size write.
 type Undo = { item: PantryItem; used: boolean; restored?: boolean };
-// Chips share their row evenly.
-const CHIP = { minHeight: 44, flex: 1 };
 
 function Dot({ kind, label }: { kind: keyof typeof DOT; label: string }) {
   return (
@@ -81,21 +80,6 @@ function Row({ item, onPress }: { item: PantryItem; onPress: () => void }) {
         {item.sourceType === 'recipe' && <Dot kind="prepared" label="Prepared" />}
         <Text className="text-sm text-fork-muted">{item.expirationDate ? `Expires ${formatUtcDisplayDate(new Date(item.expirationDate))}` : 'No expiration'}</Text>
       </View>
-    </Pressable>
-  );
-}
-
-function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      style={CHIP}
-      className={`items-center justify-center rounded-full border px-1 ${selected ? 'border-fork-accent-solid bg-fork-accent-solid' : 'border-fork-border bg-fork-panel'}`}
-      onPress={onPress}
-    >
-      <Text className={`text-center text-xs font-semibold ${selected ? 'text-fork-on-solid' : 'text-fork-text'}`}>{label}</Text>
     </Pressable>
   );
 }
@@ -201,12 +185,12 @@ export default function PantryScreen() {
             className="mt-3 rounded border border-fork-border bg-fork-panel px-3 text-base text-fork-text"
           />
           <View testID="pantry-status-chips" className="mt-2 flex-row items-stretch gap-2">
-            {STATUS_FILTERS.map((f) => <Choice key={f.value} label={f.label} selected={status === f.value} onPress={() => setStatus(f.value)} />)}
+            {STATUS_FILTERS.map((f) => <Choice compact key={f.value} label={f.label} selected={status === f.value} onPress={() => setStatus(f.value)} />)}
           </View>
           <View className="mt-2 flex-row items-center gap-2">
             <Text className="text-sm text-fork-muted">Sort by</Text>
             <View testID="pantry-sort-chips" className="flex-1 flex-row items-stretch gap-2">
-              {SORTS.map((s) => <Choice key={s.value} label={s.label} selected={sort === s.value} onPress={() => setSort(s.value)} />)}
+              {SORTS.map((s) => <Choice compact key={s.value} label={s.label} selected={sort === s.value} onPress={() => setSort(s.value)} />)}
             </View>
           </View>
           <View className="mt-2">

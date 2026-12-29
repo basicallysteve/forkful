@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NUMBER_MAX_LENGTH } from '@/lib/inputLimits';
-import { Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { ApiError, isUnauthorizedError } from '@forkful/core/lib/api/errors';
 import { apiUpdateFoodLogEntry } from '@forkful/core/lib/api/foodLog';
 import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry';
@@ -11,9 +11,12 @@ import { MAX_LOG_AMOUNT, planPantryChange, roundedMacrosFor } from '@forkful/cor
 import { round2 } from '@forkful/core/utils/number';
 import { allowedUnitsForFood, getUnitLabel } from '@forkful/core/utils/unitConversion';
 
+import { KeyboardSaveBar } from '@/components/KeyboardSaveBar';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { PickerField } from '@/components/PickerField';
 import { SaveButton } from '@/components/SaveButton';
+import { SheetHeader } from '@/components/SheetHeader';
+import { useKeyboardInset } from '@/lib/useKeyboardInset';
 
 type Props = {
   /** The entry being edited; null keeps the sheet closed. */
@@ -55,9 +58,7 @@ function EditForm({ entry, slots, onClose, onSaved, onDelete }: Props & { entry:
   const [openWheel, setOpenWheel] = useState<'unit' | 'slot' | 'date' | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Same Save-bar handling as AddFoodSheet: a pageSheet Modal is not full height, so pad by the real keyboard height.
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const keyboardUp = keyboardHeight > 0;
+  const keyboardHeight = useKeyboardInset();
   const inFlight = useRef(false);
 
   // The Pantry Item the entry took from: undefined while loading, null when gone or unreadable (then nothing moves).
@@ -72,11 +73,6 @@ function EditForm({ entry, slots, onClose, onSaved, onDelete }: Props & { entry:
     return () => { live = false; };
   }, [entry.pantryItemId]);
 
-  useEffect(() => {
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboardHeight(e.endCoordinates.height));
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardHeight(0));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
 
   const toggleWheel = (which: 'unit' | 'slot' | 'date') => {
     Keyboard.dismiss();
@@ -134,12 +130,7 @@ function EditForm({ entry, slots, onClose, onSaved, onDelete }: Props & { entry:
   return (
     <View className="flex-1 bg-fork-bg">
       <OfflineBanner />
-      <View className="flex-row items-center justify-between border-b border-fork-border px-4 py-3">
-        <Text accessibilityRole="header" className="text-lg font-bold text-fork-text">Edit entry</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={onClose} className="min-h-[44px] justify-center px-2">
-          <Text className="text-base text-fork-accent-text">Cancel</Text>
-        </Pressable>
-      </View>
+      <SheetHeader title="Edit entry" onCancel={onClose} />
       <ScrollView className="flex-1" contentContainerClassName="p-4" keyboardShouldPersistTaps="always">
         <Text className="text-xl font-semibold text-fork-text">{name}</Text>
         <Text className="mt-4 text-sm text-fork-muted">Amount</Text>
@@ -161,15 +152,9 @@ function EditForm({ entry, slots, onClose, onSaved, onDelete }: Props & { entry:
           <Text className="text-base text-fork-danger-text">Delete</Text>
         </Pressable>
       </ScrollView>
-      <View testID="save-bar" className="border-t border-fork-border p-4" style={Platform.OS === 'ios' && keyboardUp ? { paddingBottom: keyboardHeight + 8 } : undefined}>
-        {error !== null && <Text accessibilityRole="alert" className="mb-2 text-fork-danger-text">{error}</Text>}
-        {keyboardUp && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={Keyboard.dismiss} className="mb-2 min-h-[44px] justify-center self-end">
-            <Text className="text-base font-semibold text-fork-accent-text">Done</Text>
-          </Pressable>
-        )}
+      <KeyboardSaveBar keyboardHeight={keyboardHeight} error={error}>
         <SaveButton label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !validAmount || !changed || pantryLoading} />
-      </View>
+      </KeyboardSaveBar>
     </View>
   );
 }

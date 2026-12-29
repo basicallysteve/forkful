@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NUMBER_MAX_LENGTH, SEARCH_MAX_LENGTH } from '@/lib/inputLimits';
-import { Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { apiSearchLoggables } from '@forkful/core/lib/api/foodLog';
 import { apiCreatePantryItem } from '@forkful/core/lib/api/pantry';
@@ -13,10 +13,14 @@ import { estimateForLevel, fillLevelLabel } from '@forkful/core/utils/fillLevel'
 import { DISPLAY_RESULTS, MIN_CATALOG_SEARCH_LENGTH } from '@forkful/core/utils/logSearch';
 import { allowedUnitsForFood, getUnitLabel } from '@forkful/core/utils/unitConversion';
 
+import { Choice } from '@/components/Choice';
+import { KeyboardSaveBar } from '@/components/KeyboardSaveBar';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { PickerField } from '@/components/PickerField';
 import { SaveButton } from '@/components/SaveButton';
+import { SheetHeader } from '@/components/SheetHeader';
+import { useKeyboardInset } from '@/lib/useKeyboardInset';
 import { useThemeColors } from '@/theme/ThemeProvider';
 
 type Props = { visible: boolean; onClose: () => void; onAdded: () => void };
@@ -24,8 +28,6 @@ type TrackBy = 'exact' | 'level';
 
 const LEVELS: readonly FillLevel[] = ['full', 'partially_used', 'almost_empty'];
 const DEBOUNCE_MS = 300;
-// Chips share their row evenly.
-const CHIP = { minHeight: 44, flex: 1 };
 
 // A Food the User already stocks sits only in the search's pantry bucket (and may also be Suggested), so all three
 // are read. Pantry rows only lend their Food: nothing is linked or deducted. Products and Prepared Meals are skipped.
@@ -37,21 +39,6 @@ function foodsOf(r: LoggableSearchResult): Food[] {
 // A calendar date as the API takes it (YYYY-MM-DD), from the picked local date.
 const pad = (n: number) => String(n).padStart(2, '0');
 const toDateString = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      style={CHIP}
-      className={`items-center justify-center rounded-full border px-1 ${selected ? 'border-fork-accent-solid bg-fork-accent-solid' : 'border-fork-border bg-fork-panel'}`}
-      onPress={onPress}
-    >
-      <Text className={`text-center text-sm font-semibold ${selected ? 'text-fork-on-solid' : 'text-fork-text'}`}>{label}</Text>
-    </Pressable>
-  );
-}
 
 /** Search a Food, set its amount and unit, track it exactly or by Fill Level, optionally set an expiry, and add it (web: Pantry Store page). */
 export function PantryAddSheet({ visible, onClose, onAdded }: Props) {
@@ -71,17 +58,10 @@ export function PantryAddSheet({ visible, onClose, onAdded }: Props) {
   const [openWheel, setOpenWheel] = useState<'unit' | 'level' | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const keyboardUp = keyboardHeight > 0;
+  const keyboardHeight = useKeyboardInset();
   // Set synchronously so a double tap cannot send two requests before `saving` re-renders.
   const inFlight = useRef(false);
 
-  // The decimal pad has no Done key, so a Done button sits above the keyboard and the Save bar lifts with it.
-  useEffect(() => {
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboardHeight(e.endCoordinates.height));
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardHeight(0));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
 
   // A fresh sheet each time it opens.
   useEffect(() => {
@@ -154,12 +134,7 @@ export function PantryAddSheet({ visible, onClose, onAdded }: Props) {
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View className="flex-1 bg-fork-bg">
         <OfflineBanner />
-        <View className="flex-row items-center justify-between border-b border-fork-border px-4 py-3">
-          <Text accessibilityRole="header" className="text-lg font-bold text-fork-text">Add to pantry</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={onClose} className="min-h-[44px] justify-center px-2">
-            <Text className="text-base text-fork-accent-text">Cancel</Text>
-          </Pressable>
-        </View>
+        <SheetHeader title="Add to pantry" onCancel={onClose} />
         {food === null ? (
           <View className="flex-1 p-4">
             <TextInput
@@ -227,15 +202,9 @@ export function PantryAddSheet({ visible, onClose, onAdded }: Props) {
                 </View>
               )}
             </ScrollView>
-            <View testID="save-bar" className="border-t border-fork-border p-4" style={Platform.OS === 'ios' && keyboardUp ? { paddingBottom: keyboardHeight + 8 } : undefined}>
-              {error !== null && <Text accessibilityRole="alert" className="mb-2 text-fork-danger-text">{error}</Text>}
-              {keyboardUp && (
-                <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={Keyboard.dismiss} className="mb-2 min-h-[44px] justify-center self-end">
-                  <Text className="text-base font-semibold text-fork-accent-text">Done</Text>
-                </Pressable>
-              )}
+            <KeyboardSaveBar keyboardHeight={keyboardHeight} error={error}>
               <SaveButton label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !validAmount || !unit} />
-            </View>
+            </KeyboardSaveBar>
           </>
         )}
       </View>
