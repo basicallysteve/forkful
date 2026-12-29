@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useColorScheme } from 'nativewind';
 import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
 
-import { schemeKey, useThemeColors } from '@/theme/ThemeProvider';
-import { BITE_OPACITY, BITE_TOKEN, FORK_HALF_LENGTH, FORK_HEAD, FORK_OPACITY, FORK_TILT_DEG, FORK_X, FORK_Y, FRONT_EDGE_Y, HEAP_SCALE, HEAP_TOKEN, KEYS, RIM_Y, STILL_INDEX, SURFACE_Y } from './screenLoadingPath';
+import { schemeKey } from '@/theme/ThemeProvider';
+import { LOGO_SIZE, logoSource } from './ForkfulLogo';
 
 type Props = {
   /** What is loading, read out by screen readers: "Loading your pantry". */
@@ -12,45 +12,28 @@ type Props = {
   delayMs?: number;
 };
 
-const LOOP_MS = 1500;
-const FORK_BOX = { width: 12, height: 48 };
-const HALO = 1.5;
+const LOOP_MS = 1600;
+const DIM = 0.3;
+/** The glow image's box: the logo sits centred inside, the glow bleeds about 12 pt past it. */
+const GLOW_SIZE = 100;
+const STEPS = 16;
 
-type Bite = Animated.AnimatedInterpolation<number> | number;
+// PNG glows (green on light screens, warm white on dark) at 1x/2x/3x, drawn behind the logo.
+const GLOWS = {
+  light: require('../assets/forkful-glow-light.png') as number,
+  dark: require('../assets/forkful-glow-dark.png') as number,
+};
 
-/**
- * A fork in three-quarter view: a thin handle line that widens through a shoulder into the head, which ends in a narrow
- * comb of three tines with hairline gaps. In light mode the dark fork gets a halo in the page colour so it stands out
- * against the green heap; dark mode (a light fork) needs none. The bite sits on the tip.
- */
-function Fork({ color, halo, bite, biteColor }: { color: string; halo: string | null; bite: Bite; biteColor: string }) {
-  const { tineCount, tineWidth, tineGap, tineLength, combWidth, shoulderWidth, handleWidth } = FORK_HEAD;
-  const left = (FORK_BOX.width - combWidth) / 2;
-  const tines = Array.from({ length: tineCount }, (_, i) => ({ left: left + i * (tineWidth + tineGap), width: tineWidth }));
-  const tipTop = FORK_BOX.height - tineLength;
-  const parts = [
-    { left: (FORK_BOX.width - handleWidth) / 2, top: 0, width: handleWidth, height: tipTop - 12, radius: 1.5 },
-    { left: (FORK_BOX.width - shoulderWidth) / 2, top: tipTop - 14, width: shoulderWidth, height: 7, radius: 3 },
-    { left, top: tipTop - 8, width: combWidth, height: 5, radius: 2.5 },
-    ...tines.map((t) => ({ ...t, top: tipTop - 4, height: tineLength + 4, radius: 1.5 })),
-  ];
-  const draw = (fill: string, grow: number) =>
-    parts.map((p, i) => (
-      <View key={`${fill}-${i}`} style={{ position: 'absolute', backgroundColor: fill, left: p.left - grow, top: p.top - grow, width: p.width + 2 * grow, height: p.height + 2 * grow, borderRadius: p.radius + grow }} />
-    ));
-  return (
-    <>
-      {halo !== null && draw(halo, HALO)}
-      {draw(color, 0)}
-      <Animated.View testID="loader-bite" style={{ position: 'absolute', top: tipTop - 1, left: -1, width: 14, height: 12, borderRadius: 6, backgroundColor: biteColor, opacity: bite }} />
-    </>
-  );
-}
+// One full pulse as keyframes: brightness follows a cosine, dim at both ends so the loop restarts without a pop.
+const KEYS = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS);
+const BRIGHTNESS = KEYS.map((p) => (1 - Math.cos(2 * Math.PI * p)) / 2);
+const LOGO_OPACITY = BRIGHTNESS.map((b) => DIM + (1 - DIM) * b);
+// The glow only shows near full brightness.
+const GLOW_OPACITY = BRIGHTNESS.map((b) => b ** 1.5);
 
-/** The loading state of a screen: a fork dips into a bowl and scoops. Appears after a short delay; static under Reduce Motion. */
+/** The loading state of a screen: the Forkful lightbulb dims and shines. Appears after a short delay; steady and bright under Reduce Motion. */
 export function ScreenLoading({ label, delayMs = 300 }: Props) {
-  const colors = useThemeColors();
-  const dark = schemeKey(useColorScheme().colorScheme) === 'dark';
+  const { colorScheme } = useColorScheme();
   const [visible, setVisible] = useState(false);
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const [progress] = useState(() => new Animated.Value(0));
@@ -80,32 +63,16 @@ export function ScreenLoading({ label, delayMs = 300 }: Props) {
 
   const animated = reduceMotion === false;
   const channel = (values: number[]) => progress.interpolate({ inputRange: KEYS, outputRange: values });
-  const still = STILL_INDEX;
-  const forkStyle = animated
-    ? {
-        opacity: channel(FORK_OPACITY),
-        transform: [
-          { translateX: channel(FORK_X) },
-          { translateY: channel(FORK_Y.map((y) => y - FORK_HALF_LENGTH)) },
-          { rotate: progress.interpolate({ inputRange: KEYS, outputRange: FORK_TILT_DEG.map((d) => `${d}deg`) }) },
-        ],
-      }
-    : { transform: [{ translateX: FORK_X[still] }, { translateY: FORK_Y[still] - FORK_HALF_LENGTH }, { rotate: `${FORK_TILT_DEG[still]}deg` }] };
-  const heapStyle = { transformOrigin: 'bottom', transform: [{ scaleY: animated ? channel(HEAP_SCALE) : HEAP_SCALE[still] }] } as const;
-  const food = colors[HEAP_TOKEN];
+  const logoOpacity = animated ? channel(LOGO_OPACITY) : 1;
+  const glowOpacity = animated ? channel(GLOW_OPACITY) : 1;
 
   return (
     // The box is always laid out (and centered like the load-failure card), so content arriving causes no shift.
     <View testID="screen-loading" className="flex-1 items-center justify-center py-8">
       {visible && (
-        <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={{ width: 96, height: 100, alignItems: 'center' }}>
-          {/* Back to front: the heap, the fork (its tines go into the heap), the heap's front edge, the bowl. */}
-          <Animated.View style={[{ position: 'absolute', top: SURFACE_Y, left: 24, width: 48, height: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: food }, heapStyle]} />
-          <Animated.View testID="loader-fork" style={[{ position: 'absolute', top: 0, left: 42, ...FORK_BOX }, forkStyle]}>
-            <Fork color={colors['fork-text']} halo={dark ? null : colors['fork-bg']} biteColor={colors[BITE_TOKEN]} bite={animated ? channel(BITE_OPACITY) : BITE_OPACITY[still]} />
-          </Animated.View>
-          <View style={{ position: 'absolute', top: FRONT_EDGE_Y, left: 26, width: 44, height: RIM_Y - FRONT_EDGE_Y + 4, borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: food }} />
-          <View style={{ position: 'absolute', top: RIM_Y, left: 10, width: 76, height: 32, borderBottomLeftRadius: 38, borderBottomRightRadius: 38, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: colors['fork-neutral-dot'] }} />
+        <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={{ width: GLOW_SIZE, height: GLOW_SIZE, alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.Image testID="loader-glow" source={GLOWS[schemeKey(colorScheme)]} style={{ position: 'absolute', width: GLOW_SIZE, height: GLOW_SIZE, opacity: glowOpacity }} />
+          <Animated.Image testID="loader-bulb" source={logoSource(colorScheme)} style={{ width: LOGO_SIZE, height: LOGO_SIZE, opacity: logoOpacity }} />
         </View>
       )}
     </View>
