@@ -165,13 +165,13 @@ describe('daily log screen', () => {
       expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     });
 
-    it('shows the loading text, not the card, while the retry is in flight', async () => {
+    it('shows the loading animation, not the card, while the retry is in flight', async () => {
       fetchMock.mockRejectedValue(new Error('fetch failed: Could not connect to the server.'));
       await render(<DailyLogScreen />);
       const retry = await screen.findByRole('button', { name: 'Try again' });
       fetchMock.mockImplementation(() => new Promise(() => {}));
       await fireEvent.press(retry);
-      expect(await screen.findByText(/Loading this day/)).toBeTruthy();
+      expect(await screen.findByTestId('screen-loading')).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     });
   });
