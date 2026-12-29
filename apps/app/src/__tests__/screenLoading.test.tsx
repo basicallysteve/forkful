@@ -1,13 +1,24 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Animated } from 'react-native';
+import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 import { resetApiClient } from '@forkful/core/lib/api/client';
 import { resetFoodLogStore } from '@forkful/core/stores/foodLog';
 import { resetPantryStore } from '@forkful/core/stores/pantry';
 
+import { logoSource } from '@/components/ForkfulLogo';
 import { ScreenLoading } from '@/components/ScreenLoading';
 import { OnlineProvider } from '@/lib/online';
 import DailyLogScreen from '../app/(tabs)/log/[date]';
 import PantryScreen from '../app/(tabs)/pantry';
+
+let mockScheme: 'light' | 'dark' = 'light';
+jest.mock('nativewind', () => ({
+  ...jest.requireActual('nativewind'),
+  useColorScheme: () => ({ colorScheme: mockScheme }),
+}));
+const GLOW = {
+  light: require('../assets/forkful-glow-light.png') as number,
+  dark: require('../assets/forkful-glow-dark.png') as number,
+};
 
 let mockDate = '2026-12-08';
 jest.mock('expo-router', () => ({
@@ -25,6 +36,7 @@ const flush = () => act(async () => {});
 const past = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 
 beforeEach(() => {
+  mockScheme = 'light';
   jest.useFakeTimers();
   reduceMotion(false);
 });
@@ -61,6 +73,43 @@ describe('ScreenLoading', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
+  it.each(['light', 'dark'] as const)('draws the Forkful logo for the %s scheme over a glow layer', async (scheme) => {
+    mockScheme = scheme;
+    await render(<ScreenLoading label="Loading your pantry" />);
+    await flush();
+    await past(300);
+    expect(screen.getByTestId('loader-bulb').props.source).toBe(logoSource(scheme));
+    expect(screen.getByTestId('loader-glow').props.source).toBe(GLOW[scheme]);
+    expect(GLOW.light).not.toBe(GLOW.dark);
+  });
+
+  it('pulses the logo between about 30% and full opacity over 1.6 s, glowing only near full brightness', async () => {
+    const timing = jest.spyOn(Animated, 'timing');
+    await render(<ScreenLoading label="Loading your pantry" />);
+    await flush();
+    await past(300);
+    expect(timing).toHaveBeenCalled();
+    const [progress, config] = timing.mock.calls[0] as [Animated.Value, Animated.TimingAnimationConfig];
+    expect(config.duration).toBe(1600);
+    expect(config.useNativeDriver).toBe(true);
+    const at = (testID: string, p: number) => {
+      progress.setValue(p);
+      const opacity = StyleSheet.flatten(screen.getByTestId(testID).props.style).opacity as unknown as { __getValue(): number };
+      return opacity.__getValue();
+    };
+    // Dim at both ends of the loop (no pop on restart), brightest in the middle, smooth in between.
+    expect(at('loader-bulb', 0)).toBeCloseTo(0.3, 2);
+    expect(at('loader-bulb', 1)).toBeCloseTo(0.3, 2);
+    expect(at('loader-bulb', 0.5)).toBeCloseTo(1, 2);
+    expect(at('loader-bulb', 0.25)).toBeGreaterThan(0.3);
+    expect(at('loader-bulb', 0.25)).toBeLessThan(1);
+    expect(at('loader-bulb', 0.25)).toBeCloseTo(at('loader-bulb', 0.75), 2);
+    // The glow is off when dim, full at full brightness, and lags the logo (only glows near the top).
+    expect(at('loader-glow', 0)).toBeCloseTo(0, 2);
+    expect(at('loader-glow', 0.5)).toBeCloseTo(1, 2);
+    expect(at('loader-glow', 0.25)).toBeLessThan(at('loader-bulb', 0.25) - 0.1);
+  });
+
   it('loops the animation, and stops it on unmount', async () => {
     const stop = jest.fn();
     const start = jest.fn();
@@ -74,7 +123,7 @@ describe('ScreenLoading', () => {
     expect(stop).toHaveBeenCalled();
   });
 
-  it('with Reduce Motion on, renders a static frame (no animation) that is still a labelled progressbar', async () => {
+  it('with Reduce Motion on, shows the logo steady at full brightness with its glow, and starts no animation', async () => {
     reduceMotion(true);
     const loop = jest.spyOn(Animated, 'loop');
     const timing = jest.spyOn(Animated, 'timing');
@@ -84,6 +133,8 @@ describe('ScreenLoading', () => {
     expect(screen.getByRole('progressbar', { name: 'Loading your pantry' })).toBeTruthy();
     expect(loop).not.toHaveBeenCalled();
     expect(timing).not.toHaveBeenCalled();
+    expect(StyleSheet.flatten(screen.getByTestId('loader-bulb').props.style).opacity).toBe(1);
+    expect(StyleSheet.flatten(screen.getByTestId('loader-glow').props.style).opacity).toBe(1);
   });
 });
 
