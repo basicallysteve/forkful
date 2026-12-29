@@ -79,7 +79,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     // Restore the session and, with it, the reset flag the last run saved, so a cold start with no network still
     // shows the reset screen. A flag with no token means nothing to reset.
-    Promise.all([getStoredToken(), getResetRequiredFlag().catch(() => false)]).then(([token, flagged]) => {
+    Promise.all([
+      // An unreadable keychain must not hang the splash: report it and start signed out.
+      getStoredToken().catch((err) => {
+        reportKeychainError(err);
+        return null;
+      }),
+      getResetRequiredFlag().catch(() => false),
+    ]).then(([token, flagged]) => {
       if (cancelled) return;
       tokenRef.current = token;
       flagStored.current = flagged;
