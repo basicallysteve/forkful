@@ -12,6 +12,7 @@ import {
   type WaitlistAdminRow,
 } from '@forkful/core/lib/api/waitlistAdmin'
 import AdminRequirePasswordReset from '@/views/Admin/AdminRequirePasswordReset'
+import AdminRequirePasswordResetAll from '@/views/Admin/AdminRequirePasswordResetAll'
 import '@/views/Admin/admin.scss'
 import '@/views/Admin/adminWaitlist.scss'
 
@@ -253,6 +254,7 @@ export default function AdminWaitlist({ emailsEnabled, inviteOnly }: Props) {
           Require a password reset
         </h2>
         <AdminRequirePasswordReset />
+        <AdminRequirePasswordResetAll />
       </section>
 
       {loadError && (
