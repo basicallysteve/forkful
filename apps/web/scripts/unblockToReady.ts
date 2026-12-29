@@ -38,9 +38,9 @@ function makeGql(token: string): Gql {
 }
 
 const BLOCKING_QUERY = `query($owner:String!,$repo:String!,$n:Int!){
-  repository(owner:$owner,name:$repo){ issue(number:$n){ blocking(first:50){ nodes{
+  repository(owner:$owner,name:$repo){ issue(number:$n){ blocking(first:50){ pageInfo{ hasNextPage } nodes{
     id number state
-    blockedBy(first:50){ nodes{ number state } }
+    blockedBy(first:50){ pageInfo{ hasNextPage } nodes{ number state } }
     projectItems(first:10){ nodes{ id project{ id } fieldValueByName(name:"Status"){ ... on ProjectV2ItemFieldSingleSelectValue{ name } } } }
   } } } } }`
 
@@ -48,7 +48,7 @@ type BlockedNode = {
   id: string
   number: number
   state: 'OPEN' | 'CLOSED'
-  blockedBy: { nodes: Blocker[] }
+  blockedBy: { nodes: Blocker[]; pageInfo: { hasNextPage: boolean } }
   projectItems: { nodes: { id: string; project: { id: string }; fieldValueByName: { name: string } | null }[] }
 }
 
@@ -59,14 +59,19 @@ export async function run(opts: { token: string | undefined; issueNumber: number
   }
   const [owner, repo] = opts.repo.split('/')
   const gql = makeGql(opts.token)
-  const data = await gql<{ repository: { issue: { blocking: { nodes: BlockedNode[] } } } }>(BLOCKING_QUERY, { owner, repo, n: opts.issueNumber })
+  const data = await gql<{ repository: { issue: { blocking: { nodes: BlockedNode[]; pageInfo: { hasNextPage: boolean } } } } }>(BLOCKING_QUERY, { owner, repo, n: opts.issueNumber })
   const blocked = data.repository.issue.blocking.nodes
+  if (data.repository.issue.blocking.pageInfo.hasNextPage) log('warning: more than 50 blocked issues; only the first 50 are checked')
   const field = await gql<{ node: { options: { id: string; name: string }[] } }>(
     `query($id:ID!){ node(id:$id){ ... on ProjectV2SingleSelectField{ options{ id name } } } }`, { id: STATUS_FIELD_ID })
   const ready = field.node.options.find((o) => o.name === 'Ready')
   if (!ready) throw new Error('Status field has no "Ready" option')
 
   for (const issue of blocked) {
+    if (issue.blockedBy.pageInfo.hasNextPage) {
+      log(`#${issue.number}: no change: more than 50 blockers`)
+      continue
+    }
     const item = issue.projectItems.nodes.find((i) => i.project.id === PROJECT_ID)
     const decision = decideUnblock({ state: issue.state, status: item?.fieldValueByName?.name ?? null, blockedBy: issue.blockedBy.nodes })
     if (!decision.move || !item) {

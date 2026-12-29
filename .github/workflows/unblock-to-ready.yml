@@ -19,11 +19,18 @@ on:
 permissions:
   contents: read
 
+# One run at a time so two near-simultaneous blocker closes can't both comment; the second sees Ready and skips.
+concurrency:
+  group: unblock-to-ready
+  cancel-in-progress: false
+
 jobs:
   unblock:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.13
