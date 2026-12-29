@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NUMBER_MAX_LENGTH } from '@/lib/inputLimits';
-import { Keyboard, Modal, PixelRatio, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, Modal, PixelRatio, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { ApiError } from '@forkful/core/lib/api/errors';
 import { apiDeletePantryItem, apiUpdatePantryItem, apiUpdatePantryItemWithCleared, type UpdatePantryItemData } from '@forkful/core/lib/api/pantry';
@@ -10,9 +10,13 @@ import { estimateForLevel, fillLevelLabel, suggestLevelForSizes } from '@forkful
 import { itemDisplayName } from '@forkful/core/utils/pantryItemName';
 import { allowedUnitsForFood, getUnitLabel } from '@forkful/core/utils/unitConversion';
 
+import { Choice } from '@/components/Choice';
+import { KeyboardSaveBar } from '@/components/KeyboardSaveBar';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { PickerField } from '@/components/PickerField';
 import { SaveButton } from '@/components/SaveButton';
+import { SheetHeader } from '@/components/SheetHeader';
+import { useKeyboardInset } from '@/lib/useKeyboardInset';
 
 type Props = {
   item: PantryItem | null;
@@ -29,24 +33,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const toDateString = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 // From this text scale the three actions stack, so none of their labels breaks mid-word.
 const STACK_ACTIONS_FROM = 1.3;
-// Chips share their row evenly.
-const CHIP = { minHeight: 44, flex: 1 };
 const ACTION = 'min-h-[44px] flex-1 items-center justify-center rounded-full border border-fork-border bg-fork-panel px-2';
-
-function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      style={CHIP}
-      className={`items-center justify-center rounded-full border px-1 ${selected ? 'border-fork-accent-solid bg-fork-accent-solid' : 'border-fork-border bg-fork-panel'}`}
-      onPress={onPress}
-    >
-      <Text className={`text-center text-sm font-semibold ${selected ? 'text-fork-on-solid' : 'text-fork-text'}`}>{label}</Text>
-    </Pressable>
-  );
-}
 
 /** Edit a Pantry Item: amount and unit (Exact) or Fill Level and original size, expiry; Freeze or Thaw, Use it up, Remove (web: Pantry edit page). */
 export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) {
@@ -62,15 +49,8 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
   const [error, setError] = useState<string | null>(null);
   // Set synchronously so a double tap cannot send two requests before `busy` re-renders.
   const inFlight = useRef(false);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const keyboardUp = keyboardHeight > 0;
+  const keyboardHeight = useKeyboardInset();
 
-  // The decimal pad has no Done key, so a Done button sits above the keyboard and the Save bar lifts with it (as the add sheet).
-  useEffect(() => {
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboardHeight(e.endCoordinates.height));
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardHeight(0));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
 
   useEffect(() => {
     if (!item) return;
@@ -165,12 +145,7 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View className="flex-1 bg-fork-bg">
         <OfflineBanner />
-        <View className="flex-row items-center justify-between gap-2 border-b border-fork-border px-4 py-3">
-          <Text testID="edit-header-title" accessibilityRole="header" style={{ flexShrink: 1 }} className="text-lg font-bold text-fork-text">Edit pantry item</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={onClose} style={{ flexShrink: 0 }} className="min-h-[44px] justify-center px-2">
-            <Text className="text-base text-fork-accent-text">Cancel</Text>
-          </Pressable>
-        </View>
+        <SheetHeader title="Edit pantry item" titleTestID="edit-header-title" onCancel={onClose} />
         <ScrollView className="flex-1" contentContainerClassName="p-4" keyboardShouldPersistTaps="always">
           <Text className="text-xl font-semibold text-fork-text">{itemDisplayName(item)}</Text>
           {item.sourceType !== 'recipe' && (
@@ -220,15 +195,9 @@ export function PantryEditSheet({ item, onClose, onChanged, onRemoved }: Props) 
             </Pressable>
           </View>
         </ScrollView>
-        <View testID="save-bar" className="border-t border-fork-border p-4" style={Platform.OS === 'ios' ? { paddingBottom: keyboardUp ? keyboardHeight + 8 : 24 } : undefined}>
-          {error !== null && <Text accessibilityRole="alert" className="mb-2 text-fork-danger-text">{error}</Text>}
-          {keyboardUp && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={() => Keyboard.dismiss()} className="mb-2 min-h-[44px] justify-center self-end">
-              <Text className="text-base font-semibold text-fork-accent-text">Done</Text>
-            </Pressable>
-          )}
+        <KeyboardSaveBar keyboardHeight={keyboardHeight} error={error} restPadding={24}>
           <SaveButton label={busy ? 'Saving…' : 'Save'} onPress={save} disabled={busy || !valid} />
-        </View>
+        </KeyboardSaveBar>
       </View>
     </Modal>
   );
