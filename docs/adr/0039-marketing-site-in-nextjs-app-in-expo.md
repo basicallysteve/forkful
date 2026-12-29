@@ -29,3 +29,7 @@ EatForkful is one Next.js app on Vercel. Steve wants it on iPhone (then Android)
 - QA gains Maestro for iOS (after a spike). Playwright stays for web.
 - An App Store launch requires in-app account deletion (Apple 5.1.1(v)) and Sign in with Apple (Apple 4.8). Both are scheduled before public release.
 - #233 (PrimeReact 11) is closed. Admin stays on PrimeReact 10.
+
+
+## Amendment (2026-12, #526)
+The App Store launch adds Recipes (browse, search, view, save), Shopping List, account creation, Account Deletion, Shared Pantries and Lists, and in-app purchase. Writing and importing Recipes and managing Households stay on the website at first.

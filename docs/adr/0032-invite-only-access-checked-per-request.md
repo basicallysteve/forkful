@@ -35,3 +35,7 @@ People started signing up for Forkful with no outreach. Steve wants them on a Wa
 - Users created in open mode have no Invite. If the flag goes back on, they are locked into the waitlisted state until someone invites them.
 - "Remove me" in broadcasts (#628): each contact gets a `leave_url` property holding the signed leave link (same helper as the waitlist notice email), created by the code if the property is missing and refreshed by `addContact` and the sync without ever touching `unsubscribed`. The broadcast template footer links to `{{{contact.leave_url}}}`.
 - Unsubscribing in a Resend email (#384): Resend sets the contact's `unsubscribed` to true (global) and sends `contact.updated` to `POST /api/webhooks/resend`, which turns off `marketing_email_opt_in` on the matching Waitlist Entry and User. Re-subscribing in Resend never turns it back on, and `contact.deleted` is ignored. See `docs/flows/invite-waitlist-signup.md`.
+
+
+## Amendment (2026-12, #526)
+On launch day `invite-only-access` is turned off and sign-up opens. Invites and Waitlist Entries stay. The Access Lock (who may sign in) and the Paid Plan (what they may use) are separate checks. The two flags fail in opposite directions on purpose: this one stays locked if unreadable, `paid-plans` gives full access. Turning the lock back on would lock out paying Users without an Invite, so it must not be used as an emergency switch after launch.

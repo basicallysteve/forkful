@@ -34,7 +34,7 @@ When an OAuth sign-in arrives with an email matching an existing User, the OAuth
 A unique, human-readable handle for a User. Derived automatically from the user's email at account creation (e.g. `jane.doe@gmail.com` → `janedoe`). Users may change it later in their profile. Must be 3–30 characters, alphanumeric (upper and lowercase) with hyphens and underscores allowed, no spaces. Never null.
 
 ## Account Deactivation
-A reversible closure of a User's account. Sets `dateDeleted` on the user row; the user cannot log in while deactivated. All data (recipes, pantry items) is preserved. Reactivation requires an explicit confirmation step — valid credentials alone do not automatically restore access. If a User remains deactivated for 12 months without reactivating, their account is automatically promoted to Account Deletion by a background job.
+A reversible closure of a User's account. Sets `dateDeleted` on the user row; the user cannot log in while deactivated. All data (recipes, pantry items) is preserved. Reactivation requires an explicit confirmation step — valid credentials alone do not automatically restore access. If a User remains deactivated for 12 months without reactivating, their account is automatically promoted to Account Deletion by a background job. A website Subscription is cancelled; an Apple one must be cancelled by the User.
 _Avoid_: suspension, soft delete (that term is reserved for content entities)
 
 ## Deactivation Expiry Warning
@@ -42,7 +42,7 @@ A transactional email sent to a deactivated User approximately 30 days before th
 _Avoid_: deletion warning, expiry notice
 
 ## Account Deletion
-A permanent, irreversible closure of a User's account. Hard-deletes the user row, all private recipes, private Pantries and private Shopping Lists with their items (Shared Pantries and Shared Shopping Lists stay with their Household, and the User's Added By is cleared), OAuth accounts, password reset tokens, and login attempts. Public recipes are anonymised (author set to null) rather than deleted. No grace period. Preceded by a confirmation modal and Account Closure Feedback collection.
+A permanent, irreversible closure of a User's account. Hard-deletes the user row, all private recipes, private Pantries and private Shopping Lists with their items (Shared Pantries and Shared Shopping Lists stay with their Household, and the User's Added By is cleared), OAuth accounts, password reset tokens, and login attempts. Public recipes are anonymised (author set to null) rather than deleted. No grace period. Preceded by a confirmation modal and Account Closure Feedback collection. A Subscription bought on the website is cancelled. One bought through Apple can only be cancelled by the User, who is told how first. A scrambled code of the User's email is kept, only to prevent a second Trial.
 _Avoid_: deactivation, account removal
 
 ## Account Closure Feedback
@@ -64,7 +64,7 @@ _Avoid_: email subscription, newsletter opt-in
 A preference on a User controlling how often they receive recipe suggestion digest emails. Values: `never` | `weekly` | `monthly`. Defaults to `weekly`. Sent by the `processRecipeSuggestions` cron job. Suggestions are scored and ranked using three signals: (1) Cuisine Type match against the user's Cuisine Preferences, (2) pantry overlap — recipes that use foods the user currently has in any Pantry the User can access are boosted, with soonest-expiring pantry foods ranked highest, (3) hard dietary restriction filter — recipes are excluded unless their Dietary Tags cover all of the user's Dietary Restrictions.
 
 ## Pantry Expiration Email Frequency
-A preference on a User controlling how often they receive pantry expiration reminder emails for items in any Pantry the User can access. Values: `never` | `daily` | `weekly`. Defaults to `weekly`. Sent by the `processPantryReminders` cron job. Daily users receive an email for items expiring within 1 day; weekly users receive an email for items expiring within 7 days, sent every Monday.
+A preference on a User controlling how often they receive pantry expiration reminder emails for items in any Pantry the User can access. Values: `never` | `daily` | `weekly`. Defaults to `weekly`. Sent by the `processPantryReminders` cron job. Daily users receive an email for items expiring within 1 day; weekly users receive an email for items expiring within 7 days, sent every Monday. Sent only to Users with the Paid Plan; the preference is kept otherwise.
 
 ## First-Time OAuth User
 An OAuth User whose `onboardingCompletedAt` is null. Shown the Welcome Page once after their first sign-in. After completing or skipping onboarding, `onboardingCompletedAt` is set and the Welcome Page is never shown again.
@@ -102,19 +102,62 @@ A transactional email sent when the admin creates an Invite. Links to account cr
 ## Invited User
 A User whose email has an Invite, or the admin. The only kind of User who can hold a Session.
 
+## Free Plan
+What every User has without paying: their own Recipes, browsing and saving public Recipes, one Main Pantry, one Main Shopping List and Recipe Suggestion Emails. Nothing a User made is deleted when they move to the Free Plan.
+_Avoid_: basic tier, free trial (that is a Trial)
+
+## Paid Plan
+Everything in the Free Plan plus the Daily Log, pantry expiration emails, sharing with a Household, more than one Pantry and Shopping List, URL Recipe Import, Nutrition Goals and Goal Fit. There is one Paid Plan, bought monthly or yearly. A User holds it through a Trial, a Subscription or a Complimentary Plan.
+_Avoid_: premium, pro, upgrade (as a noun)
+
+## Trial
+Thirty days of the Paid Plan that starts by itself, with no payment details. For Users who exist at launch it starts on launch day; for later Users, when their account is created. One per email address, even after Account Deletion. When it ends without a Subscription, the User moves to the Free Plan.
+_Avoid_: free plan, demo
+
+## Subscription
+A recurring purchase of the Paid Plan, made on the website or in the App. It gives the Paid Plan everywhere, whichever place it was bought, and is cancelled where it was bought. After cancelling, the User keeps the Paid Plan until the paid period ends.
+_Avoid_: membership (reserved for Household Member), email subscription
+
+## Founding Price
+A lower Subscription price ($2.99 a month or $24.99 a year; regular $4.99 or $39.99) for people who had an account or a Waitlist Entry on launch day. It can be claimed until 30 days after their Trial ends, and is kept for as long as the Subscription continues.
+_Avoid_: discount, coupon, early-bird
+
+## Complimentary Plan
+The Paid Plan given free by the Admin, until a date or with no end.
+_Avoid_: comp (in user-facing text), gift
+
+## Payment Grace Period
+The 16 days after a failed renewal payment during which the User keeps the Paid Plan while payment is retried. If it isn't fixed, the User moves to the Free Plan.
+
+## Main Pantry, Main Shopping List
+The one private Pantry and one private Shopping List that a User on the Free Plan can use fully. The User picks them when moving to the Free Plan; until then, their last-used ones apply. The choice holds until they get the Paid Plan again or delete the one chosen.
+_Avoid_: default pantry (that is the last-used Pantry)
+
+## View-Only
+The state of a Pantry or Shopping List that a User can see and use up, but not add to. Applies to a Free Plan User's private Pantries and Shopping Lists other than their Main ones, and to a Shared Pantry or Shared Shopping List whose Household is not a Covered Household. Amounts can be lowered and items used up, checked off or removed; nothing can be added or increased.
+_Avoid_: locked, frozen (a Pantry Item can be frozen food), archived
+
+## Covered Household
+A Household with at least one member who holds the Paid Plan. Every member can fully use its Shared Pantry and Shared Shopping List. It gives the other members nothing else from the Paid Plan.
+_Avoid_: family plan
+
+## Upgrade Prompt
+The message shown when a User on the Free Plan reaches a Paid Plan feature. It says what the feature does and how to get the Paid Plan. Distinct from the Signup Wall, which is for Anonymous Visitors.
+_Avoid_: paywall
+
 ## Waitlisted User
 A User whose email has no Invite. Their data is preserved, but they cannot sign in or use any account feature, and a Session they already hold stops working on its next request. Distinct from Account Deactivation: a Waitlisted User did not close their account and is never moved toward Account Deletion. Becomes an Invited User when the admin creates an Invite for their email.
 _Avoid_: locked user, deactivated user, pending user
 
 ## Access Lock
-The rule that only Invited Users may use the parts of Forkful that need an account. Public pages (marketing pages, blog, legal pages, public Recipes) are outside the Access Lock and stay open to everyone. It applies equally to the App.
+The rule that only Invited Users may use the parts of Forkful that need an account. Public pages (marketing pages, blog, legal pages, public Recipes) are outside the Access Lock and stay open to everyone. It applies equally to the App. At launch (not true yet): lifted on launch day, when sign-up opens to everyone. Separate from the Paid Plan: it decides who may sign in, not what they may use.
 
 ## Marketing Site
 The public face of EatForkful at eatforkful.com: marketing pages, the blog, legal pages, the Waitlist sign-up and public Recipes (with the Signup Wall). Open to everyone and outside the Access Lock. Contrast with App.
 _Avoid_: landing site, web app, website (ambiguous once the App also runs on the web)
 
 ## App
-Where Invited Users use the account features of EatForkful (Daily Log, Pantry, Profile, and later Recipes and Shopping List), on iPhone, Android, and the web at app.eatforkful.com. One App for every User; admin tools are not part of it.
+Where Invited Users use the account features of EatForkful (Daily Log, Pantry, Profile, and later Recipes and Shopping List), on iPhone, Android, and the web at app.eatforkful.com. One App for every User; admin tools are not part of it. At launch (not true yet), this changes to: "Where Users use the account features of EatForkful (Daily Log, Pantry, Recipes, Shopping List and Profile)", replacing "Invited Users" with "Users" and "later Recipes and Shopping List" with the listed screens.
 _Avoid_: mobile app (it also runs on the web), Expo app (in user-facing text), dashboard
 
 ## Access Token
@@ -136,7 +179,7 @@ A one-time transactional email telling Waitlisted Users that Forkful is invite-o
 A "what's coming" email written by the admin and sent by hand to people who opted in: Waitlist Entries that opted in, plus Users with Marketing Email Opt-in. Always carries an unsubscribe link and a link to leave the Waitlist. Unsubscribing in Resend turns off the opt-in of the matching Waitlist Entry and User (webhook, #384); re-subscribing in Resend does not turn it back on.
 
 ## Unlimited Recipe Access
-An entitlement to view Recipes without being subject to the Recipe View Limit. Currently held by every Invited User and denied to every Anonymous Visitor. Designed as the extension point for a future free/paid tier split: when tiers ship, only paid Users retain this entitlement and free Users fall under the limit.
+An entitlement to view Recipes without being subject to the Recipe View Limit. Held by every User with a Session, on the Free Plan or the Paid Plan, and denied to every Anonymous Visitor. It is not a Paid Plan feature.
 _Avoid_: premium access, unlimited views
 
 ## Recipe View Limit
@@ -200,7 +243,7 @@ A section at the top of the recipes list page, visible to logged-in Users who ha
 _Note_: originally cuisine-only; Goal Fit was added as a co-equal driver when Food Log Entry / Nutrition Goal shipped.
 
 ## Goal Fit
-A live, **remaining-aware** ranking signal that favors Recipes helping a User hit the day's Nutrition Goal, used by the For You Section only (the Recipe Suggestion Emails are deliberately left on their existing signals — "remaining today" is a live concept that does not translate to a point-in-time digest). Computed against **remaining budget** = Nutrition Goal − the day's logged intake (summed from today's Food Log Entries), so it changes through the day. Scoring is **gap-fill with a calorie ceiling**: a Recipe's Per-Serving Nutrition is rewarded for closing the macros the User is short on — **protein weighted highest** (treated as a floor to reach) — and **penalized when per-serving calories exceed remaining calories** (calories treated as a ceiling, not a gap to fill). Deliberately explainable in one sentence so the section can label *why* a Recipe was surfaced (e.g. "High protein · fits your remaining calories"). Only Recipes that are Nutrition Complete **and** have Serves set are eligible (both required for trustworthy Per-Serving Nutrition); ineligible Recipes get no Goal Fit boost but may still appear via cuisine match. When remaining calories are already ≤ 0 (the User has hit their calorie cap), Goal Fit stops boosting and, if anything, favors the lowest-calorie options — it never cheerleads eating more once capped. Inert when the User has no Nutrition Goal, leaving the For You Section cuisine-driven as before.
+A live, **remaining-aware** ranking signal that favors Recipes helping a User hit the day's Nutrition Goal, used by the For You Section only (the Recipe Suggestion Emails are deliberately left on their existing signals — "remaining today" is a live concept that does not translate to a point-in-time digest). Computed against **remaining budget** = Nutrition Goal − the day's logged intake (summed from today's Food Log Entries), so it changes through the day. Scoring is **gap-fill with a calorie ceiling**: a Recipe's Per-Serving Nutrition is rewarded for closing the macros the User is short on — **protein weighted highest** (treated as a floor to reach) — and **penalized when per-serving calories exceed remaining calories** (calories treated as a ceiling, not a gap to fill). Deliberately explainable in one sentence so the section can label *why* a Recipe was surfaced (e.g. "High protein · fits your remaining calories"). Only Recipes that are Nutrition Complete **and** have Serves set are eligible (both required for trustworthy Per-Serving Nutrition); ineligible Recipes get no Goal Fit boost but may still appear via cuisine match. When remaining calories are already ≤ 0 (the User has hit their calorie cap), Goal Fit stops boosting and, if anything, favors the lowest-calorie options — it never cheerleads eating more once capped. Inert when the User has no Nutrition Goal, leaving the For You Section cuisine-driven as before. Part of the Paid Plan; without it, the For You Section uses Cuisine Preferences only.
 _Avoid_: macro match, goal score, nutrition match, diet fit
 
 ## Dietary Restriction Filter
@@ -274,13 +317,13 @@ A Food used in a Recipe, expressed as a quantity in a chosen Measurement. Calori
 A Recipe in which every Ingredient's calories can be fully calculated — i.e. no ingredient uses an Uncalibrated Custom Unit or a Parent Food with no Default Child. Stored as a boolean on the Recipe and recomputed whenever the Recipe's ingredients are saved. Nutrition Complete status is used as a binary ranking signal: in public recipe discovery, Nutrition Complete recipes always rank above incomplete ones, regardless of the active sort order.
 
 ## Pantry
-A named collection of Pantry Items. A User owns one or more private Pantries (up to 10, always at least one), and each Household has at most one Shared Pantry. Every feature that reads stock (Take from Pantry, Meal Preparation Deduction, Pantry-Gap Fill, projected nutrition, pantry emails) reads every Pantry the User can access, labelled by name. Every new Pantry Item is created in one chosen Pantry; when none is chosen it goes to the User's last-used Pantry. Deleting a Pantry first moves its items to another Pantry or deletes them.
+A named collection of Pantry Items. A User owns one or more private Pantries (up to 10, always at least one), and each Household has at most one Shared Pantry. Every feature that reads stock (Take from Pantry, Meal Preparation Deduction, Pantry-Gap Fill, projected nutrition, pantry emails) reads every Pantry the User can access, labelled by name. Every new Pantry Item is created in one chosen Pantry; when none is chosen it goes to the User's last-used Pantry. Deleting a Pantry first moves its items to another Pantry or deletes them. On the Free Plan only the Main Pantry can be added to; the others are View-Only.
 
 ## Shared Pantry
-The one Pantry a Household shares, turned on with "Share with household" by any member while the Household has none. While shared it belongs to the Household, not to the member who shared it, so it stays when they leave. When the Owner turns sharing off, it returns as a private Pantry to the member who shared it, or to the Owner if that member has left. When the last member leaves, it becomes their private Pantry.
+The one Pantry a Household shares, turned on with "Share with household" by any member while the Household has none. While shared it belongs to the Household, not to the member who shared it, so it stays when they leave. When the Owner turns sharing off, it returns as a private Pantry to the member who shared it, or to the Owner if that member has left. When the last member leaves, it becomes their private Pantry. It is View-Only while the Household is not a Covered Household.
 
 ## Shared Shopping List
-The same as Shared Pantry, for a Shopping List.
+The same as Shared Pantry, for a Shopping List. It is View-Only while the Household is not a Covered Household.
 
 ## Added By
 The User who created a Pantry Item or Shopping List Item, shown in its details. Recorded for every item; cleared if that User's account is deleted.
@@ -352,7 +395,7 @@ _Avoid_: paste import, bulk create, template import
 A Recipe Import source in which the user writes a single structured markdown document — title, metadata (meal, serves, prep/cook time), ingredient list, and numbered steps — parsed **client-side** into the canonical parsed-recipe structure (see ADR-0017). Distinct from the Guided Recipe Form (the existing two-tab form).
 
 ## URL Recipe Import
-A Recipe Import source in which the user supplies the URL of a recipe web page. The page is fetched and parsed **server-side** (the `recipe-scrapers` library extracts title, description, category, times, yields, ingredient strings, and instructions), then mapped into the same canonical parsed-recipe structure that Markdown Recipe Import produces, so it feeds the identical Recipe Import Preview. Individual ingredient strings use the scraper's own structured parse (quantity, unit, food name) rather than the markdown ingredient regex, as web recipe strings are messier than hand-written markdown. Ingredient section headers (e.g. "For the sauce") are dropped. The fetched URL is subject to the URL Fetch Guard. Because a server round-trip is unavoidable for scraping, ingredient-line parsing happens server-side here — this does not contradict ADR-0017, whose client-side-parsing rationale is specific to markdown. A URL-imported Recipe carries Recipe Attribution back to its source.
+A Recipe Import source in which the user supplies the URL of a recipe web page. The page is fetched and parsed **server-side** (the `recipe-scrapers` library extracts title, description, category, times, yields, ingredient strings, and instructions), then mapped into the same canonical parsed-recipe structure that Markdown Recipe Import produces, so it feeds the identical Recipe Import Preview. Individual ingredient strings use the scraper's own structured parse (quantity, unit, food name) rather than the markdown ingredient regex, as web recipe strings are messier than hand-written markdown. Ingredient section headers (e.g. "For the sauce") are dropped. The fetched URL is subject to the URL Fetch Guard. Because a server round-trip is unavoidable for scraping, ingredient-line parsing happens server-side here — this does not contradict ADR-0017, whose client-side-parsing rationale is specific to markdown. A URL-imported Recipe carries Recipe Attribution back to its source. Part of the Paid Plan. Markdown Recipe Import is not.
 _Avoid_: recipe scraper, link import, web import
 
 ## Recipe Attribution
@@ -380,7 +423,7 @@ The Review on a Recipe with the highest Like count, pinned to the top of the Rev
 _Avoid_: top review, featured review
 
 ## Shopping List
-A named list of items to buy, owned by a User (private, up to 10, always at least one) or shared by a Household (at most one, see Shared Shopping List). It has a target Pantry, which Shopping Trip Completion fills, and a current Shopping Trip plus past ones retained for price history and reuse. Contains Shopping List Items. If its target Pantry is deleted, the user picks a new one.
+A named list of items to buy, owned by a User (private, up to 10, always at least one) or shared by a Household (at most one, see Shared Shopping List). It has a target Pantry, which Shopping Trip Completion fills, and a current Shopping Trip plus past ones retained for price history and reuse. Contains Shopping List Items. If its target Pantry is deleted, the user picks a new one. On the Free Plan only the Main Shopping List can be added to; the others are View-Only.
 _Avoid_: cart, grocery list (informal), basket
 
 ## Shopping Trip
@@ -442,7 +485,7 @@ The choice, when logging, to link a Food Log Entry to one of the User's Pantry I
 _Avoid_: deduct, consume, use from stock
 
 ## Daily Log
-A User's Food Log Entries for a single calendar day — a **derived view, not a stored entity** (there is no `daily_logs` table). A day has no lifecycle or status of its own (contrast the Shopping List, which is an entity precisely because it does), so "today's log" is simply the User's entries filtered by `logDate`. Daily totals (calories + the five macros) are summed on the fly from each entry's snapshotted macros; they are never cached in a row.
+A User's Food Log Entries for a single calendar day — a **derived view, not a stored entity** (there is no `daily_logs` table). A day has no lifecycle or status of its own (contrast the Shopping List, which is an entity precisely because it does), so "today's log" is simply the User's entries filtered by `logDate`. Daily totals (calories + the five macros) are summed on the fly from each entry's snapshotted macros; they are never cached in a row. Part of the Paid Plan. On the Free Plan, past days can be read but not changed.
 
 ## Log Date
 The user-local calendar day a Food Log Entry is filed under, stored as a plain `date` column (`logDate`). Day boundaries are drawn in the **User's local timezone, never UTC** — bucketing by UTC would misfile evening meals into the next day for users west of UTC. The local day is **derived on the client** (`Intl.DateTimeFormat().resolvedOptions().timeZone` / local `toLocaleDateString`) and sent with each write; no `users.timezone` column and no geolocation permission are used — the browser is the only party that already knows the user's day, for free and with no prompt. Only the date is stored (no time-of-day / `consumedAt` timestamp); the row's inherited `dateAdded` timestamp provides audit and within-day ordering. Defaults to the user's today but is editable so past days can be backfilled.
@@ -454,7 +497,7 @@ _Avoid_: meal, meal type, meal category, meal section
 _Distinct from_: **Meal type** (the `meal` property of a Recipe — what kind of dish it is, e.g. a "dinner recipe"). A Meal Slot is a *when-eaten* grouping chosen by the eater; a leftover dinner-recipe eaten in the morning is a Recipe with Meal type "dinner" logged under the "Breakfast" Meal Slot. Same everyday word, two different concepts.
 
 ## Nutrition Goal
-A User's daily target for intake: a calorie goal plus optional per-macro goals (protein, carbs, fat, fiber). A per-User preference, **manually set** — the User types the numbers; the app does not compute them from biometrics/activity (a TDEE-style **computed goal** is a deliberately deferred, separate feature). Each field is nullable; with no goal set, a Daily Log shows totals only. When a goal is set, the Daily Log renders progress against it (consumed / goal / remaining) using the summed snapshotted macros of the day's Food Log Entries. The goal is a single standing target, not per-day or per-Meal-Slot.
+A User's daily target for intake: a calorie goal plus optional per-macro goals (protein, carbs, fat, fiber). A per-User preference, **manually set** — the User types the numbers; the app does not compute them from biometrics/activity (a TDEE-style **computed goal** is a deliberately deferred, separate feature). Each field is nullable; with no goal set, a Daily Log shows totals only. When a goal is set, the Daily Log renders progress against it (consumed / goal / remaining) using the summed snapshotted macros of the day's Food Log Entries. The goal is a single standing target, not per-day or per-Meal-Slot. Part of the Paid Plan. On the Free Plan it is kept but switched off.
 _Avoid_: calorie target, macro target, TDEE, daily budget
 
 ## Status Dot

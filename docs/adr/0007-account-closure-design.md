@@ -23,3 +23,7 @@ Users need two ways to close their account: reversible deactivation and permanen
 
 ## Amendment (2026-12, #59): Households
 Account Deletion hard-deletes the User's private Pantries and private Shopping Lists with their items. Shared Pantries and Shared Shopping Lists stay with their Household. The deleted User's Added By on shared items is set to null, and they are removed from every Household. If they were a Household Owner, ownership passes to the longest-standing remaining member. If they were the last member, the Household is deleted along with its shared Pantry and List. Account Deactivation and the Waitlisted state change no membership.
+
+
+## Amendment (2026-12, #526)
+Account Deactivation and Account Deletion cancel a Stripe Subscription. An Apple Subscription can only be cancelled by the User, so the closure dialog says billing continues through Apple and links to Apple's subscription settings before they confirm. Deletion is never blocked. If the User signed in with Apple, their Apple token is revoked. "Hard delete" has one exception: a keyed one-way code of the email stays in `trial_fingerprints`, with no User id, only to refuse a second Trial. It cannot be turned back into the email. The privacy policy says so. The 12-month automatic deletion follows the same rules.
