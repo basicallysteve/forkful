@@ -3,6 +3,8 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import submitGuardRule from './eslint.submitGuardRule.js'
+import submitGuardBaseline from './eslint.submitGuardBaseline.js'
 
 export default defineConfig([
   // Match these anywhere in the tree, not just at the repo root: agent isolation runs leave full repo
@@ -32,6 +34,13 @@ export default defineConfig([
         }],
       }],
     },
+  },
+  // A form must use useSubmitGuard (#887); files that predate the rule are on a shrinking baseline.
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['**/*.test.tsx'],
+    plugins: { local: { rules: { 'submit-guard': submitGuardRule } } },
+    rules: { 'local/submit-guard': ['error', { baseline: submitGuardBaseline }] },
   },
   // The portable-code boundary (#493) now lives in packages/core/eslint.config.js (#652).
 ])
