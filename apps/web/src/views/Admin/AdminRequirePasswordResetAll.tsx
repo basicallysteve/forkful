@@ -62,24 +62,26 @@ export default function AdminRequirePasswordResetAll() {
         </button>
       </div>
       {preview && (
-        <div className="admin-waitlist-invite-row is-stackable" role="group" aria-label="Confirm password reset for all users">
-          <span className="admin-waitlist-message is-note">
+        <div role="group" aria-label="Confirm password reset for all users">
+          <p className="admin-waitlist-message is-note">
             This will sign out {users(preview.affected)} of every device. Type {PHRASE} to confirm.
-          </span>
-          <input
-            aria-label={`Type ${PHRASE} to confirm`}
-            className="text-input"
-            value={typed}
-            autoComplete="off"
-            autoFocus
-            onChange={(ev) => setTyped(ev.target.value)}
-          />
-          <button type="button" className="danger-button" disabled={busy || typed !== PHRASE} onClick={() => void confirm()}>
-            Confirm
-          </button>
-          <button type="button" className="ghost-button" disabled={busy} onClick={close}>
-            Cancel
-          </button>
+          </p>
+          <div className="admin-waitlist-invite-row is-stackable">
+            <input
+              aria-label={`Type ${PHRASE} to confirm`}
+              className="text-input"
+              value={typed}
+              autoComplete="off"
+              autoFocus
+              onChange={(ev) => setTyped(ev.target.value)}
+            />
+            <button type="button" className="danger-button" disabled={busy || typed !== PHRASE} onClick={() => void confirm()}>
+              Confirm
+            </button>
+            <button type="button" className="ghost-button" disabled={busy} onClick={close}>
+              Cancel
+            </button>
+          </div>
         </div>
       )}
       <p
