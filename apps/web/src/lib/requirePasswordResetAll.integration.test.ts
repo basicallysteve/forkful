@@ -21,7 +21,9 @@ const flagOf = async (id: number) =>
 const liveTokens = async (id: number) =>
   (await pool.query(`SELECT count(*)::int AS n FROM access_tokens WHERE user_id = $1 AND revoked_at IS NULL`, [id])).rows[0].n as number
 
-describe('requirePasswordResetAll (integration, #882)', () => {
+// requirePasswordResetAll flags EVERY live user, so it must never run against the shared dev DB
+// (agent_tester, maya_cooks...). CI sets CI=true and uses a clean database.
+describe.skipIf(!process.env.CI)('requirePasswordResetAll (integration, #882)', () => {
   beforeEach(() => {
     vi.stubEnv('AUTH_SECRET', 'itest-secret')
   })

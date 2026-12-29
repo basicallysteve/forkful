@@ -5,7 +5,7 @@ import AdminRequirePasswordResetAll from './AdminRequirePasswordResetAll'
 import { ApiError } from '@forkful/core/lib/api/errors'
 
 const api = vi.hoisted(() => ({ apiPreviewPasswordResetAll: vi.fn(), apiRequirePasswordResetAll: vi.fn() }))
-vi.mock('@forkful/core/lib/api/adminUsers', () => api)
+vi.mock('@forkful/core/lib/api/adminUsers', async (orig) => ({ ...(await orig<object>()), ...api }))
 
 const start = () => screen.getByRole('button', { name: 'Require a reset for all users' })
 
@@ -18,7 +18,7 @@ describe('AdminRequirePasswordResetAll', () => {
   it('shows the count from the preview and changes nothing yet', async () => {
     render(<AdminRequirePasswordResetAll />)
     await userEvent.click(start())
-    expect(await screen.findByText(/This will sign out 7 users/)).toBeInTheDocument()
+    expect(await screen.findByText(/This will sign out 7 users on every device/)).toBeInTheDocument()
     expect(api.apiRequirePasswordResetAll).not.toHaveBeenCalled()
   })
 
