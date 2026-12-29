@@ -1,9 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiRequirePasswordReset } from '@forkful/core/lib/api/adminUsers'
 import '@/views/Admin/admin.scss'
 import '@/views/Admin/adminWaitlist.scss'
+
+const MAX_USERNAME_LENGTH = 255
 
 type Message = { kind: 'error' | 'note'; text: string }
 
@@ -13,13 +15,18 @@ export default function AdminRequirePasswordReset() {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Message | null>(null)
+  const confirmRef = useRef<HTMLButtonElement>(null)
   const name = username.trim()
+
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus()
+  }, [confirming])
 
   function ask(e: React.FormEvent) {
     e.preventDefault()
     if (busy) return
-    if (!name) {
-      setMessage({ kind: 'error', text: 'Enter a username' })
+    if (!name || name.length > MAX_USERNAME_LENGTH) {
+      setMessage({ kind: 'error', text: name ? 'Username is too long' : 'Enter a username' })
       return
     }
     setMessage(null)
@@ -45,7 +52,7 @@ export default function AdminRequirePasswordReset() {
       <label htmlFor="require-reset-username" className="admin-waitlist-label">
         Username
       </label>
-      <div className="admin-waitlist-invite-row">
+      <div className="admin-waitlist-invite-row is-stackable">
         <input
           id="require-reset-username"
           aria-describedby="require-reset-message"
@@ -63,9 +70,9 @@ export default function AdminRequirePasswordReset() {
         </button>
       </div>
       {confirming && (
-        <div className="admin-waitlist-invite-row" role="group" aria-label="Confirm password reset">
+        <div className="admin-waitlist-invite-row is-stackable" role="group" aria-label="Confirm password reset">
           <span className="admin-waitlist-message is-note">This will sign {name} out of every device. Continue?</span>
-          <button type="button" className="danger-button" disabled={busy} onClick={() => void confirm()}>
+          <button ref={confirmRef} type="button" className="danger-button" disabled={busy} onClick={() => void confirm()}>
             Confirm
           </button>
           <button type="button" className="ghost-button" disabled={busy} onClick={() => setConfirming(false)}>

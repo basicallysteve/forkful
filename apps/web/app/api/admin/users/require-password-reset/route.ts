@@ -13,9 +13,8 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => null)
   const username = typeof body?.username === 'string' ? body.username.trim() : ''
-  if (!username || username.length > MAX_USERNAME_LENGTH) {
-    return NextResponse.json({ error: 'Enter a username' }, { status: 400 })
-  }
+  if (!username) return NextResponse.json({ error: 'Enter a username' }, { status: 400 })
+  if (username.length > MAX_USERNAME_LENGTH) return NextResponse.json({ error: 'Username is too long' }, { status: 400 })
 
   try {
     const result = await taskRunner.run(() => requirePasswordReset(username), 'admin.requirePasswordReset')
