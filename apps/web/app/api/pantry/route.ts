@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getPantryItems, createPantryItem, deletePantryItems } from '@/lib/pantry'
 import type { PantryQueryOptions } from '@forkful/core/types/PantryItem'
 import { getSessionUser } from '@/lib/auth'
+import { errorResponse } from '@/lib/http/errors'
 import { taskRunner } from '@/lib/TaskRunner'
 import { FillLevelRequestError, isFillLevel } from '@forkful/core/utils/fillLevel'
 import type { FillLevel } from '@forkful/core/types/PantryItem'
@@ -48,8 +49,11 @@ export async function GET(request: Request) {
   const sortDir = searchParams.get('sortDir')
   if (sortDir && VALID_SORT_DIR.has(sortDir)) options.sortDir = sortDir as PantryQueryOptions['sortDir']
 
-  const items = await getPantryItems(user.userId, options)
-  return NextResponse.json(items)
+  try {
+    return NextResponse.json(await getPantryItems(user.userId, options))
+  } catch (err) {
+    return errorResponse(err, 'pantry')
+  }
 }
 
 export async function POST(request: Request) {

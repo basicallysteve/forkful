@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getRecipes, createRecipe } from '@/lib/recipes'
+import { errorResponse } from '@/lib/http/errors'
 import { taskRunner } from '@/lib/TaskRunner'
 import { getSessionUser } from '@/lib/auth'
 import type { Recipe } from '@forkful/core/types/Recipe'
@@ -16,8 +17,11 @@ export async function GET(request: Request) {
     sortBy: (v) => (v as RecipeQueryOptions['sortBy']) ?? undefined,
     sortDir: (v) => (v as RecipeQueryOptions['sortDir']) ?? undefined,
   })
-  const recipes = await getRecipes({ ...filters, viewerId: session?.userId })
-  return NextResponse.json(recipes)
+  try {
+    return NextResponse.json(await getRecipes({ ...filters, viewerId: session?.userId }))
+  } catch (err) {
+    return errorResponse(err, 'recipes')
+  }
 }
 
 export async function POST(request: Request) {

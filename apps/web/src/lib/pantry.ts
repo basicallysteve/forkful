@@ -53,74 +53,69 @@ function mapPantryItem(
 
 
 export async function getPantryItems(userId: number, options: PantryQueryOptions = {}): Promise<PantryItem[]> {
-  try {
-    const now = new Date()
-    const cutoff = new Date(now)
-    cutoff.setDate(cutoff.getDate() + EXPIRING_SOON_THRESHOLD_DAYS)
+  const now = new Date()
+  const cutoff = new Date(now)
+  cutoff.setDate(cutoff.getDate() + EXPIRING_SOON_THRESHOLD_DAYS)
 
-    const statusFilter = (() => {
-      switch (options.status) {
-        case 'expired':
-          return and(isNotNull(pantryItems.expirationDate), lte(pantryItems.expirationDate, now))
-        case 'expiring-soon':
-          return and(
-            isNotNull(pantryItems.expirationDate),
-            gt(pantryItems.expirationDate, now),
-            lte(pantryItems.expirationDate, cutoff)
-          )
-        case 'good':
-          return or(isNull(pantryItems.expirationDate), gt(pantryItems.expirationDate, cutoff))
-        default:
-          return undefined
-      }
-    })()
-
-    const dir = options.sortDir === 'desc' ? 'DESC' : 'ASC'
-    const orderBy = (() => {
-      switch (options.sortBy) {
-        case 'name':
-          return sql`COALESCE(${foods.name}, ${products.name}) ${sql.raw(dir)}`
-        case 'addedDate':
-          return options.sortDir === 'desc' ? desc(pantryItems.addedDate) : asc(pantryItems.addedDate)
-        case 'expirationDate':
-        case 'status':
-        default:
-          return sql`${pantryItems.expirationDate} ${sql.raw(dir)} NULLS LAST`
-      }
-    })()
-
-    const rows = await db
-      .select()
-      .from(pantryItems)
-      .leftJoin(foods, eq(pantryItems.foodId, foods.id))
-      .leftJoin(products, eq(pantryItems.productId, products.id))
-      .leftJoin(recipes, and(eq(pantryItems.recipeId, recipes.id), isNull(recipes.dateDeleted), or(eq(recipes.isPublic, 1), eq(recipes.userId, userId))))
-      // Provenance link to the source Shopping List Item, so purchase price surfaces through the FK.
-      .leftJoin(shoppingListItems, eq(pantryItems.shoppingListItemId, shoppingListItems.id))
-      .where(
-        and(
-          eq(pantryItems.userId, userId),
-          isNull(pantryItems.dateDeleted),
-          or(isNull(pantryItems.productId), isNull(products.dateDeleted)),
-          statusFilter,
-          options.search
-            ? or(ilike(foods.name, `%${options.search}%`), ilike(products.name, `%${options.search}%`))
-            : undefined,
+  const statusFilter = (() => {
+    switch (options.status) {
+      case 'expired':
+        return and(isNotNull(pantryItems.expirationDate), lte(pantryItems.expirationDate, now))
+      case 'expiring-soon':
+        return and(
+          isNotNull(pantryItems.expirationDate),
+          gt(pantryItems.expirationDate, now),
+          lte(pantryItems.expirationDate, cutoff)
         )
-      )
-      .orderBy(orderBy)
+      case 'good':
+        return or(isNull(pantryItems.expirationDate), gt(pantryItems.expirationDate, cutoff))
+      default:
+        return undefined
+    }
+  })()
 
-    return rows.map(row => mapPantryItem(
-      row.pantry_items,
-      row.foods ? mapFood(row.foods) : undefined,
-      row.products ? mapProduct(row.products) : undefined,
-      row.recipes?.shortId ?? null,
-      row.shopping_list_items?.linePrice ?? null
-    ))
-  } catch (err) {
-    console.error('getPantryItems failed:', err)
-    return []
-  }
+  const dir = options.sortDir === 'desc' ? 'DESC' : 'ASC'
+  const orderBy = (() => {
+    switch (options.sortBy) {
+      case 'name':
+        return sql`COALESCE(${foods.name}, ${products.name}) ${sql.raw(dir)}`
+      case 'addedDate':
+        return options.sortDir === 'desc' ? desc(pantryItems.addedDate) : asc(pantryItems.addedDate)
+      case 'expirationDate':
+      case 'status':
+      default:
+        return sql`${pantryItems.expirationDate} ${sql.raw(dir)} NULLS LAST`
+    }
+  })()
+
+  const rows = await db
+    .select()
+    .from(pantryItems)
+    .leftJoin(foods, eq(pantryItems.foodId, foods.id))
+    .leftJoin(products, eq(pantryItems.productId, products.id))
+    .leftJoin(recipes, and(eq(pantryItems.recipeId, recipes.id), isNull(recipes.dateDeleted), or(eq(recipes.isPublic, 1), eq(recipes.userId, userId))))
+    // Provenance link to the source Shopping List Item, so purchase price surfaces through the FK.
+    .leftJoin(shoppingListItems, eq(pantryItems.shoppingListItemId, shoppingListItems.id))
+    .where(
+      and(
+        eq(pantryItems.userId, userId),
+        isNull(pantryItems.dateDeleted),
+        or(isNull(pantryItems.productId), isNull(products.dateDeleted)),
+        statusFilter,
+        options.search
+          ? or(ilike(foods.name, `%${options.search}%`), ilike(products.name, `%${options.search}%`))
+          : undefined,
+      )
+    )
+    .orderBy(orderBy)
+
+  return rows.map(row => mapPantryItem(
+    row.pantry_items,
+    row.foods ? mapFood(row.foods) : undefined,
+    row.products ? mapProduct(row.products) : undefined,
+    row.recipes?.shortId ?? null,
+    row.shopping_list_items?.linePrice ?? null
+  ))
 }
 
 export async function getExpiringPantryItems(userId: number, limit = 5): Promise<PantryItem[]> {
@@ -158,35 +153,30 @@ export async function getExpiringPantryItems(userId: number, limit = 5): Promise
 }
 
 export async function getPantryItemById(id: number, userId: number, opts: { includeDeleted?: boolean } = {}): Promise<PantryItem | null> {
-  try {
-    const [row] = await db
-      .select()
-      .from(pantryItems)
-      .leftJoin(foods, eq(pantryItems.foodId, foods.id))
-      .leftJoin(products, eq(pantryItems.productId, products.id))
-      .leftJoin(recipes, and(eq(pantryItems.recipeId, recipes.id), isNull(recipes.dateDeleted), or(eq(recipes.isPublic, 1), eq(recipes.userId, userId))))
-      // Provenance link to the source Shopping List Item, so purchase price surfaces through the FK.
-      .leftJoin(shoppingListItems, eq(pantryItems.shoppingListItemId, shoppingListItems.id))
-      .where(
-        and(
-          eq(pantryItems.id, id),
-          eq(pantryItems.userId, userId),
-          opts.includeDeleted ? undefined : isNull(pantryItems.dateDeleted),
-          or(isNull(pantryItems.productId), isNull(products.dateDeleted)),
-        )
+  const [row] = await db
+    .select()
+    .from(pantryItems)
+    .leftJoin(foods, eq(pantryItems.foodId, foods.id))
+    .leftJoin(products, eq(pantryItems.productId, products.id))
+    .leftJoin(recipes, and(eq(pantryItems.recipeId, recipes.id), isNull(recipes.dateDeleted), or(eq(recipes.isPublic, 1), eq(recipes.userId, userId))))
+    // Provenance link to the source Shopping List Item, so purchase price surfaces through the FK.
+    .leftJoin(shoppingListItems, eq(pantryItems.shoppingListItemId, shoppingListItems.id))
+    .where(
+      and(
+        eq(pantryItems.id, id),
+        eq(pantryItems.userId, userId),
+        opts.includeDeleted ? undefined : isNull(pantryItems.dateDeleted),
+        or(isNull(pantryItems.productId), isNull(products.dateDeleted)),
       )
-    if (!row) return null
-    return mapPantryItem(
-      row.pantry_items,
-      row.foods ? mapFood(row.foods) : undefined,
-      row.products ? mapProduct(row.products) : undefined,
-      row.recipes?.shortId ?? null,
-      row.shopping_list_items?.linePrice ?? null
     )
-  } catch (err) {
-    console.error('getPantryItemById failed:', err)
-    return null
-  }
+  if (!row) return null
+  return mapPantryItem(
+    row.pantry_items,
+    row.foods ? mapFood(row.foods) : undefined,
+    row.products ? mapProduct(row.products) : undefined,
+    row.recipes?.shortId ?? null,
+    row.shopping_list_items?.linePrice ?? null
+  )
 }
 
 export type CreatePantryItemData = {

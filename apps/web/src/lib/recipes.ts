@@ -132,55 +132,51 @@ async function buildRecipesBatch(rows: (typeof recipes.$inferSelect)[]): Promise
 const publicPublishedFilter = and(eq(recipes.isPublic, 1), isNotNull(recipes.datePublished))
 
 export async function getRecipes(options: RecipeQueryOptions = {}): Promise<Recipe[]> {
-  try {
-    // Others' recipes are only visible when public AND published.
-    // Own recipes are always visible regardless of published status.
-    const othersFilter = publicPublishedFilter
-    const visibilityFilter = options.viewerId !== undefined
-      ? or(othersFilter, eq(recipes.userId, options.viewerId))
-      : othersFilter
+  // Others' recipes are only visible when public AND published.
+  // Own recipes are always visible regardless of published status.
+  const othersFilter = publicPublishedFilter
+  const visibilityFilter = options.viewerId !== undefined
+    ? or(othersFilter, eq(recipes.userId, options.viewerId))
+    : othersFilter
 
-    const ingredientFilter = options.ingredient
-      ? exists(
-          db.select({ one: eq(ingredients.recipeId, recipes.id) })
-            .from(ingredients)
-            .innerJoin(foods, eq(ingredients.foodId, foods.id))
-            .where(and(
-              eq(ingredients.recipeId, recipes.id),
-              isNull(ingredients.dateDeleted),
-              ilike(foods.name, `%${options.ingredient}%`)
-            ) /* exclude from For You feed which doesn't support ingredient filter */)
-        )
-      : undefined
+  const ingredientFilter = options.ingredient
+    ? exists(
+        db.select({ one: eq(ingredients.recipeId, recipes.id) })
+          .from(ingredients)
+          .innerJoin(foods, eq(ingredients.foodId, foods.id))
+          .where(and(
+            eq(ingredients.recipeId, recipes.id),
+            isNull(ingredients.dateDeleted),
+            ilike(foods.name, `%${options.ingredient}%`)
+          ) /* exclude from For You feed which doesn't support ingredient filter */)
+      )
+    : undefined
 
-    // When published filter is set with a viewerId, scope it to own recipes only —
-    // others' recipes are already constrained to published via othersFilter.
-    const publishedFilter = options.published !== undefined
-      ? (options.viewerId !== undefined
-          ? or(
-              othersFilter,
-              and(
-                eq(recipes.userId, options.viewerId),
-                options.published ? isNotNull(recipes.datePublished) : isNull(recipes.datePublished)
-              )
+  // When published filter is set with a viewerId, scope it to own recipes only —
+  // others' recipes are already constrained to published via othersFilter.
+  const publishedFilter = options.published !== undefined
+    ? (options.viewerId !== undefined
+        ? or(
+            othersFilter,
+            and(
+              eq(recipes.userId, options.viewerId),
+              options.published ? isNotNull(recipes.datePublished) : isNull(recipes.datePublished)
             )
-          : (options.published ? isNotNull(recipes.datePublished) : isNull(recipes.datePublished)))
-      : undefined
-    
-    const excludeForYouFilter = options.cuisinePreferences !== undefined && options.excludeForYouFeed === true ? not(getForYouRecipesQuery(options.cuisinePreferences || [])) : undefined
-    const baseQuery = db.select().from(recipes).where(
-      and(isNull(recipes.dateDeleted), publishedFilter ?? visibilityFilter, ingredientFilter, excludeForYouFilter)
-    )
+          )
+        : (options.published ? isNotNull(recipes.datePublished) : isNull(recipes.datePublished)))
+    : undefined
+  
+  const excludeForYouFilter = options.cuisinePreferences !== undefined && options.excludeForYouFeed === true ? not(getForYouRecipesQuery(options.cuisinePreferences || [])) : undefined
+  const baseQuery = db.select().from(recipes).where(
+    and(isNull(recipes.dateDeleted), publishedFilter ?? visibilityFilter, ingredientFilter, excludeForYouFilter)
+  )
 
-    const orderedQuery = options.sortBy === 'date_published'
-      ? baseQuery.orderBy(options.sortDir === 'desc' ? desc(recipes.datePublished) : asc(recipes.datePublished))
-      : baseQuery
+  const orderedQuery = options.sortBy === 'date_published'
+    ? baseQuery.orderBy(options.sortDir === 'desc' ? desc(recipes.datePublished) : asc(recipes.datePublished))
+    : baseQuery
 
-    const rows = await orderedQuery
-    return buildRecipesBatch(rows)
-  } catch {
-    return []
-  }
+  const rows = await orderedQuery
+  return buildRecipesBatch(rows)
 }
 
 const sitemapFilter = and(publicPublishedFilter, isNull(recipes.dateDeleted))
@@ -434,20 +430,16 @@ export async function getSavedRecipes(userId: number, limit?: number): Promise<R
 }
 
 export async function getTopRecipes(limit = 3): Promise<Recipe[]> {
-  try {
-    const rows = await db
-      .select({ recipe: recipes, saveCount: count(savedRecipes.id) })
-      .from(recipes)
-      .leftJoin(savedRecipes, and(eq(savedRecipes.recipeId, recipes.id), isNull(savedRecipes.dateDeleted)))
-      .leftJoin(reviews, and(eq(reviews.recipeId, recipes.id)))
-      .where(and(isNull(recipes.dateDeleted), eq(recipes.isPublic, 1), isNotNull(recipes.datePublished)))
-      .groupBy(recipes.id)
-      .orderBy(desc(recipes.viewCount), desc(avg(reviews.rating)), desc(count(savedRecipes.id)), desc(recipes.datePublished))
-      .limit(limit)
-    return buildRecipesBatch(rows.map((r) => r.recipe))
-  } catch {
-    return []
-  }
+  const rows = await db
+    .select({ recipe: recipes, saveCount: count(savedRecipes.id) })
+    .from(recipes)
+    .leftJoin(savedRecipes, and(eq(savedRecipes.recipeId, recipes.id), isNull(savedRecipes.dateDeleted)))
+    .leftJoin(reviews, and(eq(reviews.recipeId, recipes.id)))
+    .where(and(isNull(recipes.dateDeleted), eq(recipes.isPublic, 1), isNotNull(recipes.datePublished)))
+    .groupBy(recipes.id)
+    .orderBy(desc(recipes.viewCount), desc(avg(reviews.rating)), desc(count(savedRecipes.id)), desc(recipes.datePublished))
+    .limit(limit)
+  return buildRecipesBatch(rows.map((r) => r.recipe))
 }
 
 export async function isSaved(userId: number, recipeId: number): Promise<boolean> {
@@ -544,20 +536,16 @@ function getForYouRecipesQuery(cuisinePreferences: string[]): SQL<unknown> {
 
 export async function getForYouRecipes(cuisinePreferences: string[], limit = 5): Promise<Recipe[]> {
   if (cuisinePreferences.length === 0) return []
-  try {
-    const query =  db
-      .select()
-      .from(recipes)
-      .where(
-        getForYouRecipesQuery(cuisinePreferences)
-      )
-      .orderBy(desc(recipes.datePublished))
-      .limit(limit)
-    const rows = await query
-    return buildRecipesBatch(rows)
-  } catch {
-    return []
-  }
+  const query =  db
+    .select()
+    .from(recipes)
+    .where(
+      getForYouRecipesQuery(cuisinePreferences)
+    )
+    .orderBy(desc(recipes.datePublished))
+    .limit(limit)
+  const rows = await query
+  return buildRecipesBatch(rows)
 }
 
 // Follow redirects manually, re-running the SSRF guard on every hop. `fetch`'s built-in
