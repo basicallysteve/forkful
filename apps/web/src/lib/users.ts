@@ -1,4 +1,4 @@
-import { eq, and, gt, gte, isNull, isNotNull, lt, lte, or, sql } from 'drizzle-orm'
+import { eq, and, gt, gte, isNull, isNotNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { users, login_attempts, passwordResetTokens, oauthAccounts, accountFeedback, recipes } from '@/db/schema'
 import { revokeSessions } from '@/lib/sessionRevoke'
@@ -510,5 +510,35 @@ export async function requirePasswordReset(username: string): Promise<'ok' | 'no
         await tx.update(users).set({ passwordResetRequired: true }).where(eq(users.id, user.id))
         await revokeSessions(user.id, { tx })
         return 'ok'
+    })
+}
+
+export type PasswordResetAllCounts = { affected: number; skippedOAuth: number }
+
+/** The live users other than the admin, split into those with a password (affected) and Google-only (skipped). */
+async function selectResetAllTargets(adminId: number, executor: Pick<typeof db, 'select'>) {
+    const rows = await executor.select({ id: users.id, hasPassword: sql<boolean>`${users.password} IS NOT NULL` })
+        .from(users).where(and(isNull(users.dateDeleted), ne(users.id, adminId)))
+    const ids = rows.filter((r) => r.hasPassword).map((r) => r.id)
+    return { ids, counts: { affected: ids.length, skippedOAuth: rows.length - ids.length } }
+}
+
+/** Count only (#882): who "require a reset for all users" would sign out, with nothing changed. */
+export async function previewPasswordResetAll(adminId: number): Promise<PasswordResetAllCounts> {
+    return (await selectResetAllTargets(adminId, db)).counts
+}
+
+/**
+ * Admin action (#882, ADR-0043): requirePasswordReset for every live user with a password except the
+ * admin running it, in one transaction so it is all or nothing. Google-only accounts are skipped and counted.
+ */
+export async function requirePasswordResetAll(adminId: number): Promise<PasswordResetAllCounts> {
+    return db.transaction(async (tx) => {
+        const { ids, counts } = await selectResetAllTargets(adminId, tx)
+        for (const id of ids) {
+            await tx.update(users).set({ passwordResetRequired: true }).where(eq(users.id, id))
+            await revokeSessions(id, { tx })
+        }
+        return counts
     })
 }
