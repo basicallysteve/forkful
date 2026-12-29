@@ -91,6 +91,8 @@ export const products = pgTable('products', {
   nameTrgmIdx: index('products_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
   // Serves ORDER BY name, id LIMIT n (the search's candidate pool): a common term walks this index and stops early (#574).
   nameIdx: index('products_name_idx').on(t.name),
+  // Serves the barcode lookup (#821): WHERE barcode = $1 was a sequential scan over every product.
+  barcodeIdx: index('products_barcode_idx').on(t.barcode).where(sql`${t.barcode} IS NOT NULL`),
 }));
 
 export const recipes = pgTable('recipes', {

@@ -351,6 +351,13 @@
       "when": 1798128810620,
       "tag": "0049_nostalgic_quentin_quire",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798571485435,
+      "tag": "0050_products_barcode_idx",
+      "breakpoints": true
     }
   ]
 }
