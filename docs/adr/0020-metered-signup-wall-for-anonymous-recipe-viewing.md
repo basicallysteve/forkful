@@ -20,3 +20,7 @@ Anonymous Visitors may fully view up to 5 distinct public Recipes per rolling 30
 - **Recipe pages become per-request dynamic.** Gated state depends on the cookie and User-Agent, so recipe responses must not be shared-cache/CDN-cached across visitors. Reading `headers()`/`cookies()` already opts the route into dynamic rendering.
 - **Minor over-count edge.** Middleware sees only the URL, so an anonymous hit on a private or nonexistent Short ID (which 404s anyway) still consumes a slot. Accepted as rare rather than moved into a Route Handler.
 - **Analytics is kept out of the metering path.** Recipe View Count (a denormalised popularity counter on the Recipe) is deliberately *not* incremented in this middleware — a per-view DB write does not belong in edge middleware and must not be coupled to the security-critical gate. It is recorded separately via a client-fired beacon to a Route Handler through `taskRunner`. The two share only the recipe-detail trigger, not a store or a code path.
+
+
+## Amendment (2026-12, #526)
+This ADR planned to put free Users under the 5-Recipe limit once billing shipped. That no longer applies: every signed-in User is unlimited, and only Anonymous Visitors are metered. The same limit as having no account would leave little reason to sign up. Note: this was put to Steve in the #526 interview; he did not object, but never ruled on it explicitly (V1).

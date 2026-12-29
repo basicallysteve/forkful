@@ -29,3 +29,7 @@ Until now each User had one implicit pantry (`pantry_items.user_id`) and one act
 - A shared Prepared Meal may reference a Recipe some members can't open. They see its snapshot name only (ADR-0019 orphan behaviour).
 - The App adopts Pantries, Lists and Households later without any route breaking.
 - Recipe sharing with groups (#283) can use a Household as one audience later. It is not designed here.
+
+
+## Amendment (2026-12, #526)
+Up to 10 private Pantries and Lists applies to the Paid Plan. On the Free Plan one of each is Main and the rest are View-Only. Turning on sharing needs a Covered Household, and a shared Pantry or List becomes View-Only for everyone when its Household stops being covered. The access module returns "full" or "view-only" for each Pantry and List.
