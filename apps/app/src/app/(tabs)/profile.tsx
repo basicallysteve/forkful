@@ -1,14 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Linking, Pressable, RefreshControl, ScrollView, Switch, Text, View } from 'react-native';
 import { cuisineOptions, dietaryOptions, PANTRY_FREQUENCY_OPTIONS, RECIPE_FREQUENCY_OPTIONS } from '@forkful/core/constants/userPreferences';
 import { apiFetchMe, apiUpdateEmailPreferences, apiUpdatePreferences, apiUpdateShoppingPreferences } from '@forkful/core/lib/api/users';
 import type { MeProfile } from '@forkful/core/types/MeProfile';
 
 import { API_URL, useAuth } from '@/lib/auth';
 import { useOnline } from '@/lib/online';
+import { REFRESH_FAILED } from '@/lib/refetchOnFocus';
 import { useAutoSave } from '@/lib/useAutoSave';
+import { useScreenLoad } from '@/lib/useScreenLoad';
 import { useThemeColors } from '@/theme/ThemeProvider';
 import { LoadFailure, loadFailureMessage } from '@/components/LoadFailure';
+import { ScreenLoading } from '@/components/ScreenLoading';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { MealSlotsCard, NutritionGoalsCard } from '@/components/ProfileSlotsGoals';
 import { PasswordSection } from '@/components/PasswordSection';
@@ -145,31 +148,32 @@ function Settings({ me }: { me: MeProfile }) {
 
 export default function ProfileScreen() {
   const { signOut } = useAuth();
+  const colors = useThemeColors();
   const [me, setMe] = useState<MeProfile | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [closeError, setCloseError] = useState<string | null>(null);
 
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    apiFetchMe().then(
-      (profile) => { if (!cancelled) setMe(profile); },
-      (err) => { if (!cancelled) setLoadError(loadFailureMessage(err, 'load your profile')); },
-    );
-    return () => { cancelled = true; };
-  }, [attempt]);
-
-  const retry = () => { setLoadError(null); setAttempt((n) => n + 1); };
+  // A refresh (focus, reconnect or pull-down) keeps the profile on screen: no loader, and a failure shows a line, not the card.
+  const { status, error, refreshing, refreshError, refresh, retry } = useScreenLoad('profile', async (signal) => {
+    const profile = await apiFetchMe(signal);
+    if (!signal.aborted) setMe(profile);
+  });
+  const loadError = status === 'error' ? loadFailureMessage(error, 'load your profile') : null;
 
   return (
-    <ScrollView className="flex-1 bg-fork-bg" contentContainerClassName="p-6" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <ScrollView
+      className="flex-1 bg-fork-bg"
+      contentContainerClassName="p-6"
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors['fork-muted']} onRefresh={refresh} />}
+    >
       <Text accessibilityRole="header" className="text-xl font-bold text-fork-text">Profile</Text>
+      {refreshError ? <Text accessibilityRole="alert" className="mt-2 text-fork-danger-text">{REFRESH_FAILED}</Text> : null}
       {me ? <ProfileAvatar userId={me.id} username={me.username} avatarUrl={me.avatarUrl} /> : null}
       {me ? <Text className="mb-4 text-base text-fork-muted">{me.username}</Text> : <View className="mb-4" />}
       {me ? <Settings me={me} /> : loadError ? (
         <LoadFailure title="Couldn't load your profile" message={loadError} onRetry={retry} />
-      ) : <ActivityIndicator className="mb-4" />}
+      ) : <ScreenLoading label="Loading your profile" />}
       {me ? <PasswordSection me={me} /> : null}
       <Section title="Account" state={{ saved: false, error: closeError }}>
         <Pressable

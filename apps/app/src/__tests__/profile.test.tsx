@@ -221,4 +221,18 @@ describe('profile screen', () => {
     expect(await screen.findByText('maya')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
+
+  it('shows the bulb loader, labelled "Loading your profile", on the first load', async () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    await render(<ProfileScreen />);
+    expect(screen.getByTestId('screen-loading')).toBeTruthy();
+    expect(await screen.findByRole('progressbar', { name: 'Loading your profile' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  it('removes the loader once the profile arrives', async () => {
+    await render(<ProfileScreen />);
+    expect(await screen.findByText('maya')).toBeTruthy();
+    expect(screen.queryByTestId('screen-loading')).toBeNull();
+  });
 });
