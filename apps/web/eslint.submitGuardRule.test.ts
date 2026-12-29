@@ -1,6 +1,5 @@
 import { RuleTester } from 'eslint'
 import tseslint from 'typescript-eslint'
-// @ts-expect-error plain JS module without types
 import rule from './eslint.submitGuardRule.js'
 
 const tester = new RuleTester({
