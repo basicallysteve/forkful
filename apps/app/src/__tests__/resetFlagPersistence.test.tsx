@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
+import * as Sentry from '@sentry/react-native';
 import { Text } from 'react-native';
 import { apiFetchPantryItems } from '@forkful/core/lib/api/pantry';
 import { resetApiClient } from '@forkful/core/lib/api/client';
@@ -111,6 +112,18 @@ describe('offline cold start for a flagged user', () => {
     answer({ ok: true, status: 200, json: async () => [], clone() { return this; } });
     await waitFor(() => expect(screen.getByText('screen:index')).toBeTruthy());
     expect(screen.queryByText('screen:(tabs)')).toBeNull();
+  });
+
+  it('leaves loading and ends on sign-in when the keychain cannot read the token, and reports it', async () => {
+    const boom = new Error('keychain read failed');
+    store.getItemAsync.mockImplementation(async (key: string) => {
+      if (key === 'forkful.accessToken') throw boom;
+      return '1';
+    });
+    await render(<AuthProvider><RootStack /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('screen:index')).toBeTruthy());
+    expect(screen.queryByText('screen:reset-password')).toBeNull();
+    expect(Sentry.captureException).toHaveBeenCalledWith(boom);
   });
 
   it('ignores a flag with no token (nothing to reset)', async () => {
