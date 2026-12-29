@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useSubmitGuard } from '@/hooks/useSubmitGuard'
 import { apiPreviewPasswordResetAll, apiRequirePasswordResetAll, RESET_ALL_PHRASE as PHRASE, type PasswordResetAllCounts } from '@forkful/core/lib/api/adminUsers'
 import '@/views/Admin/admin.scss'
 import '@/views/Admin/adminWaitlist.scss'
@@ -18,11 +19,11 @@ function doneText({ affected, skippedOAuth }: PasswordResetAllCounts) {
 export default function AdminRequirePasswordResetAll() {
   const [preview, setPreview] = useState<PasswordResetAllCounts | null>(null)
   const [typed, setTyped] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { busy, tryStart, reset } = useSubmitGuard()
   const [message, setMessage] = useState<Message | null>(null)
 
   async function start() {
-    setBusy(true)
+    if (!tryStart()) return
     setMessage(null)
     try {
       const counts = await apiPreviewPasswordResetAll()
@@ -31,7 +32,7 @@ export default function AdminRequirePasswordResetAll() {
     } catch (err) {
       setMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Something went wrong. Please try again.' })
     } finally {
-      setBusy(false)
+      reset()
     }
   }
 
@@ -41,13 +42,13 @@ export default function AdminRequirePasswordResetAll() {
   }
 
   async function confirm() {
-    setBusy(true)
+    if (!tryStart()) return
     try {
       setMessage({ kind: 'note', text: doneText(await apiRequirePasswordResetAll()) })
     } catch (err) {
       setMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Something went wrong. Please try again.' })
     } finally {
-      setBusy(false)
+      reset()
       close()
     }
   }
@@ -55,7 +56,7 @@ export default function AdminRequirePasswordResetAll() {
   return (
     <div className="admin-waitlist-invite">
       <div className="admin-waitlist-invite-row is-stackable">
-        <button type="button" className="ghost-button" disabled={busy || preview !== null} onClick={() => void start()}>
+        <button type="button" className="ghost-button" disabled={busy !== null || preview !== null} onClick={() => void start()}>
           Require a reset for all users
         </button>
       </div>
@@ -73,10 +74,10 @@ export default function AdminRequirePasswordResetAll() {
               autoFocus
               onChange={(ev) => setTyped(ev.target.value)}
             />
-            <button type="button" className="danger-button" disabled={busy || typed !== PHRASE} onClick={() => void confirm()}>
+            <button type="button" className="danger-button" disabled={busy !== null || typed !== PHRASE} onClick={() => void confirm()}>
               Confirm
             </button>
-            <button type="button" className="ghost-button" disabled={busy} onClick={close}>
+            <button type="button" className="ghost-button" disabled={busy !== null} onClick={close}>
               Cancel
             </button>
           </div>
