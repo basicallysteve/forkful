@@ -2,9 +2,8 @@ import { NextResponse } from 'next/server'
 import { getSessionUser, isAdmin } from '@/lib/auth'
 import { requirePasswordResetAll, previewPasswordResetAll } from '@/lib/users'
 import { taskRunner } from '@/lib/TaskRunner'
+import { RESET_ALL_PHRASE } from '@forkful/core/lib/api/adminUsers'
 import { captureError, logInfo } from '@/lib/logger'
-
-const CONFIRM_PHRASE = 'RESET ALL'
 
 async function adminOrResponse() {
   const session = await getSessionUser()
@@ -31,8 +30,8 @@ export async function POST(request: Request) {
   if (response) return response
 
   const body = await request.json().catch(() => null)
-  if (body?.confirm !== CONFIRM_PHRASE) {
-    return NextResponse.json({ error: `Type ${CONFIRM_PHRASE} to confirm` }, { status: 400 })
+  if (body?.confirm !== RESET_ALL_PHRASE) {
+    return NextResponse.json({ error: `Type ${RESET_ALL_PHRASE} to confirm` }, { status: 400 })
   }
 
   try {

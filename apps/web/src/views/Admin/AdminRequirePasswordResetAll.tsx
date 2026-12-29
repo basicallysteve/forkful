@@ -1,11 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { apiPreviewPasswordResetAll, apiRequirePasswordResetAll, type PasswordResetAllCounts } from '@forkful/core/lib/api/adminUsers'
+import { apiPreviewPasswordResetAll, apiRequirePasswordResetAll, RESET_ALL_PHRASE as PHRASE, type PasswordResetAllCounts } from '@forkful/core/lib/api/adminUsers'
 import '@/views/Admin/admin.scss'
 import '@/views/Admin/adminWaitlist.scss'
-
-const PHRASE = 'RESET ALL'
 
 type Message = { kind: 'error' | 'note'; text: string }
 
@@ -64,7 +62,7 @@ export default function AdminRequirePasswordResetAll() {
       {preview && (
         <div role="group" aria-label="Confirm password reset for all users">
           <p className="admin-waitlist-message is-note">
-            This will sign out {users(preview.affected)} of every device. Type {PHRASE} to confirm.
+            This will sign out {users(preview.affected)} on every device. Type {PHRASE} to confirm.
           </p>
           <div className="admin-waitlist-invite-row is-stackable">
             <input

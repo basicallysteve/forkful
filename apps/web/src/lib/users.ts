@@ -1,6 +1,7 @@
 import { eq, and, gt, gte, isNull, isNotNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { users, login_attempts, passwordResetTokens, oauthAccounts, accountFeedback, recipes } from '@/db/schema'
+import type { PasswordResetAllCounts } from '@forkful/core/lib/api/adminUsers'
 import { revokeSessions } from '@/lib/sessionRevoke'
 import { isPasswordPwned } from '@/lib/pwnedPasswords'
 import { logWarn, captureError } from '@/lib/logger'
@@ -512,8 +513,6 @@ export async function requirePasswordReset(username: string): Promise<'ok' | 'no
         return 'ok'
     })
 }
-
-export type PasswordResetAllCounts = { affected: number; skippedOAuth: number }
 
 /** The live users other than the admin, split into those with a password (affected) and Google-only (skipped). */
 async function selectResetAllTargets(adminId: number, executor: Pick<typeof db, 'select'>) {
