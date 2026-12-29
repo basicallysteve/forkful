@@ -1,11 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AdminRequirePasswordResetAll from './AdminRequirePasswordResetAll'
 import { ApiError } from '@forkful/core/lib/api/errors'
 
 const api = vi.hoisted(() => ({ apiPreviewPasswordResetAll: vi.fn(), apiRequirePasswordResetAll: vi.fn() }))
 vi.mock('@forkful/core/lib/api/adminUsers', async (orig) => ({ ...(await orig<object>()), ...api }))
+
+/** Calls the button's React onClick twice before React re-renders: what a same-tick double-click does if the DOM has not yet been disabled. */
+function clickTwiceInOneTick(button: HTMLElement) {
+  const key = Object.keys(button).find((k) => k.startsWith('__reactProps'))!
+  const onClick = (button as unknown as Record<string, { onClick: () => void }>)[key].onClick
+  act(() => {
+    onClick()
+    onClick()
+  })
+}
 
 const start = () => screen.getByRole('button', { name: 'Require a reset for all users' })
 
@@ -89,5 +99,22 @@ describe('AdminRequirePasswordResetAll', () => {
     await userEvent.type(screen.getByLabelText('Type RESET ALL to confirm'), 'RESET ALL')
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
+  })
+
+  it('a double-click in the same tick starts the preview once (useSubmitGuard)', async () => {
+    api.apiPreviewPasswordResetAll.mockReturnValue(new Promise(() => {}))
+    render(<AdminRequirePasswordResetAll />)
+    clickTwiceInOneTick(start())
+    expect(api.apiPreviewPasswordResetAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('a double-click in the same tick on Confirm runs it once (useSubmitGuard)', async () => {
+    render(<AdminRequirePasswordResetAll />)
+    await userEvent.click(start())
+    await screen.findByText(/This will sign out 7 users/)
+    await userEvent.type(screen.getByLabelText('Type RESET ALL to confirm'), 'RESET ALL')
+    const confirm = screen.getByRole('button', { name: 'Confirm' })
+    clickTwiceInOneTick(confirm)
+    await waitFor(() => expect(api.apiRequirePasswordResetAll).toHaveBeenCalledTimes(1))
   })
 })
