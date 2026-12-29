@@ -85,6 +85,7 @@ describe('ScreenLoading', () => {
 
   it('pulses the logo between about 30% and full opacity over 1.6 s, glowing only near full brightness', async () => {
     const timing = jest.spyOn(Animated, 'timing');
+    const interpolate = jest.spyOn(Animated.Value.prototype, 'interpolate');
     await render(<ScreenLoading label="Loading your pantry" />);
     await flush();
     await past(300);
@@ -92,10 +93,13 @@ describe('ScreenLoading', () => {
     const [progress, config] = timing.mock.calls[0] as [Animated.Value, Animated.TimingAnimationConfig];
     expect(config.duration).toBe(1600);
     expect(config.useNativeDriver).toBe(true);
+    // Native-driven opacity is not re-rendered into props, so read the interpolations the component built.
+    const values = interpolate.mock.results.map((r) => r.value as { __getValue(): number });
+    const ranges = interpolate.mock.calls.map(([config]) => config.outputRange as number[]);
+    const of = (min: number) => values[ranges.findIndex((range) => Math.min(...range) === min)];
     const at = (testID: string, p: number) => {
       progress.setValue(p);
-      const opacity = StyleSheet.flatten(screen.getByTestId(testID).props.style).opacity as unknown as { __getValue(): number };
-      return opacity.__getValue();
+      return of(testID === 'loader-bulb' ? 0.3 : 0).__getValue();
     };
     // Dim at both ends of the loop (no pop on restart), brightest in the middle, smooth in between.
     expect(at('loader-bulb', 0)).toBeCloseTo(0.3, 2);
