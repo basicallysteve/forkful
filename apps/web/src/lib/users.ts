@@ -495,3 +495,20 @@ export async function processDeactivatedAccounts(): Promise<{ warned: number; de
 
     return { warned, deleted }
 }
+
+/**
+ * Admin action (ADR-0043): flags the account so its next sign-in lands on the reset screen and signs
+ * out every device now (no token or cookie is kept). An account with no password (Google only) has
+ * nothing to reset, so it is refused and left untouched.
+ */
+export async function requirePasswordReset(username: string): Promise<'ok' | 'not_found' | 'no_password'> {
+    return db.transaction(async (tx) => {
+        const [user] = await tx.select({ id: users.id, password: users.password })
+            .from(users).where(and(eq(users.username, username), isNull(users.dateDeleted)))
+        if (!user) return 'not_found'
+        if (!user.password) return 'no_password'
+        await tx.update(users).set({ passwordResetRequired: true }).where(eq(users.id, user.id))
+        await revokeSessions(user.id, { tx })
+        return 'ok'
+    })
+}

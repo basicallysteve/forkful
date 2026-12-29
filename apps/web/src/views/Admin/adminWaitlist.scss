@@ -115,3 +115,11 @@
     flex: 1;
   }
 }
+
+// The long button label would squeeze the input on phones: stack, full width.
+@media (max-width: 480px) {
+  .admin-waitlist-invite-row.is-stackable {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

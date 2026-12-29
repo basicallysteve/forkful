@@ -11,6 +11,7 @@ import {
   apiSendWaitlistNotice,
   type WaitlistAdminRow,
 } from '@forkful/core/lib/api/waitlistAdmin'
+import AdminRequirePasswordReset from '@/views/Admin/AdminRequirePasswordReset'
 import '@/views/Admin/admin.scss'
 import '@/views/Admin/adminWaitlist.scss'
 
@@ -246,6 +247,13 @@ export default function AdminWaitlist({ emailsEnabled, inviteOnly }: Props) {
           {emailMessage?.text}
         </p>
       </form>
+
+      <section aria-labelledby="require-reset-heading">
+        <h2 id="require-reset-heading" className="admin-waitlist-label">
+          Require a password reset
+        </h2>
+        <AdminRequirePasswordReset />
+      </section>
 
       {loadError && (
         <div className="admin-waitlist-banner" role="alert">
