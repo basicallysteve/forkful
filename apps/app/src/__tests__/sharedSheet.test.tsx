@@ -43,6 +43,15 @@ describe('Choice', () => {
   });
 });
 
+describe('Choice compact', () => {
+  it('uses smaller label text for a dense filter row', async () => {
+    await render(<Choice label="Soon" selected={false} onPress={jest.fn()} compact />);
+    expect(screen.getByText('Soon').props.className).toContain('text-xs');
+    await render(<Choice label="Later" selected={false} onPress={jest.fn()} />);
+    expect(screen.getByText('Later').props.className).toContain('text-sm');
+  });
+});
+
 describe('useKeyboardInset', () => {
   it('follows the keyboard height on iOS (will-show / will-hide)', async () => {
     const handlers = captureKeyboard('ios');
