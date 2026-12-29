@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import { Pool } from 'pg'
 import { signUp, requirePasswordResetAll, previewPasswordResetAll } from './users'
 import { issueAccessToken } from './accessTokens'
@@ -22,7 +22,11 @@ const liveTokens = async (id: number) =>
   (await pool.query(`SELECT count(*)::int AS n FROM access_tokens WHERE user_id = $1 AND revoked_at IS NULL`, [id])).rows[0].n as number
 
 describe('requirePasswordResetAll (integration, #882)', () => {
+  beforeEach(() => {
+    vi.stubEnv('AUTH_SECRET', 'itest-secret')
+  })
   afterEach(async () => {
+    vi.unstubAllEnvs()
     await pool.query(`DELETE FROM users WHERE username LIKE 'itestreqall%'`)
   })
   afterAll(async () => { await pool.end() })
