@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
+import { errorResponse } from '@/lib/http/errors'
 import { toggleReviewLike } from '@/lib/reviews'
 import { taskRunner } from '@/lib/TaskRunner'
 
@@ -17,7 +18,6 @@ export async function POST(_request: Request, { params }: Params) {
     )
     return NextResponse.json(result)
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to toggle like'
-    return NextResponse.json({ error: message }, { status: 403 })
+    return errorResponse(err, 'reviews')
   }
 }

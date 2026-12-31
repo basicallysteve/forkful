@@ -9,6 +9,7 @@ import { taskRunner } from '@/lib/TaskRunner'
 import type { User, RecipeSuggestionFrequency, PantryExpirationFrequency, NutritionGoal } from '@forkful/core/types/User'
 import bcrypt from 'bcrypt'
 import crypto from 'crypto'
+import { DomainError } from '@/lib/http/domainError'
 import { sendGoodbyeEmail, sendDeactivationExpiryWarningEmail } from '@/lib/email'
 import { defaultMealSlots } from '@/constants/userPreferences'
 
@@ -50,13 +51,13 @@ export async function hashPassword(password: string): Promise<string> {
 export type DbExecutor = Pick<typeof db, 'select' | 'insert'>
 
 export async function signUp(user: { username: string; email: string; password: string; cuisinePreferences: string[]; dietaryRestrictions: string[]; marketingEmailOptIn?: boolean }, executor: DbExecutor = db): Promise<User> {
-    if (!USERNAME_REGEX.test(user.username)) throw new Error('Invalid username format')
+    if (!USERNAME_REGEX.test(user.username)) throw new DomainError('invalid', 'Invalid username format')
 
     const [existingByUsername] = await executor.select().from(users).where(eq(users.username, user.username))
-    if (existingByUsername) throw new Error('Username already in use')
+    if (existingByUsername) throw new DomainError('invalid', 'Username already in use')
 
     const [existingByEmail] = await executor.select().from(users).where(eq(users.email, user.email))
-    if (existingByEmail) throw new Error('Email already in use')
+    if (existingByEmail) throw new DomainError('invalid', 'Email already in use')
 
     const hashedPassword = await hashPassword(user.password)
     const now = new Date()
@@ -176,7 +177,7 @@ export async function checkPasswordResetRateLimit(ipAddress: string): Promise<vo
             gte(login_attempts.dateAdded, oneHourAgo),
         ))
     if (rows.length >= 3) {
-        throw new Error('Too many password reset requests. Please try again later.')
+        throw new DomainError('invalid', 'Too many password reset requests. Please try again later.')
     }
 }
 
@@ -229,14 +230,14 @@ export async function redeemPasswordResetToken(rawToken: string, newPassword: st
             ))
             .returning({ userId: passwordResetTokens.userId })
 
-        if (!claimed) throw new Error('Invalid or expired reset link')
+        if (!claimed) throw new DomainError('invalid', 'Invalid or expired reset link')
 
         // Guard against resetting to the same password
         const [user] = await tx.select({ password: users.password })
             .from(users)
             .where(eq(users.id, claimed.userId))
         if (user?.password && await bcrypt.compare(newPassword, user.password)) {
-            throw new Error('New password must be different from your current password')
+            throw new DomainError('invalid', 'New password must be different from your current password')
         }
 
         await tx.update(users)
@@ -311,15 +312,15 @@ export async function updateMealSlots(userId: number, mealSlots: string[]): Prom
 
 export async function updateUserEmail(userId: number, newEmail: string): Promise<void> {
     const [existing] = await db.select().from(users).where(eq(users.email, newEmail))
-    if (existing && existing.id !== userId) throw new Error('Email already in use')
+    if (existing && existing.id !== userId) throw new DomainError('invalid', 'Email already in use')
     await db.update(users).set({ email: newEmail }).where(eq(users.id, userId))
 }
 
 export async function updateUserPassword({ userId, currentPassword, newPassword, exceptTokenId }: { userId: number; currentPassword: string; newPassword: string; exceptTokenId?: string }): Promise<void> {
     const [user] = await db.select().from(users).where(eq(users.id, userId))
-    if (!user || !user.password) throw new Error('User not found')
+    if (!user || !user.password) throw new DomainError('invalid', 'User not found')
     const match = await bcrypt.compare(currentPassword, user.password)
-    if (!match) throw new Error('Current password is incorrect')
+    if (!match) throw new DomainError('invalid', 'Current password is incorrect')
     const hashed = await hashPassword(newPassword)
     await db.transaction(async (tx) => {
         await tx.update(users).set({ password: hashed, passwordChangedAt: new Date() }).where(eq(users.id, userId))
@@ -336,11 +337,11 @@ export async function updateUserPassword({ userId, currentPassword, newPassword,
  */
 export async function forceResetPassword(userId: number, newPassword: string, { keepTokenId }: { keepTokenId?: string } = {}): Promise<void> {
     const [user] = await db.select({ password: users.password }).from(users).where(eq(users.id, userId))
-    if (!user) throw new Error('User not found')
+    if (!user) throw new DomainError('invalid', 'User not found')
 
     // Guard against resetting to the same password
     if (user.password && await bcrypt.compare(newPassword, user.password)) {
-        throw new Error('New password must be different from your current password')
+        throw new DomainError('invalid', 'New password must be different from your current password')
     }
 
     const hashed = await hashPassword(newPassword)
@@ -353,9 +354,9 @@ export async function forceResetPassword(userId: number, newPassword: string, { 
 }
 
 export async function updateUsername(userId: number, newUsername: string): Promise<void> {
-    if (!USERNAME_REGEX.test(newUsername)) throw new Error('Invalid username format')
+    if (!USERNAME_REGEX.test(newUsername)) throw new DomainError('invalid', 'Invalid username format')
     const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.username, newUsername))
-    if (existing && existing.id !== userId) throw new Error('Username already in use')
+    if (existing && existing.id !== userId) throw new DomainError('invalid', 'Username already in use')
     await db.update(users).set({ username: newUsername }).where(eq(users.id, userId))
 }
 

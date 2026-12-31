@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
+import { errorResponse } from '@/lib/http/errors'
 import { getReviewsForRecipe, createReview } from '@/lib/reviews'
 import { getRecipeByShortId } from '@/lib/recipes'
 import { taskRunner } from '@/lib/TaskRunner'
@@ -41,7 +42,6 @@ export async function POST(request: Request, { params }: Params) {
     )
     return NextResponse.json(review, { status: 201 })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to create review'
-    return NextResponse.json({ error: message }, { status: 403 })
+    return errorResponse(err, 'reviews')
   }
 }

@@ -1,6 +1,8 @@
 import { eq, and, isNull, desc, count, avg, gte, inArray } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { db } from '@/db'
+import { DomainError } from '@/lib/http/domainError'
+import { isUniqueViolation } from '@/lib/dbErrors'
 import { reviews, reviewLikes, reviewReports, recipes, users } from '@/db/schema'
 import type { Review, ReviewAggregate, CreateReviewInput, UpdateReviewInput, CreateReviewReportInput, ReviewReport } from '@forkful/core/types/Review'
 
@@ -101,18 +103,24 @@ export async function createReview(input: CreateReviewInput): Promise<Review> {
     .where(and(eq(recipes.id, input.recipeId), isNull(recipes.dateDeleted)))
 
   if (!recipe || recipe.isPublic !== 1) {
-    throw new Error('Reviews can only be submitted on public recipes')
+    throw new DomainError('invalid', 'Reviews can only be submitted on public recipes')
   }
   if (recipe.userId === input.userId) {
-    throw new Error('Users cannot review their own recipes')
+    throw new DomainError('invalid', 'Users cannot review their own recipes')
   }
 
-  const [row] = await db.insert(reviews).values({
-    userId: input.userId,
-    recipeId: input.recipeId,
-    rating: input.rating,
-    body: input.body ?? null,
-  }).returning()
+  let row: typeof reviews.$inferSelect
+  try {
+    ;[row] = await db.insert(reviews).values({
+      userId: input.userId,
+      recipeId: input.recipeId,
+      rating: input.rating,
+      body: input.body ?? null,
+    }).returning()
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new DomainError('conflict', "You've already reviewed this recipe")
+    throw err
+  }
 
   const [author] = await db.select({ username: users.username }).from(users).where(eq(users.id, input.userId))
   return mapReview({ row, likeCount: 0, authorUsername: author?.username ?? null, likedByCurrentUser: false, isOwnReview: true })
@@ -151,8 +159,8 @@ export async function deleteReviewByOwner(reviewId: number, userId: number): Pro
 
 export async function toggleReviewLike(userId: number, reviewId: number): Promise<{ liked: boolean }> {
   const [review] = await db.select({ userId: reviews.userId }).from(reviews).where(eq(reviews.id, reviewId))
-  if (!review) throw new Error('Review not found')
-  if (review.userId === userId) throw new Error('Users cannot like their own reviews')
+  if (!review) throw new DomainError('not_found', 'Review not found')
+  if (review.userId === userId) throw new DomainError('invalid', 'Users cannot like their own reviews')
 
   const [existing] = await db
     .select()
@@ -169,12 +177,19 @@ export async function toggleReviewLike(userId: number, reviewId: number): Promis
 }
 
 export async function createReviewReport(input: CreateReviewReportInput): Promise<void> {
-  await db.insert(reviewReports).values({
-    userId: input.userId,
-    reviewId: input.reviewId,
-    reason: input.reason,
-    comment: input.comment ?? null,
-  })
+  const [review] = await db.select({ id: reviews.id }).from(reviews).where(eq(reviews.id, input.reviewId))
+  if (!review) throw new DomainError('not_found', 'Review not found')
+  try {
+    await db.insert(reviewReports).values({
+      userId: input.userId,
+      reviewId: input.reviewId,
+      reason: input.reason,
+      comment: input.comment ?? null,
+    })
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new DomainError('conflict', "You've already reported this review")
+    throw err
+  }
 }
 
 export async function getReportById(reportId: number): Promise<ReviewReport | null> {

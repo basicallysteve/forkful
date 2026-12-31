@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, Mock } from 'vitest'
 import { POST } from './route'
 import { redeemPasswordResetToken, forceResetPassword } from '@/lib/users'
 import { getSessionUser } from '@/lib/auth'
+import { DomainError } from '@/lib/http/domainError'
+import { drizzleQueryError, expectNoLeak } from '@/test/dbError'
 
 vi.mock('@/lib/users', () => ({
   redeemPasswordResetToken: vi.fn(),
@@ -11,6 +13,9 @@ vi.mock('@/lib/users', () => ({
 vi.mock('@/lib/auth', () => ({
   getSessionUser: vi.fn(),
 }))
+
+const captureError = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/logger', () => ({ logInfo: vi.fn(), logWarn: vi.fn(), captureError: (...a: unknown[]) => captureError(...a) }))
 
 const createRefreshProof = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/sessionRevoke', () => ({ createRefreshProof: (...a: unknown[]) => createRefreshProof(...a) }))
@@ -77,7 +82,7 @@ describe('POST /api/auth/reset-password', () => {
     })
 
     it('returns 400 when the token has already been used', async () => {
-      (redeemPasswordResetToken as Mock).mockRejectedValue(new Error('This reset link has already been used'))
+      (redeemPasswordResetToken as Mock).mockRejectedValue(new DomainError('invalid', 'This reset link has already been used'))
 
       const res = await POST(makeRequest({ token: 'used-tok', newPassword: STRONG_PASSWORD }))
 
@@ -86,7 +91,7 @@ describe('POST /api/auth/reset-password', () => {
     })
 
     it('returns 400 when the token has expired', async () => {
-      (redeemPasswordResetToken as Mock).mockRejectedValue(new Error('This reset link has expired'))
+      (redeemPasswordResetToken as Mock).mockRejectedValue(new DomainError('invalid', 'This reset link has expired'))
 
       const res = await POST(makeRequest({ token: 'old-tok', newPassword: STRONG_PASSWORD }))
 
@@ -95,15 +100,43 @@ describe('POST /api/auth/reset-password', () => {
     })
 
     it('returns 400 when the token is invalid', async () => {
-      (redeemPasswordResetToken as Mock).mockRejectedValue(new Error('Invalid or expired reset link'))
+      (redeemPasswordResetToken as Mock).mockRejectedValue(new DomainError('invalid', 'Invalid or expired reset link'))
 
       const res = await POST(makeRequest({ token: 'bad-tok', newPassword: STRONG_PASSWORD }))
 
       expect(res.status).toBe(400)
     })
+
+    it('answers 500 with the approved generic message for a database error, and sends the detail to captureError', async () => {
+      const err = drizzleQueryError();
+      (redeemPasswordResetToken as Mock).mockRejectedValue(err)
+
+      const res = await POST(makeRequest({ token: 'tok', newPassword: STRONG_PASSWORD }))
+
+      expect(res.status).toBe(500)
+      const body = await res.json()
+      expectNoLeak(body)
+      expect(body).toEqual({ error: 'Something went wrong' })
+      expect(captureError).toHaveBeenCalledWith(err, expect.objectContaining({ area: 'auth' }))
+    })
   })
 
   describe('forced mode (no token)', () => {
+    it('answers 500 with the approved generic message for a database error, and returns no proof', async () => {
+      const err = drizzleQueryError();
+      (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', passwordResetRequired: true });
+      (forceResetPassword as Mock).mockRejectedValue(err)
+
+      const res = await POST(makeRequest({ newPassword: STRONG_PASSWORD }))
+
+      expect(res.status).toBe(500)
+      const body = await res.json()
+      expectNoLeak(body)
+      expect(body).toEqual({ error: 'Something went wrong' })
+      expect(captureError).toHaveBeenCalledWith(err, expect.objectContaining({ area: 'auth' }))
+      expect(createRefreshProof).not.toHaveBeenCalled()
+    })
+
     it('returns 401 when there is no session', async () => {
       (getSessionUser as Mock).mockResolvedValue(null)
 
@@ -168,7 +201,7 @@ describe('POST /api/auth/reset-password', () => {
 
     it('reusing the current password answers 400 and returns no proof', async () => {
       (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', passwordResetRequired: true });
-      (forceResetPassword as Mock).mockRejectedValue(new Error('New password must be different from your current password'))
+      (forceResetPassword as Mock).mockRejectedValue(new DomainError('invalid', 'New password must be different from your current password'))
 
       const res = await POST(makeRequest({ newPassword: STRONG_PASSWORD }))
 
@@ -199,7 +232,7 @@ describe('POST /api/auth/reset-password', () => {
 
     it('returns no proof when the reset fails', async () => {
       (getSessionUser as Mock).mockResolvedValue({ userId: 42, username: 'alice', passwordResetRequired: true });
-      (forceResetPassword as Mock).mockRejectedValue(new Error('New password must be different from your current password'))
+      (forceResetPassword as Mock).mockRejectedValue(new DomainError('invalid', 'New password must be different from your current password'))
 
       const res = await POST(makeRequest({ newPassword: STRONG_PASSWORD }))
 
