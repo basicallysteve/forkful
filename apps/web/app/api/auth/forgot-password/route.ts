@@ -4,6 +4,7 @@ import { sendPasswordResetEmail } from '@/lib/email'
 import { taskRunner } from '@/lib/TaskRunner'
 import { getClientIp } from '@/lib/ip'
 import { captureError, logWarn } from '@/lib/logger'
+import { DomainError } from '@/lib/http/domainError'
 
 export async function POST(request: Request) {
   const ipAddress = getClientIp(request.headers)
@@ -11,11 +12,14 @@ export async function POST(request: Request) {
   try {
     await checkPasswordResetRateLimit(ipAddress)
   } catch (error) {
-    // Example: expected, non-exceptional event -> warn log, not an exception.
-    // Note: no IP or email in attributes.
-    logWarn('password reset rate limited')
-    const message = error instanceof Error ? error.message : 'Too many requests'
-    return NextResponse.json({ error: message }, { status: 429 })
+    if (error instanceof DomainError) {
+      // Example: expected, non-exceptional event -> warn log, not an exception.
+      // Note: no IP or email in attributes.
+      logWarn('password reset rate limited')
+      return NextResponse.json({ error: error.publicMessage }, { status: 429 })
+    }
+    captureError(error, { area: 'auth' })
+    return NextResponse.json({ error: 'Something went wrong' }, { status: 500 })
   }
 
   try {

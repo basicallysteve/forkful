@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server'
 import { recordAdminEvent } from '@/lib/adminSignals'
 import { captureError } from '@/lib/logger'
+import { errorResponse } from '@/lib/http/errors'
 import { getSessionUser } from '@/lib/auth'
 import { createReviewReport } from '@/lib/reviews'
 import { taskRunner } from '@/lib/TaskRunner'
@@ -34,7 +35,6 @@ export async function POST(request: Request, { params }: Params) {
     after(() => recordAdminEvent('review-report').catch((error) => captureError(error, { area: 'admin-signals' })))
     return NextResponse.json({ reported: true }, { status: 201 })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to submit report'
-    return NextResponse.json({ error: message }, { status: 409 })
+    return errorResponse(err, 'reviews')
   }
 }

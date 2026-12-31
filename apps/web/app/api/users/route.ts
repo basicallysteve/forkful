@@ -6,6 +6,7 @@ import { taskRunner } from '@/lib/TaskRunner'
 import { sendUserAccountCreationEmail } from '@/lib/email'
 import { isPasswordStrong, PASSWORD_RULE_ERROR } from '@forkful/core/utils/password'
 import { captureError } from '@/lib/logger'
+import { errorResponse } from '@/lib/http/errors'
 import { isInviteOnly } from '@/lib/inviteOnly'
 import { isValidWaitlistEmail, normalizeEmail } from '@/lib/waitlist'
 import { respondJoinWaitlist } from '@/lib/waitlistResponse'
@@ -43,8 +44,7 @@ async function openSignUp(body: SignUpBody, email: string) {
     sendUserAccountCreationEmail(username).catch((error) => captureError(error, { area: 'auth' }))
     return NextResponse.json(user, { status: 201 })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Registration failed'
-    return NextResponse.json({ error: message }, { status: 400 })
+    return errorResponse(error, 'auth', { fallbackMessage: 'Registration failed' })
   }
 }
 
@@ -99,7 +99,6 @@ export async function POST(request: Request) {
     after(() => recordAdminEvent('invite-accepted', Number(result.user.id)).catch((error) => captureError(error, { area: 'admin-signals' })))
     return NextResponse.json(result.user, { status: 201 })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Registration failed'
-    return NextResponse.json({ error: message }, { status: 400 })
+    return errorResponse(error, 'auth', { fallbackMessage: 'Registration failed' })
   }
 }
