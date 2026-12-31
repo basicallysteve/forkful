@@ -72,3 +72,34 @@ describe('searchProductGroups pool query (#822)', () => {
     expect(q.params).toEqual([2])
   })
 })
+
+describe('searchProductGroups starts-with pass (#823)', () => {
+  it('matches names that start with the term first, through lower(name) LIKE', async () => {
+    await searchProductGroups('milk')
+    const q = render(execute.mock.calls[0][0])
+    const sql = q.sql.toLowerCase()
+    expect(sql).toContain('lower(')
+    expect(sql).toMatch(/like \$\d+ escape/)
+    expect(q.params).toContain('milk%')
+    // starts-with rows come before contains-only rows in the pool order
+    expect(sql).toMatch(/order by[^)]*rank[^)]*"?name"?[^)]*"?id"?/)
+  })
+
+  it('lower-cases the term for the starts-with pattern', async () => {
+    await searchProductGroups('MiLk')
+    expect(render(execute.mock.calls[0][0]).params).toContain('milk%')
+  })
+
+  it('escapes % _ and \\ so they match literally in the starts-with and contains patterns', async () => {
+    await searchProductGroups('50%_a\\b')
+    const params = render(execute.mock.calls[0][0]).params
+    expect(params).toContain('50\\%\\_a\\\\b%')
+    expect(params).toContain('%50\\%\\_a\\\\b%')
+  })
+
+  it('fills the pool from the contains match without repeating starts-with rows', async () => {
+    await searchProductGroups('milk')
+    const sql = render(execute.mock.calls[0][0]).sql.toLowerCase()
+    expect(sql).toContain('not (lower(')
+  })
+})
