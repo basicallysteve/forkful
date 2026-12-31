@@ -17,13 +17,8 @@ appId: host.exp.Exponent
 - inputText: ${MAESTRO_USERNAME}
 - tapOn: Password
 - inputText: ${MAESTRO_PASSWORD}
-- hideKeyboard
-# The layout shifts when the keyboard goes; tapping early can land on the Password field.
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible: Sign in
-    timeout: 5000
-- tapOn: Sign in
+# Enter submits via the Password field's onSubmitEditing; tapping Sign in misses once the keyboard shifts the layout.
+- pressKey: Enter
 - extendedWaitUntil:
     visible: Not Now
     timeout: 8000

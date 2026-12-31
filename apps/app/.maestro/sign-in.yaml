@@ -21,13 +21,8 @@ appId: host.exp.Exponent
 - tapOn: Password
 - inputText: ${MAESTRO_PASSWORD}
 - takeScreenshot: password-masked
-- hideKeyboard
-# The layout shifts when the keyboard goes; tapping early can land on the Password field.
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible: Sign in
-    timeout: 5000
-- tapOn: Sign in
+# Enter submits via the Password field's onSubmitEditing; tapping Sign in misses once the keyboard shifts the layout.
+- pressKey: Enter
 # iOS offers to save the password in a system sheet that covers the tab bar. It may or may not show.
 - extendedWaitUntil:
     visible: Not Now
