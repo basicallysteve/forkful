@@ -59,7 +59,7 @@ bun link:product-foods       # AI-link unlinked products to parent foods in .env
 bun link:product-foods:prod  # Deliberately link in production (.env.production); the script refuses the prod URL otherwise
 ```
 
-CI uses Bun (`bun install --frozen-lockfile` at the root, then lint, `tsc` and `bunx vitest run --changed` inside `apps/web` and again inside `packages/core`).
+CI uses Bun (`bun install --frozen-lockfile` at the root, then lint, `tsc` and `bunx vitest run --changed` inside `apps/web` and again inside `packages/core`; `--changed` applies to pull requests only, pushes to `main`, the weekly schedule and manual runs run the full suites). A separate job runs lint, `tsc`, Jest (jest-expo, `bunx jest`) and a web export (`expo export`) in `apps/app`.
 
 ## Architecture
 
@@ -75,22 +75,21 @@ Colors come only from `--fork-*` tokens defined in `src/assets/styles/theme.scss
 ### Data flow — three distinct layers
 
 **1. DB schema** — `src/db/schema.ts`  
-Drizzle table definitions. Entities: `foods`, `recipes`, `ingredients`, `pantryItems`, `users`, `login_attempts`. Numeric columns (macros, quantities) are stored as `numeric`/`varchar` in Postgres and must be coerced with `Number(...)` when mapping to TypeScript types.
+Drizzle table definitions; `docs/erd.md` is the full diagram. Numeric columns (macros, quantities) are stored as `numeric`/`varchar` in Postgres and must be coerced with `Number(...)` when mapping to TypeScript types.
 
 **2. Server-side data functions** — `src/lib/{foods,recipes,pantry,users}.ts`  
 Pure async functions that query the DB directly. Used only in Next.js Server Components and API route handlers. Each file exports `get*`, `create*`, `update*`, `delete*` functions.
 
-**3. Client-side API wrappers** — `packages/core/src/lib/api/{foods,recipes,pantry,users}.ts`  
-Thin `fetch` wrappers that call the Next.js API routes (`/api/…`). Used by client components and Zustand stores to mutate data.
+**3. Client-side API wrappers** — `packages/core/src/lib/api/*.ts`  
+Thin `fetch` wrappers that call the Next.js API routes (`/api/…`). Shared by the web app and the Expo app through `apiRequest` (`client.ts`: base URL, Access Token, 30 s timeout); failures throw the typed errors in `errors.ts`.
 
 ### Next.js App Router conventions
 - `app/` contains only page files and API routes; they import views from `src/views/`.
-- Server pages fetch initial data (e.g., `getRecipes()`) and pass it as props to client view components.
-- Client views receive `initialRecipes` / `initialFoods`, hydrate the Zustand store in a `useEffect`, then operate entirely on the store thereafter.
-- `app/layout.tsx` is `force-dynamic`; it fetches recipes server-side and passes them to `ClientLayout` to build the nav menu.
+- List pages (Recipes, Foods, Pantry): the client view fetches its list on mount and fills the Zustand store (ADR-0012); the server page passes only small extras (for example the User's Meal Slots). Some other pages read server data and pass it as props.
+- `app/layout.tsx` is `force-dynamic`; it reads the session and the invite-only flag and passes them to `ClientLayout` for the nav. It fetches no recipes.
 
 ### Zustand stores — `packages/core/src/stores/`
-- `useRecipeStore`, `useFoodStore`, `usePantryStore`, `useSettingsStore`
+- `useRecipeStore`, `useFoodStore`, `usePantryStore`, `useFoodLogStore`, `useShoppingListStore`
 - Stores are the single source of truth for client-side state after initial hydration.
 - Each store exports a `reset*Store()` helper used in tests.
 
@@ -103,10 +102,10 @@ Uses `postgres` (postgres.js) with `{ prepare: false }` via a Supabase Transacti
 `drizzle.config.ts` (logic in `src/db/resolveDrizzleEnv.ts`) does not trust `.env`, which drizzle-kit loads itself and which points at production. Instead it explicitly loads `.env.local` and uses only its values. It throws if `.env.local` is missing, or if its URL equals the one in `.env.production`. To target production on purpose, run with `DRIZZLE_ENV=production`, which loads `.env.production` instead. On Vercel (`VERCEL` set) no env files are read; the platform's env vars are used. Production migrations are applied by `scripts/migrate.ts` in `vercel-build` (production only; ADR-0033), not by drizzle-kit. Setting `VERCEL` locally bypasses the file-based guard, so never do that. `DRIZZLE_ENV=ci` is an explicit opt-in used only by the CI schema-push step: it takes the URL from process.env (`DATABASE_URL`, then `POSTGRES_URL`, matching `src/db/index.ts`), reads no `.env.local`, and still refuses the URL in `.env.production` if that file exists.
 
 ### Soft-delete pattern
-Most entities (recipes, pantry items, users) are never hard-deleted. Set `dateDeleted = new Date()` and filter with `isNull(table.dateDeleted)` in queries. `deleteFood` is currently a hard delete (exception).
+Most entities (recipes, pantry items, users, foods, products) are never hard-deleted. Set `dateDeleted = new Date()` and filter with `isNull(table.dateDeleted)` in queries. Food and product deletes are admin-only (ADR-0034).
 
 ### Slug convention
-URLs use slugs derived from names (`toSlug()` in `packages/core/src/utils/slug.ts`). Slugs are auto-generated on create/update whenever `name` changes. API routes accept slugs as path params (e.g., `/api/recipes/[slug]`).
+URLs use slugs derived from names (`toSlug()` in `packages/core/src/utils/slug.ts`). Slugs are auto-generated on create/update whenever `name` changes. Food and product API routes accept slugs as path params (e.g., `/api/foods/[slug]`); recipes use their Recipe Short ID (`/api/recipes/[id]`, ADR-0011).
 
 ### Unit conversion
 `packages/core/src/utils/unitConversion.ts` handles mass (g/kg/oz/lb/mg) and volume (ml/l/cup/Tbs/tsp/fl-oz) conversions. Custom units (slice, piece, etc.) are not convertible. `calculateCalories()` returns `null` when cross-category conversion is attempted.
