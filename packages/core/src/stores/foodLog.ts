@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { DailyLog, FoodLogEntry, Macros } from '../types/FoodLogEntry'
+import type { DailyLog, FoodLogEntry } from '../types/FoodLogEntry'
 // Re-exported so existing consumers (the Log view, tests) keep importing `sumMacros` from the store,
 // while the one canonical implementation lives in a db-free util shared with the server data layer.
 import { sumMacros } from '../utils/macros'
@@ -17,10 +17,9 @@ type FoodLogStore = {
   updateEntry: (entry: FoodLogEntry) => void
   // Puts a removed entry back in its original (oldest-first) position; a no-op if it is already there.
   restoreEntry: (entry: FoodLogEntry) => void
-  getTotal: () => Macros
 }
 
-export const useFoodLogStore = create<FoodLogStore>((set, get) => ({
+export const useFoodLogStore = create<FoodLogStore>((set) => ({
   logDate: null,
   entries: [],
   setDailyLog: (log: DailyLog) => set({ logDate: log.logDate, entries: log.entries }),
@@ -35,7 +34,6 @@ export const useFoodLogStore = create<FoodLogStore>((set, get) => ({
       )
       return { entries }
     }),
-  getTotal: () => sumMacros(get().entries),
 }))
 
 // Reset helper used by tests to isolate store state between cases.

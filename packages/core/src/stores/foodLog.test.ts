@@ -39,7 +39,7 @@ describe('useFoodLogStore', () => {
     const store = useFoodLogStore.getState()
     store.addEntry(makeEntry(1, { calories: 200, protein: 20, carbs: 10, fat: 5, fiber: 2 }))
     store.addEntry(makeEntry(2, { calories: 150, protein: 5, carbs: 30, fat: 3, fiber: 4 }))
-    const total = useFoodLogStore.getState().getTotal()
+    const total = sumMacros(useFoodLogStore.getState().entries)
     expect(total).toEqual({ calories: 350, protein: 25, carbs: 40, fat: 8, fiber: 6 })
   })
 })
@@ -75,7 +75,7 @@ describe('useFoodLogStore delete and restore', () => {
     seed()
     useFoodLogStore.getState().removeEntry(2)
     expect(useFoodLogStore.getState().entries.map((e) => e.id)).toEqual([1, 3])
-    expect(useFoodLogStore.getState().getTotal().calories).toBe(150)
+    expect(sumMacros(useFoodLogStore.getState().entries).calories).toBe(150)
   })
 
   it('removeEntry ignores an unknown id', () => {
@@ -89,7 +89,7 @@ describe('useFoodLogStore delete and restore', () => {
     useFoodLogStore.getState().removeEntry(2)
     useFoodLogStore.getState().restoreEntry(e2)
     expect(useFoodLogStore.getState().entries.map((e) => e.id)).toEqual([1, 2, 3])
-    expect(useFoodLogStore.getState().getTotal().calories).toBe(400)
+    expect(sumMacros(useFoodLogStore.getState().entries).calories).toBe(400)
   })
 
   it('restoreEntry does not duplicate an entry that is already present', () => {
@@ -109,7 +109,7 @@ describe('useFoodLogStore updateEntry', () => {
     const after = useFoodLogStore.getState().entries
     expect(after.map((e) => e.id)).toEqual([1, 2])
     expect(after[0].mealSlot).toBe('Lunch')
-    expect(useFoodLogStore.getState().getTotal().calories).toBe(650)
+    expect(sumMacros(useFoodLogStore.getState().entries).calories).toBe(650)
   })
 
   it('ignores an entry that is not in the list', () => {
