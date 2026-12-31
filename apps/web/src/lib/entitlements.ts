@@ -16,9 +16,8 @@ export type RecipeViewer = {
  * Whether the viewer holds Unlimited Recipe Access — i.e. may view Recipes
  * without being subject to the Recipe View Limit.
  *
- * Phase 1: every logged-in User is unlimited; Anonymous Visitors are metered.
- * Phase 2 (paid tier): this becomes `viewer.tier === 'paid'` — the only change
- * needed to fold free Users under the limit.
+ * Every signed-in User is unlimited; only Anonymous Visitors are metered
+ * (ADR-0020, as amended in #526: free Users are not put under the limit).
  */
 export function hasUnlimitedRecipeAccess(viewer: RecipeViewer): boolean {
   return viewer.isAuthenticated

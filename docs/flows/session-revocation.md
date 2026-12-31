@@ -24,6 +24,25 @@ flowchart TD
     Claim -->|"No (older, or a legacy cookie with no claim)"| R401
 ```
 
+## The API gate in front of the check
+
+`proxy.ts` runs `checkApiGate` on every `/api/*` request before the route does. It only handles the password-reset flag (ADR-0043); the 401s above still come from the route's own `getSessionUser`. It never throws: if its lookup fails it lets the request through, and the route applies the same flag. The reset-exempt page paths (`/reset-password`, `/forgot-password`, `/login`, `/logout`) are handled by the page branch of the proxy, not this gate. The same diagram is in [Access Token flow](access-tokens.md); keep the two in step.
+
+```mermaid
+flowchart TD
+    Req(["Request to /api/*"]) --> Ex{"Path under /api/auth?"}
+    Ex -->|"Yes"| Pass(["Passes to the route"])
+    Ex -->|"No"| Who{"Bearer header, else a session cookie?"}
+    Who -->|"Neither"| Pass
+    Who -->|"Yes"| Id["User id from the verified token or cookie (no database for a bearer)"]
+    Id --> Gate["getAccountGate(userId)"]
+    Gate --> Flag{"password_reset_required set?"}
+    Flag -->|"Yes"| R403["403 password_reset_required"]
+    Flag -->|"No"| Pass
+    Gate -.->|"Lookup fails: fail open"| Pass
+    Pass --> Route["Route calls getSessionUser: revoked, cut-off, deactivated or invalid sessions get 401"]
+```
+
 ## Change or reset a password
 
 ```mermaid
