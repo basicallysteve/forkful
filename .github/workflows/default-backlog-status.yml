@@ -1,0 +1,49 @@
+name: Default Backlog status
+
+# #938: when an issue is opened or reopened, add it to Project 3 (if absent) and set Status=Backlog
+# when its Status is empty. Never overwrites a Status, never sets Sprint or Size. Idempotent.
+# Needs repo secret PROJECT_AUTOMATION_TOKEN (a token with the `project` scope; the default
+# GITHUB_TOKEN cannot edit a user Project), the same secret unblock-to-ready.yml uses.
+# Manual runs: give an issue_number, or tick backfill to list (dry run) or set to Backlog every
+# Project 3 item with an empty Status. dry_run defaults to true and writes nothing.
+on:
+  issues:
+    types: [opened, reopened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Issue to default to Backlog (leave empty when backfilling)
+        required: false
+      backfill:
+        description: Handle every Project 3 item with an empty Status instead of one issue
+        type: boolean
+        default: false
+      dry_run:
+        description: Print what would change, write nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: default-backlog-status
+  cancel-in-progress: false
+
+jobs:
+  default-backlog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+      - name: Set empty Status to Backlog
+        env:
+          PROJECT_AUTOMATION_TOKEN: ${{ secrets.PROJECT_AUTOMATION_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+          BACKFILL: ${{ github.event_name == 'workflow_dispatch' && inputs.backfill || 'false' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: bun apps/web/scripts/defaultBacklog.ts
