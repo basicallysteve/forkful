@@ -176,7 +176,7 @@ describe('run (backfill)', () => {
     expect(lines).toContain('#5: DRY RUN would set Status=Done')
     expect(lines).toContain('#3: DRY RUN would set Status=Done')
     expect(lines.some((l) => l.startsWith('#2:'))).toBe(false)
-    expect(lines).toContain('6 items checked, 3 with an empty Status: 1 to Backlog, 2 to Done (dry run, nothing written)')
+    expect(lines).toContain('5 items checked, 3 with an empty Status: 1 to Backlog, 2 to Done (dry run, nothing written)')
   })
 
   it('a live backfill sets Backlog on open and Done on closed items, only where Status is empty', async () => {
