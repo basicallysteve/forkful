@@ -31,11 +31,11 @@ type Options = {
 export function useUsedUpToast({ onRestored, onEntryUndone, toast: pageToast }: Options = {}): { usedUpToast: ReactNode; showUsedUp: (items: ClearedPantryItem[]) => void } {
   const ownToast = useRef<Toast>(null)
   const toast = pageToast ?? ownToast
-  // Ids whose restore has been sent, so a second click on Undo can't send another.
-  const restoring = useRef(new Set<number>())
 
   const showUsedUp = useCallback((items: ClearedPantryItem[]) => {
     for (const cleared of items) {
+      // Per toast, so a double click sends one request but the same item used up again gets a working Undo.
+      let restoring = false
       const message: ToastMessage = {
         life: UNDO_WINDOW_MS,
         closable: false,
@@ -47,8 +47,8 @@ export function useUsedUpToast({ onRestored, onEntryUndone, toast: pageToast }: 
               type="button"
               className="undo-toast-button"
               onClick={async () => {
-                if (restoring.current.has(cleared.id)) return
-                restoring.current.add(cleared.id)
+                if (restoring) return
+                restoring = true
                 toast.current?.remove(message)
                 try {
                   if (cleared.logEntryId != null) {
@@ -70,7 +70,7 @@ export function useUsedUpToast({ onRestored, onEntryUndone, toast: pageToast }: 
                 } catch (err) {
                   // 404: already restored (or not removed), which is the outcome Undo wanted.
                   if ((err as { status?: number }).status === 404) return
-                  restoring.current.delete(cleared.id)
+                  restoring = false
                   toast.current?.show({ severity: 'error', summary: `Could not restore ${cleared.name}`, detail: 'Please try again.', life: 4000 })
                 }
               }}
