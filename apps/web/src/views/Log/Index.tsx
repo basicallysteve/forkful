@@ -364,14 +364,14 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
               ))}
             </div>
           )
-          return loading ? <div className="daily-log-total-pending" aria-hidden="true">{totals}</div> : totals
+          return loading ? <div className="daily-log-total-pending" aria-hidden="true" inert>{totals}</div> : totals
         })()}
 
         {loading ? (
           // A div, not the p the other states use: the Skeleton is a div and can't sit inside a p.
           <div className="daily-log-empty daily-log-empty--loading" role="status">
             <span className="visually-hidden">{`Loading ${isToday ? 'today’s' : 'this day’s'} log…`}</span>
-            <Skeleton width="60%" height="1.5rem" className="daily-log-empty-skeleton" />
+            <div className="daily-log-empty-skeleton"><Skeleton height="100%" /></div>
           </div>
         ) : !showEntries ? (
           <p className="daily-log-empty">

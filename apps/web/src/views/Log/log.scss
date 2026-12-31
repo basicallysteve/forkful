@@ -73,9 +73,20 @@
     background-color: var(--fork-border);
   }
 
-  // The loading line's skeleton, centred; the line keeps the sentence's height.
-  .daily-log-empty--loading .daily-log-empty-skeleton {
-    margin: 0 auto;
+  // The loading line's skeleton, centred. The line takes the loaded sentence's box (a p: one line of
+  // 1.5rem, two on a phone, and a 16px bottom margin) so the meals below don't move when it resolves.
+  .daily-log-empty--loading {
+    margin-bottom: 16px;
+
+    .daily-log-empty-skeleton {
+      width: 60%;
+      height: 1.5rem;
+      margin: 0 auto;
+
+      @media (max-width: 500px) {
+        height: 3rem;
+      }
+    }
   }
 
   .visually-hidden {
