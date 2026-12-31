@@ -73,3 +73,12 @@ Replaces "Decision 3: Pantry deduction is fire-and-forget" and "Deducted amount 
 - Editing an entry never re-trues stock on its own; only the explicit "update pantry" edit does. Meal Preparation Deduction still never reverses.
 
 **Alternative considered:** keep deletes ledger-only (the old decision), rejected because the User then had to fix every mis-logged or removed entry in the pantry by hand.
+
+## Amendment (2026-12, #902): entries logged offline
+
+The App can log offline and send later (ADR-0048).
+
+- Macros are computed and frozen when the server receives the entry, so they may differ slightly from the preview the User saw.
+- `logDate` is the day the User logged it, not the day it arrives.
+- Each create may carry a `client_key`, unique per User. A repeat returns the first entry and deducts nothing.
+- If the Pantry Item is gone when the entry arrives and the request allows it, the entry is saved, no stock changes, and the User is told.

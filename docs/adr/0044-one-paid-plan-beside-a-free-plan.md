@@ -1,7 +1,7 @@
 # ADR 0044: One Paid Plan beside a Free Plan; extras become View-Only, never deleted
 
 ## Status
-Proposed (2026-12-29, #526). Amends ADR-0020, ADR-0026 and ADR-0041.
+Accepted (2026-12-31, #526). Amends ADR-0020, ADR-0026 and ADR-0041.
 
 ## Context
 Forkful has been free. The Terms promise Free Users "a defined set of core features at no charge" and advance notice before anything becomes paid-only. The issue named AI import as a possible paid feature, but no user-facing feature calls AI today, so cost does not decide the line.

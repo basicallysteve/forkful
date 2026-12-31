@@ -1,7 +1,7 @@
 # ADR 0045: Our own records decide who has the Paid Plan; Stripe and RevenueCat report purchases
 
 ## Status
-Proposed (2026-12-29, #526). Respects ADR-0031, ADR-0032, ADR-0033, ADR-0039 and ADR-0040.
+Accepted (2026-12-31, #526). Respects ADR-0031, ADR-0032, ADR-0033, ADR-0039 and ADR-0040.
 
 ## Context
 Apple lets an app unlock a plan bought elsewhere only if it is also sold in the app (guideline 3.1.3(b)), so both must exist before anyone is charged. Other third-party keys have been shared between dev and production.
@@ -27,3 +27,12 @@ Apple lets an app unlock a plan bought elsewhere only if it is also sold in the 
 - A late webhook delays access briefly, so the return page must say so.
 - `docs/erd.md` and a new `docs/flows/billing.md` are required.
 - RevenueCat becomes a processor named in the privacy policy.
+
+## Amendment (2026-12, #902): late events and the App's copy of the answer
+
+- `subscriptions` also stores `will_renew`, `last_event_at`, `environment` (sandbox or production) and `revoked_at`.
+- A Subscription set to renew whose period ended with no event keeps the Paid Plan for the 16-day Payment Grace Period, and this is logged. A cancelled one ends at period end. A full refund (`revoked_at`) ends it at once.
+- An event older than `last_event_at` is recorded and changes nothing.
+- The App keeps the last plan answer the server gave. Errors and being offline never change it, and the device clock never decides it. With no saved answer the App shows everything; the server still checks every write.
+
+**Consequence:** someone whose renewal is never reported can keep the Paid Plan for up to 16 extra days.

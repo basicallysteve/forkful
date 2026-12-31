@@ -127,7 +127,7 @@ The Paid Plan given free by the Admin, until a date or with no end.
 _Avoid_: comp (in user-facing text), gift
 
 ## Payment Grace Period
-The 16 days after a failed renewal payment during which the User keeps the Paid Plan while payment is retried. If it isn't fixed, the User moves to the Free Plan.
+The 16 days after a failed renewal payment during which the User keeps the Paid Plan while payment is retried. If it isn't fixed, the User moves to the Free Plan. It also covers a Subscription set to renew when no renewal event has arrived.
 
 ## Main Pantry, Main Shopping List
 The one private Pantry and one private Shopping List that a User on the Free Plan can use fully. The User picks them when moving to the Free Plan; until then, their last-used ones apply. The choice holds until they get the Paid Plan again or delete the one chosen.
@@ -465,12 +465,24 @@ A Food Log Entry is expressed as an **amount + unit** (unit constrained to the r
 
 If the chosen unit is an Uncalibrated Custom Unit, macros would compute to zero — a silent hole in a calorie tracker. Rather than tolerate that, the log flow offers to **open the referent Food/Product inline and supply the missing calibration** (a weight or volume per unit for that custom unit, or serving size/unit + per-serving macros — by weight, volume, or "serving"), reusing the inline-nutrition-entry instinct of the Barcode Creation Modal; the correction persists on the canonical Food/Product and real macros are then frozen onto the entry. If the User declines to calibrate, the entry is logged anyway with zero macros and given Nutrition Status Incomplete, unless the User enters Estimated Nutrition (a loud signal on the day's total), never silently — logging is never a dead end, but the tracker refuses to be quietly wrong.
 
-When the optional Pantry Item link is present, creating the entry deducts stock **fire-and-forget**, exactly like Meal Preparation Deduction: the deduction happens once at create time (`GREATEST(0, current - amount)`) and is never reversed. Editing or deleting a Food Log Entry changes the ledger only — it does **not** restore or re-true pantry stock; a mis-logged deduction is corrected by editing the Pantry Item directly. The entry keeps only the Pantry Item link, and the Daily Log row reads 'From pantry' next to the logged amount. While taking from the pantry, only units convertible to the Pantry Item's unit are offered, so the logged amount converts to the deducted amount. Frozen and expired Pantry Items can be logged from (expired ones show a warning), and logging never unfreezes. A Prepared Meal serving is the Recipe's total nutrition divided by the servings the User said they made. This keeps the app's stock model strictly one-directional (no stock-restoring path exists anywhere).
+When the optional Pantry Item link is present, creating the entry deducts stock **fire-and-forget**, exactly like Meal Preparation Deduction: the deduction happens once at create time (`GREATEST(0, current - amount)`) and is not repeated. Deleting the entry gives back what it took, and Undo takes it again. Editing changes stock only when the User chooses to update the pantry. The entry keeps only the Pantry Item link, and the Daily Log row reads 'From pantry' next to the logged amount. While taking from the pantry, only units convertible to the Pantry Item's unit are offered, so the logged amount converts to the deducted amount. Frozen and expired Pantry Items can be logged from (expired ones show a warning), and logging never unfreezes. A Prepared Meal serving is the Recipe's total nutrition divided by the servings the User said they made.
 
 A Food Log Entry is **soft-deleted** (`dateDeleted`), consistent with the content-entity convention (Recipe, Pantry Item, Review) rather than the hard-delete used for Remove Item. Amount, unit, Meal Slot, and Log Date are editable in place; changing the referent is a delete + re-add, not an in-place swap. Editing an entry **never silently adopts the referent's current nutrition**. Changing only the amount scales the entry's own frozen macros (2 slices at 160 kcal, edited to 3, becomes 240 kcal). If the referent's nutrition has changed since the entry was logged, the editor says so, and a **Use current nutrition** action first shows a GitHub-style diff (old values in red, new in green, for each macro and for the amount or unit where relevant). It recomputes only after the User confirms from that diff. Changing the unit requires current nutrition, so it goes through the same diff. Editing a Food's Serving Definition never changes any logged entry. If the referent Food/Product/Recipe was since soft-deleted, amount/unit can no longer recompute and become non-editable (Meal Slot, Log Date, and delete still work); the entry survives on its snapshot, the same orphan behaviour as a Prepared Meal outliving its recipe.
 
 **Boundary with Meal Preparation Deduction** (no double-counting): *preparing* a recipe deducts its raw ingredient Pantry Items and produces a Prepared Meal measured in servings; *logging* consumption deducts the thing actually eaten — a Food/Product Pantry Item's stock, or a Prepared Meal's servings — never the raw ingredients a second time. Eating a raw Food (e.g. a banana) deducts that Food's Pantry Item directly.
 _Avoid_: consumption, intake record, diary entry, meal log
+
+## Waiting Entry
+A Food Log Entry made in the App that the server hasn't received yet. It shows in its Meal Slot as "Waiting to send" and counts in the day's totals. It can be changed until the App starts sending it.
+_Avoid_: draft, pending entry, offline entry
+
+## Needs Attention
+The state of a Waiting Entry the server refused, or that failed too many times. It stays in its day with Edit and Discard and doesn't count in the day's totals. When the reason is the plan it reads "Needs the Paid Plan" and is sent once the User has the plan.
+_Avoid_: failed entry, sync error
+
+## Saved Copy
+The last good version of a User's data kept on their phone so the App can show it without a connection. It belongs to one User and is replaced by the next server response.
+_Avoid_: cache (in user-facing text), offline mode, backup
 
 ## Estimated Nutrition
 Macros a User types for one Food Log Entry because they could not be fully computed (a Recipe that is not Nutrition Complete, or an Uncalibrated Custom Unit the User chose not to calibrate). Calories are required; other macros are optional and count as 0 when blank. Prefilled with whatever could be computed. Frozen onto that entry only; never written back to the Recipe, Food or Product.
