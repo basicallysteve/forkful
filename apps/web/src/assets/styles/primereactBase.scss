@@ -6,6 +6,27 @@
 // Kept in the `primereact` layer, as PrimeReact does, so every unlayered rule still wins.
 // Re-check these when upgrading primereact.
 @layer primereact {
+  .p-skeleton {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .p-skeleton::after {
+    content: '';
+    animation: p-skeleton-animation 1.2s infinite;
+    height: 100%;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+    transform: translateX(-100%);
+    z-index: 1;
+  }
+
+  .p-skeleton-none::after {
+    animation: none;
+  }
+
   .p-hidden-accessible {
     border: 0;
     clip: rect(0 0 0 0);
@@ -100,5 +121,22 @@
     align-items: center;
     justify-content: center;
     text-decoration: none;
+  }
+}
+
+@keyframes p-skeleton-animation {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+// No shimmer for people who ask for less motion; the grey block still shows.
+@media (prefers-reduced-motion: reduce) {
+  .p-skeleton::after {
+    animation: none;
   }
 }

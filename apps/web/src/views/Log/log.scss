@@ -53,10 +53,38 @@
     margin-bottom: 24px;
   }
 
-  // Holds the totals' space, unseen, while the day's log loads (#846). visibility keeps it out of the
-  // accessibility tree and the tab order.
-  .daily-log-total-pending {
-    visibility: hidden;
+  // Holds the totals' space, under a skeleton, while the day's log loads (#846). The cards keep their
+  // real size (their text is visibility:hidden), so nothing below moves when they appear. aria-hidden
+  // on the wrapper keeps it out of the accessibility tree; the status line below carries the cue.
+  .daily-log-total-pending .macro-stat--pending {
+    > :not(.macro-stat-skeleton) {
+      visibility: hidden;
+    }
+
+    .macro-stat-skeleton {
+      position: absolute;
+      inset: 14px 16px; // a bar inside the card, so it reads as a skeleton and not an empty card
+    }
+  }
+
+  // The theme's skeleton tint is white-on-dark and vanishes on the light theme, so tint it with a token.
+  .daily-log-total-pending .p-skeleton,
+  .daily-log-empty--loading .p-skeleton {
+    background-color: var(--fork-border);
+  }
+
+  // The loading line's skeleton, centred; the line keeps the sentence's height.
+  .daily-log-empty--loading .daily-log-empty-skeleton {
+    margin: 0 auto;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
   // The mobile swipeable variant of the totals (PrimeReact Carousel).
