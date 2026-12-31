@@ -74,7 +74,8 @@ export async function getProductById(id: number): Promise<Product | null> {
 }
 
 export async function getProductByBarcode(barcode: string): Promise<Product | null> {
-  const [row] = await db.select().from(products).where(and(eq(products.barcode, barcode), isNull(products.dateDeleted)))
+  const [row] = await dbSpan('products.barcode', () =>
+    db.select().from(products).where(and(eq(products.barcode, barcode), isNull(products.dateDeleted))))
   return row ? mapProduct(row) : null
 }
 
