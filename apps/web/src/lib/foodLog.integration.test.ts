@@ -256,7 +256,7 @@ describe('deleting and restoring a log entry (integration)', () => {
 
       const entry = await createFoodLogEntry({ userId: user.id, foodId: food.id, amount: 50, unit: 'g', logDate: '2026-12-03', pantryItemId: item.id, mealSlot: 'Breakfast' })
 
-      expect(entry.clearedPantryItems).toEqual([{ id: item.id, name: 'ITestLog Chicken' }])
+      expect(entry.clearedPantryItems).toEqual([{ id: item.id, name: 'ITestLog Chicken', logEntryId: entry.id }])
       const row = (await pool.query(`SELECT current_size_amount, date_deleted FROM pantry_items WHERE id = $1`, [item.id])).rows[0]
       expect(row.date_deleted).not.toBeNull()
       expect(Number(row.current_size_amount)).toBe(0)

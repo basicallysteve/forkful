@@ -186,7 +186,7 @@ describe('POST /api/log with a Prepared Meal (integration)', () => {
     expect(res.status).toBe(201)
     const body = await res.json()
     expect(body.calories).toBe(3000)
-    expect(body.clearedPantryItems).toEqual([{ id: meal.id, name: 'ITestLogPM Stew Recipe' }])
+    expect(body.clearedPantryItems).toEqual([{ id: meal.id, name: 'ITestLogPM Stew Recipe', logEntryId: body.id }])
     expect(await currentAmount(meal.id)).toBe(0)
   })
 
