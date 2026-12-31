@@ -25,6 +25,13 @@ describe('Log loading skeletons (#846)', () => {
     expect(pending?.querySelectorAll('.p-skeleton').length).toBeGreaterThan(0)
   })
 
+  it('keeps nothing focusable inside the loading totals', () => {
+    const doc = parse(renderToString(<Log mealSlots={['Breakfast']} />))
+    const pending = doc.querySelector('.daily-log-total-pending')
+    // Inert content can't be focused or clicked, so keyboard users never land on a control that does nothing.
+    expect(pending?.hasAttribute('inert')).toBe(true)
+  })
+
   it('replaces the loading sentence with a meals skeleton and a screen-reader status', () => {
     const doc = parse(renderToString(<Log mealSlots={['Breakfast']} />))
     const loading = doc.querySelector('.daily-log-empty--loading')
