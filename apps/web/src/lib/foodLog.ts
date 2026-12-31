@@ -135,6 +135,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
 
   let clearedPantryItems: ClearedPantryItem[] = []
   let levelChanges: FillLevelChange[] = []
+  let exactItem = false
   const row = await db.transaction(async (tx) => {
     let deducted: number | null = null
     if (data.pantryItemId != null) {
@@ -160,6 +161,7 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
         : null
       if (converted === null) throw new DomainError('invalid', "That unit cannot be converted to the pantry item's unit", { message: 'Unit not convertible to pantry item' })
       const before = await readFillLevelItems(tx, data.userId, [item.id])
+      exactItem = item.fillLevel == null
       const stated = statedRemaining(data.pantryRemainingAmount, Number(item.currentSizeAmount), converted, item.fillLevel)
       // Atomic floor at 0 when the user said they used it all up; a stated remaining amount sets the stock and
       // the entry keeps the real difference (ADR-0025 amendment, #565).
@@ -201,7 +203,13 @@ export async function createFoodLogEntry(data: CreateFoodLogEntryData): Promise<
     return inserted
   })
 
-  return { ...mapEntry(row, food, product), clearedPantryItems, levelChanges }
+  return { ...mapEntry(row, food, product), clearedPantryItems: exactItem ? withLogEntry(clearedPantryItems, row.id) : clearedPantryItems, levelChanges }
+}
+
+// Names the entry that used the items up, so the client's Undo can delete it (#844). Only Exact items: deleting an
+// entry gives back stock to those alone (exactPantryItemOf), so a Fill Level item keeps the removal-only Undo.
+function withLogEntry(cleared: ClearedPantryItem[], logEntryId: number): ClearedPantryItem[] {
+  return cleared.map((c) => ({ ...c, logEntryId }))
 }
 
 export type CreatePreparedMealLogEntryData = {
@@ -281,7 +289,7 @@ export async function createPreparedMealLogEntry(data: CreatePreparedMealLogEntr
     return inserted
   })
   // A Prepared Meal never has a Fill Level (ADR-0038), so there is nothing to change.
-  return { ...mapEntry(row, null), clearedPantryItems, levelChanges: [] }
+  return { ...mapEntry(row, null), clearedPantryItems: withLogEntry(clearedPantryItems, row.id), levelChanges: [] }
 }
 
 /**

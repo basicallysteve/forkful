@@ -170,7 +170,7 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
 
   const [actionError, setActionError] = useState<string | null>(null)
   const toast = useRef<Toast>(null)
-  const { showUsedUp } = useUsedUpToast({ toast })
+  const { showUsedUp } = useUsedUpToast({ toast, onEntryUndone: (entryId) => removeEntry(entryId) })
   const { levelCheckDialog, showLevelCheck } = useLevelCheck()
   const toastTimers = useRef(new Set<ReturnType<typeof setTimeout>>())
   const toastMessages = useRef(new Map<number, ToastMessage>())

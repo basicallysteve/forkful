@@ -5,7 +5,9 @@ export type FillLevel = 'full' | 'partially_used' | 'almost_empty'
 
 // A Pantry Item the server removed because its size reached 0 (#555). Every write that can use an item
 // up returns a list of these as `clearedPantryItems`, so the client can offer Undo.
-export type ClearedPantryItem = { id: number; name: string }
+// logEntryId is the Food Log Entry that used it up, when a log did (#844): Undo deletes that entry so the item
+// comes back exactly as before. Absent for a use-up by an edit or an Empty (nothing to delete) and for Fill Level items.
+export type ClearedPantryItem = { id: number; name: string; logEntryId?: number }
 
 // A Fill Level item whose level a use changed (#608). `from` lets the client restore it ("No, keep it").
 // needsCheck is false when the level dropped on its own (Full), true when it is a suggestion to confirm.
