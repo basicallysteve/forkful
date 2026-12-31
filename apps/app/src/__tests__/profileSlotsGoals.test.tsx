@@ -215,6 +215,28 @@ describe('meal slots card, failure and edge cases', () => {
       expect(names()).toEqual(['Breakfast', 'Lunch', 'Dinner']);
     });
 
+    it('snaps back and saves nothing when the drag is cancelled', async () => {
+      await render(<ProfileScreen />);
+      const handle = await screen.findByTestId('meal-slot-handle-Breakfast', { includeHiddenElements: true });
+      await fireEvent(handle, 'responderGrant', { nativeEvent: { pageY: 200 } });
+      await fireEvent(handle, 'responderMove', { nativeEvent: { pageY: 200 + 2 * ROW } });
+      await fireEvent(handle, 'responderTerminate', { nativeEvent: { pageY: 200 + 2 * ROW } });
+      expect(patches('mealSlots')).toEqual([]);
+      expect(names()).toEqual(['Breakfast', 'Lunch', 'Dinner']);
+      expect(screen.getByTestId('meal-slot-row-Breakfast', { includeHiddenElements: true }).props.style).toBeUndefined();
+    });
+
+    it('locks the screen scroll while a handle is held, and unlocks it on release', async () => {
+      await render(<ProfileScreen />);
+      const handle = await screen.findByTestId('meal-slot-handle-Breakfast', { includeHiddenElements: true });
+      const scroll = () => screen.UNSAFE_getByType(require('react-native').ScrollView);
+      expect(scroll().props.scrollEnabled).not.toBe(false);
+      await fireEvent(handle, 'responderGrant', { nativeEvent: { pageY: 200 } });
+      expect(scroll().props.scrollEnabled).toBe(false);
+      await fireEvent(handle, 'responderTerminate', { nativeEvent: { pageY: 200 } });
+      expect(scroll().props.scrollEnabled).not.toBe(false);
+    });
+
     it('does not start a drag while offline', async () => {
       let emit: (s: { isConnected: boolean; isInternetReachable: boolean }) => void = () => {};
       (NetInfo.addEventListener as jest.Mock).mockImplementation((l: typeof emit) => { emit = (st) => act(() => l(st)); return jest.fn(); });
