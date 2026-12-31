@@ -77,7 +77,7 @@ function stubGithub(opts: {
   vi.stubGlobal('fetch', fetchMock)
   return bodies
 }
-const mutations = (bodies: { query: string }[]) => bodies.filter((b) => b.query.includes('mutation'))
+const mutations = <T extends { query: string }>(bodies: T[]) => bodies.filter((b) => b.query.includes('mutation'))
 const base = { token: 'tok', repo: 'o/r' }
 
 describe('run (single issue)', () => {
