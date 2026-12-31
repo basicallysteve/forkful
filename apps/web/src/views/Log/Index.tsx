@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Carousel } from 'primereact/carousel'
+import { Skeleton } from 'primereact/skeleton'
 import { Toast, type ToastMessage } from 'primereact/toast'
 import { useSwipeable } from 'react-swipeable'
 import { useFoodLogStore, sumMacros } from '@forkful/core/stores/foodLog'
@@ -313,7 +314,8 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
   }
 
   const macroCard = (m: MacroField) => (
-    <div className="macro-stat">
+    <div className={`macro-stat${loading ? ' macro-stat--pending' : ''}`}>
+      {loading && <div className="macro-stat-skeleton"><Skeleton height="100%" borderRadius="6px" /></div>}
       <span className="macro-stat-value">{total[m.key]}{m.unit}</span>
       <span className="macro-stat-label">{m.label}</span>
       {m.key === 'calories' && <NutritionStatusIcon hasEstimates={hasEstimates} hasMissing={hasMissing} />}
@@ -339,10 +341,12 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
         </div>
 
         {/* Gated on a resolved fetch (like the entries table below) so the singleton store can't flash
-            a previous day's or previous user's totals before today's Daily Log loads. On mobile the
-            five stat cards become a swipeable carousel instead of a tall stack. */}
-        {!loading && !fetchError && !needsSignIn && (
-          isMobile ? (
+            a previous day's or previous user's totals before today's Daily Log loads. While it loads the
+            same cards are laid out with a skeleton over them, so their height is reserved and the log
+            below doesn't jump down when they appear (#846). On mobile the five stat cards become a swipeable carousel
+            instead of a tall stack. */}
+        {(loading || (!fetchError && !needsSignIn)) && (() => {
+          const totals = isMobile ? (
             <Carousel
               value={MACRO_FIELDS as MacroField[]}
               itemTemplate={macroCard}
@@ -360,13 +364,18 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
               ))}
             </div>
           )
-        )}
+          return loading ? <div className="daily-log-total-pending" aria-hidden="true" inert>{totals}</div> : totals
+        })()}
 
-        {!showEntries ? (
+        {loading ? (
+          // A div, not the p the other states use: the Skeleton is a div and can't sit inside a p.
+          <div className="daily-log-empty daily-log-empty--loading" role="status">
+            <span className="visually-hidden">{`Loading ${isToday ? 'today’s' : 'this day’s'} log…`}</span>
+            <div className="daily-log-empty-skeleton"><Skeleton height="100%" /></div>
+          </div>
+        ) : !showEntries ? (
           <p className="daily-log-empty">
-            {loading ? (
-              `Loading ${isToday ? 'today’s' : 'this day’s'} log…`
-            ) : needsSignIn ? (
+            {needsSignIn ? (
               <><Link href="/login">Sign in</Link> to see and log your food.</>
             ) : (
               `Could not load ${isToday ? 'today’s' : 'this day’s'} log.`
