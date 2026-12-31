@@ -28,4 +28,10 @@ appId: host.exp.Exponent
     when:
       visible: Sign out
     commands:
+      # The reset screen autofocuses New password; its keyboard covers the Sign out link.
+      - hideKeyboard
+      - waitForAnimationToEnd
       - tapOn: Sign out
+      - extendedWaitUntil:
+          visible: Welcome Back
+          timeout: 15000
