@@ -58,9 +58,11 @@ export function useUsedUpToast({ onRestored, onEntryUndone, toast: pageToast }: 
                       // 404: the entry is already deleted elsewhere, which is the state Undo wanted.
                       if ((err as { status?: number }).status !== 404) throw err
                     }
-                    const restored = await apiFetchPantryItem(cleared.id)
-                    if (restored) onRestored?.(restored)
+                    // The entry is gone now: drop it before anything else can fail.
                     onEntryUndone?.(cleared.logEntryId)
+                    // Null when the item is still removed (the entry was already deleted, so nothing gave the stock back).
+                    const restored = (await apiFetchPantryItem(cleared.id)) ?? (await apiRestorePantryItem(cleared.id))
+                    onRestored?.(restored)
                     return
                   }
                   const restored = await apiRestorePantryItem(cleared.id)
