@@ -131,6 +131,28 @@ describe('useUsedUpToast', () => {
       expect(apiDeleteFoodLogEntry).not.toHaveBeenCalled()
     })
 
+    it('falls back to restoring the removal when the delete 404s and the item is still removed', async () => {
+      ;(apiDeleteFoodLogEntry as ReturnType<typeof vi.fn>).mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
+      ;(apiFetchPantryItem as ReturnType<typeof vi.fn>).mockResolvedValue(null)
+      ;(apiRestorePantryItem as ReturnType<typeof vi.fn>).mockResolvedValue({ id: 1 })
+      const onRestored = vi.fn()
+      render(<Host onRestored={onRestored} />)
+      show([{ id: 1, name: 'Test Flour', logEntryId: 42 }])
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+      await waitFor(() => expect(onRestored).toHaveBeenCalledWith(1))
+      expect(apiRestorePantryItem).toHaveBeenCalledWith(1)
+    })
+
+    it('drops the entry as soon as the delete succeeds, even if the item re-fetch then fails', async () => {
+      ;(apiDeleteFoodLogEntry as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+      ;(apiFetchPantryItem as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'))
+      const onEntryUndone = vi.fn()
+      render(<Host onEntryUndone={onEntryUndone} />)
+      show([{ id: 1, name: 'Test Flour', logEntryId: 42 }])
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+      await waitFor(() => expect(onEntryUndone).toHaveBeenCalledWith(42))
+    })
+
     it('a second click on Undo sends no second delete', async () => {
       let resolve!: (v: unknown) => void
       ;(apiDeleteFoodLogEntry as ReturnType<typeof vi.fn>).mockReturnValue(new Promise((r) => { resolve = r }))
