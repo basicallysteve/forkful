@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('@/db', () => ({
-  db: { select: () => { throw new Error('connection refused') } },
+  db: {
+    select: () => { throw new Error('connection refused') },
+    execute: () => Promise.reject(new Error('connection refused')),
+  },
 }))
 
 import { getProducts } from './products'
