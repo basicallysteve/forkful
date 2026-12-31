@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getFoodsByNames } from '@/lib/foods'
 import { getSessionUser } from '@/lib/auth'
+import { errorResponse } from '@/lib/http/errors'
 import type { ParsedIngredient } from '@forkful/core/utils/recipeMarkdownParser'
 import type { ResolvedIngredient } from '@forkful/core/types/RecipeImport'
 
@@ -46,7 +47,12 @@ export async function POST(request: Request) {
       }
     }
   }
-  const allFoods = await getFoodsByNames([...searchTerms])
+  let allFoods: Awaited<ReturnType<typeof getFoodsByNames>>
+  try {
+    allFoods = await getFoodsByNames([...searchTerms])
+  } catch (err) {
+    return errorResponse(err, 'recipes')
+  }
 
   const results: ResolvedIngredient[] = ingredients.map((ing): ResolvedIngredient => {
     const base = { raw: ing.raw, parsed: { quantity: ing.quantity, unit: ing.unit, foodName: ing.foodName } }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getFoods, createFood } from '@/lib/foods'
 import { getSessionUser, isAdmin } from '@/lib/auth'
+import { errorResponse } from '@/lib/http/errors'
 import { taskRunner } from '@/lib/TaskRunner'
 import { touchesHierarchy, foodErrorResponse } from '@/lib/foodApiGuards'
 import type { Food } from '@forkful/core/types/Food'
@@ -15,8 +16,11 @@ export async function GET(request: Request) {
   if (search) options.search = search
   if (sortBy) options.sortBy = sortBy
   if (sortDir) options.sortDir = sortDir
-  const foods = await getFoods(options)
-  return NextResponse.json(foods)
+  try {
+    return NextResponse.json(await getFoods(options))
+  } catch (err) {
+    return errorResponse(err, 'foods')
+  }
 }
 
 export async function POST(request: Request) {

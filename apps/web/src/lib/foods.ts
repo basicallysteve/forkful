@@ -90,43 +90,35 @@ export function buildRelevanceOrderBy(phrase: string) {
 }
 
 export async function getFoods(options: FoodQueryOptions = {}): Promise<Food[]> {
-  try {
-    const phrase = options.search?.trim() ?? ''
-    const searchCond = buildWordAndCondition(phrase)
+  const phrase = options.search?.trim() ?? ''
+  const searchCond = buildWordAndCondition(phrase)
 
-    const where = searchCond
-      ? and(isNull(foods.dateDeleted), searchCond)
-      : isNull(foods.dateDeleted)
+  const where = searchCond
+    ? and(isNull(foods.dateDeleted), searchCond)
+    : isNull(foods.dateDeleted)
 
-    const orderBy = searchCond
-      ? buildRelevanceOrderBy(phrase)
-      : options.sortBy === 'calories'
-        ? [options.sortDir === 'desc' ? desc(foods.calories) : asc(foods.calories)]
-        : options.sortBy === 'protein'
-          ? [options.sortDir === 'desc' ? desc(foods.protein) : asc(foods.protein)]
-          : [options.sortDir === 'desc' ? desc(foods.name) : asc(foods.name)]
+  const orderBy = searchCond
+    ? buildRelevanceOrderBy(phrase)
+    : options.sortBy === 'calories'
+      ? [options.sortDir === 'desc' ? desc(foods.calories) : asc(foods.calories)]
+      : options.sortBy === 'protein'
+        ? [options.sortDir === 'desc' ? desc(foods.protein) : asc(foods.protein)]
+        : [options.sortDir === 'desc' ? desc(foods.name) : asc(foods.name)]
 
-    const rows = await db.select().from(foods).where(where).orderBy(...orderBy)
-    return rows.map(mapFood)
-  } catch {
-    return []
-  }
+  const rows = await db.select().from(foods).where(where).orderBy(...orderBy)
+  return rows.map(mapFood)
 }
 
 export async function getFoodsByNames(names: string[]): Promise<Food[]> {
   if (names.length === 0) return []
-  try {
-    const conditions = names.map(buildWordAndCondition).filter((c): c is NonNullable<typeof c> => c != null)
-    if (conditions.length === 0) return []
-    const rows = await db
-      .select()
-      .from(foods)
-      .where(and(isNull(foods.dateDeleted), or(...conditions)))
-      .orderBy(sql`LENGTH(${foods.name})`, asc(foods.name))
-    return rows.map(mapFood)
-  } catch {
-    return []
-  }
+  const conditions = names.map(buildWordAndCondition).filter((c): c is NonNullable<typeof c> => c != null)
+  if (conditions.length === 0) return []
+  const rows = await db
+    .select()
+    .from(foods)
+    .where(and(isNull(foods.dateDeleted), or(...conditions)))
+    .orderBy(sql`LENGTH(${foods.name})`, asc(foods.name))
+  return rows.map(mapFood)
 }
 
 export async function getFoodBySlug(slug: string): Promise<Food | null> {

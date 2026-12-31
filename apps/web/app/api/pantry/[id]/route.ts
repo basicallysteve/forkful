@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getPantryItemById, updatePantryItem, deletePantryItem } from '@/lib/pantry'
 import { getSessionUser } from '@/lib/auth'
+import { errorResponse } from '@/lib/http/errors'
 import { taskRunner } from '@/lib/TaskRunner'
 import type { UpdatePantryItemData } from '@/lib/pantry'
 import { FillLevelRequestError, isSettableLevel } from '@forkful/core/utils/fillLevel'
@@ -40,9 +41,13 @@ export async function GET(_request: Request, { params }: Params) {
   const { id: rawId } = await params
   const id = parseId(rawId)
   if (!id) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
-  const item = await getPantryItemById(id, user.userId)
-  if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  return NextResponse.json(item)
+  try {
+    const item = await getPantryItemById(id, user.userId)
+    if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    return NextResponse.json(item)
+  } catch (err) {
+    return errorResponse(err, 'pantry')
+  }
 }
 
 async function update(request: Request, { params }: Params) {
