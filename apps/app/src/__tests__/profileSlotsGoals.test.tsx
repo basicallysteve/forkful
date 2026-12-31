@@ -165,7 +165,7 @@ describe('meal slots card, failure and edge cases', () => {
     const ROW = 50;
     const names = () => screen.getAllByTestId('meal-slot-name').map((n) => n.props.children);
     const drag = async (slot: string, rows: number) => {
-      const handle = await screen.findByTestId(`meal-slot-handle-${slot}`);
+      const handle = await screen.findByTestId(`meal-slot-handle-${slot}`, { includeHiddenElements: true });
       await fireEvent(screen.getByTestId(`meal-slot-row-${slot}`), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: ROW } } });
       await fireEvent(handle, 'responderGrant', { nativeEvent: { pageY: 200 } });
       await fireEvent(handle, 'responderMove', { nativeEvent: { pageY: 200 + rows * ROW } });
@@ -175,7 +175,7 @@ describe('meal slots card, failure and edge cases', () => {
     it('has a handle on every slot, hidden from screen readers (the move buttons stay)', async () => {
       await render(<ProfileScreen />);
       for (const slot of ['Breakfast', 'Lunch', 'Dinner']) {
-        const handle = await screen.findByTestId(`meal-slot-handle-${slot}`);
+        const handle = await screen.findByTestId(`meal-slot-handle-${slot}`, { includeHiddenElements: true });
         expect(handle.props.importantForAccessibility).toBe('no-hide-descendants');
       }
       expect(screen.getByRole('button', { name: 'Move Lunch up' })).toBeTruthy();
