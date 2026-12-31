@@ -93,6 +93,8 @@ export const products = pgTable('products', {
   nameIdx: index('products_name_idx').on(t.name),
   // Serves the barcode lookup (#821): WHERE barcode = $1 was a sequential scan over every product.
   barcodeIdx: index('products_barcode_idx').on(t.barcode).where(sql`${t.barcode} IS NOT NULL`),
+  // Serves the starts-with pass of the search (#823): lower(name) LIKE 'q%' walks this btree.
+  nameLowerPatternIdx: index('products_name_lower_pattern_idx').using('btree', sql`lower(${t.name}) text_pattern_ops`),
 }));
 
 export const recipes = pgTable('recipes', {

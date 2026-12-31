@@ -18,11 +18,19 @@ export type ProductQueryOptions = {
 /** Rows a product listing (no search) returns (#574). */
 export const PRODUCT_LIST_LIMIT = 20
 
+/** Escapes LIKE wildcards so a typed % or _ matches itself. */
+function escapeLike(term: string): string {
+  return term.replace(/[\\%_]/g, '\\$&')
+}
+
 /**
- * Product search (#574, #822): the live products whose name contains the term are matched through
- * products_name_trgm_idx (a MATERIALIZED CTE capped at PRODUCT_POOL_CAP, so the planner cannot walk
- * products_name_idx instead), sorted by name, and read as id, name and external id only. They are collapsed
- * to one row per name with a variant count, and only the winners (at most PRODUCT_GROUP_LIMIT) are read in full.
+ * Product search (#574, #822, #823). The pool is built in two MATERIALIZED CTEs, each capped at
+ * PRODUCT_POOL_CAP so the planner cannot walk products_name_idx instead:
+ * 1. names that start with the term (products_name_lower_pattern_idx), which rank first; no ORDER BY, so the
+ *    LIMIT stops after the cap and an arbitrary PRODUCT_POOL_CAP of a very common prefix is kept;
+ * 2. names that contain it (products_name_trgm_idx), filling the rest of the cap without repeating step 1.
+ * The pool is then sorted by rank, name and id, read as id, name and external id only, and collapsed to one
+ * row per name with a variant count. Only the winners (at most PRODUCT_GROUP_LIMIT) are read in full.
  * A variant the user has used (pantry or log) represents its group; without `userId` the newest does.
  * `excludeIds` drops products (the user's stocked ones) from the pool.
  * `hiddenNames` (lower-cased) hides whole name groups already shown elsewhere.
@@ -31,17 +39,31 @@ export async function searchProductGroups(
   term: string,
   opts: { userId?: number; excludeIds?: number[]; hiddenNames?: ReadonlySet<string> } = {},
 ): Promise<Product[]> {
-  const match = and(
+  const lowered = escapeLike(term.toLowerCase())
+  const startsWith = `${lowered}%`
+  const live = and(
     isNull(products.dateDeleted),
-    ilike(products.name, `%${term}%`),
     opts.excludeIds?.length ? notInArray(products.id, opts.excludeIds) : undefined,
   )
+  // Names that start with the term come first (#823, served by products_name_lower_pattern_idx); the
+  // contains pool (products_name_trgm_idx) fills the rest of the cap without repeating them.
   const rows = await dbSpan('products.search', () => db.execute<{ id: number; name: string; external_id: string | null }>(sql`
-    WITH matched AS MATERIALIZED (
+    WITH starts AS MATERIALIZED (
       SELECT ${products.id}, ${products.name}, ${products.externalId} FROM ${products}
-      WHERE ${match} LIMIT ${PRODUCT_POOL_CAP}
+      WHERE ${live} AND lower(${products.name}) LIKE ${startsWith} ESCAPE '\\'
+      LIMIT ${PRODUCT_POOL_CAP}
+    ), contains AS MATERIALIZED (
+      SELECT ${products.id}, ${products.name}, ${products.externalId} FROM ${products}
+      WHERE ${live} AND ${ilike(products.name, `%${lowered}%`)}
+        AND NOT (lower(${products.name}) LIKE ${startsWith} ESCAPE '\\')
+      LIMIT ${PRODUCT_POOL_CAP}
+    ), pool AS (
+      SELECT id, name, external_id, 0 AS rank FROM starts
+      UNION ALL
+      (SELECT id, name, external_id, 1 AS rank FROM contains
+        LIMIT GREATEST(${PRODUCT_POOL_CAP} - (SELECT count(*) FROM starts), 0))
     )
-    SELECT id, name, external_id FROM matched ORDER BY name, id`))
+    SELECT id, name, external_id FROM pool ORDER BY rank, name, id`))
   const pool = rows.map((r) => ({ id: r.id, name: r.name, externalId: r.external_id ?? undefined }))
   const used = new Set<number>()
   if (opts.userId != null && pool.length > 1) {
