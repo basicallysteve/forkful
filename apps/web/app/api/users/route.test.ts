@@ -27,12 +27,16 @@ vi.mock('@/lib/invites', async () => {
     signUpWithInvite: (...args: unknown[]) => mockSignUpWithInvite(...args),
   }
 })
+const captureError = vi.fn()
+vi.mock('@/lib/logger', () => ({ logInfo: vi.fn(), logWarn: vi.fn(), captureError: (...a: unknown[]) => captureError(...a) }))
 vi.mock('@/lib/email', () => ({
   sendWaitlistNotificationEmail: (...args: unknown[]) => mockNotify(...args),
   sendUserAccountCreationEmail: (...args: unknown[]) => mockAccountEmail(...args),
 }))
 
 import { POST as postUsers } from './route'
+import { DomainError } from '@/lib/http/domainError'
+import { drizzleQueryError, expectNoLeak } from '@/test/dbError'
 import { POST as postWaitlist } from '../waitlist/route'
 
 const valid = {
@@ -54,6 +58,7 @@ function req(body: unknown, url = 'http://localhost/api/users') {
 
 beforeEach(() => {
   afterCallbacks.length = 0
+  captureError.mockReset()
   mockRecord.mockReset().mockResolvedValue(undefined)
   mockJoin.mockReset().mockResolvedValue({ created: true })
   mockNotify.mockReset().mockResolvedValue(undefined)
@@ -146,10 +151,21 @@ describe('POST /api/users (invite-only)', () => {
     })
 
     it('returns 400 with the message when the username or email is taken', async () => {
-      mockSignUpWithInvite.mockRejectedValue(new Error('Username already in use'))
+      mockSignUpWithInvite.mockRejectedValue(new DomainError('invalid', 'Username already in use'))
       const res = await postUsers(req(valid))
       expect(res.status).toBe(400)
       expect(await res.json()).toEqual({ error: 'Username already in use' })
+    })
+
+    it('hides a database error behind the approved "Registration failed" and sends the detail to captureError', async () => {
+      const err = drizzleQueryError()
+      mockSignUpWithInvite.mockRejectedValue(err)
+      const res = await postUsers(req(valid))
+      expect(res.status).toBe(500)
+      const body = await res.json()
+      expectNoLeak(body)
+      expect(body).toEqual({ error: 'Registration failed' })
+      expect(captureError).toHaveBeenCalledWith(err, expect.objectContaining({ area: 'auth' }))
     })
   })
 })

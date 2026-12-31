@@ -13,9 +13,12 @@ vi.mock('@/lib/reviews', () => ({ createReviewReport: (...a: unknown[]) => creat
 vi.mock('@/lib/TaskRunner', () => ({ taskRunner: { run: (fn: () => unknown) => fn() } }))
 const recordAdminEvent = vi.fn()
 vi.mock('@/lib/adminSignals', () => ({ recordAdminEvent: (...a: unknown[]) => recordAdminEvent(...a) }))
-vi.mock('@/lib/logger', () => ({ logInfo: vi.fn(), logWarn: vi.fn(), captureError: vi.fn() }))
+const captureError = vi.fn()
+vi.mock('@/lib/logger', () => ({ logInfo: vi.fn(), logWarn: vi.fn(), captureError: (...a: unknown[]) => captureError(...a) }))
 
 import { POST } from './route'
+import { DomainError } from '@/lib/http/domainError'
+import { drizzleQueryError, expectNoLeak } from '@/test/dbError'
 
 const ctx = { params: Promise.resolve({ reviewId: '5' }) }
 function req(body: unknown) {
@@ -34,6 +37,7 @@ beforeEach(() => {
   getSessionUser.mockReset().mockResolvedValue({ userId: 1 })
   createReviewReport.mockReset().mockResolvedValue(undefined)
   recordAdminEvent.mockReset().mockResolvedValue(undefined)
+  captureError.mockReset()
 })
 
 describe('POST /api/reviews/[reviewId]/report', () => {
@@ -54,7 +58,7 @@ describe('POST /api/reviews/[reviewId]/report', () => {
   })
 
   it('records no event when the report was not filed', async () => {
-    createReviewReport.mockRejectedValue(new Error('You already reported this review'))
+    createReviewReport.mockRejectedValue(new DomainError('conflict', "You've already reported this review"))
     const res = await POST(req({ reason: 'spam' }), ctx)
     expect(res.status).toBe(409)
     await flushAfter()
@@ -64,6 +68,34 @@ describe('POST /api/reviews/[reviewId]/report', () => {
   it('records no event for an invalid reason', async () => {
     const res = await POST(req({ reason: 'nope' }), ctx)
     expect(res.status).toBe(400)
+    await flushAfter()
+    expect(recordAdminEvent).not.toHaveBeenCalled()
+  })
+
+  it('answers 409 with a short friendly message for a duplicate report', async () => {
+    createReviewReport.mockRejectedValue(new DomainError('conflict', "You've already reported this review"))
+    const res = await POST(req({ reason: 'spam' }), ctx)
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: "You've already reported this review" })
+    expect(captureError).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 when the review does not exist', async () => {
+    createReviewReport.mockRejectedValue(new DomainError('not_found', 'Review not found'))
+    const res = await POST(req({ reason: 'spam' }), ctx)
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'Review not found' })
+  })
+
+  it('answers 500 with a fixed message for a database error, and sends the detail to captureError', async () => {
+    const err = drizzleQueryError()
+    createReviewReport.mockRejectedValue(err)
+    const res = await POST(req({ reason: 'spam' }), ctx)
+    expect(res.status).toBe(500)
+    const body = await res.json()
+    expectNoLeak(body)
+    expect(body).toEqual({ error: 'Something went wrong' })
+    expect(captureError).toHaveBeenCalledWith(err, expect.objectContaining({ area: 'reviews' }))
     await flushAfter()
     expect(recordAdminEvent).not.toHaveBeenCalled()
   })

@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { DomainError } from '@/lib/http/domainError'
+import { drizzleQueryError, expectNoLeak } from '@/test/dbError'
 
 const mockSignUp = vi.fn()
 const mockAccountEmail = vi.fn()
@@ -6,6 +8,8 @@ const mockJoin = vi.fn()
 const mockGetInvite = vi.fn()
 const mockSignUpWithInvite = vi.fn()
 
+const captureError = vi.fn()
+vi.mock('@/lib/logger', () => ({ logInfo: vi.fn(), logWarn: vi.fn(), captureError: (...a: unknown[]) => captureError(...a) }))
 vi.mock('@/lib/inviteOnly', () => ({ isInviteOnly: () => Promise.resolve(false) }))
 vi.mock('@/db', () => ({ db: {} }))
 vi.mock('@/lib/TaskRunner', () => ({ taskRunner: { run: (fn: () => unknown) => fn() } }))
@@ -74,10 +78,22 @@ describe('POST /api/users with the invite-only flag off (open sign-up, #374)', (
   })
 
   it('returns the error when sign-up fails (for example a taken username)', async () => {
-    mockSignUp.mockRejectedValue(new Error('Username already in use'))
+    mockSignUp.mockRejectedValue(new DomainError('invalid', 'Username already in use'))
     const res = await POST(req(valid))
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'Username already in use' })
+    expect(mockAccountEmail).not.toHaveBeenCalled()
+  })
+
+  it('hides a database error behind the approved "Registration failed" and sends the detail to captureError', async () => {
+    const err = drizzleQueryError()
+    mockSignUp.mockRejectedValue(err)
+    const res = await POST(req(valid))
+    expect(res.status).toBe(500)
+    const body = await res.json()
+    expectNoLeak(body)
+    expect(body).toEqual({ error: 'Registration failed' })
+    expect(captureError).toHaveBeenCalledWith(err, expect.objectContaining({ area: 'auth' }))
     expect(mockAccountEmail).not.toHaveBeenCalled()
   })
 })
