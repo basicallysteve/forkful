@@ -166,6 +166,21 @@ describe('useUsedUpToast', () => {
       await waitFor(() => expect(apiDeleteFoodLogEntry).toHaveBeenCalledTimes(1))
     })
 
+    it('undo, use the same item up again (new log entry), undo again sends a second delete', async () => {
+      ;(apiDeleteFoodLogEntry as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+      ;(apiFetchPantryItem as ReturnType<typeof vi.fn>).mockResolvedValue({ id: 1 })
+      const onEntryUndone = vi.fn()
+      render(<Host onEntryUndone={onEntryUndone} />)
+      show([{ id: 1, name: 'Test Flour', logEntryId: 42 }])
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+      await waitFor(() => expect(onEntryUndone).toHaveBeenCalledWith(42))
+      await waitFor(() => expect(screen.queryByText('Test Flour used up, removed from pantry.')).toBeNull())
+      show([{ id: 1, name: 'Test Flour', logEntryId: 43 }])
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+      await waitFor(() => expect(apiDeleteFoodLogEntry).toHaveBeenCalledWith(43))
+      expect(apiDeleteFoodLogEntry).toHaveBeenCalledTimes(2)
+    })
+
     it('a failed delete shows the error toast and leaves the screen alone', async () => {
       ;(apiDeleteFoodLogEntry as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'))
       const onRestored = vi.fn()
