@@ -1,0 +1,74 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { PgDialect } from 'drizzle-orm/pg-core'
+import type { SQL } from 'drizzle-orm'
+
+// The pool of a product search (#822): a MATERIALIZED CTE of ids matched through products_name_trgm_idx
+// (capped), sorted, then read narrow (id, name, external_id). Only the winners are read in full.
+const execute = vi.fn()
+const fullReads: SQL[] = []
+vi.mock('@/lib/sentry/dbSpan', () => ({ dbSpan: (_n: string, fn: () => unknown) => fn() }))
+vi.mock('@/db', () => {
+  const chain: Record<string, unknown> = {
+    from: () => chain,
+    where: (w: SQL) => { fullReads.push(w); return chain },
+    orderBy: () => chain,
+    limit: () => chain,
+    then: (res: (v: unknown) => unknown) => Promise.resolve([]).then(res),
+  }
+  return { db: { select: () => chain, selectDistinct: () => chain, execute: (s: SQL) => execute(s) } }
+})
+
+import { searchProductGroups } from './products'
+import { PRODUCT_POOL_CAP } from './productVariants'
+
+const dialect = new PgDialect()
+const render = (s: unknown) => dialect.sqlToQuery(s as SQL)
+
+beforeEach(() => { execute.mockReset(); execute.mockResolvedValue([]); fullReads.length = 0 })
+
+describe('searchProductGroups pool query (#822)', () => {
+  it('matches in a MATERIALIZED CTE capped at PRODUCT_POOL_CAP, then sorts by name and id', async () => {
+    await searchProductGroups('milk')
+    expect(execute).toHaveBeenCalledTimes(1)
+    const q = render(execute.mock.calls[0][0])
+    const sql = q.sql.toLowerCase()
+    expect(sql).toContain('as materialized')
+    expect(sql).toContain('ilike')
+    expect(sql).toMatch(/order by[^)]*"?name"?[^)]*"?id"?/)
+    expect(q.params).toContain('%milk%')
+    expect(q.params).toContain(PRODUCT_POOL_CAP)
+  })
+
+  it('reads only id, name and external_id for the pool', async () => {
+    await searchProductGroups('milk')
+    const sql = render(execute.mock.calls[0][0]).sql.toLowerCase()
+    expect(sql).not.toContain('select *')
+    expect(sql).not.toContain('"calories"')
+    expect(sql).not.toContain('"protein"')
+    expect(sql).toContain('"external_id"')
+  })
+
+  it('keeps excludeIds out of the matching step', async () => {
+    await searchProductGroups('milk', { excludeIds: [4, 5] })
+    const q = render(execute.mock.calls[0][0])
+    expect(q.sql.toLowerCase()).toContain('not in')
+    expect(q.params).toEqual(expect.arrayContaining([4, 5]))
+  })
+
+  it('reads no full rows when nothing matches', async () => {
+    await searchProductGroups('zzz')
+    expect(fullReads).toHaveLength(0)
+  })
+
+  it('reads full rows by id for the winners only', async () => {
+    execute.mockResolvedValue([
+      { id: 1, name: 'Milk', external_id: '1' },
+      { id: 2, name: 'Milk', external_id: '9' },
+    ])
+    await searchProductGroups('milk')
+    expect(fullReads).toHaveLength(1)
+    const q = render(fullReads[0])
+    expect(q.sql.toLowerCase()).toContain('in (')
+    expect(q.params).toEqual([2])
+  })
+})
