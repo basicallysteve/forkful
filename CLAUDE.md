@@ -81,7 +81,7 @@ Drizzle table definitions; `docs/erd.md` is the full diagram. Numeric columns (m
 Pure async functions that query the DB directly. Used only in Next.js Server Components and API route handlers. Each file exports `get*`, `create*`, `update*`, `delete*` functions.
 
 **3. Client-side API wrappers** — `packages/core/src/lib/api/*.ts`  
-Thin `fetch` wrappers that call the Next.js API routes (`/api/…`). Shared by the web app and the Expo app through `apiRequest` (`client.ts`: base URL, Access Token, 30 s timeout); failures throw the typed errors in `errors.ts`.
+Thin `fetch` wrappers that call the Next.js API routes (`/api/…`). Shared by the web app and the Expo app. The wrappers call `apiFetch` (`errors.ts`), which wraps `apiRequest` (`client.ts`: base URL, Access Token, 30 s timeout) and throws the typed errors.
 
 ### Next.js App Router conventions
 - `app/` contains only page files and API routes; they import views from `src/views/`.
