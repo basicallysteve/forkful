@@ -112,7 +112,7 @@ function FrequencyPicker<T extends string>({ label, options, value, onChange }: 
 
 const toggle = (list: string[], option: string) => (list.includes(option) ? list.filter((o) => o !== option) : [...list, option]);
 
-function Settings({ me }: { me: MeProfile }) {
+function Settings({ me, onDragChange }: { me: MeProfile; onDragChange: (dragging: boolean) => void }) {
   const prefs = useAutoSave({ cuisine: me.cuisinePreferences ?? [], dietary: me.dietaryRestrictions ?? [] }, (v) =>
     apiUpdatePreferences({ userId: me.id, cuisinePreferences: v.cuisine, dietaryRestrictions: v.dietary }));
   const email = useAutoSave(
@@ -140,13 +140,15 @@ function Settings({ me }: { me: MeProfile }) {
           onChange={shopping.change}
         />
       </Section>
-      <MealSlotsCard userId={me.id} initial={me.mealSlots ?? []} />
+      <MealSlotsCard userId={me.id} initial={me.mealSlots ?? []} onDragChange={onDragChange} />
       <NutritionGoalsCard userId={me.id} initial={me.nutritionGoal} />
     </>
   );
 }
 
 export default function ProfileScreen() {
+  // True while a Meal Slot handle is held: the page must not scroll or pull-to-refresh under the finger.
+  const [dragging, setDragging] = useState(false);
   const { signOut } = useAuth();
   const colors = useThemeColors();
   const [me, setMe] = useState<MeProfile | null>(null);
@@ -161,9 +163,11 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView
+      testID="profile-scroll"
       className="flex-1 bg-fork-bg"
       contentContainerClassName="p-6"
       keyboardShouldPersistTaps="handled"
+      scrollEnabled={!dragging}
       automaticallyAdjustKeyboardInsets
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors['fork-muted']} onRefresh={refresh} />}
     >
@@ -171,7 +175,7 @@ export default function ProfileScreen() {
       {refreshError ? <Text accessibilityRole="alert" className="mt-2 text-fork-danger-text">{REFRESH_FAILED}</Text> : null}
       {me ? <ProfileAvatar userId={me.id} username={me.username} avatarUrl={me.avatarUrl} /> : null}
       {me ? <Text className="mb-4 text-base text-fork-muted">{me.username}</Text> : <View className="mb-4" />}
-      {me ? <Settings me={me} /> : loadError ? (
+      {me ? <Settings me={me} onDragChange={setDragging} /> : loadError ? (
         <LoadFailure title="Couldn't load your profile" message={loadError} onRetry={retry} />
       ) : <ScreenLoading label="Loading your profile" />}
       {me ? <PasswordSection me={me} /> : null}

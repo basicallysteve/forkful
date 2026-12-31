@@ -50,7 +50,7 @@ function dropIndex(from: number, dy: number, rowHeight: number, count: number) {
 }
 
 /** Meal Slots: add, reorder (drag the handle, or the up/down buttons) and remove. Every change saves at once, like the neighbouring cards. */
-export function MealSlotsCard({ userId, initial }: { userId: string; initial: string[] }) {
+export function MealSlotsCard({ userId, initial, onDragChange }: { userId: string; initial: string[]; onDragChange?: (dragging: boolean) => void }) {
   const online = useOnline();
   const colors = useThemeColors();
   const slots = useAutoSave(initial, (names) => apiUpdateMealSlots(userId, names).then(() => undefined));
@@ -59,7 +59,11 @@ export function MealSlotsCard({ userId, initial }: { userId: string; initial: st
   const attempted = useRef<string | null>(null);
   const [drag, setDrag] = useState<{ slot: string; dy: number } | null>(null);
   const dragStartY = useRef(0);
+  // Rows are assumed to share one height: the last laid-out row's. A row that wraps at a large text size makes
+  // the drop target slightly off for that drag; the up/down buttons are exact.
   const rowHeight = useRef(DEFAULT_ROW_HEIGHT);
+  useEffect(() => { onDragChange?.(drag !== null); }, [drag === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onDragChange?.(false), []); // eslint-disable-line react-hooks/exhaustive-deps
   const list = slots.value;
   const last = list.length <= 1;
 
