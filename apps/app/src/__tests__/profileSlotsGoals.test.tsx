@@ -161,6 +161,79 @@ describe('meal slots card, failure and edge cases', () => {
     expect(screen.getAllByTestId('meal-slot-name').map((n) => n.props.children)).toEqual(['Breakfast', 'Lunch', 'Dinner']);
   });
 
+  describe('drag to reorder', () => {
+    const ROW = 50;
+    const names = () => screen.getAllByTestId('meal-slot-name').map((n) => n.props.children);
+    const drag = async (slot: string, rows: number) => {
+      const handle = await screen.findByTestId(`meal-slot-handle-${slot}`);
+      await fireEvent(screen.getByTestId(`meal-slot-row-${slot}`), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: ROW } } });
+      await fireEvent(handle, 'responderGrant', { nativeEvent: { pageY: 200 } });
+      await fireEvent(handle, 'responderMove', { nativeEvent: { pageY: 200 + rows * ROW } });
+      await fireEvent(handle, 'responderRelease', { nativeEvent: { pageY: 200 + rows * ROW } });
+    };
+
+    it('has a handle on every slot, hidden from screen readers (the move buttons stay)', async () => {
+      await render(<ProfileScreen />);
+      for (const slot of ['Breakfast', 'Lunch', 'Dinner']) {
+        const handle = await screen.findByTestId(`meal-slot-handle-${slot}`);
+        expect(handle.props.importantForAccessibility).toBe('no-hide-descendants');
+      }
+      expect(screen.getByRole('button', { name: 'Move Lunch up' })).toBeTruthy();
+    });
+
+    it('drops a slot two rows down and saves the new order once', async () => {
+      await render(<ProfileScreen />);
+      await drag('Breakfast', 2);
+      await waitFor(() => expect(patches('mealSlots')).toEqual([{ action: 'mealSlots', mealSlots: ['Lunch', 'Dinner', 'Breakfast'] }]));
+      expect(names()).toEqual(['Lunch', 'Dinner', 'Breakfast']);
+    });
+
+    it('drops a slot one row up', async () => {
+      await render(<ProfileScreen />);
+      await drag('Dinner', -1);
+      await waitFor(() => expect(patches('mealSlots')[0].mealSlots).toEqual(['Breakfast', 'Dinner', 'Lunch']));
+    });
+
+    it('clamps a drag past the ends to the first or last place', async () => {
+      await render(<ProfileScreen />);
+      await drag('Lunch', 9);
+      await waitFor(() => expect(patches('mealSlots')[0].mealSlots).toEqual(['Breakfast', 'Dinner', 'Lunch']));
+    });
+
+    it('saves nothing when the slot is dropped where it started', async () => {
+      await render(<ProfileScreen />);
+      await drag('Lunch', 0);
+      expect(patches('mealSlots')).toEqual([]);
+      expect(names()).toEqual(['Breakfast', 'Lunch', 'Dinner']);
+    });
+
+    it('rolls the list back and shows the error when a drag save fails', async () => {
+      patchReply = () => ({ status: 500, body: { error: 'Server error' } });
+      await render(<ProfileScreen />);
+      await drag('Breakfast', 1);
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      expect(names()).toEqual(['Breakfast', 'Lunch', 'Dinner']);
+    });
+
+    it('does not start a drag while offline', async () => {
+      let emit: (s: { isConnected: boolean; isInternetReachable: boolean }) => void = () => {};
+      (NetInfo.addEventListener as jest.Mock).mockImplementation((l: typeof emit) => { emit = (st) => act(() => l(st)); return jest.fn(); });
+      await render(<OnlineProvider><ProfileScreen /></OnlineProvider>);
+      await screen.findByText('Breakfast');
+      await emit({ isConnected: false, isInternetReachable: false });
+      await drag('Breakfast', 1);
+      expect(patches('mealSlots')).toEqual([]);
+    });
+
+    it('keeps the last slot protected: a lone slot has nothing to drag past and its remove stays disabled', async () => {
+      profile = { ...baseProfile, mealSlots: ['Breakfast'] };
+      await render(<ProfileScreen />);
+      await drag('Breakfast', 2);
+      expect(patches('mealSlots')).toEqual([]);
+      expect(screen.getByRole('button', { name: 'Remove Breakfast' })).toBeDisabled();
+    });
+  });
+
   it('applies rapid reorder taps in order and ends on the last order', async () => {
     await render(<ProfileScreen />);
     const down = await screen.findByRole('button', { name: 'Move Breakfast down' });
