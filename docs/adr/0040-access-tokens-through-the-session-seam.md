@@ -25,3 +25,11 @@ Auth.js sessions are JWT cookies (ADR-0001). A native App has no browser cookie 
 - Sign-in rate limiting (`login_attempts`) must cover the token route.
 - Expo web needs CORS from `app.eatforkful.com` to the API (Phase 2).
 - A password reset by email, a forced reset, the sign-in breach check and an admin "require reset" revoke all of the user's Access Tokens. An in-App password change revokes all except the token that made it (Steve, 2026-12-21). Revocation goes through one function (revokeSessions), which also cuts web cookie sessions (ADR-0043).
+
+## Amendment (2026-12, #902): active Apps renew their token
+
+Steve approved renewal for active Users, to ship after the beta.
+
+- When fewer than 10 days remain, the App exchanges its Access Token for a new one. The old token is revoked only after the new one is stored.
+- Still one token type and per-request revocation; there is no refresh token.
+- The token response includes the User's id, so data on the device can be kept per User (ADR-0047).
