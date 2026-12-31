@@ -23,18 +23,35 @@ describe('decideBacklog', () => {
 })
 
 describe('findEmptyStatusItems', () => {
+  const it0 = (id: string, status: string | null, state: 'OPEN' | 'CLOSED' | 'MERGED' | null) => ({ id, label: id, status, state })
+
   it('keeps only items with no Status, in order', () => {
-    const items = [
-      { id: 'a', label: '#1', status: 'Done' },
-      { id: 'b', label: '#2', status: null },
-      { id: 'c', label: '#3', status: 'Backlog' },
-      { id: 'd', label: '#4', status: null },
-    ]
+    const items = [it0('a', 'Done', 'OPEN'), it0('b', null, 'OPEN'), it0('c', 'Backlog', 'OPEN'), it0('d', null, 'OPEN')]
     expect(findEmptyStatusItems(items).map((i) => i.id)).toEqual(['b', 'd'])
   })
 
   it('returns nothing when every item has a Status', () => {
-    expect(findEmptyStatusItems([{ id: 'a', label: '#1', status: 'Ready' }])).toEqual([])
+    expect(findEmptyStatusItems([it0('a', 'Ready', 'CLOSED')])).toEqual([])
+  })
+
+  it('sends an open issue with an empty Status to Backlog', () => {
+    expect(findEmptyStatusItems([it0('a', null, 'OPEN')])[0].target).toBe('Backlog')
+  })
+
+  it('sends a closed issue with an empty Status to Done', () => {
+    expect(findEmptyStatusItems([it0('a', null, 'CLOSED')])[0].target).toBe('Done')
+  })
+
+  it('sends a merged PR with an empty Status to Done', () => {
+    expect(findEmptyStatusItems([it0('a', null, 'MERGED')])[0].target).toBe('Done')
+  })
+
+  it('treats a draft (no state) as open and sends it to Backlog', () => {
+    expect(findEmptyStatusItems([it0('a', null, null)])[0].target).toBe('Backlog')
+  })
+
+  it.each(['OPEN', 'CLOSED', 'MERGED'] as const)('never touches an existing Status on a %s item', (state) => {
+    expect(findEmptyStatusItems([it0('a', 'Ready', state)])).toEqual([])
   })
 })
 
@@ -43,8 +60,9 @@ const PROJECT_ID = 'PVT_kwHOAVzU784Br7BI'
 const OPTIONS = [
   { id: '2f80129c', name: 'Backlog' },
   { id: 'f73c990d', name: 'Ready' },
+  { id: '0950f690', name: 'Done' },
 ]
-type ProjectItem = { id: string; project?: { id: string }; fieldValueByName: { name: string } | null; content?: { number: number } }
+type ProjectItem = { id: string; project?: { id: string }; fieldValueByName: { name: string } | null; content?: { number: number; state?: 'OPEN' | 'CLOSED' | 'MERGED' } }
 function stubGithub(opts: {
   issueItems?: ProjectItem[] // project items of the issue (single mode)
   pages?: ProjectItem[][] // backfill pages
@@ -139,29 +157,41 @@ describe('run (single issue)', () => {
 
 describe('run (backfill)', () => {
   afterEach(() => vi.unstubAllGlobals())
-  const item = (id: string, status: string | null, number = 1): ProjectItem => ({
+  const item = (id: string, status: string | null, number = 1, state: 'OPEN' | 'CLOSED' | 'MERGED' = 'OPEN'): ProjectItem => ({
     id,
     fieldValueByName: status ? { name: status } : null,
-    content: { number },
+    content: { number, state },
   })
 
-  it('pages through every page and lists empty-Status items in a dry run', async () => {
-    const bodies = stubGithub({ pages: [[item('a', null, 1), item('b', 'Done', 2)], [item('c', null, 3)], [item('d', 'Ready', 4)]] })
+  it('pages through every page and lists empty-Status items with their target and totals in a dry run', async () => {
+    const bodies = stubGithub({
+      pages: [[item('a', null, 1), item('b', 'Done', 2), item('e', null, 5, 'CLOSED')], [item('c', null, 3, 'MERGED')], [item('d', 'Ready', 4)]],
+    })
     const log = vi.fn()
     await run({ ...base, backfill: true, dryRun: true, log })
     expect(bodies.filter((b) => b.query.includes('items(')).length).toBe(3)
     expect(mutations(bodies)).toHaveLength(0)
     const lines = log.mock.calls.map((c) => String(c[0]))
-    expect(lines.some((l) => l.includes('#1') && l.includes('DRY RUN'))).toBe(true)
-    expect(lines.some((l) => l.includes('#3') && l.includes('DRY RUN'))).toBe(true)
-    expect(lines.some((l) => l.includes('#2') && l.includes('DRY RUN'))).toBe(false)
+    expect(lines).toContain('#1: DRY RUN would set Status=Backlog')
+    expect(lines).toContain('#5: DRY RUN would set Status=Done')
+    expect(lines).toContain('#3: DRY RUN would set Status=Done')
+    expect(lines.some((l) => l.startsWith('#2:'))).toBe(false)
+    expect(lines).toContain('6 items checked, 3 with an empty Status: 1 to Backlog, 2 to Done (dry run, nothing written)')
   })
 
-  it('a live backfill sets Backlog only on the empty-Status items, across pages', async () => {
-    const bodies = stubGithub({ pages: [[item('a', null), item('b', 'Done')], [item('c', null)]] })
+  it('a live backfill sets Backlog on open and Done on closed items, only where Status is empty', async () => {
+    const bodies = stubGithub({ pages: [[item('a', null), item('b', 'Done'), item('x', null, 9, 'CLOSED')], [item('c', null, 3, 'MERGED')]] })
     await run({ ...base, backfill: true, dryRun: false, log: vi.fn() })
     const m = mutations(bodies)
-    expect(m.map((b) => b.variables.i)).toEqual(['a', 'c'])
-    expect(m.every((b) => b.variables.o === '2f80129c')).toBe(true)
+    expect(m.map((b) => [b.variables.i, b.variables.o])).toEqual([
+      ['a', '2f80129c'],
+      ['x', '0950f690'],
+      ['c', '0950f690'],
+    ])
+  })
+
+  it('rejects when the Status field has no Done option', async () => {
+    stubGithub({ options: [{ id: '2f80129c', name: 'Backlog' }], pages: [[]] })
+    await expect(run({ ...base, backfill: true, dryRun: true })).rejects.toThrow('no "Done" option')
   })
 })
