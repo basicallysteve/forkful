@@ -10,7 +10,7 @@ Saved Copies (ADR-0046) and unsent entries (ADR-0048) live on a phone that more 
 - Everything saved is keyed by User id. All session ends go through one function.
 - A 401 deletes Saved Copies and keeps unsent entries for that same User only.
 - Signing out warns if entries are unsent, then deletes both. Account Deletion deletes both.
-- A required password reset hides Saved Copies and pauses sending.
+- A required password reset pauses sending.
 - Another User's entries are never shown or sent.
 - Network errors, timeouts and 5xx never end the session or delete anything.
 

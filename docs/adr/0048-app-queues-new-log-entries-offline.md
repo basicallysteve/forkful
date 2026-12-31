@@ -11,8 +11,9 @@ Logging food offline is a must-have at launch (Steve, 2026-12-31). A retried sav
 - Each entry carries a client key, so a repeat never adds an entry or a deduction (ADR-0025 amendment).
 - Entries send oldest first while the App is open. Retryable failures stay queued; after 10 failures over at least a day an entry needs attention and the next one sends.
 - A refused entry is kept with its reason until the User edits or discards it. Nothing is dropped silently, and there is no time limit.
-- An entry can be changed until its first send attempt, then not until the server answers.
-- The server decides plan access when the entry arrives (ADR-0044).
+- An entry can be changed until the App starts sending it; after the first send attempt it is locked until the server answers.
+- The server decides plan access when the entry arrives (ADR-0044). If the plan has lapsed, the entry is refused but kept, marked "Needs the Paid Plan", and retried when the plan is active.
+- If the Pantry Item is gone when the entry is sent, the entry is saved and stock is left alone (ADR-0025 amendment).
 
 ## Considered Options
 - **Queueing Pantry edits too:** rejected. Absolute amounts would overwrite newer stock.
