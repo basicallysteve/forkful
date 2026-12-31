@@ -229,7 +229,7 @@ describe('meal slots card, failure and edge cases', () => {
     it('locks the screen scroll while a handle is held, and unlocks it on release', async () => {
       await render(<ProfileScreen />);
       const handle = await screen.findByTestId('meal-slot-handle-Breakfast', { includeHiddenElements: true });
-      const scroll = () => screen.UNSAFE_getByType(require('react-native').ScrollView);
+      const scroll = () => screen.getByTestId('profile-scroll');
       expect(scroll().props.scrollEnabled).not.toBe(false);
       await fireEvent(handle, 'responderGrant', { nativeEvent: { pageY: 200 } });
       expect(scroll().props.scrollEnabled).toBe(false);
