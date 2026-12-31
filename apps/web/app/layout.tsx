@@ -8,6 +8,7 @@ import { isInviteOnly } from '@/lib/inviteOnly'
 import { getSiteUrl } from '@/lib/seo'
 import 'primereact/resources/themes/lara-dark-blue/theme.css'
 import 'primereact/resources/primereact.min.css'
+import '@/assets/styles/primereactBase.scss'
 import 'primeicons/primeicons.css';
 import './globals.scss'
 

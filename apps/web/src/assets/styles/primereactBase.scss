@@ -1,0 +1,104 @@
+// PrimeReact 10 injects each component's structural CSS from JavaScript after hydration, and
+// primereact.min.css is an empty stub. Until then the server HTML paints unstyled: hidden
+// Dropdown inputs take up space and the header MegaMenu wraps. The shift when the CSS arrives
+// is the signed-in /pantry and /log CLS (#846). These are the same rules PrimeReact injects
+// (primereact 10.9.7: baseStyle, dropdown, megamenu), shipped with the page so first paint matches.
+// Kept in the `primereact` layer, as PrimeReact does, so every unlayered rule still wins.
+// Re-check these when upgrading primereact.
+@layer primereact {
+  .p-hidden-accessible {
+    border: 0;
+    clip: rect(0 0 0 0);
+    height: 1px;
+    margin: -1px;
+    opacity: 0;
+    overflow: hidden;
+    padding: 0;
+    pointer-events: none;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
+  .p-dropdown {
+    display: inline-flex;
+    cursor: pointer;
+    position: relative;
+    user-select: none;
+  }
+
+  .p-dropdown-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .p-dropdown-label {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    flex: 1 1 auto;
+    width: 1%;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  .p-megamenu {
+    display: flex;
+  }
+
+  .p-megamenu-root-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .p-megamenu-root-list > .p-menuitem {
+    position: relative;
+  }
+
+  .p-megamenu .p-menuitem-link {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    text-decoration: none;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .p-megamenu .p-menuitem-text {
+    line-height: 1;
+  }
+
+  .p-megamenu-panel {
+    display: none;
+    position: absolute;
+    width: auto;
+    z-index: 1;
+  }
+
+  .p-megamenu-horizontal {
+    align-items: center;
+  }
+
+  .p-megamenu-horizontal .p-megamenu-root-list {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .p-megamenu-horizontal .p-megamenu-custom,
+  .p-megamenu-horizontal .p-megamenu-end {
+    margin-left: auto;
+    align-self: center;
+  }
+
+  .p-megamenu-button {
+    display: none;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+  }
+}

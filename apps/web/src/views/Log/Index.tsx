@@ -339,10 +339,12 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
         </div>
 
         {/* Gated on a resolved fetch (like the entries table below) so the singleton store can't flash
-            a previous day's or previous user's totals before today's Daily Log loads. On mobile the
-            five stat cards become a swipeable carousel instead of a tall stack. */}
-        {!loading && !fetchError && !needsSignIn && (
-          isMobile ? (
+            a previous day's or previous user's totals before today's Daily Log loads. While it loads the
+            same cards are laid out invisibly, so their height is reserved and the log below doesn't jump
+            down when they appear (#846). On mobile the five stat cards become a swipeable carousel
+            instead of a tall stack. */}
+        {(loading || (!fetchError && !needsSignIn)) && (() => {
+          const totals = isMobile ? (
             <Carousel
               value={MACRO_FIELDS as MacroField[]}
               itemTemplate={macroCard}
@@ -360,7 +362,8 @@ export default function Log({ mealSlots }: { mealSlots: string[] }) {
               ))}
             </div>
           )
-        )}
+          return loading ? <div className="daily-log-total-pending" aria-hidden="true">{totals}</div> : totals
+        })()}
 
         {!showEntries ? (
           <p className="daily-log-empty">

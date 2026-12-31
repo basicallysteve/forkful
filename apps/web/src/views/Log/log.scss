@@ -53,6 +53,12 @@
     margin-bottom: 24px;
   }
 
+  // Holds the totals' space, unseen, while the day's log loads (#846). visibility keeps it out of the
+  // accessibility tree and the tab order.
+  .daily-log-total-pending {
+    visibility: hidden;
+  }
+
   // The mobile swipeable variant of the totals (PrimeReact Carousel).
   .daily-log-total-carousel {
     margin-bottom: 24px;
