@@ -3,12 +3,15 @@
  * Run by .github/workflows/default-backlog-status.yml.
  *   single issue: ISSUE_NUMBER=n [DRY_RUN=true] bun scripts/defaultBacklog.ts
  *   backfill:     BACKFILL=true [DRY_RUN=true] bun scripts/defaultBacklog.ts
+ * Backfill: closed issues and merged PRs with an empty Status become Done, the rest Backlog (Steve, 2026-12-31).
  * Only an empty Status is ever written; an existing Status, Sprint and Size are never touched.
  */
 const PROJECT_ID = 'PVT_kwHOAVzU784Br7BI'
 const STATUS_FIELD_ID = 'PVTSSF_lAHOAVzU784Br7BIzhqLdDI'
 
-export type StatusItem = { id: string; label: string; status: string | null }
+export type ItemState = 'OPEN' | 'CLOSED' | 'MERGED' | null // null: a draft, treated as open
+export type StatusItem = { id: string; label: string; status: string | null; state: ItemState }
+export type Target = 'Backlog' | 'Done'
 export type BacklogDecision = { addToProject: boolean; setBacklog: boolean }
 
 /** Pure: add when absent from the project; set Backlog only when the Status is empty. */
@@ -16,9 +19,9 @@ export function decideBacklog(input: { inProject: boolean; status: string | null
   return { addToProject: !input.inProject, setBacklog: !input.status }
 }
 
-/** Pure: the items whose Status is empty, in order. */
-export function findEmptyStatusItems(items: StatusItem[]): StatusItem[] {
-  return items.filter((i) => !i.status)
+/** Pure: the items whose Status is empty, in order, with the Status to give them (closed or merged => Done, else Backlog). */
+export function findEmptyStatusItems(items: StatusItem[]): (StatusItem & { target: Target })[] {
+  return items.filter((i) => !i.status).map((i) => ({ ...i, target: i.state === 'CLOSED' || i.state === 'MERGED' ? 'Done' : 'Backlog' }))
 }
 
 type Gql = <T>(query: string, variables: Record<string, unknown>) => Promise<T>
@@ -41,14 +44,14 @@ const ISSUE_QUERY = `query($owner:String!,$repo:String!,$n:Int!){
   repository(owner:$owner,name:$repo){ issue(number:$n){ id projectItems(first:20){ nodes{ id project{ id } ${STATUS_VALUE} } } } } }`
 const ITEMS_QUERY = `query($id:ID!,$after:String){
   node(id:$id){ ... on ProjectV2{ items(first:100,after:$after){ pageInfo{ hasNextPage endCursor } nodes{
-    id content{ ... on Issue{ number } ... on PullRequest{ number } ... on DraftIssue{ title } } ${STATUS_VALUE}
+    id content{ ... on Issue{ number state } ... on PullRequest{ number state } ... on DraftIssue{ title } } ${STATUS_VALUE}
   } } } } }`
 const ADD_MUTATION = `mutation($p:ID!,$c:ID!){ addProjectV2ItemById(input:{projectId:$p,contentId:$c}){ item{ id } } }`
 const SET_MUTATION = `mutation($p:ID!,$i:ID!,$f:ID!,$o:String!){ updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:{singleSelectOptionId:$o}}){ projectV2Item{ id } } }`
 
 type ItemNode = {
   id: string
-  content: { number?: number; title?: string } | null
+  content: { number?: number; title?: string; state?: 'OPEN' | 'CLOSED' | 'MERGED' } | null
   fieldValueByName: { name: string } | null
 }
 
@@ -70,7 +73,10 @@ export async function run(opts: {
     `query($id:ID!){ node(id:$id){ ... on ProjectV2SingleSelectField{ options{ id name } } } }`, { id: STATUS_FIELD_ID })
   const backlog = field.node.options.find((o) => o.name === 'Backlog')
   if (!backlog) throw new Error('Status field has no "Backlog" option')
-  const setBacklog = (itemId: string) => gql(SET_MUTATION, { p: PROJECT_ID, i: itemId, f: STATUS_FIELD_ID, o: backlog.id })
+  const done = field.node.options.find((o) => o.name === 'Done')
+  if (!done) throw new Error('Status field has no "Done" option')
+  const setOption = (itemId: string, optionId: string) => gql(SET_MUTATION, { p: PROJECT_ID, i: itemId, f: STATUS_FIELD_ID, o: optionId })
+  const setBacklog = (itemId: string) => setOption(itemId, backlog.id)
 
   if (opts.backfill) {
     const items: StatusItem[] = []
@@ -79,7 +85,7 @@ export async function run(opts: {
       const page: { node: { items: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: ItemNode[] } } } = await gql(ITEMS_QUERY, { id: PROJECT_ID, after })
       for (const n of page.node.items.nodes) {
         const label = n.content?.number ? `#${n.content.number}` : `draft "${n.content?.title ?? n.id}"`
-        items.push({ id: n.id, label, status: n.fieldValueByName?.name ?? null })
+        items.push({ id: n.id, label, status: n.fieldValueByName?.name ?? null, state: n.content?.state ?? null })
       }
       if (!page.node.items.pageInfo.hasNextPage) break
       after = page.node.items.pageInfo.endCursor
@@ -87,13 +93,14 @@ export async function run(opts: {
     const empty = findEmptyStatusItems(items)
     for (const item of empty) {
       if (opts.dryRun) {
-        log(`${item.label}: DRY RUN would set Status=Backlog`)
+        log(`${item.label}: DRY RUN would set Status=${item.target}`)
         continue
       }
-      await setBacklog(item.id)
-      log(`${item.label}: set Status=Backlog`)
+      await setOption(item.id, item.target === 'Done' ? done.id : backlog.id)
+      log(`${item.label}: set Status=${item.target}`)
     }
-    log(`${items.length} items checked, ${empty.length} with an empty Status${opts.dryRun ? ' (dry run, nothing written)' : ' set to Backlog'}`)
+    const toDone = empty.filter((i) => i.target === 'Done').length
+    log(`${items.length} items checked, ${empty.length} with an empty Status: ${empty.length - toDone} to Backlog, ${toDone} to Done${opts.dryRun ? ' (dry run, nothing written)' : ''}`)
     return
   }
 

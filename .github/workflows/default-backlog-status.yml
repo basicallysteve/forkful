@@ -5,7 +5,7 @@ name: Default Backlog status
 # Needs repo secret PROJECT_AUTOMATION_TOKEN (a token with the `project` scope; the default
 # GITHUB_TOKEN cannot edit a user Project), the same secret unblock-to-ready.yml uses.
 # Manual runs: give an issue_number, or tick backfill to list (dry run) or set to Backlog every
-# Project 3 item with an empty Status. dry_run defaults to true and writes nothing.
+# Project 3 item with an empty Status (closed or merged => Done, otherwise Backlog). dry_run defaults to true and writes nothing.
 on:
   issues:
     types: [opened, reopened]
@@ -26,8 +26,11 @@ on:
 permissions:
   contents: read
 
+# Per-issue group: GitHub keeps only one pending run per group, so a single shared group would
+# cancel the middle runs when several issues open together. The script is idempotent, so parallel
+# runs on different issues are safe. Backfill dispatches (no issue) get their own run_id group.
 concurrency:
-  group: default-backlog-status
+  group: default-backlog-status-${{ github.event.issue.number || github.run_id }}
   cancel-in-progress: false
 
 jobs:
