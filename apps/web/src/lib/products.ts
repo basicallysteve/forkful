@@ -24,10 +24,13 @@ function escapeLike(term: string): string {
 }
 
 /**
- * Product search (#574, #822, #823): names that start with the term come first, then the live products whose name contains it are matched through
- * products_name_trgm_idx (a MATERIALIZED CTE capped at PRODUCT_POOL_CAP, so the planner cannot walk
- * products_name_idx instead), sorted by name, and read as id, name and external id only. They are collapsed
- * to one row per name with a variant count, and only the winners (at most PRODUCT_GROUP_LIMIT) are read in full.
+ * Product search (#574, #822, #823). The pool is built in two MATERIALIZED CTEs, each capped at
+ * PRODUCT_POOL_CAP so the planner cannot walk products_name_idx instead:
+ * 1. names that start with the term (products_name_lower_pattern_idx), which rank first; no ORDER BY, so the
+ *    LIMIT stops after the cap and an arbitrary PRODUCT_POOL_CAP of a very common prefix is kept;
+ * 2. names that contain it (products_name_trgm_idx), filling the rest of the cap without repeating step 1.
+ * The pool is then sorted by rank, name and id, read as id, name and external id only, and collapsed to one
+ * row per name with a variant count. Only the winners (at most PRODUCT_GROUP_LIMIT) are read in full.
  * A variant the user has used (pantry or log) represents its group; without `userId` the newest does.
  * `excludeIds` drops products (the user's stocked ones) from the pool.
  * `hiddenNames` (lower-cased) hides whole name groups already shown elsewhere.
@@ -48,7 +51,7 @@ export async function searchProductGroups(
     WITH starts AS MATERIALIZED (
       SELECT ${products.id}, ${products.name}, ${products.externalId} FROM ${products}
       WHERE ${live} AND lower(${products.name}) LIKE ${startsWith} ESCAPE '\\'
-      ORDER BY ${products.name}, ${products.id} LIMIT ${PRODUCT_POOL_CAP}
+      LIMIT ${PRODUCT_POOL_CAP}
     ), contains AS MATERIALIZED (
       SELECT ${products.id}, ${products.name}, ${products.externalId} FROM ${products}
       WHERE ${live} AND ${ilike(products.name, `%${lowered}%`)}
