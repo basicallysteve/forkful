@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach, Mock } from 'vitest'
 import { POST } from './route'
 import { createPasswordResetToken, getOAuthProvidersForEmail, checkPasswordResetRateLimit, trackLoginAttempt } from '@/lib/users'
 import { sendPasswordResetEmail } from '@/lib/email'
+import { DomainError } from '@/lib/http/domainError'
+import { drizzleQueryError, expectNoLeak } from '@/test/dbError'
+
+const captureError = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/logger', () => ({ logInfo: vi.fn(), logWarn: vi.fn(), captureError: (...a: unknown[]) => captureError(...a) }))
 
 vi.mock('@/lib/users', () => ({
   createPasswordResetToken: vi.fn(),
@@ -33,13 +38,27 @@ describe('POST /api/auth/forgot-password', () => {
   describe('rate limiting', () => {
     it('returns 400 when the rate limit is exceeded', async () => {
       (checkPasswordResetRateLimit as Mock).mockRejectedValue(
-        new Error('Too many password reset requests. Please try again later.'),
+        new DomainError('invalid', 'Too many password reset requests. Please try again later.'),
       )
 
       const res = await POST(makeRequest({ email: 'user@example.com' }))
 
       expect(res.status).toBe(429)
       expect((await res.json()).error).toMatch(/too many/i)
+      expect(sendPasswordResetEmail).not.toHaveBeenCalled()
+    })
+
+    it('answers 500 with a fixed message when the rate-limit lookup hits a database error, and sends the detail to captureError', async () => {
+      const err = drizzleQueryError();
+      (checkPasswordResetRateLimit as Mock).mockRejectedValue(err)
+
+      const res = await POST(makeRequest({ email: 'user@example.com' }))
+
+      expect(res.status).toBe(500)
+      const body = await res.json()
+      expectNoLeak(body)
+      expect(body).toEqual({ error: 'Something went wrong' })
+      expect(captureError).toHaveBeenCalledWith(err, expect.objectContaining({ area: 'auth' }))
       expect(sendPasswordResetEmail).not.toHaveBeenCalled()
     })
 
