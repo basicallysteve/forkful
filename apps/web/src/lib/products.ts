@@ -1,11 +1,11 @@
-import { eq, isNull, and, ilike, like, or, ne, asc, desc, inArray, notInArray } from 'drizzle-orm'
+import { eq, isNull, and, ilike, like, or, ne, asc, desc, inArray, notInArray, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { products, pantryItems, foodLogEntries } from '@/db/schema'
 import type { Product } from '@forkful/core/types/Product'
 import { toSlug } from '@forkful/core/utils/slug'
 import { mapProduct } from '@/lib/foodMappers'
 import { dbSpan } from '@/lib/sentry/dbSpan'
-import { collapseProductVariants, PRODUCT_POOL_LIMIT } from '@/lib/productVariants'
+import { collapseProductVariants, PRODUCT_POOL_CAP } from '@/lib/productVariants'
 import { wholeCalories } from '@/lib/calories'
 import { DomainError } from '@/lib/http/domainError'
 
@@ -19,8 +19,10 @@ export type ProductQueryOptions = {
 export const PRODUCT_LIST_LIMIT = 20
 
 /**
- * Product search (#574): a pool of the first PRODUCT_POOL_LIMIT live matches in name order (Postgres walks
- * products_name_idx and stops early for a common term), collapsed to one row per name with a variant count.
+ * Product search (#574, #822): the live products whose name contains the term are matched through
+ * products_name_trgm_idx (a MATERIALIZED CTE capped at PRODUCT_POOL_CAP, so the planner cannot walk
+ * products_name_idx instead), sorted by name, and read as id, name and external id only. They are collapsed
+ * to one row per name with a variant count, and only the winners (at most PRODUCT_GROUP_LIMIT) are read in full.
  * A variant the user has used (pantry or log) represents its group; without `userId` the newest does.
  * `excludeIds` drops products (the user's stocked ones) from the pool.
  * `hiddenNames` (lower-cased) hides whole name groups already shown elsewhere.
@@ -29,15 +31,18 @@ export async function searchProductGroups(
   term: string,
   opts: { userId?: number; excludeIds?: number[]; hiddenNames?: ReadonlySet<string> } = {},
 ): Promise<Product[]> {
-  const rows = await dbSpan('products.search', () => db.select().from(products)
-    .where(and(
-      isNull(products.dateDeleted),
-      ilike(products.name, `%${term}%`),
-      opts.excludeIds?.length ? notInArray(products.id, opts.excludeIds) : undefined,
-    ))
-    .orderBy(asc(products.name), asc(products.id))
-    .limit(PRODUCT_POOL_LIMIT))
-  const pool = rows.map(mapProduct)
+  const match = and(
+    isNull(products.dateDeleted),
+    ilike(products.name, `%${term}%`),
+    opts.excludeIds?.length ? notInArray(products.id, opts.excludeIds) : undefined,
+  )
+  const rows = await dbSpan('products.search', () => db.execute<{ id: number; name: string; external_id: string | null }>(sql`
+    WITH matched AS MATERIALIZED (
+      SELECT ${products.id}, ${products.name}, ${products.externalId} FROM ${products}
+      WHERE ${match} LIMIT ${PRODUCT_POOL_CAP}
+    )
+    SELECT id, name, external_id FROM matched ORDER BY name, id`))
+  const pool = rows.map((r) => ({ id: r.id, name: r.name, externalId: r.external_id ?? undefined }))
   const used = new Set<number>()
   if (opts.userId != null && pool.length > 1) {
     const ids = pool.map((p) => p.id)
@@ -49,7 +54,15 @@ export async function searchProductGroups(
     ])
     for (const r of [...pantry, ...logged]) if (r.id != null) used.add(r.id)
   }
-  return collapseProductVariants(pool, used, undefined, opts.hiddenNames)
+  const winners = collapseProductVariants(pool, used, undefined, opts.hiddenNames)
+  if (winners.length === 0) return []
+  const full = await dbSpan('products.search.winners', () =>
+    db.select().from(products).where(inArray(products.id, winners.map((w) => w.id))))
+  const byId = new Map(full.map((r) => [r.id, mapProduct(r)]))
+  return winners.flatMap((w) => {
+    const p = byId.get(w.id)
+    return p ? [{ ...p, variantCount: w.variantCount }] : []
+  })
 }
 
 export async function getProducts(options: ProductQueryOptions & { userId?: number } = {}): Promise<Product[]> {
