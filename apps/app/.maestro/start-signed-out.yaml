@@ -1,0 +1,37 @@
+# Shared by sign-in.yaml and daily-log.yaml: leaves the app on the sign-in screen whatever session a
+# previous run left behind (#877). Expects Expo Go already open on the app.
+appId: host.exp.Exponent
+---
+- extendedWaitUntil:
+    visible: 'Profile, tab.*'
+    timeout: 6000
+    optional: true
+# Signed in normally: Sign out sits at the bottom of Profile, below the fold.
+- runFlow:
+    when:
+      visible: 'Profile, tab.*'
+    commands:
+      - tapOn: 'Profile, tab.*'
+      # Wait for the Profile screen to mount, or scrollUntilVisible returns with 0 scrolls.
+      - extendedWaitUntil:
+          visible: Preferences
+          timeout: 15000
+      - scrollUntilVisible:
+          element: Sign out
+      - tapOn: Sign out
+      - extendedWaitUntil:
+          visible: Welcome Back
+          timeout: 15000
+# A flagged user (password_reset_required) keeps a keychain session and reopens on the reset-password
+# screen, which has its own Sign out link (#871).
+- runFlow:
+    when:
+      visible: Sign out
+    commands:
+      # The reset screen autofocuses New password; its keyboard covers the Sign out link.
+      - hideKeyboard
+      - waitForAnimationToEnd
+      - tapOn: Sign out
+      - extendedWaitUntil:
+          visible: Welcome Back
+          timeout: 15000
