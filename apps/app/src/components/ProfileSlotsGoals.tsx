@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View, type GestureResponderEvent } from 'react-native';
 import { apiUpdateMealSlots, apiUpdateNutritionGoal } from '@forkful/core/lib/api/users';
 import { errorMessageFor } from '@forkful/core/lib/api/errors';
 import type { NutritionGoal } from '@forkful/core/types/User';
@@ -42,14 +42,28 @@ function IconButton({ label, text, disabled, onPress }: { label: string; text: s
 const inputClass = 'rounded border border-fork-border bg-fork-bg px-3 text-base text-fork-text';
 const INPUT_HEIGHT = { minHeight: 44 };
 
-/** Meal Slots: add, reorder (up/down) and remove. Every change saves at once, like the neighbouring cards. */
-export function MealSlotsCard({ userId, initial }: { userId: string; initial: string[] }) {
+const DEFAULT_ROW_HEIGHT = 44;
+
+/** Where a slot dragged `dy` pixels lands: whole rows moved, kept inside the list. */
+function dropIndex(from: number, dy: number, rowHeight: number, count: number) {
+  return Math.max(0, Math.min(count - 1, from + Math.round(dy / rowHeight)));
+}
+
+/** Meal Slots: add, reorder (drag the handle, or the up/down buttons) and remove. Every change saves at once, like the neighbouring cards. */
+export function MealSlotsCard({ userId, initial, onDragChange }: { userId: string; initial: string[]; onDragChange?: (dragging: boolean) => void }) {
   const online = useOnline();
   const colors = useThemeColors();
   const slots = useAutoSave(initial, (names) => apiUpdateMealSlots(userId, names).then(() => undefined));
   const [name, setName] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const attempted = useRef<string | null>(null);
+  const [drag, setDrag] = useState<{ slot: string; dy: number } | null>(null);
+  const dragStartY = useRef(0);
+  // Rows are assumed to share one height: the last laid-out row's. A row that wraps at a large text size makes
+  // the drop target slightly off for that drag; the up/down buttons are exact.
+  const rowHeight = useRef(DEFAULT_ROW_HEIGHT);
+  useEffect(() => { onDragChange?.(drag !== null); }, [drag === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onDragChange?.(false), []); // eslint-disable-line react-hooks/exhaustive-deps
   const list = slots.value;
   const last = list.length <= 1;
 
@@ -85,9 +99,24 @@ export function MealSlotsCard({ userId, initial }: { userId: string; initial: st
     slots.change(next);
   };
 
+  // The handle uses React Native's own responder events (no gesture library, so Expo Go needs nothing extra).
+  // The dragged row follows the finger; the list changes once, on release.
+  const handleProps = (slot: string, i: number) => ({
+    onStartShouldSetResponder: () => online,
+    onResponderTerminationRequest: () => false,
+    onResponderGrant: (e: GestureResponderEvent) => { dragStartY.current = e.nativeEvent.pageY; setDrag({ slot, dy: 0 }); },
+    onResponderMove: (e: GestureResponderEvent) => setDrag({ slot, dy: e.nativeEvent.pageY - dragStartY.current }),
+    onResponderRelease: (e: GestureResponderEvent) => {
+      const to = dropIndex(i, e.nativeEvent.pageY - dragStartY.current, rowHeight.current, list.length);
+      setDrag(null);
+      if (to !== i) move(i, to);
+    },
+    onResponderTerminate: () => setDrag(null),
+  });
+
   return (
     <Card title="Meal Slots" saved={slots.saved} error={localError ?? slots.error}>
-      <Text className="mb-3 text-sm text-fork-muted">The buckets your daily food log groups into. Add a slot, remove one, or move them up and down.</Text>
+      <Text className="mb-3 text-sm text-fork-muted">The buckets your daily food log groups into. Add a slot, remove one, or drag the handle to reorder.</Text>
       <View className="mb-3 flex-row items-center gap-2">
         <TextInput
           accessibilityLabel="New meal slot name"
@@ -113,7 +142,22 @@ export function MealSlotsCard({ userId, initial }: { userId: string; initial: st
         </Pressable>
       </View>
       {list.map((slot, i) => (
-        <View key={slot} className="flex-row items-center border-t border-fork-border">
+        <View
+          key={slot}
+          testID={`meal-slot-row-${slot}`}
+          onLayout={(e) => { rowHeight.current = e.nativeEvent.layout.height || DEFAULT_ROW_HEIGHT; }}
+          style={drag?.slot === slot ? { transform: [{ translateY: drag.dy }], zIndex: 1, elevation: 2 } : undefined}
+          className="flex-row items-center border-t border-fork-border bg-fork-panel"
+        >
+          <View
+            testID={`meal-slot-handle-${slot}`}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            className={`h-[44px] w-[44px] items-center justify-center ${online ? '' : 'opacity-40'}`}
+            {...handleProps(slot, i)}
+          >
+            <Text className="text-lg text-fork-muted">≡</Text>
+          </View>
           <Text testID="meal-slot-name" className="flex-1 text-base text-fork-text">{slot}</Text>
           <IconButton label={`Move ${slot} up`} text="↑" disabled={!online || i === 0} onPress={() => move(i, i - 1)} />
           <IconButton label={`Move ${slot} down`} text="↓" disabled={!online || i === list.length - 1} onPress={() => move(i, i + 1)} />
